@@ -66,7 +66,7 @@ class PickPlaceEnv(PickLiftEnv):
     def __init__(self, cfg: Config | None = None, obs_source: str | None = None,
                  render_mode: str | None = None, gui: bool = False, start: str = "scratch",
                  edge_goals: bool = False, object_yaw_range: list[float] | None = None,
-                 drop_height: float | None = None):
+                 drop_height: float | None = None, precision_bonus: float = 0.0):
         """
         start             how episodes begin; everything but "scratch" uses the scripted
                           ``pick()`` and is for training on ground truth:
@@ -81,6 +81,9 @@ class PickPlaceEnv(PickLiftEnv):
         drop_height       releases above this end the episode as a failure; lower ones that are
                           still above ``place.max_release_height`` only fail the success rule.
                           Default: ``place.max_release_height`` (every high release ends it)
+        precision_bonus   added to the success bonus, scaled from 1 at the goal centre to 0 at
+                          ``place.goal_tolerance``, so a centred placement pays more than one at
+                          the edge of the tolerance (place-skill training)
         """
         super().__init__(cfg, obs_source=obs_source, render_mode=render_mode, gui=gui)
         if start not in self.STARTS:
@@ -91,6 +94,9 @@ class PickPlaceEnv(PickLiftEnv):
         self._drop_height = self.cfg.place.max_release_height if drop_height is None else float(drop_height)
         if self._drop_height < self.cfg.place.max_release_height:
             raise ValueError("drop_height must be at least place.max_release_height")
+        if precision_bonus < 0:
+            raise ValueError("precision_bonus must be non-negative")
+        self._precision_bonus = float(precision_bonus)
         self.edge_goals = edge_goals
         self.object_yaw_range = object_yaw_range
         self._region = spawn_region(self.cfg)
@@ -161,7 +167,8 @@ class PickPlaceEnv(PickLiftEnv):
             self._outcome is PlaceOutcome.RELEASED_TOO_HIGH and self._release.release_height <= self._drop_height
         )
         if success:
-            reward += w.success_bonus
+            dist = float(np.linalg.norm(self.scene.object_state().position[:2] - self._goal[:2]))
+            reward += w.success_bonus + self._precision_bonus * max(0.0, 1.0 - dist / self.cfg.place.goal_tolerance)
         elif failed:
             reward -= w.fail_penalty
         terminated = success or failed

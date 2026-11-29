@@ -138,8 +138,10 @@ def render(curve: Curve, theme: str, out: Path, task: TaskStyle = TASKS["lift"])
         ax_l.text(0.72, 0.97, f"last: {last}", transform=ax_l.transAxes, ha="right", va="top",
                   fontsize=8.5, color=t["ink2"])
     else:
+        # The panel-coloured box keeps a checkpoint line from running through the label.
         ax_l.annotate(last, (curve.steps[-1], curve.length[-1]), xytext=(0, 10), textcoords="offset points",
-                      ha="right", va="bottom", fontsize=8.5, color=t["ink2"])
+                      ha="right", va="bottom", fontsize=8.5, color=t["ink2"], zorder=4,
+                      bbox=dict(boxstyle="square,pad=0.15", fc=t["surface"], ec="none"))
     _mark_checkpoint(ax_l, ckpt, 0.6 * limit, t, float(curve.steps[-1]))
 
     fig.tight_layout(w_pad=3)
