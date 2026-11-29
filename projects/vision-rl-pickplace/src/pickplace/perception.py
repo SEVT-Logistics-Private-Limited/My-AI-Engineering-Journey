@@ -138,10 +138,17 @@ class ObjectStateEstimator:
     # Fingers that move less than this between frames count as settled on the object.
     WIDTH_SETTLE_TOL = 0.002
 
-    def __init__(self, object_size: float, min_area_px: int, min_area_ratio: float):
+    def __init__(self, object_size: float, min_area_px: int, min_area_ratio: float,
+                 centre_on_grasp: bool = False):
+        """``centre_on_grasp``: the gripper is self-centring (both fingers geared to one
+        opening), so a held object sits on the hand's centre line. Its horizontal offset
+        is then taken as zero instead of the offset seen at first contact, which goes
+        stale as the closing fingers slide the object to the centre (measured: 5-22 mm
+        estimate error while carrying). The vertical offset from contact is kept."""
         if not 0.0 < min_area_ratio <= 1.0:
             raise ValueError("min_area_ratio must be in (0, 1]")
         self.object_size = object_size
+        self.centre_on_grasp = centre_on_grasp
         self.min_area_px = min_area_px
         self.min_area_ratio = min_area_ratio
         self.reset()
@@ -176,7 +183,9 @@ class ObjectStateEstimator:
             self.position[2] = self.object_size / 2      # released: comes to rest on the floor
         elif not self.attached and settled and self._contact_offset is not None:
             self.attached = True
-            self._offset = self._contact_offset
+            self._offset = self._contact_offset.copy()
+            if self.centre_on_grasp:
+                self._offset[:2] = 0.0
 
         if self.attached:
             self.position = ee_position + self._offset

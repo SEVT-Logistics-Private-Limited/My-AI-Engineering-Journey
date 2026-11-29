@@ -65,8 +65,10 @@ class PickLiftEnv(gym.Env):
         self.controller = PandaController(self.scene)
         self.camera = RGBDCamera(self.cfg.camera, self.scene.client)
         self.detector = ColorObjectDetector(self.cfg.perception)
+        # A coupled (self-centring) gripper keeps a held cube on the hand's centre line.
         self.estimator = ObjectStateEstimator(
             self.cfg.object.size, self.cfg.perception.min_area_px, self.cfg.perception.min_area_ratio,
+            centre_on_grasp=self._COUPLED_FINGERS,
         )
 
         ws = self.cfg.workspace

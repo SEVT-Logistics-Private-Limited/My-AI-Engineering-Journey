@@ -104,6 +104,19 @@ def test_estimator_follows_end_effector_while_holding_and_drops_on_release():
     np.testing.assert_allclose(released, [0.5, 0.1, SIZE / 2])         # falls back onto the table
 
 
+def test_self_centring_gripper_holds_the_object_on_the_hand_centre_line():
+    """With centre_on_grasp, the horizontal offset seen at first contact is dropped (a coupled
+    gripper slides the object to its centre while closing); the vertical offset is kept."""
+    est = ObjectStateEstimator(object_size=SIZE, min_area_px=10, min_area_ratio=0.8, centre_on_grasp=True)
+    est.update(_det([0.5, 0.1, SIZE], 300), np.array([0.5, 0.0, 0.3]), 0.08, False)
+    grasp_ee = np.array([0.505, 0.1, 0.025])                              # 5 mm off in x, 5 mm high
+    est.update(None, grasp_ee, gripper_width=SIZE, gripper_closed=True)
+    est.update(None, grasp_ee, gripper_width=SIZE, gripper_closed=True)
+    assert est.attached
+    lifted = est.update(None, grasp_ee + [0.0, 0.0, 0.1], SIZE, True)
+    np.testing.assert_allclose(lifted, [0.505, 0.1, SIZE / 2 + 0.1])     # centred in x, contact z kept
+
+
 @pytest.mark.parametrize("ee,widths", [
     ([0.5, 0.1, 0.25], [SIZE, SIZE]),                  # closed on something far from the object
     ([0.5, 0.1, 0.02], [0.002, 0.002]),                # at the object, closed on nothing
