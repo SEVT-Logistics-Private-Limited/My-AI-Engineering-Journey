@@ -1,7 +1,7 @@
 """Message protocol, version 1, between the browser and the server.
 
 Browser -> server, JSON text messages:
-    {"v":1,"type":"hello","token":"...","client":"web/1.0","acks":true}   first message
+    {"v":1,"type":"hello","token":"...","client":"web/1.0","acks":true,"resume":"<tab id>"}   first
     {"type":"controls","seq":412,"t":1732861234567,"held":["forward","up"]}   on change + heartbeat
     {"type":"event","seq":413,"name":"toggle_gripper"}                 reset | pause | speed (+"value":0..2)
     {"type":"ping","t":1732861234600}                                  optional: rtt_ms, delay_ms, fps
@@ -47,6 +47,7 @@ CLOSE_BAD_REQUEST = 4400       # missing or malformed hello, bad room name, prot
 CLOSE_BAD_TOKEN = 4401
 CLOSE_FORBIDDEN = 4403         # cross-site page; refused before the handshake, so browsers see 1006
 CLOSE_TIMEOUT = 4408           # no hello in time, or a connection gone silent
+CLOSE_REPLACED = 4409          # the same tab connected again; this older connection is stale
 CLOSE_RATE_LIMITED = 4429      # too many messages, or too slow to read its own
 CLOSE_WORKER_CRASHED = 4500    # the simulation died; reconnecting starts a new one
 CLOSE_FULL = 4503              # server at max_sessions, or room at max_viewers
@@ -71,6 +72,8 @@ class HelloMsg(_Msg):
     token: str | None = Field(default=None, max_length=256)
     client: str = Field(default="", max_length=64)
     acks: bool = False                     # the client acknowledges every frame: flow control on
+    # A random id per browser tab, kept across reconnects: a dropped controller gets its seat back.
+    resume: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{16,64}$")
 
 
 class ControlsMsg(_Msg):
@@ -170,8 +173,8 @@ def error_msg(code: str, detail: str = "") -> str:
 
 
 __all__ = [
-    "CLOSE_BAD_REQUEST", "CLOSE_BAD_TOKEN", "CLOSE_FORBIDDEN", "CLOSE_FULL", "CLOSE_RATE_LIMITED", "CLOSE_TIMEOUT",
-    "CLOSE_WORKER_CRASHED", "PROTOCOL_VERSION", "AckMsg", "ControlsMsg", "EventMsg", "HelloMsg", "PingMsg",
-    "ProtocolError", "episode_end_msg", "error_msg", "pack_frame", "parse_client_message", "pong_msg", "role_msg",
-    "state_msg", "unpack_frame",
+    "CLOSE_BAD_REQUEST", "CLOSE_BAD_TOKEN", "CLOSE_FORBIDDEN", "CLOSE_FULL", "CLOSE_RATE_LIMITED", "CLOSE_REPLACED",
+    "CLOSE_TIMEOUT", "CLOSE_WORKER_CRASHED", "PROTOCOL_VERSION", "AckMsg", "ControlsMsg", "EventMsg", "HelloMsg",
+    "PingMsg", "ProtocolError", "episode_end_msg", "error_msg", "pack_frame", "parse_client_message", "pong_msg",
+    "role_msg", "state_msg", "unpack_frame",
 ]

@@ -111,9 +111,9 @@ checks the template without deploying (CI runs it on every change).
 1. Open the link on your phone using mobile data, and complete a pick-and-place.
 2. A 5-minute session: `TELEOP_TOKEN=... python scripts/remote_smoke.py --url wss://<app-url>/ws --hold 330`.
    Container Apps documents a 240-second request timeout for HTTP ingress; this shows
-   whether it cuts an open WebSocket. If it does, the page reconnects by itself, but
-   the driver loses control to anyone waiting, so tell me and I'll add a short
-   reconnect grace.
+   whether it cuts an open WebSocket. If it does, the page reconnects by itself within
+   a second, and the driver keeps control: a dropped driver's tab keeps the seat for
+   `remote.resume_grace_s` (5 s) before the next person in line takes over.
 3. Cold start: run the same check after at least 10 minutes with nobody connected.
    It reports "first frame after N s". If that is too slow for a demo, keep one
    replica warm while demoing: `MIN_REPLICAS=1 deploy/deploy_aca.sh scale`, then
@@ -172,7 +172,7 @@ ContainerAppConsoleLogs_CL
 | `worker_start` / `worker_ready` | a simulation process starts (`startup_s`, `renderer`, `frame_size`) |
 | `worker_crashed` / `worker_error` | it died (`exitcode`, traceback); connected pages reconnect to a new one |
 | `connect` / `disconnect` | a page (`peer`, `role`) leaves with `reason`, `frames_sent`, `frames_skipped`, `dropped`, `bad_messages` |
-| `controller` / `turn_over` | control changes hands / a public-mode turn ended |
+| `controller` / `turn_over` | control changes hands (including a dropped driver's tab taking its seat back) / a public-mode turn ended |
 | `episode_end` | `outcome` (SUCCESS, TOPPLED, ...), `seconds`, `episode` |
 | `refused` | `reason`: origin, bad_token, token_required, hello_timeout, server_full, room_full, bad_room, version_mismatch |
 | `bad_message` | a rejected message (first 5 per connection); the connection stays open |
@@ -206,7 +206,8 @@ and `client_fps`.
 | "All simulations are busy" | `max_sessions` reached; the page retries by itself |
 | Watching only | someone else is driving; you take over when they leave (or when their turn ends in public mode) |
 | The first visit takes long | a cold start after scale to zero: keep one replica warm while demoing |
-| The connection drops every few minutes | the ingress request timeout; the page reconnects by itself (see the 5-minute test) |
+| The connection drops every few minutes | the ingress request timeout; the page reconnects by itself and the driver keeps the seat (see the 5-minute test) |
+| "This page was opened again in another tab" | the same tab's link opened twice (e.g. a duplicated tab); reload the one you want to drive from |
 | `refused` with `reason: origin` | something in front of the app rewrote the `Host` header; it must pass it through |
 | `frame_size` warnings, high `render_ms` | CPU too slow or shared: check `renderer: egl` in `worker_ready`, or lower `remote.stream_fps` |
 | High `client_delay_ms` | slow link: the server already sends fewer frames rather than lag; lower `jpeg_quality` or `frame_size` |

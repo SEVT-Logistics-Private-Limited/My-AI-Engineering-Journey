@@ -39,8 +39,9 @@ const ERRORS = {
   silent: "The connection timed out.",
   hello_timeout: "The connection timed out.",
   server_shutdown: "The server is restarting.",
+  replaced: "This page was opened again in another tab or window. Reload to drive from here.",
 };
-const FATAL_CLOSE = new Set([4400, 4401]);   // a retry cannot fix these
+const FATAL_CLOSE = new Set([4400, 4401, 4409]);   // a retry cannot fix these
 
 const $ = (id) => document.getElementById(id);
 const ui = {
@@ -80,6 +81,18 @@ function readLink() {
 }
 
 const params = readLink();
+
+// One id per tab, kept across reloads and reconnects, so a dropped driver gets the seat back.
+function tabId() {
+  let id = storage.get("resume");
+  if (!id) {
+    const bytes = crypto.getRandomValues(new Uint8Array(16));   // works on plain-http LAN pages too
+    id = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+    storage.set("resume", id);
+  }
+  return id;
+}
+const resumeId = tabId();
 const session = {
   ws: null, attempt: 0, retryTimer: 0, retryAt: 0, closeReason: "", lastError: null,
   role: null, viewers: 0, position: null, turnEndsAt: null,
@@ -97,7 +110,7 @@ function connect() {
   session.hasFrame = false;
   // acks: the server keeps at most three frames in flight, so a slow link lowers fps instead of adding lag.
   ws.onopen = () => ws.send(JSON.stringify({ v: PROTOCOL_VERSION, type: "hello", token: params.token,
-                                             client: "web/1.0", acks: true }));
+                                             client: "web/1.0", acks: true, resume: resumeId }));
   ws.onmessage = (e) => {
     if (typeof e.data === "string") onJson(JSON.parse(e.data));
     else onFrame(e.data);
@@ -153,6 +166,7 @@ function onRole(msg) {
   setRole(msg.role);
   session.viewers = msg.viewers ?? 0;
   session.position = msg.position ?? null;
+  session.reconnecting = Boolean(msg.reconnecting);
   session.turnEndsAt = msg.turn_left_s != null ? performance.now() + msg.turn_left_s * 1000 : null;
   setLink("open");
 }
@@ -198,6 +212,7 @@ function renderStatus() {
       if (waiting > 0) status += ` · ${waiting} ${left != null ? "waiting" : "watching"}`;
     } else {
       status = session.position ? `Watching · #${session.position} in line` : "Watching";
+      if (session.reconnecting) status += " · the driver is reconnecting";
     }
   }
   setText(ui.statusText, status);
