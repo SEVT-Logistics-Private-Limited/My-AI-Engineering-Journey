@@ -23,6 +23,7 @@ def test_valid_messages_parse():
     assert isinstance(parse({"type": "ping", "t": 1.5}), PingMsg)
     assert isinstance(parse({"type": "ack", "seq": 9}), AckMsg)
     assert parse({"v": 1, "type": "hello", "acks": True}).acks
+    assert parse({"v": 1, "type": "hello", "resume": "0123456789abcdef0123"}).resume == "0123456789abcdef0123"
 
 
 @pytest.mark.parametrize("obj,code", [
@@ -35,6 +36,8 @@ def test_valid_messages_parse():
     ({"type": "shell", "cmd": "rm -rf /"}, "invalid_message"),                         # no such message
     ({"type": "controls", "seq": 1, "held": [], "extra": 1}, "invalid_message"),      # unknown fields rejected
     ({"v": 2, "type": "hello"}, "version_mismatch"),
+    ({"v": 1, "type": "hello", "resume": "short"}, "invalid_message"),                  # tab ids are 16+ chars
+    ({"v": 1, "type": "hello", "resume": "x" * 20 + "<script>"}, "invalid_message"),
 ])
 def test_invalid_messages_rejected_with_a_code(obj, code):
     with pytest.raises(ProtocolError) as exc:

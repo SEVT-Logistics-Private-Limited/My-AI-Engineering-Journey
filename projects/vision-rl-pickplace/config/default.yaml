@@ -184,6 +184,7 @@ remote:
   heartbeat_s: 0.1                # the browser resends the held set this often
   hello_timeout_s: 3.0
   idle_timeout_s: 60              # the simulation stops after this long without a controller
+  resume_grace_s: 5.0             # a dropped controller's tab can reconnect and keep control this long
   public: false                   # public mode: no token, but turn limits and a waiting room
   session_limit_s: 180            # public mode: each controller's turn
   max_sessions: 1                 # simulations running at once (about one per vCPU)

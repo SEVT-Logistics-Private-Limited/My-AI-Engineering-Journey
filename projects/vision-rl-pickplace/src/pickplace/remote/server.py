@@ -51,11 +51,11 @@ from ..config import Config, load_config
 from ..teleop import SIMS, resolve_renderer
 from .logs import log_event, setup_logging
 from .protocol import (
-    CLOSE_BAD_REQUEST, CLOSE_BAD_TOKEN, CLOSE_FORBIDDEN, CLOSE_FULL, CLOSE_RATE_LIMITED, CLOSE_TIMEOUT,
-    CLOSE_WORKER_CRASHED, AckMsg, HelloMsg, PingMsg, ProtocolError, episode_end_msg, error_msg, pack_frame,
-    parse_client_message, pong_msg, role_msg, state_msg,
+    CLOSE_BAD_REQUEST, CLOSE_BAD_TOKEN, CLOSE_FORBIDDEN, CLOSE_FULL, CLOSE_RATE_LIMITED, CLOSE_REPLACED,
+    CLOSE_TIMEOUT, CLOSE_WORKER_CRASHED, AckMsg, HelloMsg, PingMsg, ProtocolError, episode_end_msg, error_msg,
+    pack_frame, parse_client_message, pong_msg, role_msg, state_msg,
 )
-from .sessions import CONTROLLER, Room, RoomFull, TokenBucket
+from .sessions import CONTROLLER, REPLACED, Room, RoomFull, TokenBucket
 from .worker import WorkerHandle
 
 WEB_DIR = Path(__file__).resolve().parents[3] / "web"
@@ -321,7 +321,7 @@ class RemoteServer:
             return
         client = Client(f"c{next(self._ids)}", ws, peer, TokenBucket(self.rcfg.max_msgs_per_s), acks=hello.acks)
         try:
-            room = self._join(room_name, client)
+            room = self._join(room_name, client, hello.resume)
         except Full as exc:
             await self._refuse(ws, peer, CLOSE_FULL, exc.code)
             return
@@ -439,16 +439,17 @@ class RemoteServer:
             return
 
     # ----------------------------------------------------------------- rooms
-    def _join(self, name: str, client: Client) -> LiveRoom:
+    def _join(self, name: str, client: Client, resume: str | None = None) -> LiveRoom:
         room = self.rooms.get(name)
         if room is None:
             if len(self.rooms) >= self.rcfg.max_sessions and not self._evict_idle():
                 raise Full("server_full")
-            room = LiveRoom(name, Room(self.public, self.rcfg.session_limit_s, self.rcfg.max_viewers))
+            room = LiveRoom(name, Room(self.public, self.rcfg.session_limit_s, self.rcfg.max_viewers,
+                                       self.rcfg.resume_grace_s))
             self.rooms[name] = room
             log_event("session_start", room=name, task=self.task)
         try:
-            changes = room.members.join(client.id)
+            changes = room.members.join(client.id, resume)
         except RoomFull:
             raise Full("room_full") from None
         room.clients[client.id] = client
@@ -464,6 +465,10 @@ class RemoteServer:
         """Record role changes, give a new controller a worker (or a clean input state), tell everyone."""
         new_controller = None
         for cid, role in changes:
+            if role == REPLACED:                           # its tab reconnected: this connection is stale
+                if cid in room.clients:
+                    room.clients[cid].close(CLOSE_REPLACED, "replaced")
+                continue
             if cid in room.clients:
                 room.clients[cid].role = role
             if role == CONTROLLER:
@@ -482,7 +487,11 @@ class RemoteServer:
     def _announce(self, room: LiveRoom) -> None:
         viewers, left = len(room.members.spectators), room.members.turn_remaining()
         for c in room.clients.values():
+            if c.closing:
+                continue
             extra: dict[str, Any] = {"viewers": viewers}
+            if room.members.seat_held:
+                extra["reconnecting"] = True               # the driver dropped; their seat is held briefly
             position = room.members.position(c.id)
             if position is not None:
                 extra["position"] = position

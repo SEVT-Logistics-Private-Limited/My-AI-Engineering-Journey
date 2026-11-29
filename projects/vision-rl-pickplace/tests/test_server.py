@@ -17,8 +17,8 @@ from starlette.websockets import WebSocketDisconnect
 
 from pickplace.remote import logs
 from pickplace.remote.protocol import (
-    CLOSE_BAD_REQUEST, CLOSE_BAD_TOKEN, CLOSE_FORBIDDEN, CLOSE_FULL, CLOSE_RATE_LIMITED, CLOSE_TIMEOUT,
-    CLOSE_WORKER_CRASHED, unpack_frame,
+    CLOSE_BAD_REQUEST, CLOSE_BAD_TOKEN, CLOSE_FORBIDDEN, CLOSE_FULL, CLOSE_RATE_LIMITED, CLOSE_REPLACED,
+    CLOSE_TIMEOUT, CLOSE_WORKER_CRASHED, unpack_frame,
 )
 from pickplace.remote.server import check_exposure, create_app, is_loopback, origin_allowed
 from pickplace.remote.worker import WorkerHandle, put_latest
@@ -256,6 +256,45 @@ def test_flow_control_keeps_at_most_three_frames_in_flight(cfg, workers):
                 flowing += 1
                 send(ws, {"type": "ack", "seq": unpack_frame(message["bytes"])[0]})
         assert flowing >= 10
+
+
+def test_a_dropped_driver_gets_the_seat_back_from_the_same_tab(cfg, workers):
+    with serve(remote(cfg, resume_grace_s=2.0), workers) as client, client.websocket_connect("/ws") as b:
+        with client.websocket_connect("/ws") as a:
+            hello(a, resume="tab-a-0123456789abcdef")
+            next_json(a, "role", role="controller")
+            hello(b, resume="tab-b-0123456789abcdef")
+            next_json(b, "role", role="spectator")
+        # a dropped: b is told the driver is reconnecting, and still watches
+        assert next_json(b, "role", reconnecting=True)["role"] == "spectator"
+        with client.websocket_connect("/ws") as a2:
+            hello(a2, resume="tab-a-0123456789abcdef")
+            next_json(a2, "role", role="controller")
+            assert next_json(b, "role", role="spectator").get("reconnecting") is None
+            send(a2, {"type": "controls", "seq": 1, "held": ["up"]})   # seq starts over after a reload
+            sync(a2)
+            assert workers.made[0].inputs()[-1].held == ("up",)
+        assert len(workers.made) == 1                                   # the same simulation throughout
+
+
+def test_the_next_in_line_takes_over_when_the_grace_runs_out(cfg, workers):
+    with serve(remote(cfg, resume_grace_s=0.3), workers) as client, client.websocket_connect("/ws") as b:
+        with client.websocket_connect("/ws") as a:
+            hello(a, resume="tab-a-0123456789abcdef")
+            next_json(a, "role", role="controller")
+            hello(b)
+            next_json(b, "role", role="spectator")
+        next_json(b, "role", role="controller", timeout=5)
+
+
+def test_a_reconnect_from_the_same_tab_replaces_the_stale_connection(cfg, workers):
+    with serve(remote(cfg, resume_grace_s=2.0), workers) as client, client.websocket_connect("/ws") as a:
+        hello(a, resume="tab-a-0123456789abcdef")
+        next_json(a, "role", role="controller")
+        with client.websocket_connect("/ws") as a2:                     # e.g. after a Wi-Fi to mobile switch
+            hello(a2, resume="tab-a-0123456789abcdef")
+            next_json(a2, "role", role="controller")
+            assert closed_with(a) == (CLOSE_REPLACED, "replaced")
 
 
 def test_bad_or_missing_token_is_rejected(cfg, workers):

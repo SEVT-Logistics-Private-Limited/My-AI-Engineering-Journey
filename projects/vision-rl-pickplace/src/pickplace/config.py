@@ -203,6 +203,7 @@ class RemoteConfig:
     heartbeat_s: float
     hello_timeout_s: float
     idle_timeout_s: float
+    resume_grace_s: float
     public: bool
     session_limit_s: float
     max_sessions: int
@@ -314,6 +315,8 @@ def _validate_remote(cfg: Config, check) -> None:
     check(r.max_sessions >= 1 and r.max_msgs_per_s >= 1 and r.max_msg_bytes >= 256,
           "remote.max_sessions, max_msgs_per_s and max_msg_bytes (>= 256) must be positive")
     check(r.max_viewers >= 0, "remote.max_viewers must be non-negative")
+    check(0 <= r.resume_grace_s < r.idle_timeout_s,
+          "remote.resume_grace_s must be non-negative and shorter than remote.idle_timeout_s")
     check(r.token_env.isidentifier(), "remote.token_env must be an environment variable name")
 
 

@@ -1,6 +1,6 @@
 import pytest
 
-from pickplace.remote.sessions import CONTROLLER, SPECTATOR, Room, RoomFull, TokenBucket
+from pickplace.remote.sessions import CONTROLLER, REPLACED, SPECTATOR, Room, RoomFull, TokenBucket
 
 
 class Clock:
@@ -104,3 +104,54 @@ def test_bad_arguments():
         TokenBucket(rate=0)
     with pytest.raises(ValueError):
         Room(turn_limit_s=0)
+
+
+def test_a_dropped_controller_keeps_the_seat_for_its_tab(clock):
+    room = Room(public=True, resume_grace_s=5, clock=clock)
+    room.join("a", resume="tab-a")
+    room.join("b", resume="tab-b")
+    clock.t += 30                                       # 30 s into a's turn
+    assert room.leave("a") == [] and room.seat_held     # b does not take over at once
+    assert room.controller is None and room.spectators == ["b"]
+    clock.t += 2
+    assert room.join("a2", resume="tab-a") == [("a2", CONTROLLER)]
+    assert room.turn_remaining() == 180 - 32            # the same turn, not a fresh one
+    assert room.spectators == ["b"] and not room.seat_held
+
+
+def test_the_seat_goes_to_the_next_in_line_when_the_grace_runs_out(clock):
+    room = Room(resume_grace_s=5, clock=clock)
+    room.join("a", resume="tab-a")
+    room.join("b", resume="tab-b")
+    room.leave("a")
+    clock.t += 4.9
+    assert room.tick() == []
+    room.join("c")                                      # a newcomer waits in line during the grace
+    clock.t += 0.2
+    assert room.tick() == [("b", CONTROLLER)]
+    assert room.join("a2", resume="tab-a") == [("a2", SPECTATOR)]     # too late: back of the line
+    assert room.spectators == ["c", "a2"]
+
+
+def test_without_a_tab_id_or_a_grace_control_passes_on_at_once(clock):
+    room = Room(resume_grace_s=5, clock=clock)
+    room.join("a")
+    room.join("b")
+    assert room.leave("a") == [("b", CONTROLLER)]
+    room = Room(resume_grace_s=0, clock=clock)
+    room.join("a", resume="tab-a")
+    room.join("b")
+    assert room.leave("a") == [("b", CONTROLLER)]
+
+
+def test_the_same_tab_reconnecting_replaces_its_stale_connection(clock):
+    room = Room(resume_grace_s=5, clock=clock)
+    room.join("a", resume="tab-a")
+    room.join("b", resume="tab-b")
+    room.join("c", resume="tab-c")
+    clock.t += 10
+    assert room.join("a2", resume="tab-a") == [("a", REPLACED), ("a2", CONTROLLER)]
+    assert room.join("b2", resume="tab-b") == [("b", REPLACED), ("b2", SPECTATOR)]
+    assert room.spectators == ["b2", "c"]               # the same place in line
+    assert room.leave("a") == [] and room.controller == "a2"         # the stale one leaving changes nothing
+    assert len(room) == 3
