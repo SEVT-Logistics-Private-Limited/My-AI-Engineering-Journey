@@ -159,6 +159,12 @@ teleop:
   speeds: [0.33, 0.66, 1.0]       # speed levels 1/2/3: fraction of rl.action_scale per control step
   default_speed: 1                # index into speeds
   auto_reset_s: 3.0               # after an episode ends, a new one starts after this long
+  # The remote operator's camera: behind the robot's right shoulder, so the gripper, cube and
+  # goal stay in view. Controls follow this view: forward moves into the screen, left moves
+  # screen-left (the presentation camera used for videos is unchanged).
+  view_eye: [-0.05, -0.30, 0.70]
+  view_target: [0.55, 0.0, 0.05]
+  view_fov_deg: 55
 
 remote:
   # Browser remote control (pip install -e .[remote]; scripts/serve_remote.py).
@@ -177,6 +183,7 @@ remote:
   public: false                   # public mode: no token, but turn limits and a waiting room
   session_limit_s: 180            # public mode: each controller's turn
   max_sessions: 1                 # simulations running at once (about one per vCPU)
+  max_viewers: 20                 # spectators per simulation (video costs ~1 Mbit/s each)
   max_msgs_per_s: 50              # per client
   max_msg_bytes: 4096
   token_env: TELEOP_TOKEN         # name of the environment variable; never put the token in YAML

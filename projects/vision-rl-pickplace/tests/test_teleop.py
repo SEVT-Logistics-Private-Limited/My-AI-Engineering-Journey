@@ -4,7 +4,8 @@ import numpy as np
 import pytest
 
 from pickplace.teleop import (
-    Command, Event, PickPlaceSim, ScriptedInput, StepResult, TeleopSession, TeleopState, make_sim, to_action,
+    Command, Event, OperatorView, PickPlaceSim, ScriptedInput, StepResult, TeleopSession, TeleopState, make_sim,
+    to_action,
 )
 
 SPEEDS = [0.33, 0.66, 1.0]
@@ -37,6 +38,30 @@ def test_gripper_is_a_latch_not_a_held_key():
     assert to_action(set(), TeleopState(gripper_closed=False), SPEEDS)[3] == -1.0
 
 
+def test_controls_follow_the_operator_camera():
+    st = TeleopState(speed=2)
+    yaw = np.pi / 2                                       # camera looking along the robot's +y
+    np.testing.assert_allclose(to_action({"forward"}, st, SPEEDS, yaw)[:3], [0, 1, 0], atol=1e-12)
+    np.testing.assert_allclose(to_action({"left"}, st, SPEEDS, yaw)[:3], [-1, 0, 0], atol=1e-12)
+    np.testing.assert_allclose(to_action({"up"}, st, SPEEDS, yaw)[:3], [0, 0, 1], atol=1e-12)
+    a = to_action({"forward", "left", "up"}, st, SPEEDS, 0.7)
+    assert np.linalg.norm(a[:3]) == pytest.approx(1.0)    # turning never changes the speed
+
+
+def test_operator_view_heading_and_frame(cfg):
+    view = OperatorView.from_config(cfg.teleop)
+    eye, target = np.array(cfg.teleop.view_eye), np.array(cfg.teleop.view_target)
+    assert np.cos(view.yaw) == pytest.approx((target - eye)[0] / np.hypot(*(target - eye)[:2]))
+    sim = PickPlaceSim(cfg)
+    try:
+        sim.reset(seed=0)
+        frame = sim.render_frame(64, 48)
+        assert frame.shape == (48, 64, 3) and frame.dtype == np.uint8 and frame.std() > 5
+        assert sim.view_yaw == view.yaw
+    finally:
+        sim.close()
+
+
 def test_unknown_control_rejected():
     with pytest.raises(ValueError, match="unknown control"):
         to_action({"jump"}, TeleopState(), SPEEDS)
@@ -44,6 +69,8 @@ def test_unknown_control_rejected():
 
 class FakeSim:
     """Counts steps; ends the episode on demand."""
+
+    view_yaw = 0.0
 
     def __init__(self, end_after: int | None = None):
         self.end_after, self.steps, self.resets, self.actions = end_after, 0, 0, []
@@ -130,6 +157,8 @@ class Pilot:
         self.sim, self.phase, self.wait = sim, "approach", 0
 
     def _towards(self, err, thr=0.006):
+        c, s = np.cos(self.sim.view_yaw), np.sin(self.sim.view_yaw)
+        err = [c * err[0] + s * err[1], -s * err[0] + c * err[1], err[2]]   # as seen through the camera
         held = set()
         for axis, (pos, neg) in enumerate((("forward", "back"), ("left", "right"), ("up", "down"))):
             if err[axis] > thr:

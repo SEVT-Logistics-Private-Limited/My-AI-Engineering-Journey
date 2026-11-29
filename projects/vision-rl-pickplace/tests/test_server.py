@@ -1,0 +1,439 @@
+import contextlib
+import dataclasses
+import io
+import json
+import os
+import queue
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+import anyio
+import pytest
+from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
+
+from pickplace.remote import logs
+from pickplace.remote.protocol import (
+    CLOSE_BAD_REQUEST, CLOSE_BAD_TOKEN, CLOSE_FORBIDDEN, CLOSE_FULL, CLOSE_RATE_LIMITED, CLOSE_TIMEOUT,
+    CLOSE_WORKER_CRASHED, unpack_frame,
+)
+from pickplace.remote.server import check_exposure, create_app, is_loopback, origin_allowed
+from pickplace.remote.worker import WorkerHandle, put_latest
+
+TOKEN = "test-token-0123456789"
+PROJECT = Path(__file__).resolve().parents[1]
+
+
+class FakeWorker:
+    """Stands in for the simulation process: a frame and a state every 20 ms; records what it is sent."""
+
+    def __init__(self, task, cfg):
+        self.frames, self.states, self.events = queue.Queue(1), queue.Queue(1), queue.Queue()
+        self.received = []
+        self.stopped = False
+        self._alive = False
+        self._halt = threading.Event()
+        self._thread = threading.Thread(target=self._run, daemon=True)
+
+    def start(self):
+        self._alive = True
+        self._thread.start()
+
+    @property
+    def alive(self):
+        return self._alive
+
+    def send(self, kind, payload=None):
+        self.received.append((kind, payload))
+
+    def stop(self, timeout=3.0):
+        self._halt.set()
+        self._thread.join(timeout)
+        self._alive, self.stopped = False, True
+
+    def crash(self):
+        self.events.put(("error", "RuntimeError: boom"))
+        self._halt.set()
+        self._alive = False
+
+    def kinds(self):
+        return [k for k, _ in self.received]
+
+    def inputs(self):
+        return [p for k, p in self.received if k == "input"]
+
+    def _run(self):
+        self.events.put(("ready", {"task": "fake"}))
+        seq = 0
+        while not self._halt.wait(0.02):
+            seq += 1
+            last = max((p.seq for p in self.inputs()), default=0)
+            put_latest(self.frames, (seq, last, b"\xff\xd8fake\xff\xd9"))
+            put_latest(self.states, {"gripper": "open", "step": seq})
+
+
+@pytest.fixture
+def workers():
+    made = []
+
+    def factory(task, cfg):
+        made.append(FakeWorker(task, cfg))
+        return made[-1]
+
+    factory.made = made
+    return factory
+
+
+def remote(cfg, **changes):
+    return dataclasses.replace(cfg, remote=dataclasses.replace(cfg.remote, **changes))
+
+
+@contextlib.contextmanager
+def serve(cfg, worker_factory, **kwargs):
+    kwargs.setdefault("housekeeping_s", 0.02)
+    with TestClient(create_app(cfg, worker_factory=worker_factory, **kwargs)) as client:
+        yield client
+
+
+# ------------------------------------------------------------------ helpers
+def recv(ws, timeout):
+    """The next server message, or TimeoutError: TestClient's own receive waits forever."""
+    async def get():
+        with anyio.fail_after(timeout):
+            return await ws._send_rx.receive()
+    return ws.portal.call(get)
+
+
+def _until(ws, want, timeout):
+    deadline = time.monotonic() + timeout
+    while True:
+        message = recv(ws, max(0.01, deadline - time.monotonic()))
+        found = want(message)
+        if found is not None:
+            return found
+        if message["type"] == "websocket.close":
+            raise WebSocketDisconnect(message.get("code", 1000), message.get("reason") or "")
+
+
+def next_json(ws, type_, timeout=10.0, **match):
+    """Skip frames and other messages until a JSON message of ``type_`` with the ``match`` fields."""
+    def want(m):
+        if m.get("text") is None:
+            return None
+        msg = json.loads(m["text"])
+        return msg if msg["type"] == type_ and all(msg.get(k) == v for k, v in match.items()) else None
+    return _until(ws, want, timeout)
+
+
+def next_frame(ws, timeout=10.0):
+    return _until(ws, lambda m: unpack_frame(m["bytes"]) if m.get("bytes") is not None else None, timeout)
+
+
+def closed_with(ws, timeout=10.0):
+    """Read until the server closes: (close code, the error code it sent before closing)."""
+    error = [None]
+
+    def want(m):
+        if m["type"] == "websocket.close":
+            return m.get("code"), error[0]
+        if m.get("text") is not None and json.loads(m["text"])["type"] == "error":
+            error[0] = json.loads(m["text"])["code"]
+        return None
+    return _until(ws, want, timeout)
+
+
+def send(ws, obj):
+    ws.send_text(json.dumps(obj))
+
+
+def hello(ws, token=None, v=1):
+    send(ws, {"v": v, "type": "hello", "token": token, "client": "pytest"})
+
+
+def sync(ws, t=12345.0):
+    """Every message sent before this has been handled once the pong arrives (one task reads them in order)."""
+    send(ws, {"type": "ping", "t": t})
+    next_json(ws, "pong", t=t)
+
+
+def wait_until(predicate, timeout=5.0):
+    deadline = time.monotonic() + timeout
+    while not predicate():
+        if time.monotonic() > deadline:
+            raise AssertionError("condition not reached")
+        time.sleep(0.02)
+
+
+# -------------------------------------------------------------------- tests
+def test_health_page_and_security_headers(cfg, workers):
+    with serve(cfg, workers) as client:
+        r = client.get("/healthz")
+        assert r.status_code == 200 and r.json() == {"ok": True, "sessions": 0, "clients": 0}
+        page = client.get("/")
+        assert page.status_code == 200 and "<canvas" in page.text
+        assert "default-src 'self'" in page.headers["content-security-policy"]
+        assert page.headers["referrer-policy"] == "no-referrer"
+        for asset in ("/app.js", "/style.css"):
+            assert client.get(asset).status_code == 200
+        assert client.get("/docs").status_code == 404           # no API explorer on a public server
+
+
+def test_controller_gets_frames_and_state_and_a_second_client_watches(cfg, workers):
+    with serve(cfg, workers) as client, client.websocket_connect("/ws") as a:
+        hello(a)
+        assert next_json(a, "role")["role"] == "controller"
+        _, _, jpeg = next_frame(a)
+        assert jpeg[:2] == b"\xff\xd8"
+        assert next_json(a, "state")["gripper"] == "open"
+        send(a, {"type": "controls", "seq": 1, "held": ["forward", "up"]})
+        with client.websocket_connect("/ws") as b:
+            hello(b)
+            role = next_json(b, "role")
+            assert role["role"] == "spectator" and role["position"] == 1
+            assert next_json(a, "role", viewers=1)["role"] == "controller"
+            next_frame(b)                                         # spectators see the same video
+            send(b, {"type": "controls", "seq": 7, "held": ["down"]})
+            send(b, {"type": "event", "seq": 8, "name": "reset"})
+            sync(b)
+            sync(a)
+            inputs = workers.made[0].inputs()
+            assert [m.held for m in inputs] == [("forward", "up")]   # nothing from the spectator
+            assert client.get("/healthz").json() == {"ok": True, "sessions": 1, "clients": 2}
+        assert len(workers.made) == 1                             # one simulation for the room
+
+
+def test_next_spectator_takes_over_with_a_clean_input_state(cfg, workers):
+    with serve(cfg, workers) as client, client.websocket_connect("/ws") as b:
+        with client.websocket_connect("/ws") as a:
+            hello(a)
+            next_json(a, "role", role="controller")
+            hello(b)
+            next_json(b, "role", role="spectator")
+        assert next_json(b, "role", role="controller")["viewers"] == 0
+        assert workers.made[0].kinds().count("reset_input") == 1     # its seq numbers start over
+        send(b, {"type": "controls", "seq": 1, "held": ["left"]})
+        sync(b)
+        assert workers.made[0].inputs()[-1].held == ("left",)
+
+
+def test_bad_or_missing_token_is_rejected(cfg, workers):
+    with serve(cfg, workers, token=TOKEN) as client:
+        for bad in (None, "wrong-token-0123456789", TOKEN + "x"):
+            with client.websocket_connect("/ws") as ws:
+                hello(ws, token=bad)
+                assert closed_with(ws) == (CLOSE_BAD_TOKEN, "bad_token")
+        assert workers.made == []                                 # no simulation for a refused client
+        with client.websocket_connect("/ws") as ws:
+            hello(ws, token=TOKEN)
+            assert next_json(ws, "role")["role"] == "controller"
+
+
+@pytest.mark.parametrize("first,error", [
+    ({"type": "ping", "t": 1}, "hello_required"),
+    ({"v": 2, "type": "hello"}, "version_mismatch"),
+    ("{not json", "invalid_message"),
+])
+def test_first_message_must_be_a_valid_hello(cfg, workers, first, error):
+    with serve(cfg, workers) as client, client.websocket_connect("/ws") as ws:
+        ws.send_text(first if isinstance(first, str) else json.dumps(first))
+        assert closed_with(ws) == (CLOSE_BAD_REQUEST, error)
+
+
+def test_hello_timeout_and_bad_room_name(cfg, workers):
+    with serve(remote(cfg, hello_timeout_s=0.2), workers) as client:
+        with client.websocket_connect("/ws") as ws:
+            assert closed_with(ws) == (CLOSE_TIMEOUT, "hello_timeout")
+        with client.websocket_connect("/ws?room=Main%20Room") as ws:
+            assert closed_with(ws) == (CLOSE_BAD_REQUEST, "bad_room")
+
+
+def test_bad_messages_are_rejected_and_the_connection_survives(cfg, workers):
+    with serve(cfg, workers) as client, client.websocket_connect("/ws") as ws:
+        hello(ws)
+        next_json(ws, "role")
+        ws.send_text("{not json")
+        assert next_json(ws, "error")["code"] == "invalid_message"
+        ws.send_text(json.dumps({"type": "ping", "t": 1, "pad": "x" * 5000}))
+        assert next_json(ws, "error")["code"] == "too_large"
+        ws.send_bytes(b"\x00\x01")
+        assert next_json(ws, "error")["code"] == "binary_not_allowed"
+        send(ws, {"type": "controls", "seq": 1, "held": ["jump"]})
+        assert next_json(ws, "error")["code"] == "invalid_message"
+        sync(ws, t=7.0)                                           # still connected
+        assert workers.made[0].inputs() == []
+
+
+def test_a_flooding_client_is_cut_off(cfg, workers):
+    with serve(cfg, workers) as client, client.websocket_connect("/ws") as ws:
+        hello(ws)
+        next_json(ws, "role")
+        for i in range(400):                                      # far over 50 messages per second
+            send(ws, {"type": "ping", "t": i})
+        assert closed_with(ws) == (CLOSE_RATE_LIMITED, "rate_limited")
+
+
+def test_a_silent_connection_is_closed(cfg, workers):
+    with serve(cfg, workers, silence_s=0.3) as client, client.websocket_connect("/ws") as ws:
+        hello(ws)
+        assert closed_with(ws) == (CLOSE_TIMEOUT, "silent")
+
+
+def test_cross_site_pages_cannot_connect(cfg, workers):
+    with serve(cfg, workers) as client:
+        with pytest.raises(WebSocketDisconnect) as exc, \
+                client.websocket_connect("/ws", headers={"origin": "https://evil.example"}):
+            pass
+        assert exc.value.code == CLOSE_FORBIDDEN
+        with client.websocket_connect("/ws", headers={"origin": "http://testserver"}) as ws:
+            hello(ws)
+            assert next_json(ws, "role")["role"] == "controller"
+
+
+def test_public_mode_passes_control_on_after_the_turn_limit(cfg, workers):
+    with serve(remote(cfg, session_limit_s=0.3), workers, public=True) as client, \
+            client.websocket_connect("/ws") as a, client.websocket_connect("/ws") as b:
+        hello(a)
+        assert "turn_left_s" in next_json(a, "role", role="controller")
+        hello(b)
+        next_json(b, "role", role="spectator")
+        next_json(b, "role", role="controller", timeout=5)
+        assert next_json(a, "role", role="spectator")["position"] == 1
+        kinds = workers.made[0].kinds()
+        assert kinds.index("reset_input") < kinds.index("new_episode")   # a new turn is a fresh attempt
+
+
+def test_idle_simulation_stops_and_starts_again_on_demand(cfg, workers):
+    with serve(remote(cfg, idle_timeout_s=0.2), workers) as client:
+        with client.websocket_connect("/ws") as ws:
+            hello(ws)
+            next_frame(ws)
+        wait_until(lambda: client.get("/healthz").json()["sessions"] == 0)
+        wait_until(lambda: workers.made[0].stopped)
+        with client.websocket_connect("/ws") as ws:
+            hello(ws)
+            next_frame(ws)
+        assert len(workers.made) == 2
+
+
+def test_worker_crash_is_reported_and_reconnecting_starts_a_new_one(cfg, workers):
+    with serve(cfg, workers) as client:
+        with client.websocket_connect("/ws") as ws:
+            hello(ws)
+            next_frame(ws)
+            workers.made[0].crash()
+            assert closed_with(ws) == (CLOSE_WORKER_CRASHED, "worker_crashed")
+        with client.websocket_connect("/ws") as ws:
+            hello(ws)
+            next_json(ws, "role", role="controller")
+            next_frame(ws)
+        assert len(workers.made) == 2
+
+
+def test_max_sessions_caps_simulations_and_an_empty_room_gives_up_its_slot(cfg, workers):
+    with serve(cfg, workers) as client:                           # max_sessions: 1
+        with client.websocket_connect("/ws?room=a") as a:
+            hello(a)
+            next_json(a, "role", role="controller")
+            with client.websocket_connect("/ws?room=b") as b:
+                hello(b)
+                assert closed_with(b) == (CLOSE_FULL, "server_full")
+        with client.websocket_connect("/ws?room=b") as b:         # room a is empty: its slot is free
+            hello(b)
+            next_json(b, "role", role="controller")
+        wait_until(lambda: workers.made[0].stopped)
+        assert len(workers.made) == 2
+
+
+def test_viewer_cap(cfg, workers):
+    with serve(remote(cfg, max_viewers=1), workers) as client, client.websocket_connect("/ws") as a, \
+            client.websocket_connect("/ws") as b, client.websocket_connect("/ws") as c:
+        for ws in (a, b):
+            hello(ws)
+            next_json(ws, "role")
+        hello(c)
+        assert closed_with(c) == (CLOSE_FULL, "room_full")
+
+
+def test_logs_are_json_lines_without_the_token(cfg, workers):
+    stream = io.StringIO()
+    saved = (list(logs.log.handlers), logs.log.level, logs.log.propagate)
+    logs.setup_logging(stream=stream)
+    try:
+        with serve(cfg, workers, token=TOKEN) as client:
+            with client.websocket_connect("/ws") as ws:
+                hello(ws, token="wrong-token-0123456789")
+                closed_with(ws)
+            with client.websocket_connect("/ws") as ws:
+                hello(ws, token=TOKEN)
+                next_frame(ws)
+    finally:
+        logs.log.handlers[:], logs.log.level, logs.log.propagate = saved
+    records = [json.loads(line) for line in stream.getvalue().splitlines()]
+    events = [r["event"] for r in records]
+    for event in ("server_start", "refused", "session_start", "worker_start", "connect", "disconnect", "server_stop"):
+        assert event in events, event
+    assert TOKEN not in stream.getvalue() and "wrong-token" not in stream.getvalue()
+    assert all({"ts", "level", "event"} <= set(r) for r in records)
+
+
+def test_end_to_end_with_the_real_simulation(cfg):
+    """The plan's done-when, with the real worker process: role, frames, state, controls take effect."""
+    with serve(remote(cfg, frame_size=[96, 72]), WorkerHandle) as client, client.websocket_connect("/ws") as ws:
+        hello(ws)
+        assert next_json(ws, "role")["role"] == "controller"
+        _, _, jpeg = next_frame(ws, timeout=60)                   # the first frame waits for the process to start
+        assert jpeg[:2] == b"\xff\xd8" and jpeg[-2:] == b"\xff\xd9"
+        send(ws, {"type": "event", "seq": 1, "name": "toggle_gripper"})
+        state = next_json(ws, "state", gripper="closed", timeout=20)
+        assert state["episode"] == 1 and "dist_to_goal" in state
+        for seq in range(2, 12):
+            send(ws, {"type": "controls", "seq": seq, "held": ["up"]})
+            time.sleep(0.05)
+        _, last_input_seq, _ = next_frame(ws)
+        assert last_input_seq >= 2                                # frames carry the newest input they include
+
+
+# ---------------------------------------------------------------- exposure
+@pytest.mark.parametrize("host,token,public,ok", [
+    ("127.0.0.1", None, False, True),
+    ("localhost", None, False, True),
+    ("::1", None, False, True),
+    ("0.0.0.0", None, False, False),
+    ("192.168.1.20", None, False, False),
+    ("0.0.0.0", TOKEN, False, True),
+    ("0.0.0.0", None, True, True),
+    ("127.0.0.1", "short", False, False),
+])
+def test_exposure_rules(host, token, public, ok):
+    if ok:
+        check_exposure(host, token, public)
+    else:
+        with pytest.raises(ValueError):
+            check_exposure(host, token, public)
+
+
+def test_loopback_and_origin_rules():
+    assert is_loopback("127.0.0.1") and is_loopback("localhost") and is_loopback("::1")
+    assert not is_loopback("0.0.0.0") and not is_loopback("example.com")
+    assert origin_allowed(None, "127.0.0.1:8000")
+    assert origin_allowed("http://192.168.1.5:8000", "192.168.1.5:8000")
+    assert origin_allowed("https://demo.example.com", "demo.example.com")
+    assert not origin_allowed("https://evil.example", "demo.example.com")
+    assert not origin_allowed("null", "demo.example.com")
+
+
+def test_create_app_rejects_a_short_token_and_an_unknown_task(cfg, workers):
+    with pytest.raises(ValueError):
+        create_app(cfg, token="short", worker_factory=workers)
+    with pytest.raises(ValueError):
+        create_app(cfg, task="juggle", worker_factory=workers)
+
+
+def test_serve_script_refuses_a_network_bind_without_a_token():
+    env = {k: v for k, v in os.environ.items() if k != "TELEOP_TOKEN"}
+    out = subprocess.run([sys.executable, str(PROJECT / "scripts" / "serve_remote.py"), "--host", "0.0.0.0"],
+                         capture_output=True, text=True, env=env, timeout=60)
+    assert out.returncode != 0 and "without a token" in out.stderr

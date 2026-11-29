@@ -6,12 +6,14 @@ into ``[dx, dy, dz, gripper]``. Nothing here is tied to pick-and-place: the
 remote server only talks to ``ControllableSim``, and ``PickPlaceSim`` /
 ``PickLiftSim`` adapt the Gymnasium environments to it.
 
-Directions are in the robot's frame: forward is away from the robot base (+x),
-left is +y, up is +z.
+Directions follow the operator's camera (``OperatorView``): forward moves into
+the screen, left moves screen-left, up is +z. With ``view_yaw=0`` they are the
+robot's own frame: forward is away from the base (+x), left is +y.
 """
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from typing import Any, Protocol
@@ -51,12 +53,14 @@ class TeleopState:
     paused: bool = False
 
 
-def to_action(held: Iterable[str], state: TeleopState, speeds: list[float]) -> np.ndarray:
+def to_action(held: Iterable[str], state: TeleopState, speeds: list[float], view_yaw: float = 0.0) -> np.ndarray:
     """Held controls -> ``[dx, dy, dz, gripper]`` in the env's action range [-1, 1].
 
     Opposite controls cancel. Diagonals are normalised, so holding forward and
-    left moves no faster than forward alone. The gripper is a latch held in
-    ``state``, so letting go of every key never drops the cube.
+    left moves no faster than forward alone. ``view_yaw`` (radians) is the
+    heading of the operator's camera on the table: horizontal directions turn
+    with it, so forward always moves into the screen. The gripper is a latch
+    held in ``state``, so letting go of every key never drops the cube.
     """
     v = np.zeros(3)
     for name in held:
@@ -66,7 +70,40 @@ def to_action(held: Iterable[str], state: TeleopState, speeds: list[float]) -> n
     norm = float(np.linalg.norm(v))
     if norm > 1.0:
         v /= norm
+    c, s = math.cos(view_yaw), math.sin(view_yaw)
+    v[0], v[1] = c * v[0] - s * v[1], s * v[0] + c * v[1]
     return np.r_[v * speeds[state.speed], 1.0 if state.gripper_closed else -1.0]
+
+
+@dataclass(frozen=True)
+class OperatorView:
+    """The remote operator's camera (``teleop.view_*`` in the config).
+
+    Separate from the presentation camera used for videos: it sits behind the
+    robot's shoulder so the controls can follow it intuitively.
+    """
+
+    eye: tuple[float, float, float]
+    target: tuple[float, float, float]
+    fov_deg: float
+
+    @classmethod
+    def from_config(cls, cfg: TeleopConfig) -> OperatorView:
+        return cls(tuple(cfg.view_eye), tuple(cfg.view_target), float(cfg.view_fov_deg))
+
+    @property
+    def yaw(self) -> float:
+        """Heading of the view on the table, in radians from the robot's +x axis."""
+        return math.atan2(self.target[1] - self.eye[1], self.target[0] - self.eye[0])
+
+    def render(self, client: int, width: int, height: int) -> np.ndarray:
+        import pybullet as p
+
+        view = p.computeViewMatrix(self.eye, self.target, [0, 0, 1])
+        proj = p.computeProjectionMatrixFOV(self.fov_deg, width / height, 0.05, 5.0)
+        _, _, rgba, _, _ = p.getCameraImage(width, height, view, proj, renderer=p.ER_TINY_RENDERER,
+                                            physicsClientId=client)
+        return np.reshape(rgba, (height, width, 4))[..., :3].astype(np.uint8)
 
 
 # ---------------------------------------------------------------------- inputs
@@ -101,6 +138,8 @@ class StepResult:
 class ControllableSim(Protocol):
     """What the remote layer needs from any simulator."""
 
+    view_yaw: float                                # heading of the frames it renders; controls follow it
+
     def reset(self, seed: int | None = None) -> dict[str, Any]: ...
     def step(self, action: np.ndarray) -> StepResult: ...
     def render_frame(self, width: int, height: int) -> np.ndarray: ...
@@ -115,6 +154,8 @@ class PickPlaceSim:
         from .env_place import PickPlaceEnv  # lazy: keeps this module light for tests of the core
 
         self.env = PickPlaceEnv(cfg)
+        self.view = OperatorView.from_config(cfg.teleop)
+        self.view_yaw = self.view.yaw
         self._info: dict[str, Any] = {}
 
     def reset(self, seed: int | None = None) -> dict[str, Any]:
@@ -126,7 +167,7 @@ class PickPlaceSim:
         return StepResult(obs, terminated, truncated, self._info)
 
     def render_frame(self, width: int, height: int) -> np.ndarray:
-        return self.env.render_frame(width, height)
+        return self.view.render(self.env.scene.client, width, height)
 
     def status(self) -> dict[str, Any]:
         return {"lifted": bool(self._info.get("lifted", False)),
@@ -145,6 +186,8 @@ class PickLiftSim:
         from .env import PickLiftEnv
 
         self.env = PickLiftEnv(cfg)
+        self.view = OperatorView.from_config(cfg.teleop)
+        self.view_yaw = self.view.yaw
         self._success_lift = cfg.task.success_lift
         self._info: dict[str, Any] = {}
 
@@ -157,7 +200,7 @@ class PickLiftSim:
         return StepResult(obs, terminated, truncated, self._info)
 
     def render_frame(self, width: int, height: int) -> np.ndarray:
-        return self.env.render_frame(width, height)
+        return self.view.render(self.env.scene.client, width, height)
 
     def status(self) -> dict[str, Any]:
         return {"lifted": bool(self._info.get("grasped") and self._info.get("lift", 0.0) >= self._success_lift),
@@ -229,7 +272,7 @@ class TeleopSession:
             return TickResult(False, self._telemetry())
         if self.state.paused:
             return TickResult(False, self._telemetry())
-        res = self.sim.step(to_action(cmd.held, self.state, self.cfg.speeds))
+        res = self.sim.step(to_action(cmd.held, self.state, self.cfg.speeds, self.sim.view_yaw))
         self.steps += 1
         episode_end = None
         if res.terminated:                        # time-limit truncation is ignored on purpose
@@ -265,6 +308,7 @@ class TeleopSession:
 
 
 __all__ = [
-    "CONTROLS", "EVENTS", "Command", "ControllableSim", "Event", "InputSource", "PickLiftSim", "PickPlaceSim",
+    "CONTROLS", "EVENTS", "Command", "ControllableSim", "Event", "InputSource", "OperatorView", "PickLiftSim",
+    "PickPlaceSim",
     "ScriptedInput", "StepResult", "TeleopSession", "TeleopState", "TickResult", "make_sim", "to_action",
 ]

@@ -21,9 +21,12 @@ delay, so simulated time stays at 24 Hz. Only when the loop falls more than
 
 from __future__ import annotations
 
+import contextlib
 import multiprocessing as mp
 import queue
+import signal
 import statistics
+import threading
 import time
 import traceback
 from dataclasses import dataclass, field
@@ -60,10 +63,8 @@ def put_latest(q: Any, item: Any, wait_s: float = 0.02) -> bool:
         return True
     except queue.Full:
         pass
-    try:
+    with contextlib.suppress(queue.Empty):   # empty: the consumer took it meanwhile
         q.get(timeout=wait_s)
-    except queue.Empty:
-        pass                        # the consumer took it meanwhile
     try:
         q.put_nowait(item)
         return True
@@ -102,7 +103,16 @@ class TickMetrics:
 
 def worker_main(task: str, cfg: Config, inbox: Any, frames: Any, states: Any, events: Any, stop: Any,
                 seed: int | None = None) -> None:
-    """Process entry point. ``inbox`` carries ("input", msg) and ("reset_input", None) from the server."""
+    """Process entry point.
+
+    ``inbox`` carries ("input", msg), ("reset_input", None) when control changes
+    hands, and ("new_episode", None) when a public-mode turn starts.
+    """
+    if threading.current_thread() is threading.main_thread():
+        signal.signal(signal.SIGINT, signal.SIG_IGN)   # Ctrl+C is the server's to handle: it stops us via ``stop``
+    # Unsent frames and states are worthless at exit; don't let a full pipe hold the process open.
+    frames.cancel_join_thread()
+    states.cancel_join_thread()
     sim = None
     try:
         sim = make_sim(task, cfg)
@@ -126,6 +136,8 @@ def worker_main(task: str, cfg: Config, inbox: Any, frames: Any, states: Any, ev
                     inp.feed(payload)
                 elif kind == "reset_input":
                     inp.reset()
+                elif kind == "new_episode":
+                    session.reset()
             t0 = time.perf_counter()
             res = session.tick()
             t1 = time.perf_counter()

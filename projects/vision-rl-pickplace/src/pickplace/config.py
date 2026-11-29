@@ -186,6 +186,9 @@ class TeleopConfig:
     speeds: list[float]
     default_speed: int
     auto_reset_s: float
+    view_eye: list[float]
+    view_target: list[float]
+    view_fov_deg: float
 
 
 @dataclass(frozen=True)
@@ -202,6 +205,7 @@ class RemoteConfig:
     public: bool
     session_limit_s: float
     max_sessions: int
+    max_viewers: int
     max_msgs_per_s: int
     max_msg_bytes: int
     token_env: str
@@ -291,6 +295,10 @@ def _validate_remote(cfg: Config, check) -> None:
     check(list(t.speeds) == sorted(t.speeds), "teleop.speeds must be in increasing order")
     check(0 <= t.default_speed < len(t.speeds), "teleop.default_speed must index teleop.speeds")
     check(t.auto_reset_s >= 0, "teleop.auto_reset_s must be non-negative")
+    check(len(t.view_eye) == 3 and len(t.view_target) == 3, "teleop.view_eye and view_target must be [x, y, z]")
+    check(float(np.hypot(t.view_target[0] - t.view_eye[0], t.view_target[1] - t.view_eye[1])) > 1e-3,
+          "teleop.view_eye must not be straight above view_target: the view needs a heading for the controls")
+    check(10 <= t.view_fov_deg <= 120, "teleop.view_fov_deg must be in [10, 120]")
     control_hz = 1.0 / (cfg.sim.time_step * cfg.sim.control_substeps)
     check(0 < r.stream_fps <= control_hz + 1e-6,
           f"remote.stream_fps must be in (0, {control_hz:.0f}]: frames are rendered on control ticks")
@@ -303,6 +311,7 @@ def _validate_remote(cfg: Config, check) -> None:
     check(min(r.hello_timeout_s, r.idle_timeout_s, r.session_limit_s) > 0, "remote timeouts must be positive")
     check(r.max_sessions >= 1 and r.max_msgs_per_s >= 1 and r.max_msg_bytes >= 256,
           "remote.max_sessions, max_msgs_per_s and max_msg_bytes (>= 256) must be positive")
+    check(r.max_viewers >= 0, "remote.max_viewers must be non-negative")
     check(r.token_env.isidentifier(), "remote.token_env must be an environment variable name")
 
 

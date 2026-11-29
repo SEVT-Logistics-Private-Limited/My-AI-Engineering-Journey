@@ -1,0 +1,555 @@
+// Pick-and-place remote control: video in, control names out.
+// Protocol v1 (src/pickplace/remote/protocol.py). Keyboard, touch and gamepad all
+// send the same control names; the server turns them into robot motion.
+
+const PROTOCOL_VERSION = 1;
+const HEARTBEAT_MS = 100;            // the held set is resent this often; the server stops the arm after 300 ms of silence
+const PING_MS = 2000;
+const BACKOFF_MIN_MS = 500;
+const BACKOFF_MAX_MS = 8000;
+const BUSY_BACKOFF_MS = 4000;        // first retry when the server or room is full
+const STICK_DEADZONE = 0.22;         // touch stick, as a fraction of its radius
+const GAMEPAD_DEADZONE = 0.15;
+const SPEED_LEVELS = 3;
+const CONTROL_ORDER = ["forward", "back", "left", "right", "up", "down"];
+const KEYMAP = {
+  KeyW: "forward", KeyS: "back", KeyA: "left", KeyD: "right", KeyE: "up", KeyQ: "down",
+  ArrowUp: "forward", ArrowDown: "back", ArrowLeft: "left", ArrowRight: "right",
+};
+// Eight stick sectors, counter-clockwise from screen-right.
+const SECTORS = [["right"], ["forward", "right"], ["forward"], ["forward", "left"], ["left"],
+                 ["back", "left"], ["back"], ["back", "right"]];
+const OUTCOMES = {
+  SUCCESS: "Placed on the goal",
+  RELEASED_TOO_HIGH: "Dropped from too high",
+  TOPPLED: "The cube toppled over",
+  LEFT_WORKSPACE: "The cube left the table",
+};
+const ERRORS = {
+  bad_token: "Wrong or missing token. Open the full link you were given.",
+  version_mismatch: "This page is out of date. Reload it.",
+  bad_room: "That room name is not valid (use a-z, 0-9 and -).",
+  hello_required: "The server did not understand this page. Reload it.",
+  server_full: "All simulations are busy.",
+  room_full: "This room is full.",
+  worker_crashed: "The simulation stopped.",
+  rate_limited: "Too many messages.",
+  too_slow: "The connection is too slow.",
+  silent: "The connection timed out.",
+  hello_timeout: "The connection timed out.",
+  server_shutdown: "The server is restarting.",
+};
+const FATAL_CLOSE = new Set([4400, 4401]);   // a retry cannot fix these
+
+const $ = (id) => document.getElementById(id);
+const ui = {
+  app: $("app"), statusText: $("status-text"), canvas: $("video"), overlay: $("overlay"),
+  overlayText: $("overlay-text"), gripper: $("hud-gripper"), speed: $("hud-speed"), lifted: $("hud-lifted"),
+  goal: $("hud-goal"), paused: $("hud-paused"), limit: $("hud-limit"), banner: $("banner"),
+  bannerTitle: $("banner-title"), bannerSub: $("banner-sub"), ping: $("m-ping"), delay: $("m-delay"),
+  fps: $("m-fps"), help: $("help"), helpBtn: $("help-btn"), helpClose: $("help-close"), stick: $("stick"),
+  knob: $("knob"), grip: $("grip"), speedBtn: $("speed-btn"),
+};
+const ctx = ui.canvas.getContext("2d", { alpha: false });
+
+// ---------------------------------------------------------------- the link
+const storage = {
+  get(key) { try { return sessionStorage.getItem(key); } catch { return null; } },
+  set(key, value) { try { sessionStorage.setItem(key, value); } catch { /* storage blocked */ } },
+};
+
+// The token comes from the link: #token=... (never sent to any server) or ?token=...
+// It is moved out of the address bar so it isn't shared by accident, and kept
+// for this tab so a reload still works.
+function readLink() {
+  const hash = new URLSearchParams(location.hash.slice(1));
+  const query = new URLSearchParams(location.search);
+  let token = hash.get("token") ?? query.get("token");
+  const room = hash.get("room") ?? query.get("room") ?? "main";
+  if (token !== null) {
+    storage.set("token", token);
+    hash.delete("token");
+    query.delete("token");
+    const q = query.toString(), h = hash.toString();
+    history.replaceState(null, "", location.pathname + (q ? `?${q}` : "") + (h ? `#${h}` : ""));
+  } else {
+    token = storage.get("token");
+  }
+  return { token, room };
+}
+
+const params = readLink();
+const session = {
+  ws: null, attempt: 0, retryTimer: 0, retryAt: 0, closeReason: "", lastError: null,
+  role: null, viewers: 0, position: null, turnEndsAt: null,
+  seq: 0, speed: 2, bannerEpisode: null, bannerTimer: 0, rttMs: null, hasFrame: false,
+};
+
+function connect() {
+  clearTimeout(session.retryTimer);
+  setLink("connecting", "Connecting…");
+  const scheme = location.protocol === "https:" ? "wss:" : "ws:";
+  const ws = new WebSocket(`${scheme}//${location.host}/ws?room=${encodeURIComponent(params.room)}`);
+  ws.binaryType = "arraybuffer";
+  session.ws = ws;
+  session.lastError = null;
+  session.hasFrame = false;
+  ws.onopen = () => ws.send(JSON.stringify({ v: PROTOCOL_VERSION, type: "hello", token: params.token, client: "web/1.0" }));
+  ws.onmessage = (e) => {
+    if (typeof e.data === "string") onJson(JSON.parse(e.data));
+    else onFrame(e.data);
+  };
+  ws.onclose = (e) => onClose(ws, e);
+}
+
+function send(msg) {
+  const ws = session.ws;
+  if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
+}
+
+function onClose(ws, e) {
+  if (ws !== session.ws) return;                       // a socket we already gave up on
+  session.ws = null;
+  setRole(null);
+  const reason = ERRORS[session.lastError] ?? "Connection lost.";
+  if (FATAL_CLOSE.has(e.code)) {
+    setLink("fatal", reason);
+    return;
+  }
+  const first = e.code === 4503 ? BUSY_BACKOFF_MS : BACKOFF_MIN_MS;
+  const delay = Math.min(BACKOFF_MAX_MS, first * 2 ** session.attempt) * (0.8 + Math.random() * 0.4);
+  session.attempt += 1;
+  session.closeReason = reason;
+  session.retryAt = performance.now() + delay;
+  session.retryTimer = setTimeout(connect, delay);
+  setLink("closed", retryText());
+}
+
+function retryText() {
+  const s = Math.max(1, Math.ceil((session.retryAt - performance.now()) / 1000));
+  return `${session.closeReason} Reconnecting in ${s} s…`;
+}
+
+function onJson(msg) {
+  switch (msg.type) {
+    case "role": return onRole(msg);
+    case "state": return onState(msg);
+    case "episode_end": return onEpisodeEnd(msg);
+    case "pong": session.rttMs = performance.now() - msg.t; return;
+    case "error":
+      session.lastError = msg.code;
+      if (!(msg.code in ERRORS)) console.warn("server:", msg.code, msg.detail ?? "");
+      return;
+    default: return;
+  }
+}
+
+// ------------------------------------------------------------------- roles
+function onRole(msg) {
+  session.attempt = 0;
+  setRole(msg.role);
+  session.viewers = msg.viewers ?? 0;
+  session.position = msg.position ?? null;
+  session.turnEndsAt = msg.turn_left_s != null ? performance.now() + msg.turn_left_s * 1000 : null;
+  setLink("open");
+}
+
+function setRole(role) {
+  if (role !== session.role) {
+    releaseAll();                                      // nothing held carries over a change of role
+    latency.reset();
+  }
+  session.role = role;
+  ui.app.dataset.role = role ?? "none";
+  keepAwake(role === "controller");
+  renderStatus();
+}
+
+function canControl() {
+  return session.role === "controller" && session.ws?.readyState === WebSocket.OPEN;
+}
+
+function setLink(state, text = "") {
+  ui.app.dataset.link = state;
+  session.linkText = text;
+  renderStatus();
+}
+
+function clock(seconds) {
+  const s = Math.max(0, Math.round(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+function renderStatus() {
+  const link = ui.app.dataset.link;
+  let status = session.linkText;
+  let overlay = session.linkText;
+  if (link === "closed") status = overlay = retryText();
+  if (link === "open") {
+    overlay = session.hasFrame ? null : "Starting the simulation…";
+    if (session.role === "controller") {
+      const waiting = session.viewers;
+      const left = session.turnEndsAt != null && waiting > 0 ? (session.turnEndsAt - performance.now()) / 1000 : null;
+      status = "You're in control";
+      if (left != null) status += ` · ${clock(left)} left`;
+      if (waiting > 0) status += ` · ${waiting} ${left != null ? "waiting" : "watching"}`;
+    } else {
+      status = session.position ? `Watching · #${session.position} in line` : "Watching";
+    }
+  }
+  setText(ui.statusText, status);
+  ui.overlay.hidden = overlay == null;
+  if (overlay != null) setText(ui.overlayText, overlay);
+}
+
+// ------------------------------------------------------------------ frames
+// Only the newest frame is decoded: a slow device shows fewer frames, never older ones.
+const frames = { next: null, busy: false };
+
+function onFrame(buf) {
+  if (buf.byteLength < 10) return;
+  const view = new DataView(buf);
+  if (view.getUint8(0) !== 0x01) return;
+  frames.next = { buf, lastInputSeq: view.getUint32(5) };
+  if (!frames.busy) drawFrames();
+}
+
+const decodeJpeg = "createImageBitmap" in window
+  ? (blob) => createImageBitmap(blob)
+  : (blob) => new Promise((resolve, reject) => {             // older Safari
+    const url = URL.createObjectURL(blob), img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("bad frame")); };
+    img.src = url;
+  });
+
+async function drawFrames() {
+  frames.busy = true;
+  while (frames.next) {
+    const { buf, lastInputSeq } = frames.next;
+    frames.next = null;
+    try {
+      const img = await decodeJpeg(new Blob([new Uint8Array(buf, 9)], { type: "image/jpeg" }));
+      if (ui.canvas.width !== img.width || ui.canvas.height !== img.height) {
+        ui.canvas.width = img.width;
+        ui.canvas.height = img.height;
+      }
+      ctx.drawImage(img, 0, 0);
+      img.close?.();
+      latency.onFrame(lastInputSeq);
+      fps.tick();
+      if (!session.hasFrame) {
+        session.hasFrame = true;
+        renderStatus();
+      }
+    } catch { /* a damaged frame: skip it */ }
+  }
+  frames.busy = false;
+}
+
+// Delay from a key press (or release, or event) to the first frame that includes it.
+const latency = {
+  pending: [], samples: [],
+  sent(seq) {
+    this.pending.push([seq, performance.now()]);
+    if (this.pending.length > 64) this.pending.shift();
+  },
+  onFrame(lastInputSeq) {
+    const now = performance.now();
+    while (this.pending.length && this.pending[0][0] <= lastInputSeq) {
+      this.samples.push(now - this.pending.shift()[1]);
+      if (this.samples.length > 60) this.samples.shift();
+    }
+  },
+  median() {
+    if (!this.samples.length) return null;
+    const s = [...this.samples].sort((a, b) => a - b);
+    return s[Math.floor(s.length / 2)];
+  },
+  reset() { this.pending.length = 0; },
+};
+
+const fps = {
+  times: [],
+  tick() { this.times.push(performance.now()); },
+  value() {
+    const cutoff = performance.now() - 2000;
+    while (this.times.length && this.times[0] < cutoff) this.times.shift();
+    return this.times.length / 2;
+  },
+};
+
+// --------------------------------------------------------------------- HUD
+function setText(el, text) { if (el.textContent !== text) el.textContent = text; }
+function setData(el, key, value) { const v = String(value); if (el.dataset[key] !== v) el.dataset[key] = v; }
+
+function onState(s) {
+  session.speed = s.speed;
+  const closed = s.gripper === "closed";
+  setText(ui.gripper, closed ? "Gripper closed" : "Gripper open");
+  setData(ui.gripper, "on", closed);
+  setData(ui.grip, "closed", closed);
+  setText(ui.speed, `Speed ${s.speed}`);
+  setText(ui.speedBtn, `Speed ${s.speed}`);
+  setText(ui.lifted, s.lifted ? "Lifted ✓" : "Not lifted");
+  setData(ui.lifted, "on", Boolean(s.lifted));
+  ui.goal.hidden = s.dist_to_goal == null;
+  if (s.dist_to_goal != null) setText(ui.goal, `Goal ${(s.dist_to_goal * 100).toFixed(1)} cm`);
+  ui.paused.hidden = !s.paused;
+  ui.limit.hidden = !s.limit_hit;
+  if (!s.ended && session.bannerEpisode != null && s.episode !== session.bannerEpisode) hideBanner();
+}
+
+function onEpisodeEnd(m) {
+  const title = OUTCOMES[m.outcome] ?? String(m.outcome).replaceAll("_", " ").toLowerCase();
+  setText(ui.bannerTitle, m.outcome === "SUCCESS" ? `${title} ✓` : title);
+  setText(ui.bannerSub, `Episode ${m.episode} · ${Number(m.seconds).toFixed(1)} s · the next one starts shortly`);
+  ui.banner.dataset.outcome = m.outcome;
+  ui.banner.hidden = false;
+  session.bannerEpisode = m.episode;
+  clearTimeout(session.bannerTimer);
+  session.bannerTimer = setTimeout(hideBanner, 6000);
+  if (m.outcome === "SUCCESS") navigator.vibrate?.([20, 40, 20]);
+}
+
+function hideBanner() {
+  ui.banner.hidden = true;
+  session.bannerEpisode = null;
+}
+
+setInterval(() => {                                    // metrics and countdowns
+  const med = latency.median();
+  setText(ui.ping, session.rttMs == null ? "ping —" : `ping ${Math.round(session.rttMs)} ms`);
+  setText(ui.delay, med == null ? "delay —" : `delay ${Math.round(med)} ms`);
+  setText(ui.fps, `${fps.value().toFixed(0)} fps`);
+  renderStatus();
+}, 500);
+
+// ------------------------------------------------------------------ inputs
+const held = { keyboard: new Set(), stick: new Set(), buttons: new Set(), gamepad: new Set() };
+let sentKey = "";
+
+function currentHeld() {
+  const all = new Set([...held.keyboard, ...held.stick, ...held.buttons, ...held.gamepad]);
+  return CONTROL_ORDER.filter((c) => all.has(c));
+}
+
+function nextSeq() {
+  session.seq = (session.seq + 1) >>> 0;
+  return session.seq;
+}
+
+// Sent on every change and as a heartbeat: always the whole held set, never a delta.
+function sendControls(heartbeat = false) {
+  if (!canControl()) return;
+  const list = currentHeld();
+  const key = list.join(",");
+  if (!heartbeat && key === sentKey) return;
+  const seq = nextSeq();
+  if (key !== sentKey) latency.sent(seq);
+  sentKey = key;
+  send({ type: "controls", seq, t: Date.now(), held: list });
+}
+
+function sendEvent(name, value) {
+  if (!canControl()) return;
+  const seq = nextSeq();
+  latency.sent(seq);
+  send(value === undefined ? { type: "event", seq, name } : { type: "event", seq, name, value });
+  if (name === "toggle_gripper") navigator.vibrate?.(12);
+}
+
+function changeSpeed(step) {
+  const level = Math.min(SPEED_LEVELS - 1, Math.max(0, session.speed - 1 + step));
+  sendEvent("speed", level);
+}
+
+function releaseAll() {
+  for (const set of Object.values(held)) set.clear();
+  setStick(0, 0);
+  for (const btn of document.querySelectorAll("[data-control]")) btn.dataset.active = "false";
+  sendControls();
+  sentKey = "";
+}
+
+setInterval(() => sendControls(true), HEARTBEAT_MS);
+setInterval(() => {
+  const ping = { type: "ping", t: performance.now() };
+  if (session.rttMs != null) ping.rtt_ms = Math.min(60000, session.rttMs);
+  const med = latency.median();
+  if (med != null) ping.delay_ms = Math.min(60000, med);
+  if (session.hasFrame) ping.fps = Math.min(240, fps.value());
+  send(ping);
+}, PING_MS);
+
+// Keyboard ----------------------------------------------------------------
+addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;     // leave browser shortcuts alone
+  if (e.code === "KeyH" || (e.code === "Escape" && !ui.help.hidden)) {
+    e.preventDefault();
+    if (!e.repeat) toggleHelp();
+    return;
+  }
+  if (e.code === "Space") {
+    e.preventDefault();                                // no page scroll, no button press
+    if (!e.repeat) sendEvent("toggle_gripper");        // held down: still one toggle
+    return;
+  }
+  const digit = /^Digit([1-9])$/.exec(e.code);
+  if (digit && Number(digit[1]) <= SPEED_LEVELS) {
+    if (!e.repeat) sendEvent("speed", Number(digit[1]) - 1);
+    return;
+  }
+  if (e.code === "KeyN" || e.code === "KeyP") {
+    if (!e.repeat) sendEvent(e.code === "KeyN" ? "reset" : "pause");
+    return;
+  }
+  const control = KEYMAP[e.code];
+  if (!control) return;
+  e.preventDefault();
+  if (!held.keyboard.has(control)) {
+    held.keyboard.add(control);
+    sendControls();
+  }
+});
+addEventListener("keyup", (e) => {
+  if (e.code === "Space") e.preventDefault();
+  const control = KEYMAP[e.code];
+  if (control && held.keyboard.delete(control)) sendControls();
+});
+addEventListener("blur", releaseAll);                  // switching windows lets go of everything
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) releaseAll();
+  else keepAwake(session.role === "controller");
+});
+
+// Touch stick: 8 directions, relative to the camera like the keys ----------
+function stickControls(dx, dy, deadzone) {
+  if (Math.hypot(dx, dy) < deadzone) return [];
+  const sector = Math.round(Math.atan2(-dy, dx) / (Math.PI / 4));
+  return SECTORS[(sector + 8) % 8];
+}
+
+function setStick(dx, dy) {
+  ui.knob.style.transform = `translate(${(dx * 69).toFixed(1)}%, ${(dy * 69).toFixed(1)}%)`;
+  held.stick = new Set(stickControls(dx, dy, STICK_DEADZONE));
+}
+
+let stickPointer = null;
+function moveStick(e) {
+  const r = ui.stick.getBoundingClientRect();
+  const radius = r.width / 2;
+  let dx = (e.clientX - r.left - radius) / radius;
+  let dy = (e.clientY - r.top - radius) / radius;
+  const m = Math.hypot(dx, dy);
+  if (m > 1) { dx /= m; dy /= m; }
+  setStick(dx, dy);
+  sendControls();
+}
+ui.stick.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  stickPointer = e.pointerId;
+  ui.stick.setPointerCapture(e.pointerId);
+  ui.stick.dataset.active = "true";
+  moveStick(e);
+});
+ui.stick.addEventListener("pointermove", (e) => { if (e.pointerId === stickPointer) moveStick(e); });
+for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+  ui.stick.addEventListener(type, (e) => {
+    if (e.pointerId !== stickPointer) return;
+    stickPointer = null;
+    ui.stick.dataset.active = "false";
+    setStick(0, 0);
+    sendControls();
+  });
+}
+
+// Hold buttons (up / down): held while any finger is on them ---------------
+for (const btn of document.querySelectorAll("[data-control]")) {
+  const control = btn.dataset.control;
+  const pointers = new Set();
+  const update = () => {
+    const on = pointers.size > 0;
+    btn.dataset.active = String(on);
+    if (on) held.buttons.add(control); else held.buttons.delete(control);
+    sendControls();
+  };
+  btn.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    btn.setPointerCapture(e.pointerId);
+    pointers.add(e.pointerId);
+    update();
+  });
+  const end = (e) => { if (pointers.delete(e.pointerId)) update(); };
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) btn.addEventListener(type, end);
+}
+
+ui.grip.addEventListener("pointerdown", (e) => { e.preventDefault(); sendEvent("toggle_gripper"); });
+ui.speedBtn.addEventListener("click", () => sendEvent("speed", session.speed % SPEED_LEVELS));
+for (const btn of document.querySelectorAll("[data-event]")) {
+  btn.addEventListener("click", () => sendEvent(btn.dataset.event));
+}
+for (const el of document.querySelectorAll(".pad")) el.addEventListener("contextmenu", (e) => e.preventDefault());
+
+// Gamepad: polled each animation frame while one is connected ---------------
+const padPrev = new Map();
+let padLoop = 0;
+
+function pollGamepads() {
+  padLoop = 0;
+  const next = new Set();
+  let any = false;
+  for (const gp of navigator.getGamepads?.() ?? []) {
+    if (!gp || !gp.connected) continue;
+    any = true;
+    const on = (i) => Boolean(gp.buttons[i]?.pressed || (gp.buttons[i]?.value ?? 0) > 0.3);
+    for (const c of stickControls(gp.axes[0] ?? 0, gp.axes[1] ?? 0, GAMEPAD_DEADZONE)) next.add(c);
+    if (on(12)) next.add("forward");
+    if (on(13)) next.add("back");
+    if (on(14)) next.add("left");
+    if (on(15)) next.add("right");
+    if (on(7)) next.add("up");                         // right trigger
+    if (on(6)) next.add("down");                       // left trigger
+    const prev = padPrev.get(gp.index) ?? [];
+    const pressed = (i) => on(i) && !prev[i];          // fire on press, not while held
+    if (pressed(0)) sendEvent("toggle_gripper");
+    if (pressed(4)) changeSpeed(-1);
+    if (pressed(5)) changeSpeed(+1);
+    if (pressed(8)) sendEvent("reset");
+    if (pressed(9)) sendEvent("pause");
+    padPrev.set(gp.index, gp.buttons.map((_, i) => on(i)));
+  }
+  const changed = next.size !== held.gamepad.size || [...next].some((c) => !held.gamepad.has(c));
+  if (changed) {
+    held.gamepad = next;
+    sendControls();
+  }
+  if (any) padLoop = requestAnimationFrame(pollGamepads);
+}
+addEventListener("gamepadconnected", () => { if (!padLoop) padLoop = requestAnimationFrame(pollGamepads); });
+addEventListener("gamepaddisconnected", () => { held.gamepad.clear(); sendControls(); });
+
+// ---------------------------------------------------------------- the rest
+function toggleHelp(open = ui.help.hidden) {
+  ui.help.hidden = !open;
+  ui.helpBtn.setAttribute("aria-expanded", String(open));
+  (open ? ui.helpClose : ui.helpBtn).focus({ preventScroll: true });
+}
+ui.helpBtn.addEventListener("click", () => toggleHelp());
+ui.helpClose.addEventListener("click", () => toggleHelp(false));
+ui.help.addEventListener("click", (e) => { if (e.target === ui.help) toggleHelp(false); });
+
+let wakeLock = null;
+async function keepAwake(on) {                        // phones: keep the screen on while driving
+  try {
+    if (on && !wakeLock && "wakeLock" in navigator && !document.hidden) {
+      wakeLock = await navigator.wakeLock.request("screen");
+      wakeLock.addEventListener("release", () => { wakeLock = null; });
+    } else if (!on && wakeLock) {
+      await wakeLock.release();
+      wakeLock = null;
+    }
+  } catch { wakeLock = null; }
+}
+
+connect();

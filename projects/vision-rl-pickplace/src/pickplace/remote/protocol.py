@@ -4,11 +4,11 @@ Browser -> server, JSON text messages:
     {"v":1,"type":"hello","token":"...","client":"web/1.0"}            first message
     {"type":"controls","seq":412,"t":1732861234567,"held":["forward","up"]}   on change + heartbeat
     {"type":"event","seq":413,"name":"toggle_gripper"}                 reset | pause | speed (+"value":0..2)
-    {"type":"ping","t":1732861234600}
+    {"type":"ping","t":1732861234600}                                  optional: rtt_ms, delay_ms, fps
 
 Server -> browser:
     binary: [0x01][uint32 frame_seq][uint32 last_input_seq][JPEG bytes]   (big-endian)
-    {"type":"role","role":"controller"}                               or "spectator"
+    {"type":"role","role":"controller","viewers":2}                   or "spectator" (+ "position")
     {"type":"state", ...telemetry}
     {"type":"episode_end","outcome":"SUCCESS","seconds":17.4}
     {"type":"pong","t":...}
@@ -16,15 +16,16 @@ Server -> browser:
 
 ``seq`` lets the receiver drop repeated and stale messages, so an event never
 fires twice; ``last_input_seq`` in each frame lets the browser measure the
-delay from a key press to seeing its effect. The protocol carries control
-names only: there is no path to files, the shell or arbitrary code.
+delay from a key press to seeing its effect, which it reports back in its
+pings for the server's logs. The protocol carries control names only: there
+is no path to files, the shell or arbitrary code.
 """
 
 from __future__ import annotations
 
 import json
 import struct
-from typing import Annotated, Any, Literal, Union
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError, field_validator, model_validator
 
@@ -34,6 +35,17 @@ PROTOCOL_VERSION = 1
 FRAME_TAG = 0x01
 _FRAME_HEADER = struct.Struct(">BII")
 _U32 = 2**32 - 1
+
+# WebSocket close codes (4000-4999 belong to the application). The page
+# reconnects after any close except a bad request or a bad token, which a
+# retry cannot fix; the error message sent before closing says exactly why.
+CLOSE_BAD_REQUEST = 4400       # missing or malformed hello, bad room name, protocol version mismatch
+CLOSE_BAD_TOKEN = 4401
+CLOSE_FORBIDDEN = 4403         # cross-site page; refused before the handshake, so browsers see 1006
+CLOSE_TIMEOUT = 4408           # no hello in time, or a connection gone silent
+CLOSE_RATE_LIMITED = 4429      # too many messages, or too slow to read its own
+CLOSE_WORKER_CRASHED = 4500    # the simulation died; reconnecting starts a new one
+CLOSE_FULL = 4503              # server at max_sessions, or room at max_viewers
 
 Control = Literal["forward", "back", "left", "right", "up", "down"]
 EventName = Literal["toggle_gripper", "reset", "pause", "speed"]
@@ -77,7 +89,7 @@ class EventMsg(_Msg):
     value: int | None = Field(default=None, ge=0, le=2)
 
     @model_validator(mode="after")
-    def _speed_needs_value(self) -> "EventMsg":
+    def _speed_needs_value(self) -> EventMsg:
         if self.name == "speed" and self.value is None:
             raise ValueError("a speed event needs a value (0, 1 or 2)")
         return self
@@ -86,9 +98,13 @@ class EventMsg(_Msg):
 class PingMsg(_Msg):
     type: Literal["ping"]
     t: float
+    # The page's own measurements, logged by the server (remote phase 9).
+    rtt_ms: float | None = Field(default=None, ge=0, le=60_000)
+    delay_ms: float | None = Field(default=None, ge=0, le=60_000)      # median key press -> frame
+    fps: float | None = Field(default=None, ge=0, le=240)              # frames drawn per second
 
 
-ClientMsg = Annotated[Union[HelloMsg, ControlsMsg, EventMsg, PingMsg], Field(discriminator="type")]
+ClientMsg = Annotated[HelloMsg | ControlsMsg | EventMsg | PingMsg, Field(discriminator="type")]
 _CLIENT_MSG = TypeAdapter(ClientMsg)
 
 
@@ -144,6 +160,8 @@ def error_msg(code: str, detail: str = "") -> str:
 
 
 __all__ = [
-    "PROTOCOL_VERSION", "ControlsMsg", "EventMsg", "HelloMsg", "PingMsg", "ProtocolError", "episode_end_msg",
-    "error_msg", "pack_frame", "parse_client_message", "pong_msg", "role_msg", "state_msg", "unpack_frame",
+    "CLOSE_BAD_REQUEST", "CLOSE_BAD_TOKEN", "CLOSE_FORBIDDEN", "CLOSE_FULL", "CLOSE_RATE_LIMITED", "CLOSE_TIMEOUT",
+    "CLOSE_WORKER_CRASHED", "PROTOCOL_VERSION", "ControlsMsg", "EventMsg", "HelloMsg", "PingMsg", "ProtocolError",
+    "episode_end_msg", "error_msg", "pack_frame", "parse_client_message", "pong_msg", "role_msg", "state_msg",
+    "unpack_frame",
 ]
