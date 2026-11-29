@@ -11,11 +11,11 @@
 ![SAC](https://img.shields.io/badge/RL-SAC%20%C2%B7%20Stable--Baselines3-7c3aed)
 ![Gymnasium](https://img.shields.io/badge/env-Gymnasium-0f766e)
 
-<img src="assets/hybrid_place.gif" width="420" alt="Learned SAC pick, acting on camera estimates, followed by a carry and place onto the green goal disc"> <img src="assets/baseline_place.gif" width="420" alt="Classical Vision + IK baseline picking up the cube, carrying it to the green goal disc and setting it down">
+<img src="assets/learned_place.gif" width="280" alt="Fully learned: a SAC pick policy and a SAC place policy, acting on camera estimates, move the cube onto the green goal disc"> <img src="assets/hybrid_place.gif" width="280" alt="Learned SAC pick, acting on camera estimates, followed by a scripted carry and place onto the green goal disc"> <img src="assets/baseline_place.gif" width="280" alt="Classical Vision + IK baseline picking up the cube, carrying it to the green goal disc and setting it down">
 
-*Left: learned SAC pick, acting on camera estimates, then the carry and place onto the green goal. Right: classical Vision + IK baseline. Real time, 24 fps.*
+*All acting on the camera. Left: fully learned (learned pick + learned place). Middle: learned pick + scripted place. Right: classical Vision + IK baseline. Real time, 24 fps.*
 
-**100%** pick-and-place success from the camera · **4.4 mm** mean placement error · **99%** learned-pick success · **1.8 mm** 3D localisation error · **18 min** training on a 4-core CPU · **122** tests in CI
+**100%** pick-and-place success from the camera · **90%** fully learned · **4.4 mm** mean placement error · **99%** learned-pick success · **1.8 mm** 3D localisation error · **130** tests in CI
 
 </div>
 
@@ -30,8 +30,8 @@
 |---|---|
 | **Challenge** | To move an object, a robot must see it, locate it precisely, grasp it reliably (including when its own arm hides it from the camera), carry it without dropping it, and set it down where it belongs. |
 | **Solution** | A complete perception-to-action software stack, built and tested in simulation: computer vision locates the cube from a depth camera, a state estimator keeps tracking it through occlusion, a control policy trained by reinforcement learning picks it up, a slip-free carry sets it down at a goal spot elsewhere on the floor, and the camera confirms where it landed. |
-| **Results** | 100% pick-and-place success from camera input on 100 held-out test episodes, 4.4 mm mean placement error; the learned pick alone succeeds 99% of the time from the camera and 100% on cube orientations never seen in training; 1.8 mm localisation error. |
-| **Efficiency** | The pick policy trains in 18 minutes on a standard 4-core CPU, with no GPU and no robot hardware. |
+| **Results** | 100% pick-and-place success from camera input on 100 held-out test episodes, 4.4 mm mean placement error; 90% with both the pick and the place learned; the learned pick alone succeeds 99% of the time from the camera and 100% on cube orientations never seen in training; 1.8 mm localisation error. |
+| **Efficiency** | The pick policy trains in 18 minutes and the place policy in 56 minutes on a standard 4-core CPU, with no GPU and no robot hardware. |
 | **Why it matters** | Pick-and-place is a core step in warehouse and logistics automation. This prototype demonstrates, without any robot hardware, the software such systems need: perception, tracking, learned control, motion planning and rigorous testing. |
 | **Quality** | Every result is reproducible from its seed; 122 automated tests and continuous-integration gates on the trained policy and the full pick-and-place pipeline guard against regressions. |
 
@@ -47,19 +47,35 @@ All numbers come from **100 held-out test episodes** (seeds 30000–30099). In e
 
 | Controller | Object position from | Success | Placement error, mean (max) |
 |---|---|---|---|
-| Learned pick + scripted place | **Camera + state estimator** | **100%** (100/100) | 4.4 mm (14.1 mm) |
+| Learned pick + scripted place | **Camera + state estimator** | **100%** (100/100) | 4.4 mm (14.2 mm) |
 | Learned pick + scripted place | Simulator ground truth | **100%** (100/100) | 5.2 mm (21.4 mm) |
+| Learned pick + learned place (fully learned) | **Camera + state estimator** | **90%** (90/100) | 15.6 mm (28.8 mm) |
+| Learned pick + learned place (fully learned) | Simulator ground truth | **89%** (89/100) | 13.7 mm (29.1 mm) |
 | Vision + IK baseline (scripted pick and place) | Camera | **100%** (100/100) | 3.2 mm (7.7 mm) |
 
-| Out of distribution | Baseline | Learned pick + scripted place |
-|---|---|---|
-| Goals within 2 cm of the goal region's edge | 100% | 100% |
-| Cube rotated up to ±45° (the pick policy trained at 0°) | – | 98%: 2 toppled |
+| Out of distribution | Baseline | Learned pick + scripted place | Fully learned |
+|---|---|---|---|
+| Goals within 2 cm of the goal region's edge | 100% | 100% | 82% |
+| Cube rotated up to ±45° (the pick policy trained at 0°) | – | 98%: 2 toppled | 88% |
 
-- **Failure breakdown:** 2 failures in 600 test episodes, both `toppled` with the cube rotated: the policy does not turn the wrist, so a rotated cube can be held across its diagonal, and released, it settles on an edge (tilt ≈ 54°).
+- **Failure breakdown, scripted place:** 2 failures in 600 test episodes, both `toppled` with the cube rotated: the policy does not turn the wrist, so a rotated cube can be held across its diagonal, and released, it settles on an edge (tilt ≈ 54°).
+- **Failure breakdown, learned place:** 51 failures in 400 test episodes, 42 of them `missed_goal`: the policy lets go 3–5 cm from the goal, just outside the tolerance, and a released cube cannot be corrected. No pick failed. Its placement error (about 15 mm mean) is the gap to the scripted place (4.4 mm).
 - **Placement error** comes mostly from where the cube sits between the finger pads after the pick, which the hand cannot sense. The baseline's carry only translates it, so for the baseline a seed gives the same error with any goal.
 - **Camera check:** with the arm back home, the photo agrees with the true position to about 1.8 mm on average.
-- The edge band was tightened from 5 cm to 2 cm after a first run showed that most 5 cm "edge" goals were ordinary goals (two thirds of the region qualified); the controllers did not change.
+- The edge band was tightened from 5 cm to 2 cm after a first run showed that most 5 cm "edge" goals were ordinary goals (two thirds of the region qualified); the controllers did not change. The camera row of the learned pick + scripted place was re-run after the estimator fix in engineering challenge 8 (before: 100%, 4.4 mm (14.1 mm)).
+
+### The learned place
+
+A second SAC policy learns the place step: carry the held cube to the goal, lower it and let go. It acts on the same 17-value observation as the end-to-end experiment and takes over when the learned pick has lifted the cube (`evaluate.py --task place --controller learned`).
+
+**Training:** SAC, 150,000 steps, 56 minutes on a 4-core CPU. Every training episode starts with the cube already in hand (picked by the scripted pick): half held above the pick spot at a random hand height of 7–22 cm, which covers the learned pick's hand-over, half just above the goal, so the release and its reward are met early. Only a release from above 5 cm ends an episode as a failure; a release between 2 and 5 cm fails the success rule but does not end the episode. Validation starts from the hand-over: first successes at 30,000 steps, 100% at 110,000; the deployed policy is the best validation checkpoint, at 145,000 steps.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/training_curve_place_dark.png">
+  <img src="assets/training_curve_place.png" width="100%" alt="Two line charts against training steps for the place policy. Validation success rate: 0% up to 25K steps, rising unevenly from 25% at 30K to 100% at 110K, then 85-100%. Steps to finish an episode: up to 190 of the 200-step limit early on, falling to about 10-20 steps after 110K. A vertical line marks the saved checkpoint at 145K.">
+</picture>
+
+The values are in [`assets/training_curve_place.csv`](assets/training_curve_place.csv).
 
 ### The learned pick
 
@@ -190,6 +206,7 @@ Once the cube is lifted, the arm carries it at lift height to above the goal, lo
 - **Slip-free carry:** the commanded hand target advances at most 1 cm per control tick (`move_linear`), instead of jumping straight to the final IK target at full arm force, and the grasp is checked at every tick.
 - **Centred grasp:** both fingers are geared to the same opening, as on the real Franka Hand. With independent finger motors, the held cube drifted up to 2 cm between the fingers during the carry (engineering challenge 6).
 - **Control from real-robot signals:** the carry uses the camera detection, joint encoders, the commanded grasp and finger contact (which a real gripper senses from its width or force). Everything else read from the simulator only scores the result.
+- **Or learned:** the [learned place](#the-learned-place) does the same job as a policy, with small Cartesian steps like the pick: no planned path, no fixed release height. It is less precise (about 15 mm mean placement error) but fully learned.
 
 ### 5. Control: inverse kinematics
 
@@ -225,11 +242,13 @@ What broke during development, how each issue was diagnosed, and the measured ef
 | 6 | Every cube landed ~18 mm off target, always on the gripper's closing axis | **Uncoupled fingers.** The URDF drives the two fingers with independent motors; holding the cube, both saturate at equal force, so nothing keeps the pair centred and the cube drifted up to 2 cm while carried. Re-aiming the hand from finger kinematics helped (to ~7 mm) but a second correction near the floor dragged the cube (12 mm). | Couple the fingers with a gear constraint, as on the real Franka Hand. The pick-stage benchmarks keep the original model, so their numbers are unaffected | 18 mm → 3 mm mean placement error, 100% on development seeds |
 | 7 | End-to-end policy for the whole task: 0% validation success after 60k steps, no sign of progress | **Too weak a learning signal.** Progress was paid as potential differences γΦ(s′) − Φ(s). That is policy-invariant and unfarmable, but two states' values then differ only by their difference in Φ, about 50× less than with a per-step cost at γ = 0.98; the pick policy's per-step costs had learned in 25k steps. | Same staged Φ, paid every step as −step_penalty − (Φ_max − Φ): never positive, so still unfarmable; fail penalty re-derived so dropping the cube never beats trying | Occasional lifts from scratch by 40k steps (potential shaping: nothing by 60k); placement still unsolved, so the place step is scripted ([details](#end-to-end-rl-not-solved-yet)) |
 
+| 8 | Learned place on camera input: 80% on development seeds, against 98% on simulator state | **Stale grasp offset.** Once grasped, the estimator moved the cube with the hand at the offset seen at first contact, but the coupled gripper slides the cube onto its centre line as the fingers close, so that offset went stale: the held-cube estimate was off by 5–22 mm while carrying, and the policy aimed the wrong spot | For a self-centring gripper, hold the cube on the hand's centre line (horizontal offset 0, vertical offset from contact kept); enabled only where the fingers are coupled, so the pick-stage results are unchanged | Estimate error at the hand-over mostly 1–2 mm; 16/20 → 19/20 on development seeds; 90% on the test seeds, on par with simulator state (89%) |
+
 Complexity was added only where measurements justified it. One estimator rule never fired in 100 development episodes, so it was removed.
 
 ## End-to-end RL: not solved yet
 
-The deployed system learns the pick and scripts the carry and place. A single policy for the whole task was also trained, in `PickPlace-v0` ([`env_place.py`](src/pickplace/env_place.py)), scored by the same success rule. It has not learned to place yet.
+A single policy for the whole task was trained in `PickPlace-v0` ([`env_place.py`](src/pickplace/env_place.py)), scored by the same success rule. It has not learned to place from scratch. Splitting the task into two learned skills worked instead: run 4 is the [learned place](#the-learned-place).
 
 | Aspect | Detail |
 |---|---|
@@ -246,8 +265,9 @@ Every step costs at least 0.1, so hovering at the goal never pays, and once the 
 | 1 | Potential differences γΦ(s′) − Φ(s) | 50% start in hand | 60k (stopped) | 0% | Nothing measurable: returns flat |
 | 2 | Dense: −0.1 − (Φ_max − Φ) per step | 50% start in hand | 75k (stopped) | 0% | Reaches the cube and occasionally lifts it from scratch; a cube already in hand is carried to within 4 cm of the goal but never lowered |
 | 3 | Dense, lowering zone 5 → 15 cm | 25% in hand + 25% just above the goal (reverse curriculum) | 120k (stopped) | 0% | Nothing measurable from scratch: returns flat. About 2% of training episodes that start just above the goal succeed, but none from a pick |
+| 4 (place skill) | Dense; only drops from above 5 cm end the episode | All in hand: half above the pick spot (hand at 7–22 cm), half just above the goal | 150k | 100% from the hand-over (validation) | The place step: chained after the learned pick, 89% on the test seeds (90% from the camera) |
 
-Run 2 confirmed the diagnosis of run 1 (engineering challenge 7): the dense cost learned reaching and occasional lifting, which potential shaping never did. The remaining gap appears to be the release: letting go above 2 cm is a terminal failure (−60), and the policy seems to learn to keep the gripper closed before it learns to lower first and then open (run 3's early in-hand successes, which came from random warm-up actions, disappeared once training took over). Run 3 was stopped at 120k steps because its validation curve was flat at 0% with no trend. Likely next steps: Hindsight Experience Replay with a goal-conditioned observation, a softer penalty for releases between 2 and 5 cm, or a separate learned place skill started from a grasped cube.
+Run 2 confirmed the diagnosis of run 1 (engineering challenge 7): the dense cost learned reaching and occasional lifting, which potential shaping never did. The remaining gap appears to be the release: letting go above 2 cm is a terminal failure (−60), and the policy seems to learn to keep the gripper closed before it learns to lower first and then open (run 3's early in-hand successes, which came from random warm-up actions, disappeared once training took over). Run 3 was stopped at 120k steps because its validation curve was flat at 0% with no trend. Run 4 tested both fixes at once, a learned place skill started from a grasped cube and a softer penalty for releases between 2 and 5 cm, and it learned the place step within 110k steps. For a single end-to-end policy, likely next steps: Hindsight Experience Replay with a goal-conditioned observation, or a curriculum that hands over from these two skills.
 
 ## Skills demonstrated
 
@@ -263,7 +283,7 @@ Run 2 confirmed the diagnosis of run 1 (engineering challenge 7): the dense cost
 
 | Decision | Why |
 |---|---|
-| **Learned pick, scripted place** | Picking from a camera estimate is where learning pays off: the policy learns grasping behaviour from rewards and tolerates estimation error. The carry and place move a held cube to a known point, which a planned motion does precisely (4.4 mm) and verifiably. An end-to-end policy is the open next step ([details](#end-to-end-rl-not-solved-yet)). |
+| **Learned pick; scripted or learned place** | Picking from a camera estimate is where learning pays off: the policy learns grasping behaviour from rewards and tolerates estimation error. The carry and place move a held cube to a known point, which a planned motion does precisely (4.4 mm, 100%) and verifiably; the learned place does it without a planned path (about 15 mm, 90%). Two skills, each trained from where the other leaves off, learned what one end-to-end policy did not ([details](#end-to-end-rl-not-solved-yet)). |
 | **Hardware-agnostic perception interface** | Consuming only `(rgb, depth, K, T_world_cam)` keeps the vision code unchanged on a real sensor. |
 | **Cartesian action space through IK** | A 4-D action is far more sample-efficient than 9-D joint control, which is what makes CPU-only training practical. |
 | **Train on state, evaluate on perception** | Fast training, plus an honest measurement of the perception gap. |
@@ -288,10 +308,12 @@ pip install -r requirements.txt
 python scripts/detect_object.py --trials 10                                           # camera → 3D position, with error vs ground truth
 python scripts/run_baseline.py --task place --episodes 20                             # classical Vision + IK pick-and-place
 python scripts/evaluate.py --task place --controller hybrid --obs-source perception   # learned pick + scripted place, from the camera
+python scripts/evaluate.py --task place --controller learned --obs-source perception  # learned pick + learned place, from the camera
 python scripts/evaluate.py --task place --controller baseline --episodes 100          # baseline on the test seeds, with failure breakdown
 python scripts/evaluate.py --task place --controller hybrid --edge-goals --random-yaw # out-of-distribution checks
 python scripts/evaluate.py --controller rl --obs-source perception                    # the pick stage on its own
 python scripts/train_rl.py                                                            # retrain the pick policy (~18 min on 4 CPU cores)
+python scripts/train_rl.py --task place-skill                                         # retrain the place policy (~56 min)
 python scripts/train_rl.py --task place                                               # the end-to-end experiment (PickPlace-v0)
 python scripts/plot_training.py --run runs/<name>                                     # training curve → assets/
 python scripts/plot_perception.py                                                     # perception figure → assets/
@@ -309,8 +331,8 @@ Without `--task place`, the scripts run the pick stage on its own (grasp and lif
 
 ## Testing and CI
 
-- **122 tests:** config validation, camera geometry, perception accuracy, the state estimator, inverse kinematics, the baseline pipeline, both Gymnasium environments, determinism, video and figures. For the place step and the success rule: one test per placement outcome on hand-built states, goal sampling, solvability through the action API, and one test per reward hack (hovering at the goal, pushing, throwing, re-lifting, putting down and picking up again).
-- **GitHub Actions** on Python 3.10 and 3.12, for every change to this project: the full test suite, a baseline smoke run, **pick-and-place gates** for the baseline and the learned controller (at least 90% on 10 episodes each), and **regression gates on the committed pick policy** (at least 90% success with ground truth and 80% with the camera), so a change that breaks the trained model fails CI.
+- **130 tests:** config validation, camera geometry, perception accuracy, the state estimator, inverse kinematics, the baseline pipeline, both Gymnasium environments, determinism, video and figures. For the place step and the success rule: one test per placement outcome on hand-built states, goal sampling, solvability through the action API from every training start, the drop-height rule, and one test per reward hack (hovering at the goal, pushing, throwing, re-lifting, putting down and picking up again).
+- **GitHub Actions** on Python 3.10 and 3.12, for every change to this project: the full test suite, a baseline smoke run, **pick-and-place gates** for the baseline and the learned pick + scripted place (at least 90% on 10 episodes each) and for the fully learned controller (at least 80%), and **regression gates on the committed pick policy** (at least 90% success with ground truth and 80% with the camera), so a change that breaks the trained model fails CI.
 
 ## Project structure
 
@@ -338,8 +360,10 @@ vision-rl-pickplace/
 │   ├── plot_training.py       Training-curve chart and CSV
 │   ├── plot_perception.py     Perception figure
 │   └── viz_theme.py           Shared figure colours
-├── models/sac_picklift.zip    Trained pick policy (best validation checkpoint)
-├── tests/                     122 tests
+├── models/
+│   ├── sac_picklift.zip       Trained pick policy (best validation checkpoint)
+│   └── sac_place_skill.zip    Trained place policy (best validation checkpoint)
+├── tests/                     130 tests
 └── assets/                    Demo GIFs, perception figure, training curve
 ```
 
@@ -351,7 +375,7 @@ vision-rl-pickplace/
 - **Hidden displacement.** If the hand knocks the cube while the arm fully hides it, the estimate cannot recover until the cube is visible again. This caused the pick stage's camera-mode test failure (seed 30056).
 - **Rare policy stall.** In the pick stage's ground-truth test failure (seed 30023), the policy held a tilted cube but hovered instead of lifting it.
 - **No wrist rotation in the policy.** Rotated cubes are still picked because the 8 cm gripper opening exceeds the cube's 5.7 cm diagonal, but a cube held across its diagonal can topple on release (2 of 100 test episodes at ±45°); elongated objects would need a yaw action.
-- **The place step is scripted.** Three end-to-end RL runs did not learn to place from scratch ([details](#end-to-end-rl-not-solved-yet)).
+- **The learned place is less precise than the scripted one.** About 15 mm mean placement error, and in 8–10% of test episodes (16% with goals at the edge) it lets go 3–5 cm from the goal and cannot correct a released cube. A single end-to-end policy has not learned the task ([details](#end-to-end-rl-not-solved-yet)).
 - **Placement is checked only once the arm is out of view.** The camera check runs with the arm back home; a cube that bounces or tips while the hand hides it is the same hidden-displacement case as above.
 - **A learned place step lets go with the arm still above the cube.** With camera input, the cube's estimate then relies on the "released cubes rest where they were let go" assumption until the arm moves away. A wrist camera (roadmap item 3) would remove this blind spot.
 - **The goal is a point, not a region,** and there is a single object; placing next to or on top of other objects is not modelled.
@@ -363,7 +387,7 @@ vision-rl-pickplace/
 2. Learned detection or instance segmentation, then point-cloud grasp poses for cluttered scenes.
 3. A wrist camera or second viewpoint, to recover from hidden displacement.
 4. Visual RL from pixels (an image encoder with augmentation, e.g. DrQ) to learn perception end to end.
-5. An end-to-end learned policy for the whole task, for example with Hindsight Experience Replay, which needs a dictionary observation and a reward that can be recomputed for any goal; the "was lifted" condition does not fit that format cleanly.
+5. A more precise learned place (finer moves near the goal, a reward that ranks a 1 cm placement above a 2.5 cm one), then one end-to-end policy for the whole task, for example with Hindsight Experience Replay, which needs a dictionary observation and a reward that can be recomputed for any goal; the "was lifted" condition does not fit that format cleanly.
 
 ## Topics covered in this project
 
@@ -383,8 +407,9 @@ This project applies topics explained in [My AI Engineering Journey](../../READM
 
 | Resource | Purpose |
 |---|---|
-| [Trained pick policy](models/sac_picklift.zip) | The deployed SAC checkpoint (best validation score, at 40,000 steps) |
-| [Training curve data](assets/training_curve.csv) | The validation results behind the training chart |
+| [Trained pick policy](models/sac_picklift.zip) | The deployed SAC pick checkpoint (best validation score, at 40,000 steps) |
+| [Trained place policy](models/sac_place_skill.zip) | The deployed SAC place checkpoint (best validation score, at 145,000 steps) |
+| [Training curve data](assets/training_curve.csv) · [place](assets/training_curve_place.csv) | The validation results behind the training charts |
 | [Configuration](config/default.yaml) | Every setting: camera, workspace, success rule, rewards and training |
 | [CI workflow](../../.github/workflows/vision-rl-pickplace.yml) | Tests and regression gates, run on every change |
 | [VLA](../../docs/11-vla.md) · [ROS](../../docs/13-ros.md) · [Reinforcement Learning](../../docs/21-reinforcement-learning.md) · [Image](../../docs/04-image.md) · [Image Resolution](../../docs/05-image-resolution.md) | Related concepts, explained in this repository |

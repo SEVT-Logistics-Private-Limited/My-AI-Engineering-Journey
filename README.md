@@ -59,6 +59,7 @@ Results on 100 held-out test episodes, each with a random start spot and a goal 
 | Controller | Success |
 |---|---|
 | Learned pick + scripted carry and place, acting on the camera | **100%** (4.4 mm mean placement error) |
+| Fully learned: learned pick + learned place, acting on the camera | **90%** (15.6 mm) |
 | Hand-written baseline, no learning | **100%** (3.2 mm) |
 | The learned pick on its own, acting on the camera | **99%** |
 | The learned pick on its own, cube rotated up to ±45°, never seen in training (cube position from the simulator) | **100%** |
@@ -66,7 +67,7 @@ Results on 100 held-out test episodes, each with a random start spot and a goal 
 - **Perception:** 1.8 mm mean 3D localisation error over 100 placements.
 - **About the baseline:** a hand-written controller also solves every test case, which shows the task is solvable. The learned pick matches it within one episode while learning the behaviour from rewards alone.
 - **Engineering:** diagnosed and fixed reward hacking · a camera-plus-joint-sensor state estimator raised camera-driven success from 21% to 98% on development seeds · found and fixed an 18 mm placement bias in the simulated gripper · physics rebuilt each episode for bit-identical runs · 122 tests in CI, plus regression gates on the trained policy and the full pick-and-place pipeline.
-- **Open problem:** a single policy for the whole task, learned end to end, did not converge in three CPU training runs; the write-up covers what was tried and what to try next.
+- **Learning the place too:** a single end-to-end policy for the whole task did not converge in three CPU training runs, but two learned skills did: a second policy, trained from a held cube, learned the place step in 56 minutes. The write-up covers what was tried and why the split worked.
 - **Reproducible:** every episode is a pure function of its seed; from a clean install, every success rate of the learned pick reproduced exactly, and retraining produced a bit-identical policy (re-checked November 2026).
 
 [Project write-up](projects/vision-rl-pickplace/README.md) · [Results](projects/vision-rl-pickplace/README.md#results) · [Engineering challenges](projects/vision-rl-pickplace/README.md#engineering-challenges) · [Quickstart](projects/vision-rl-pickplace/README.md#quickstart) · [Source code](projects/vision-rl-pickplace)
