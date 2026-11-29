@@ -9,7 +9,7 @@
 //   node scripts/browser_player.js http://127.0.0.1:8000/ touch --record out/   # phone, saves a .webm
 //
 // Exit code 0 when the episode ends in SUCCESS (the environment's own success rule).
-// For HTTPS with a self-signed certificate (Caddy on localhost) set INSECURE=1.
+// For HTTPS with a self-signed certificate set INSECURE=1.
 const { chromium, devices } = require("playwright");
 const fs = require("fs");
 
@@ -97,9 +97,11 @@ function controlsFor(err, thr = 0.005) {               // controls follow the ca
       await lift();
     }
   }
-  async function grip() {
+  async function gripper(want) {                        // "open" or "closed": toggle only if needed, like reading the HUD
+    if (state.gripper === want) return;
     await hold([]);
     if (MODE === "touch") await page.locator("#grip").tap(); else await page.keyboard.press("Space");
+    for (let i = 0; i < 40 && state.gripper !== want; i++) await sleep(25);
   }
   async function speed(level) {                         // 1 fine, 2 normal, 3 fast
     if (state.speed === level) return;
@@ -133,21 +135,22 @@ function controlsFor(err, thr = 0.005) {               // controls follow the ca
     }
     const s = state, ee = s.ee, cube = s.cube, goal = s.goal;
     let err = [0, 0, 0], thr = 0.005;
-    if (phase === "approach") {                         // above the cube
+    if (phase === "approach") {                         // above the cube, hand open
+      await gripper("open");
       err = [cube[0] - ee[0], cube[1] - ee[1], cube[2] + 0.07 - ee[2]];
       await speed(flat(err) > 0.08 ? 3 : flat(err) > 0.025 ? 2 : 1);
       if (flat(err) < 0.006 && Math.abs(err[2]) < 0.02) phase = "descend";
     } else if (phase === "descend") {
       err = [cube[0] - ee[0], cube[1] - ee[1], cube[2] - ee[2]];
       await speed(Math.abs(err[2]) > 0.035 ? 2 : 1);
-      if (Math.abs(err[2]) < 0.006) { await hold([]); await sleep(350); await grip(); phase = "grasp"; until = Date.now() + 1500; }
+      if (Math.abs(err[2]) < 0.006) { await hold([]); await sleep(350); await gripper("closed"); phase = "grasp"; until = Date.now() + 1500; }
     } else if (phase === "grasp") {
       if (s.held || Date.now() > until) phase = "lift";
     } else if (phase === "lift") {
       err = [0, 0, 0.13 - cube[2]];
       await speed(2);
       if (!s.held && ee[2] - cube[2] > 0.03) {          // missed the grasp: open up and try again
-        await grip(); phase = "approach";
+        await gripper("open"); phase = "approach";
       } else if (cube[2] > 0.10) phase = "carry";
     } else if (phase === "carry") {                     // over the goal
       err = [goal[0] - cube[0], goal[1] - cube[1], 0.12 - cube[2]];
@@ -157,7 +160,7 @@ function controlsFor(err, thr = 0.005) {               // controls follow the ca
       err = [goal[0] - cube[0], goal[1] - cube[1], goal[2] - cube[2]];
       thr = 0.004;
       await speed(cube[2] - goal[2] > 0.04 ? 2 : 1);
-      if (s.release_ok && s.height < 0.012) { await hold([]); await sleep(350); await grip(); phase = "retreat"; until = Date.now() + 700; }
+      if (s.release_ok && s.height < 0.012) { await hold([]); await sleep(350); await gripper("open"); phase = "retreat"; until = Date.now() + 700; }
     } else if (phase === "retreat") {
       err = Date.now() < until ? [0, 0, 0.05] : [0, 0, 0];
     }

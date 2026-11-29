@@ -57,8 +57,8 @@ jobs:
         run: python scripts/evaluate.py --controller rl --obs-source perception --episodes 5 --min-success 0.8
 
   docker:
-    # The browser remote-control server image (deploy/Dockerfile): it builds, passes its
-    # healthcheck, and serves the simulation end to end over a WebSocket.
+    # The browser remote-control server: the Azure deploy files check out, and the image
+    # (deploy/Dockerfile) builds, passes its healthcheck and serves the simulation end to end.
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -71,6 +71,11 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
+      - name: Check the Azure deploy files (Bicep compiles, the script parses)
+        run: |
+          bash -n deploy/deploy_aca.sh
+          az bicep build --file deploy/aca.bicep --stdout > /dev/null
+          az bicep build --file deploy/budget.bicep --stdout > /dev/null
       - name: Build the server image (compiles PyBullet, a few minutes)
         run: docker build -f deploy/Dockerfile -t pickplace-remote:ci .
       - name: Start it and wait for the healthcheck

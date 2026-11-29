@@ -35,7 +35,7 @@
 | **Results** | 100% pick-and-place success from camera input on 100 held-out test episodes, 4.4 mm mean placement error; 98% with both the pick and the place learned; the learned pick alone succeeds 99% of the time from the camera and 100% on cube orientations never seen in training; 1.8 mm localisation error. |
 | **Efficiency** | The pick policy trains in 18 minutes and the place policy in 95 minutes on a standard 4-core CPU, with no GPU and no robot hardware. |
 | **Why it matters** | Pick-and-place is a core step in warehouse and logistics automation. This prototype demonstrates, without any robot hardware, the software such systems need: perception, tracking, learned control, motion planning and rigorous testing. |
-| **Interactive** | Anyone can drive the arm from a browser or phone, with live video and about 0.1 s from key press to picture on the same machine; it deploys with Docker and automatic HTTPS. |
+| **Interactive** | Anyone can drive the arm from a browser or phone, with live video and about 0.1 s from key press to picture on the same machine; it deploys to Azure Container Apps with HTTPS and scales to zero when idle. |
 | **Quality** | Every result is reproducible from its seed; 220 automated tests and continuous-integration gates on the trained policy, the full pick-and-place pipeline and the remote-control server image guard against regressions. |
 
 ## Contents
@@ -160,7 +160,7 @@ One person drives at a time and anyone else watches and takes over in turn.
 |---|---|
 | This computer | `python scripts/serve_remote.py --task place`, then open http://127.0.0.1:8000 |
 | A phone on the same Wi-Fi | `TELEOP_TOKEN=<secret> python scripts/serve_remote.py --task place --host 0.0.0.0`, then open the printed link |
-| Your own server, with HTTPS | `cd deploy && cp .env.example .env && docker compose up -d --build` ([runbook](deploy/RUNBOOK.md): tunnels, cloud deployment, operations) |
+| Azure Container Apps (a public HTTPS link) | after `az login`: `ACR_NAME=<unique-name> deploy/deploy_aca.sh deploy` ([runbook](deploy/RUNBOOK.md): tunnels, Docker, Azure, operations) |
 
 | Action | Keyboard | Touch | Gamepad |
 |---|---|---|---|
@@ -394,7 +394,7 @@ Without `--task place`, the scripts run the pick stage on its own (grasp and lif
 
 - **220 tests:** config validation, camera geometry, perception accuracy, the state estimator, inverse kinematics, the baseline pipeline, both Gymnasium environments, determinism, video and figures. For the place step and the success rule: one test per placement outcome on hand-built states, goal sampling, solvability through the action API from every training start, the drop-height rule, and one test per reward hack (hovering at the goal, pushing, throwing, re-lifting, putting down and picking up again).
 - **Browser remote control:** key-to-action mapping and camera-relative directions, the message protocol (invalid, oversized and stale messages), the dead-man switch, the simulation process (frame rate, frame-size budget, crash reporting), and the server through FastAPI's test client: tokens, roles and turn rotation, rate limits, the Origin and tunnel checks, flow control, idle shutdown, crash recovery, and a session with the real simulation. In a real browser (Chromium): the scripted player completes pick-and-place with the keyboard and with a phone's touch pad, plus checks for releasing keys on a tab switch, two browsers and a killed simulation.
-- **GitHub Actions** on Python 3.10 and 3.12, for every change to this project: the full test suite, a baseline smoke run, **pick-and-place gates** for the baseline and the learned pick + scripted place (at least 90% on 10 episodes each) and for the fully learned controller (at least 90%), and **regression gates on the committed pick policy** (at least 90% success with ground truth and 80% with the camera), so a change that breaks the trained model fails CI. A second job builds the server's Docker image, waits for its healthcheck and drives the arm through it over a WebSocket (`scripts/remote_smoke.py`).
+- **GitHub Actions** on Python 3.10 and 3.12, for every change to this project: the full test suite, a baseline smoke run, **pick-and-place gates** for the baseline and the learned pick + scripted place (at least 90% on 10 episodes each) and for the fully learned controller (at least 90%), and **regression gates on the committed pick policy** (at least 90% success with ground truth and 80% with the camera), so a change that breaks the trained model fails CI. A second job checks the Azure deploy files (the Bicep templates compile, the script parses), builds the server's Docker image, waits for its healthcheck and drives the arm through it over a WebSocket (`scripts/remote_smoke.py`).
 
 ## Project structure
 
@@ -434,7 +434,7 @@ vision-rl-pickplace/
 │   ├── sac_picklift.zip       Trained pick policy (best validation checkpoint)
 │   └── sac_place_skill.zip    Trained place policy (best validation checkpoint)
 ├── web/                       The browser page: index.html, app.js, style.css (no build step)
-├── deploy/                    Dockerfile, Docker Compose with Caddy (HTTPS), runbook
+├── deploy/                    Dockerfile, Azure Container Apps deploy script and Bicep, runbook
 ├── tests/                     220 tests
 └── assets/                    Demo GIFs, perception figure, training curve
 ```
@@ -473,7 +473,7 @@ This project applies topics explained in [My AI Engineering Journey](../../READM
 
 ## Built with
 
-[PyBullet](https://pybullet.org) physics and its Franka Panda model · [OpenCV](https://opencv.org) · [Gymnasium](https://gymnasium.farama.org) · [Stable-Baselines3](https://stable-baselines3.readthedocs.io) with [PyTorch](https://pytorch.org) · [matplotlib](https://matplotlib.org) · [FastAPI](https://fastapi.tiangolo.com) and [uvicorn](https://www.uvicorn.org) · [Docker](https://www.docker.com) · [Caddy](https://caddyserver.com)
+[PyBullet](https://pybullet.org) physics and its Franka Panda model · [OpenCV](https://opencv.org) · [Gymnasium](https://gymnasium.farama.org) · [Stable-Baselines3](https://stable-baselines3.readthedocs.io) with [PyTorch](https://pytorch.org) · [matplotlib](https://matplotlib.org) · [FastAPI](https://fastapi.tiangolo.com) and [uvicorn](https://www.uvicorn.org) · [Docker](https://www.docker.com) · [Azure Container Apps](https://learn.microsoft.com/azure/container-apps/)
 
 ## Resources
 
@@ -484,7 +484,7 @@ This project applies topics explained in [My AI Engineering Journey](../../READM
 | [Training curve data](assets/training_curve.csv) · [place](assets/training_curve_place.csv) | The validation results behind the training charts |
 | [Configuration](config/default.yaml) | Every setting: camera, workspace, success rule, rewards and training |
 | [CI workflow](../../.github/workflows/vision-rl-pickplace.yml) | Tests, regression gates and the server image check, run on every change |
-| [Remote control runbook](deploy/RUNBOOK.md) | Run, share through a tunnel, deploy to AWS EC2, roll back, rotate the token, read the logs |
+| [Remote control runbook](deploy/RUNBOOK.md) | Run, share through a tunnel, deploy to Azure Container Apps, roll back, rotate the token, read the logs |
 | [VLA](../../docs/11-vla.md) · [ROS](../../docs/13-ros.md) · [Reinforcement Learning](../../docs/21-reinforcement-learning.md) · [Image](../../docs/04-image.md) · [Image Resolution](../../docs/05-image-resolution.md) | Related concepts, explained in this repository |
 
 ## Author and contact

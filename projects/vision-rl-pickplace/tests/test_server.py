@@ -483,6 +483,26 @@ def test_create_app_rejects_a_short_token_and_an_unknown_task(cfg, workers):
         create_app(cfg, task="juggle", worker_factory=workers)
 
 
+def test_container_entry_point_builds_the_app_from_the_environment(monkeypatch):
+    import pickplace.remote.server as server
+
+    monkeypatch.setenv("TELEOP_TOKEN", TOKEN)
+    monkeypatch.setenv("TELEOP_TASK", "lift")
+    saved = (list(logs.log.handlers), logs.log.level, logs.log.propagate)   # app_from_env sets up JSON logs
+    server._env_app.cache_clear()
+    try:
+        app = server.app                                          # what `uvicorn ...server:app` loads
+        assert app is server.app and app.state.server.task == "lift"
+    finally:
+        server._env_app.cache_clear()
+        logs.log.handlers[:], logs.log.level, logs.log.propagate = saved
+    monkeypatch.delenv("TELEOP_TOKEN")
+    with pytest.raises(ValueError, match="without a token"):     # in a container: a token or public mode
+        server.app_from_env()
+    with pytest.raises(AttributeError):
+        server.no_such_thing  # noqa: B018
+
+
 def test_serve_script_refuses_a_network_bind_without_a_token():
     env = {k: v for k, v in os.environ.items() if k != "TELEOP_TOKEN"}
     out = subprocess.run([sys.executable, str(PROJECT / "scripts" / "serve_remote.py"), "--host", "0.0.0.0"],

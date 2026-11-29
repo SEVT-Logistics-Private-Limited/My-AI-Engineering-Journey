@@ -133,7 +133,7 @@ PROXY_HEADERS = ("forwarded", "x-forwarded-for", "x-forwarded-host", "x-real-ip"
 
 
 def proxied(headers: Any) -> bool:
-    """The request came through a proxy or tunnel (Cloudflare Tunnel, ngrok, Tailscale, Caddy...)."""
+    """The request came through a proxy or tunnel (Azure ingress, Cloudflare Tunnel, ngrok, Tailscale...)."""
     return any(h in headers for h in PROXY_HEADERS)
 
 
@@ -677,7 +677,7 @@ def _env_flag(name: str, default: bool) -> bool:
 
 
 def app_from_env() -> FastAPI:
-    """Entry point for containers: ``uvicorn pickplace.remote.server:app_from_env --factory``.
+    """The app for containers: ``uvicorn pickplace.remote.server:app`` (or ``:app_from_env --factory``).
 
     Reads PICKPLACE_CONFIG (optional path), TELEOP_TASK (place), TELEOP_PUBLIC
     and the token variable named by ``remote.token_env``. Inside a container the
@@ -689,6 +689,21 @@ def app_from_env() -> FastAPI:
     check_exposure("0.0.0.0", token, public)
     setup_logging(os.environ.get("TELEOP_LOG_LEVEL", "INFO"))
     return create_app(cfg, task=os.environ.get("TELEOP_TASK", "place"), token=token, public=public)
+
+
+@functools.lru_cache(maxsize=1)
+def _env_app() -> FastAPI:
+    return app_from_env()
+
+
+def __getattr__(name: str) -> Any:
+    """``uvicorn pickplace.remote.server:app`` builds the app from the environment on first use.
+
+    A lazy module attribute: importing this module (tests, scripts) has no side effects.
+    """
+    if name == "app":
+        return _env_app()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 __all__ = ["DEFAULT_ROOM", "RemoteServer", "WS_MAX_SIZE", "app_from_env", "check_exposure", "create_app",
