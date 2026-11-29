@@ -66,11 +66,12 @@ Results on 100 held-out test episodes, each with a random start spot and a goal 
 
 - **Perception:** 1.8 mm mean 3D localisation error over 100 placements.
 - **About the baseline:** a hand-written controller also solves every test case, which shows the task is solvable. The learned pick matches it within one episode while learning the behaviour from rewards alone.
-- **Engineering:** diagnosed and fixed reward hacking · a camera-plus-joint-sensor state estimator raised camera-driven success from 21% to 98% on development seeds · found and fixed an 18 mm placement bias in the simulated gripper · physics rebuilt each episode for bit-identical runs · 122 tests in CI, plus regression gates on the trained policy and the full pick-and-place pipeline.
+- **Engineering:** diagnosed and fixed reward hacking · a camera-plus-joint-sensor state estimator raised camera-driven success from 21% to 98% on development seeds · found and fixed an 18 mm placement bias in the simulated gripper · physics rebuilt each episode for bit-identical runs · 220 tests in CI, plus regression gates on the trained policy and the full pick-and-place pipeline.
 - **Learning the place too:** a single end-to-end policy for the whole task did not converge in three CPU training runs, but two learned skills did: a second policy, trained from a held cube, learned the place step in 95 minutes. The write-up covers what was tried and why the split worked.
+- **Play it in your browser:** drive the arm yourself from a laptop or phone with keyboard, touch or gamepad. The video streams live, about 0.1 s from key press to picture on the same machine, and the delay stays bounded on slow links. It deploys with Docker and automatic HTTPS.
 - **Reproducible:** every episode is a pure function of its seed; from a clean install, every success rate of the learned pick reproduced exactly, and retraining produced a bit-identical policy (re-checked November 2026).
 
-[Project write-up](projects/vision-rl-pickplace/README.md) · [Results](projects/vision-rl-pickplace/README.md#results) · [Engineering challenges](projects/vision-rl-pickplace/README.md#engineering-challenges) · [Quickstart](projects/vision-rl-pickplace/README.md#quickstart) · [Source code](projects/vision-rl-pickplace)
+[Project write-up](projects/vision-rl-pickplace/README.md) · [Results](projects/vision-rl-pickplace/README.md#results) · [Play it in your browser](projects/vision-rl-pickplace/README.md#play-it-in-your-browser) · [Engineering challenges](projects/vision-rl-pickplace/README.md#engineering-challenges) · [Quickstart](projects/vision-rl-pickplace/README.md#quickstart) · [Source code](projects/vision-rl-pickplace)
 
 ## Skills and technologies
 

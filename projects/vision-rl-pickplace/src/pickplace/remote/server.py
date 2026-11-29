@@ -129,6 +129,14 @@ def origin_allowed(origin: str | None, host: str | None) -> bool:
     return bool(host) and urlsplit(origin).netloc.lower() == host.lower()
 
 
+PROXY_HEADERS = ("forwarded", "x-forwarded-for", "x-forwarded-host", "x-real-ip", "cf-connecting-ip", "true-client-ip")
+
+
+def proxied(headers: Any) -> bool:
+    """The request came through a proxy or tunnel (Cloudflare Tunnel, ngrok, Tailscale, Caddy...)."""
+    return any(h in headers for h in PROXY_HEADERS)
+
+
 def _payload(message: dict[str, Any]) -> str | bytes:
     text = message.get("text")
     return text if text is not None else (message.get("bytes") or b"")
@@ -299,6 +307,11 @@ class RemoteServer:
             await ws.close(code=CLOSE_FORBIDDEN)          # before accepting: the browser gets a plain 403
             return
         await ws.accept()
+        if self._token is None and not self.public and proxied(ws.headers):
+            # Bound to localhost without a token, but a tunnel is making it public: refuse, don't expose.
+            await self._refuse(ws, peer, CLOSE_BAD_TOKEN, "token_required",
+                               "reached through a proxy or tunnel: start the server with TELEOP_TOKEN set")
+            return
         room_name = ws.query_params.get("room", DEFAULT_ROOM)
         if not ROOM_NAME.fullmatch(room_name):
             await self._refuse(ws, peer, CLOSE_BAD_REQUEST, "bad_room", "room names are 1-32 of a-z, 0-9 and -")
@@ -679,4 +692,4 @@ def app_from_env() -> FastAPI:
 
 
 __all__ = ["DEFAULT_ROOM", "RemoteServer", "WS_MAX_SIZE", "app_from_env", "check_exposure", "create_app",
-           "is_loopback", "origin_allowed"]
+           "is_loopback", "origin_allowed", "proxied"]

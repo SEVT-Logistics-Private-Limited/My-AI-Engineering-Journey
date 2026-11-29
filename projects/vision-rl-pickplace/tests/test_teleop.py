@@ -85,6 +85,18 @@ def test_renderer_choice_and_fallback(cfg):
         assert np.abs(frames["egl"] - frames["tiny"]).mean() < 25
 
 
+def test_status_reports_positions_and_when_a_release_would_count(cfg):
+    sim = PickPlaceSim(_with_renderer(cfg, "tiny"))
+    try:
+        sim.reset(seed=0)
+        st = sim.status()
+        assert len(st["ee"]) == len(st["cube"]) == len(st["goal"]) == 3
+        assert not st["held"] and not st["release_ok"]
+        assert st["height"] == pytest.approx(st["ee"][2], abs=1e-3)      # nothing held: the gripper's height
+    finally:
+        sim.close()
+
+
 def test_unknown_control_rejected():
     with pytest.raises(ValueError, match="unknown control"):
         to_action({"jump"}, TeleopState(), SPEEDS)

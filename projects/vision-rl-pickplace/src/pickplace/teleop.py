@@ -255,6 +255,25 @@ class _EnvSim:
     def close(self) -> None:
         self.env.close()
 
+    def _positions(self, max_release: float | None, lifted: bool) -> dict[str, Any]:
+        """Where things are, for the HUD's height readout (and scripted players).
+
+        ``height``: the held cube's bottom above the table, else the gripper's.
+        ``release_ok``: opening the gripper now would count as setting the cube down
+        (it has been lifted, as the success rule requires, and is low enough).
+        """
+        ee = self.env.controller.ee_position()
+        cube = self.env.scene.object_state().position
+        held = bool(self._info.get("grasped", False))
+        cube_bottom = float(cube[2]) - self.env.cfg.object.size / 2
+        return {"ee": _mm(ee), "cube": _mm(cube), "held": held,
+                "height": round(cube_bottom if held else float(ee[2]), 3),
+                "release_ok": bool(held and lifted and max_release is not None and cube_bottom <= max_release)}
+
+
+def _mm(v: Any) -> list[float] | None:
+    return None if v is None else [round(float(x), 3) for x in v]
+
 
 class PickPlaceSim(_EnvSim):
     """``PickPlaceEnv`` behind ``ControllableSim``: pick the cube up, set it down on the goal."""
@@ -264,12 +283,15 @@ class PickPlaceSim(_EnvSim):
 
         # People watch the operator view; the policy's observation is never needed.
         super().__init__(PickPlaceEnv(cfg, obs_source="ground_truth"), cfg)
+        self._max_release = cfg.place.max_release_height
 
     def status(self) -> dict[str, Any]:
         return {"lifted": bool(self._info.get("lifted", False)),
                 "dist_to_goal": round(float(self._info.get("distance_to_goal", 0.0)), 4),
                 "limit_hit": self.env.at_workspace_limit,
-                "outcome": self._info.get("outcome")}
+                "outcome": self._info.get("outcome"),
+                "goal": _mm(self._info.get("goal")),
+                **self._positions(self._max_release, lifted=bool(self._info.get("lifted", False)))}
 
 
 class PickLiftSim(_EnvSim):
@@ -285,7 +307,9 @@ class PickLiftSim(_EnvSim):
         return {"lifted": bool(self._info.get("grasped") and self._info.get("lift", 0.0) >= self._success_lift),
                 "dist_to_goal": None,
                 "limit_hit": self.env.at_workspace_limit,
-                "outcome": "success" if self._info.get("is_success") else None}
+                "outcome": "success" if self._info.get("is_success") else None,
+                "goal": None,
+                **self._positions(None, lifted=False)}
 
 
 SIMS: dict[str, Callable[[Config], ControllableSim]] = {"place": PickPlaceSim, "lift": PickLiftSim}
@@ -375,8 +399,8 @@ class TeleopSession:
         return False
 
     def _telemetry(self) -> dict[str, Any]:
-        st = self.sim.status()
-        return {"gripper": "closed" if self.state.gripper_closed else "open",
+        st = self.sim.status()                      # task-specific fields (positions, height, ...) pass through
+        return {**st, "gripper": "closed" if self.state.gripper_closed else "open",
                 "speed": self.state.speed + 1, "paused": self.state.paused,
                 "step": self.steps, "episode": self.episode, "ended": self.ended,
                 "lifted": st.get("lifted", False), "dist_to_goal": st.get("dist_to_goal"),

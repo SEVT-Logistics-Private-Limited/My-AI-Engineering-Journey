@@ -320,6 +320,18 @@ def test_a_silent_connection_is_closed(cfg, workers):
         assert closed_with(ws) == (CLOSE_TIMEOUT, "silent")
 
 
+def test_a_server_without_a_token_refuses_tunnelled_connections(cfg, workers):
+    tunnel = {"x-forwarded-for": "203.0.113.7"}                    # what cloudflared, ngrok or Caddy add
+    with serve(cfg, workers) as client, client.websocket_connect("/ws", headers=tunnel) as ws:
+        assert closed_with(ws) == (CLOSE_BAD_TOKEN, "token_required")
+    with serve(cfg, workers, token=TOKEN) as client, client.websocket_connect("/ws", headers=tunnel) as ws:
+        hello(ws, token=TOKEN)
+        assert next_json(ws, "role")["role"] == "controller"
+    with serve(cfg, workers, public=True) as client, client.websocket_connect("/ws", headers=tunnel) as ws:
+        hello(ws)
+        assert next_json(ws, "role")["role"] == "controller"
+
+
 def test_cross_site_pages_cannot_connect(cfg, workers):
     with serve(cfg, workers) as client:
         with pytest.raises(WebSocketDisconnect) as exc, \

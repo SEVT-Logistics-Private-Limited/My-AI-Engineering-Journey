@@ -156,7 +156,9 @@ place:
 
 teleop:
   # Human control (keyboard, touch, gamepad) through the same 4-D action as the policies.
-  speeds: [0.33, 0.66, 1.0]       # speed levels 1/2/3: fraction of rl.action_scale per control step
+  # Speed levels 1/2/3 as fractions of rl.action_scale (3 cm per step): about 7, 24 and 72 cm/s.
+  # Level 1 is for fine alignment: with ~100 ms of delay it overshoots by under a centimetre.
+  speeds: [0.1, 0.33, 1.0]
   default_speed: 1                # index into speeds
   auto_reset_s: 3.0               # after an episode ends, a new one starts after this long
   # The remote operator's camera: across the table from the robot, a little to its left. From

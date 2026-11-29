@@ -27,6 +27,7 @@ const OUTCOMES = {
 };
 const ERRORS = {
   bad_token: "Wrong or missing token. Open the full link you were given.",
+  token_required: "This server has no token, so it refuses connections through a tunnel. Its owner needs to restart it with TELEOP_TOKEN set.",
   version_mismatch: "This page is out of date. Reload it.",
   bad_room: "That room name is not valid (use a-z, 0-9 and -).",
   hello_required: "The server did not understand this page. Reload it.",
@@ -45,7 +46,7 @@ const $ = (id) => document.getElementById(id);
 const ui = {
   app: $("app"), statusText: $("status-text"), canvas: $("video"), overlay: $("overlay"),
   overlayText: $("overlay-text"), gripper: $("hud-gripper"), speed: $("hud-speed"), lifted: $("hud-lifted"),
-  goal: $("hud-goal"), paused: $("hud-paused"), limit: $("hud-limit"), banner: $("banner"),
+  goal: $("hud-goal"), height: $("hud-height"), paused: $("hud-paused"), limit: $("hud-limit"), banner: $("banner"),
   bannerTitle: $("banner-title"), bannerSub: $("banner-sub"), ping: $("m-ping"), delay: $("m-delay"),
   fps: $("m-fps"), help: $("help"), helpBtn: $("help-btn"), helpClose: $("help-close"), stick: $("stick"),
   knob: $("knob"), grip: $("grip"), speedBtn: $("speed-btn"),
@@ -298,6 +299,12 @@ function onState(s) {
   setData(ui.lifted, "on", Boolean(s.lifted));
   ui.goal.hidden = s.dist_to_goal == null;
   if (s.dist_to_goal != null) setText(ui.goal, `Goal ${(s.dist_to_goal * 100).toFixed(1)} cm`);
+  ui.height.hidden = s.height == null;
+  if (s.height != null) {                                // the held cube's bottom, else the gripper
+    const cm = (s.height * 100).toFixed(1);
+    setText(ui.height, s.release_ok ? `Height ${cm} cm · let go` : `Height ${cm} cm`);
+    setData(ui.height, "on", Boolean(s.release_ok));
+  }
   ui.paused.hidden = !s.paused;
   ui.limit.hidden = !s.limit_hit;
   if (!s.ended && session.bannerEpisode != null && s.episode !== session.bannerEpisode) hideBanner();
