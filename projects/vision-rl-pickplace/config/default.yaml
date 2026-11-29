@@ -137,3 +137,15 @@ place:
       # Reverse curriculum: holding the cube just above the goal, so the release and its
       # reward are met early. Without it, a run never released at the goal once in 75k steps.
       start_above_goal_prob: 0.25
+    skill:
+      # Learned place skill (train_rl.py --task place-skill): every training episode starts
+      # with the cube in hand, as the learned pick hands it over, and
+      # evaluate.py --controller learned chains the pick policy and this one.
+      total_timesteps: 150000
+      start_above_goal_prob: 0.5        # the rest start held above the pick spot
+      held_height_range: [0.07, 0.22]   # hand height for those: from the learned pick's hand-over
+                                        # (cube just lifted 5 cm) to the scripted pick's lift height
+      # Only releases above this end the episode as a failure. Lower ones (still above
+      # max_release_height) are not a success but do not end the episode, so the policy is
+      # not scared away from opening the gripper near the floor.
+      drop_height: 0.05

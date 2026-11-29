@@ -86,11 +86,12 @@ def test_goal_matches_the_baseline_for_the_same_seed(cfg, env):
     np.testing.assert_allclose(obs[4:6], pick, atol=2e-3)
 
 
-@pytest.mark.parametrize("obs_source,curriculum,seeds", [
-    ("ground_truth", False, (0, 1, 2)), ("ground_truth", True, (3, 4)), ("perception", False, (5,)),
+@pytest.mark.parametrize("obs_source,start,seeds", [
+    ("ground_truth", "scratch", (0, 1, 2)), ("ground_truth", "curriculum", (3, 4)),
+    ("ground_truth", "in_hand", (6, 7)), ("ground_truth", "handover", (8,)), ("perception", "scratch", (5,)),
 ])
-def test_task_is_solvable(cfg, obs_source, curriculum, seeds):
-    e = PickPlaceEnv(cfg, obs_source=obs_source, curriculum=curriculum)
+def test_task_is_solvable(cfg, obs_source, start, seeds):
+    e = PickPlaceEnv(cfg, obs_source=obs_source, start=start)
     try:
         for seed in seeds:
             rewards, terminated, info = run_episode(e, ScriptedPlacer(), seed)
@@ -104,7 +105,7 @@ def test_task_is_solvable(cfg, obs_source, curriculum, seeds):
 def test_reverse_curriculum_starts_holding_the_cube_above_the_goal(cfg):
     cur = dataclasses.replace(cfg.place.rl.curriculum, start_grasped_prob=0.0, start_above_goal_prob=1.0)
     c = cfg.replace(place=dataclasses.replace(cfg.place, rl=dataclasses.replace(cfg.place.rl, curriculum=cur)))
-    e = PickPlaceEnv(c, curriculum=True)
+    e = PickPlaceEnv(c, start="curriculum")
     try:
         obs, info = e.reset(seed=7)
         assert info["lifted"] and info["grasped"] and obs[16] == 1.0
@@ -117,9 +118,48 @@ def test_reverse_curriculum_starts_holding_the_cube_above_the_goal(cfg):
         e.close()
 
 
-def test_curriculum_rejects_perception(cfg):
-    with pytest.raises(ValueError, match="curriculum"):
-        PickPlaceEnv(cfg, obs_source="perception", curriculum=True)
+@pytest.mark.parametrize("start", ["curriculum", "in_hand", "handover"])
+def test_training_starts_reject_perception(cfg, start):
+    with pytest.raises(ValueError, match="training"):
+        PickPlaceEnv(cfg, obs_source="perception", start=start)
+
+
+def test_handover_start_holds_the_cube_lifted_above_the_pick_spot(cfg):
+    e = PickPlaceEnv(cfg, start="handover")
+    lo, hi = cfg.place.rl.skill.held_height_range
+    try:
+        for seed in range(3):
+            obs, info = e.reset(seed=seed)
+            assert info["lifted"] and info["grasped"] and obs[16] == 1.0
+            assert np.linalg.norm(info["object_position"][:2] - info["pick_xy"]) < 0.03
+            assert lo - 0.02 < obs[2] < hi + 0.02          # hand height in the configured range
+    finally:
+        e.close()
+
+
+def test_drop_height_softens_only_low_releases(cfg):
+    """A release recorded at about 3.5 cm fails the success rule either way, but ends the episode only by default.
+
+    (A scripted release with the cube bottom 4.5 cm up is recorded at ~3.5 cm: the cube slides down the
+    opening finger pads, and the release height is measured when contact ends.)"""
+    for drop_height, ends in ((None, True), (cfg.place.rl.skill.drop_height, False)):
+        e = PickPlaceEnv(cfg, drop_height=drop_height)
+        try:
+            obs, _ = e.reset(seed=0)
+            policy = ScriptedPlacer(release_height=0.045)
+            outcomes, terminated, truncated = [], False, False
+            while not (terminated or truncated):
+                obs, r, terminated, truncated, info = e.step(policy(obs))
+                outcomes.append(info["outcome"])
+            assert "released_too_high" in outcomes and not info["is_success"]
+            assert terminated is ends
+        finally:
+            e.close()
+
+
+def test_unknown_start_rejected(cfg):
+    with pytest.raises(ValueError, match="start"):
+        PickPlaceEnv(cfg, start="teleport")
 
 
 def test_registered_with_gymnasium():
