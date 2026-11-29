@@ -1,5 +1,6 @@
 import contextlib
 import dataclasses
+import importlib.util
 import io
 import json
 import os
@@ -540,6 +541,18 @@ def test_container_entry_point_builds_the_app_from_the_environment(monkeypatch):
         server.app_from_env()
     with pytest.raises(AttributeError):
         server.no_such_thing  # noqa: B018
+
+
+def test_serve_script_knows_when_it_runs_in_wsl(tmp_path):
+    spec = importlib.util.spec_from_file_location("serve_remote", PROJECT / "scripts" / "serve_remote.py")
+    serve_remote = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(serve_remote)
+    wsl, linux = tmp_path / "wsl", tmp_path / "linux"
+    wsl.write_text("Linux version 5.15.167.4-microsoft-standard-WSL2 (root@1234) (gcc 11.2.0) #1 SMP")
+    linux.write_text("Linux version 6.8.0-45-generic (buildd@lcy02-amd64-075) (gcc 13.2.0) #45-Ubuntu SMP")
+    assert serve_remote.running_in_wsl(str(wsl))                  # its 172.x address is private: hint at a tunnel
+    assert not serve_remote.running_in_wsl(str(linux))
+    assert not serve_remote.running_in_wsl(str(tmp_path / "missing"))
 
 
 def test_serve_script_refuses_a_network_bind_without_a_token():

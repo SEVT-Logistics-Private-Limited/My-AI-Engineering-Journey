@@ -10,6 +10,7 @@
 #   deploy/deploy_aca.sh rotate-token         # new token; old links stop working
 #   deploy/deploy_aca.sh logs                 # live logs (JSON lines)
 #   MIN_REPLICAS=1 deploy/deploy_aca.sh scale # keep one replica warm while demoing (0: scale to zero again)
+#   deploy/deploy_aca.sh public | private     # switch the running app: no token / a new token (prints the link)
 #   deploy/deploy_aca.sh status | url | budget | bicep | delete
 #
 # Settings, as environment variables (defaults in brackets):
@@ -139,6 +140,27 @@ cmd_rotate_token() {
   local revision
   revision="$(az containerapp revision list -n "$APP" -g "$RG" --query "[?properties.active].name | [0]" -o tsv)"
   az containerapp revision restart -n "$APP" -g "$RG" --revision "$revision" -o none
+  echo "(the new token works once the restart finishes, about 1-2 minutes; until then it is refused)"
+  share_link
+}
+
+# Switch the running app to public mode: no token; a waiting line, turn limits and the session cap.
+cmd_public() {
+  preflight
+  say "switching $APP to public mode (the teleop-token secret stays stored, unused)"
+  az containerapp update -n "$APP" -g "$RG" --set-env-vars TELEOP_PUBLIC=1 --remove-env-vars TELEOP_TOKEN -o none
+  TOKEN=""
+  share_link
+}
+
+# Switch the running app to private mode with a new token (TELEOP_TOKEN, or a generated one).
+cmd_private() {
+  preflight
+  PUBLIC=0
+  pick_token
+  say "switching $APP to private mode with a new token (a new revision: about 1-2 minutes)"
+  az containerapp secret set -n "$APP" -g "$RG" --secrets "teleop-token=$TOKEN" -o none
+  az containerapp update -n "$APP" -g "$RG" --set-env-vars TELEOP_PUBLIC=0 TELEOP_TOKEN=secretref:teleop-token -o none
   share_link
 }
 
@@ -213,6 +235,8 @@ case "${1:-}" in
   status) cmd_status ;;
   url) cmd_url ;;
   scale) cmd_scale ;;
+  public) cmd_public ;;
+  private) cmd_private ;;
   budget) cmd_budget ;;
   bicep) cmd_bicep ;;
   delete) cmd_delete ;;

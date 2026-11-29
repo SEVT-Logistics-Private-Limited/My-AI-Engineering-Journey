@@ -8,7 +8,7 @@ How to run, share, deploy and operate the browser remote control. Commands run f
 | This computer | `python scripts/serve_remote.py --task place` | you (localhost only) |
 | Phone on the same Wi-Fi | `--host 0.0.0.0` + `TELEOP_TOKEN` | anyone with the link |
 | A friend elsewhere | a tunnel in front of the local server, token required | anyone with the link |
-| Azure Container Apps | `deploy/deploy_aca.sh deploy` | link with token, or public mode |
+| Azure Container Apps | `deploy/deploy_aca.sh deploy`; live (public): https://teleop.yellowsea-1b2af215.centralindia.azurecontainerapps.io/ | link with token, or anyone in public mode |
 
 A token is a random string of at least 16 characters, read only from the
 `TELEOP_TOKEN` environment variable (never a flag or a committed file):
@@ -27,6 +27,18 @@ pip install -e ".[remote]"
 python scripts/serve_remote.py --task place          # open http://127.0.0.1:8000/
 ```
 
+**On Windows, use WSL2.** PyBullet 3.2.5-3.2.7 has no Windows wheels, so a native
+install has to compile it with the MSVC Build Tools. Under WSL2 it installs from a
+prebuilt Linux wheel (Python 3.10 or 3.11). Tested: Ubuntu 22.04, Python 3.10, renderer `egl`.
+
+1. In PowerShell: `wsl --install -d Ubuntu-22.04`, then open Ubuntu.
+2. `sudo apt-get update && sudo apt-get install -y python3-venv build-essential git`
+3. `git clone https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey.git`,
+   `cd My-AI-Engineering-Journey/projects/vision-rl-pickplace`,
+   `python3 -m venv .venv && source .venv/bin/activate`, `pip install -e ".[remote]"`.
+4. `python scripts/serve_remote.py --task place`, then open http://127.0.0.1:8000 in the
+   Windows browser: WSL forwards localhost.
+
 **Phone on the same Wi-Fi.** Bind to every interface; the server refuses to do that without a token:
 
 ```bash
@@ -35,20 +47,26 @@ python scripts/serve_remote.py --task place --host 0.0.0.0
 ```
 
 It prints `http://<your-LAN-IP>:8000/#token=...`. Open that on the phone (allow
-port 8000 if your firewall asks). Landscape gives the biggest picture.
+port 8000 if your firewall asks). Landscape gives the biggest picture. Not from WSL:
+its `172.x` address is private to the computer (the server says so), so use a tunnel
+for the phone too, as below.
 
 **A friend on another network (no cloud server).** Put a tunnel in front of the
 local server. A tunnel makes a localhost server public, so set `TELEOP_TOKEN`
 first. Without one, the server refuses every connection that arrives through a
 proxy or tunnel (error `token_required`).
 
-- Cloudflare quick tunnel (temporary HTTPS link, no account, no router ports):
-  `cloudflared tunnel --url http://localhost:8000`, then share
-  `https://<random>.trycloudflare.com/#token=...`.
+- Cloudflare quick tunnel (temporary HTTPS link, no account, no router ports): start
+  the server first, then in a second terminal
+  `cloudflared tunnel --protocol http2 --url http://localhost:8000`, and share
+  `https://<random>.trycloudflare.com/#token=...`. Run the two in separate terminals:
+  with no server answering, Cloudflare shows error 1033. `--protocol http2` avoids
+  QUIC (UDP), which many networks block; it was needed here.
 - Tailscale (private network of your devices and invited people):
   `tailscale serve 8000`, then share `https://<machine>.<tailnet>.ts.net/#token=...`.
 
 Done when a friend on a different network completes a pick-and-place through the link.
+Tested: from WSL2, a phone on 5G drove the arm through a Cloudflare quick tunnel.
 
 ## 2. The Docker image
 
@@ -85,6 +103,15 @@ never go into chat or into the repository: the script uses your own login.
 | Secret | `teleop-token`, passed in as `TELEOP_TOKEN` |
 | Budget | monthly, e-mail at 80% spent and at 100% forecast (optional) |
 
+**The live deployment** (public mode: no token, anyone can drive): https://teleop.yellowsea-1b2af215.centralindia.azurecontainerapps.io/
+
+| | |
+|---|---|
+| Names | resource group `rg-robot-teleop` (Central India), environment `cae-teleop`, app `teleop` |
+| Image | registry `teleop1172532610`, image `teleop:v1`, active revision `teleop--0000002` |
+| Size | 2 vCPU / 4 GiB, 0-1 replicas (scales to zero), sticky sessions, monthly budget alert |
+| Build | `az acr build`: 6 min 46 s, about 5 of them compiling PyBullet |
+
 **Deploy** (the quick path, with the Azure CLI):
 
 ```bash
@@ -106,26 +133,47 @@ health probes on `/healthz` (the quick path uses Container Apps' default TCP pro
 The image must already be in the registry. `az bicep build --file deploy/aca.bicep`
 checks the template without deploying (CI runs it on every change).
 
-**Tests right after the first deploy:**
+**Tests right after the first deploy**, with the live deployment's results:
 
 1. Open the link on your phone using mobile data, and complete a pick-and-place.
-2. A 5-minute session: `TELEOP_TOKEN=... python scripts/remote_smoke.py --url wss://<app-url>/ws --hold 330`.
-   Container Apps documents a 240-second request timeout for HTTP ingress; this shows
-   whether it cuts an open WebSocket. If it does, the page reconnects by itself within
-   a second, and the driver keeps control: a dropped driver's tab keeps the seat for
-   `remote.resume_grace_s` (5 s) before the next person in line takes over.
-3. Cold start: run the same check after at least 10 minutes with nobody connected.
-   It reports "first frame after N s". If that is too slow for a demo, keep one
-   replica warm while demoing: `MIN_REPLICAS=1 deploy/deploy_aca.sh scale`, then
-   `MIN_REPLICAS=0 deploy/deploy_aca.sh scale` afterwards.
+   Result: works. From a laptop: ping 26 ms, key press to frame 136 ms, 13 fps.
+2. A 5-minute session: `TELEOP_TOKEN=... python scripts/remote_smoke.py --url wss://<app-url>/ws --hold 330`
+   (no token in public mode). Container Apps documents a 240-second request timeout for
+   HTTP ingress; this shows whether it cuts an open WebSocket. Result: held 330 s without
+   a drop at 11.1 fps, so it doesn't. (A dropped driver's tab keeps the seat for
+   `remote.resume_grace_s`, 5 s, anyway: that covers reloads and phone network switches.)
+3. Cold start: run the same check after at least 10 minutes with nobody connected
+   (the replica list is empty). Result: first frame after 23.0 s; warm, 0.2 s. If that is
+   too slow for a demo, keep one replica warm while demoing:
+   `MIN_REPLICAS=1 deploy/deploy_aca.sh scale`, then `MIN_REPLICAS=0 deploy/deploy_aca.sh scale` afterwards.
 
 Done when the link works from a phone on mobile data, a 5-minute session stays
 stable, and `deploy/deploy_aca.sh delete` (it deletes the resource group) removes everything.
 
+**Switch modes on a running app.** `deploy` sets the mode only when it creates the app;
+afterwards, switch with:
+
+```bash
+deploy/deploy_aca.sh public            # no token; the teleop-token secret stays stored, unused
+deploy/deploy_aca.sh private           # a new token (or TELEOP_TOKEN=...); prints the link
+```
+
+`private` stores the new token first and then switches, so the app restarts once; the
+link works once the new revision is up, about 1-2 minutes. With the Azure CLI directly:
+
+```bash
+az containerapp update -n teleop -g rg-robot-teleop --set-env-vars TELEOP_PUBLIC=1 --remove-env-vars TELEOP_TOKEN
+az containerapp secret set -n teleop -g rg-robot-teleop --secrets teleop-token=<new token>
+az containerapp update -n teleop -g rg-robot-teleop --set-env-vars TELEOP_PUBLIC=0 TELEOP_TOKEN=secretref:teleop-token
+```
+
+The first line switches to public; the last two switch back to private with a new token.
+
 **Access modes.** Private: a token, with links sent to chosen people. Public
-(`TELEOP_PUBLIC=1`): no token, but one driver per simulation, a waiting room,
-3-minute turns while anyone waits (`remote.session_limit_s`), at most
-`remote.max_sessions` simulations, and `remote.max_viewers` spectators each.
+(`TELEOP_PUBLIC=1`, the live deployment): no token, but one driver at a time. Everyone
+else watches and waits in line, and while anyone waits the driver's turn lasts 3 minutes
+(`remote.session_limit_s`), then passes on. There are at most `remote.max_sessions`
+simulations, and `remote.max_viewers` spectators each.
 
 **Cost.** Idle cost is close to zero: the app scales to zero. An active replica is
 billed per vCPU-second and GiB-second. The registry (Basic) has a small fixed daily
@@ -142,7 +190,8 @@ certificate.
 |---|---|
 | Deploy a new version | `TAG=v2 deploy/deploy_aca.sh update` (builds `teleop:v2`, rolls it out) |
 | Roll back | `TAG=v1 deploy/deploy_aca.sh rollback` (any tag still in the registry) |
-| Rotate the token | `deploy/deploy_aca.sh rotate-token` (new secret, restart: everyone is disconnected and old links stop working) |
+| Rotate the token | `deploy/deploy_aca.sh rotate-token` (new secret, restart: everyone is disconnected; the new token works once the restart finishes, about 1-2 minutes, and old links stop working) |
+| Switch to public / private | `deploy/deploy_aca.sh public` / `deploy/deploy_aca.sh private` (a new token; prints the link) |
 | Live logs | `deploy/deploy_aca.sh logs` |
 | State, image, revisions | `deploy/deploy_aca.sh status` |
 | Keep it warm or let it sleep | `MIN_REPLICAS=1 deploy/deploy_aca.sh scale` / `MIN_REPLICAS=0 ...` |
@@ -196,6 +245,8 @@ and `client_fps`.
   over a 1.6 Mbit/s link with 150 ms round trip; about 710 ms at 6 fps over
   0.4 Mbit/s with 300 ms. On every link it stays bounded: the server keeps at most
   three frames in flight per viewer.
+- On Azure (Central India, 2 vCPU), from a laptop: ping 26 ms, key press to frame
+  136 ms, 13 fps. A 330 s session held at 11 fps; a cold start takes 23 s to the first frame.
 
 ### Troubleshooting
 
@@ -205,8 +256,14 @@ and `client_fps`.
 | "This server has no token, so it refuses connections through a tunnel" | restart the local server with `TELEOP_TOKEN` set |
 | "All simulations are busy" | `max_sessions` reached; the page retries by itself |
 | Watching only | someone else is driving; you take over when they leave (or when their turn ends in public mode) |
-| The first visit takes long | a cold start after scale to zero: keep one replica warm while demoing |
-| The connection drops every few minutes | the ingress request timeout; the page reconnects by itself and the driver keeps the seat (see the 5-minute test) |
+| The first visit takes long | a cold start after scale to zero, about 23 s: keep one replica warm while demoing |
+| The connection drops | a reload or a network switch (Azure's ingress held a 330 s session); the page reconnects by itself and the driver keeps the seat for 5 s |
+| My phone says "Watching · #1 in line" | another tab or device of yours is driving: close it (one driver at a time) |
+| The new token is refused right after `rotate-token` or `private` | the restart takes about 1-2 minutes; try again then |
+| Cloudflare error 1033 | the tunnel has no server to reach: start the server first, in its own terminal |
+| `cloudflared` never connects | add `--protocol http2`: the default QUIC (UDP) is blocked on many networks |
+| A phone can't open `http://172.x...` | that is a WSL address, private to the computer: use a tunnel |
+| `pip install` fails building PyBullet on Windows | no Windows wheels: use WSL2 (section 1) |
 | "This page was opened again in another tab" | the same tab's link opened twice (e.g. a duplicated tab); reload the one you want to drive from |
 | `refused` with `reason: origin` | something in front of the app rewrote the `Host` header; it must pass it through |
 | `frame_size` warnings, high `render_ms` | CPU too slow or shared: check `renderer: egl` in `worker_ready`, or lower `remote.stream_fps` |

@@ -34,6 +34,15 @@ def lan_address() -> str | None:
             return None
 
 
+def running_in_wsl(version_file: str = "/proc/version") -> bool:
+    """Windows Subsystem for Linux: its addresses are private to this computer."""
+    try:
+        with open(version_file, encoding="utf-8") as f:
+            return "microsoft" in f.read().lower()
+    except OSError:
+        return False
+
+
 def links(host: str, port: int, token: str | None) -> list[str]:
     hosts = [host]
     if host in ("0.0.0.0", "::"):
@@ -74,6 +83,10 @@ def main() -> None:
         print(f"  {link}", flush=True)
     if not is_loopback(host):
         print("Anyone who can reach this address and has the link can control the arm.", flush=True)
+        if running_in_wsl():
+            print("Note: this is WSL, so the address above works only on this computer, not from a phone.\n"
+                  "For a phone or a friend, run a tunnel in a second terminal (the server can stay on 127.0.0.1):\n"
+                  "  cloudflared tunnel --protocol http2 --url http://localhost:8000", flush=True)
     print(flush=True)
     # One uvicorn worker: every simulation is already its own process.
     uvicorn.run(app, host=host, port=port, workers=1, ws_max_size=WS_MAX_SIZE, access_log=False,

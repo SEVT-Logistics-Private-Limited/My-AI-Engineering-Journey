@@ -15,9 +15,9 @@
 
 *All acting on the camera. Left: fully learned (learned pick + learned place). Middle: learned pick + scripted place. Right: classical Vision + IK baseline. Real time, 24 fps.*
 
-**100%** pick-and-place success from the camera · **98%** fully learned · **4.4 mm** mean placement error · **99%** learned-pick success · **1.8 mm** 3D localisation error · **220** tests in CI
+**100%** pick-and-place success from the camera · **98%** fully learned · **4.4 mm** mean placement error · **99%** learned-pick success · **1.8 mm** 3D localisation error · **231** tests in CI
 
-**Try it yourself:** [drive the arm from your browser or phone](#play-it-in-your-browser), with keyboard, touch or gamepad.
+**Try it now:** [open the live demo and drive the arm](https://teleop.yellowsea-1b2af215.centralindia.azurecontainerapps.io/) from your browser or phone, with keyboard, touch or gamepad ([how it works](#play-it-in-your-browser)).
 
 </div>
 
@@ -36,7 +36,7 @@
 | **Efficiency** | The pick policy trains in 18 minutes and the place policy in 95 minutes on a standard 4-core CPU, with no GPU and no robot hardware. |
 | **Why it matters** | Pick-and-place is a core step in warehouse and logistics automation. This prototype demonstrates, without any robot hardware, the software such systems need: perception, tracking, learned control, motion planning and rigorous testing. |
 | **Interactive** | Anyone can drive the arm from a browser or phone, with live video and about 0.1 s from key press to picture on the same machine; it deploys to Azure Container Apps with HTTPS and scales to zero when idle. |
-| **Quality** | Every result is reproducible from its seed; 220 automated tests and continuous-integration gates on the trained policy, the full pick-and-place pipeline and the remote-control server image guard against regressions. |
+| **Quality** | Every result is reproducible from its seed; 231 automated tests and continuous-integration gates on the trained policy, the full pick-and-place pipeline and the remote-control server image guard against regressions. |
 
 ## Contents
 
@@ -148,9 +148,12 @@ Every episode is a pure function of its seed (see [Engineering challenges](#engi
 
 ## Play it in your browser
 
+> **Live demo: [open it and drive](https://teleop.yellowsea-1b2af215.centralindia.azurecontainerapps.io/).** No sign-in. If nobody has used it for a while, the first visit takes about 20–25 seconds while the server wakes up: it scales to zero when idle.
+
 Drive the arm yourself from a laptop or a phone. The simulation runs on a server
 and streams live video to the page; keyboard, touch or gamepad input goes back.
-One person drives at a time and anyone else watches and takes over in turn.
+
+**Taking turns.** One person drives at a time. Anyone else who opens the link watches the same live view and joins a line, and the status shows their place ("Watching · #2 in line"). While someone is waiting, the driver's turn lasts 3 minutes, with a countdown next to the status, then control passes to the next in line and the previous driver goes to the back. With nobody waiting, you can drive as long as you like. If your connection drops, your tab keeps its seat for 5 seconds while it reconnects.
 
 <img src="assets/remote_keyboard.gif" width="430" alt="The browser page: live view of the arm with a heads-up display; the arm picks up the red cube and sets it down on the green goal, and a banner reads Placed on the goal"> <img src="assets/remote_touch.gif" width="430" alt="The same task on a phone in landscape: a touch stick on the left, up, down and grip buttons on the right, the live view in the middle">
 
@@ -158,9 +161,12 @@ One person drives at a time and anyone else watches and takes over in turn.
 
 | Where | Command |
 |---|---|
+| The live demo (Azure, public) | open https://teleop.yellowsea-1b2af215.centralindia.azurecontainerapps.io/ |
 | This computer | `python scripts/serve_remote.py --task place`, then open http://127.0.0.1:8000 |
 | A phone on the same Wi-Fi | `TELEOP_TOKEN=<secret> python scripts/serve_remote.py --task place --host 0.0.0.0`, then open the printed link |
-| Azure Container Apps (a public HTTPS link) | after `az login`: `ACR_NAME=<unique-name> deploy/deploy_aca.sh deploy` ([runbook](deploy/RUNBOOK.md): tunnels, Docker, Azure, operations) |
+| Azure Container Apps (your own HTTPS link) | after `az login`: `ACR_NAME=<unique-name> deploy/deploy_aca.sh deploy` ([runbook](deploy/RUNBOOK.md): tunnels, Docker, Azure, operations) |
+
+On Windows, run it in WSL2: PyBullet has no Windows wheels ([runbook](deploy/RUNBOOK.md#1-on-your-computer-plan-2a)). From WSL, reach a phone through a tunnel, since WSL's own address is private to the computer.
 
 | Action | Keyboard | Touch | Gamepad |
 |---|---|---|---|
@@ -188,6 +194,10 @@ The display shows the gripper state, whether the cube is lifted, its distance to
 
 | Measured | |
 |---|---|
+| Live on Azure (Central India), from a laptop | ping 26 ms, key press to frame 136 ms, 13 fps |
+| Live on Azure, from a phone on mobile data | works |
+| Session length on Azure | 330 s without a drop (11 fps): no cut-off for open connections |
+| Waking up after scale to zero | 23 s to the first frame; 0.2 s when it is already running |
 | Key press to frame, same machine | 85–100 ms median, 12 fps |
 | Over a 1.6 Mbit/s link with 150 ms round trip | about 300 ms, 12 fps |
 | Over a 0.4 Mbit/s link with 300 ms round trip | about 710 ms, 6 fps, and it stays there |
@@ -378,7 +388,7 @@ python scripts/train_rl.py --task place                                         
 python scripts/plot_training.py --run runs/<name>                                     # training curve → assets/
 python scripts/plot_perception.py                                                     # perception figure → assets/
 python scripts/serve_remote.py --task place                                           # drive it yourself: http://127.0.0.1:8000
-pytest -q                                                                             # 220 tests, ~45 s
+pytest -q                                                                             # 231 tests, ~45 s
 ```
 
 Without `--task place`, the scripts run the pick stage on its own (grasp and lift), which is how the pick policy is trained and benchmarked. Useful flags: `--gui` on `run_baseline.py` opens the PyBullet viewer; `--video out.gif` or `--video out.mp4` on `evaluate.py` records the episodes; `--min-success 0.9` makes `evaluate.py` fail below a success rate.
@@ -392,7 +402,7 @@ Without `--task place`, the scripts run the pick stage on its own (grasp and lif
 
 ## Testing and CI
 
-- **220 tests:** config validation, camera geometry, perception accuracy, the state estimator, inverse kinematics, the baseline pipeline, both Gymnasium environments, determinism, video and figures. For the place step and the success rule: one test per placement outcome on hand-built states, goal sampling, solvability through the action API from every training start, the drop-height rule, and one test per reward hack (hovering at the goal, pushing, throwing, re-lifting, putting down and picking up again).
+- **231 tests:** config validation, camera geometry, perception accuracy, the state estimator, inverse kinematics, the baseline pipeline, both Gymnasium environments, determinism, video and figures. For the place step and the success rule: one test per placement outcome on hand-built states, goal sampling, solvability through the action API from every training start, the drop-height rule, and one test per reward hack (hovering at the goal, pushing, throwing, re-lifting, putting down and picking up again).
 - **Browser remote control:** key-to-action mapping and camera-relative directions, the message protocol (invalid, oversized and stale messages), the dead-man switch, the simulation process (frame rate, frame-size budget, crash reporting), and the server through FastAPI's test client: tokens, roles and turn rotation, rate limits, the Origin and tunnel checks, flow control, idle shutdown, crash recovery, and a session with the real simulation. In a real browser (Chromium): the scripted player completes pick-and-place with the keyboard and with a phone's touch pad, plus checks for releasing keys on a tab switch, two browsers and a killed simulation.
 - **GitHub Actions** on Python 3.10 and 3.12, for every change to this project: the full test suite, a baseline smoke run, **pick-and-place gates** for the baseline and the learned pick + scripted place (at least 90% on 10 episodes each) and for the fully learned controller (at least 90%), and **regression gates on the committed pick policy** (at least 90% success with ground truth and 80% with the camera), so a change that breaks the trained model fails CI. A second job checks the Azure deploy files (the Bicep templates compile, the script parses), builds the server's Docker image, waits for its healthcheck and drives the arm through it over a WebSocket (`scripts/remote_smoke.py`).
 
@@ -435,7 +445,7 @@ vision-rl-pickplace/
 │   └── sac_place_skill.zip    Trained place policy (best validation checkpoint)
 ├── web/                       The browser page: index.html, app.js, style.css (no build step)
 ├── deploy/                    Dockerfile, Azure Container Apps deploy script and Bicep, runbook
-├── tests/                     220 tests
+├── tests/                     231 tests
 └── assets/                    Demo GIFs, perception figure, training curve
 ```
 
