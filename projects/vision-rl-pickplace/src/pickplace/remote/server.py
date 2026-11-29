@@ -1,0 +1,710 @@
+"""FastAPI server: the web page, ``/healthz`` and the ``/ws`` control socket.
+
+A room is one simulation worker process plus the people connected to it. The
+first person in controls; later arrivals watch and take over in turn
+(``sessions.Room``). ``/ws?room=<name>`` picks the room ("main" by default),
+so one server runs up to ``remote.max_sessions`` simulations at once.
+
+Each connection has two tasks:
+    receive: parse with pydantic -> controller input goes to the worker,
+             spectator input is ignored, pings are answered
+    send:    queued JSON messages first, then the newest frame and state;
+             a client that acknowledges frames gets at most ``MAX_IN_FLIGHT``
+             unacknowledged ones, so a slow link means fewer frames, not lag
+
+Nothing blocks the event loop: one bridge thread per room reads the worker's
+queues and hands items to the loop with ``call_soon_threadsafe``, and stopping
+a worker (joining a process) runs in a thread. Only a connection's send task
+writes to its socket.
+
+Security: localhost by default and a token whenever the bind address isn't
+(``check_exposure``), an Origin check against cross-site pages, a rate limit
+and size cap per client, and a protocol of control names only.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import dataclasses
+import functools
+import hmac
+import ipaddress
+import itertools
+import logging
+import os
+import queue
+import re
+import threading
+import time
+from collections import deque
+from collections.abc import AsyncIterator, Callable
+from pathlib import Path
+from typing import Any, Protocol
+from urllib.parse import urlsplit
+
+from fastapi import FastAPI, Request, WebSocket
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+from ..config import Config, load_config
+from ..teleop import SIMS, resolve_renderer
+from .logs import log_event, setup_logging
+from .protocol import (
+    CLOSE_BAD_REQUEST, CLOSE_BAD_TOKEN, CLOSE_FORBIDDEN, CLOSE_FULL, CLOSE_RATE_LIMITED, CLOSE_TIMEOUT,
+    CLOSE_WORKER_CRASHED, AckMsg, HelloMsg, PingMsg, ProtocolError, episode_end_msg, error_msg, pack_frame,
+    parse_client_message, pong_msg, role_msg, state_msg,
+)
+from .sessions import CONTROLLER, Room, RoomFull, TokenBucket
+from .worker import WorkerHandle
+
+WEB_DIR = Path(__file__).resolve().parents[3] / "web"
+DEFAULT_ROOM = "main"
+ROOM_NAME = re.compile(r"[a-z0-9-]{1,32}")
+MIN_TOKEN_CHARS = 16
+HOUSEKEEPING_S = 0.25      # turn rotation, crash and idle checks
+SILENCE_S = 15.0           # the page pings every 2 s; this much silence means a dead connection
+BRIDGE_WAIT_S = 0.02       # states and events wait at most this long behind a frame
+MAX_OUTBOX = 64            # queued JSON messages before a client counts as too slow
+# Frames sent but not yet acknowledged, per client (with "acks"). Three covers a 250 ms round trip at
+# 12 fps; measured through scripts/slow_link.py, 3 beat 2 on both a 1.6 Mbit/s, 150 ms link (300 vs
+# 370 ms delay) and a 0.4 Mbit/s, 300 ms one (710 vs 760 ms). Without acks the latter's delay grew
+# without bound (pings took 22 s after 45 s).
+MAX_IN_FLIGHT = 3
+MAX_LOGGED_BAD = 5         # bad messages logged per connection; the rest are only counted
+WS_MAX_SIZE = 65_536       # uvicorn drops bigger frames before they reach the parser
+
+
+class WorkerLike(Protocol):
+    """What the server needs from a worker (``WorkerHandle``, or a fake in tests)."""
+
+    frames: Any
+    states: Any
+    events: Any
+
+    def start(self) -> None: ...
+    @property
+    def alive(self) -> bool: ...
+    def send(self, kind: str, payload: Any = None) -> None: ...
+    def stop(self, timeout: float = 3.0) -> None: ...
+
+
+WorkerFactory = Callable[[str, Config], WorkerLike]
+
+
+class Full(Exception):
+    def __init__(self, code: str):
+        super().__init__(code)
+        self.code = code
+
+
+# ------------------------------------------------------------------- exposure
+def is_loopback(host: str) -> bool:
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def check_exposure(host: str, token: str | None, public: bool) -> None:
+    """Refuse configurations that would put an open control socket on a network."""
+    if token is not None and len(token) < MIN_TOKEN_CHARS:
+        raise ValueError(f"the token must be at least {MIN_TOKEN_CHARS} characters; generate one with\n"
+                         "  python -c \"import secrets; print(secrets.token_urlsafe(24))\"")
+    if not is_loopback(host) and token is None and not public:
+        raise ValueError(f"refusing to listen on {host} without a token. Set TELEOP_TOKEN (generate one with\n"
+                         "  python -c \"import secrets; print(secrets.token_urlsafe(24))\")\n"
+                         "or run in public mode (--public): no token, but turn limits and a waiting room")
+
+
+def origin_allowed(origin: str | None, host: str | None) -> bool:
+    """Browsers send Origin on every WebSocket handshake; only this site's own page may connect.
+
+    Scripts and tests send no Origin; they still need the token when one is set.
+    """
+    if origin is None:
+        return True
+    return bool(host) and urlsplit(origin).netloc.lower() == host.lower()
+
+
+PROXY_HEADERS = ("forwarded", "x-forwarded-for", "x-forwarded-host", "x-real-ip", "cf-connecting-ip", "true-client-ip")
+
+
+def proxied(headers: Any) -> bool:
+    """The request came through a proxy or tunnel (Azure ingress, Cloudflare Tunnel, ngrok, Tailscale...)."""
+    return any(h in headers for h in PROXY_HEADERS)
+
+
+def _payload(message: dict[str, Any]) -> str | bytes:
+    text = message.get("text")
+    return text if text is not None else (message.get("bytes") or b"")
+
+
+# -------------------------------------------------------------------- pieces
+class Client:
+    """One browser connection. Only its send task writes to the socket."""
+
+    def __init__(self, cid: str, ws: WebSocket, peer: str, bucket: TokenBucket, acks: bool = False):
+        self.id, self.ws, self.peer, self.bucket, self.acks = cid, ws, peer, bucket, acks
+        self.frames_acked = 0
+        self.role: str | None = None
+        self.outbox: deque[str] = deque()
+        self.wake = asyncio.Event()
+        self.close_code: int | None = None
+        self.close_reason = ""
+        self.connected_at = self.last_rx = time.monotonic()
+        self.sent_frame = self.sent_state = 0       # room counters already sent
+        self.frames_sent = self.frames_skipped = 0
+        self.period_sent = self.period_skipped = 0  # since the last metrics line
+        self.inputs = self.ignored = self.dropped = self.bad = 0
+        self.report: dict[str, float] = {}          # the page's own measurements, from its pings
+
+    @property
+    def closing(self) -> bool:
+        return self.close_code is not None
+
+    def push(self, text: str) -> None:
+        if self.closing:
+            return
+        if len(self.outbox) >= MAX_OUTBOX:
+            self.close(CLOSE_RATE_LIMITED, "too_slow")
+            return
+        self.outbox.append(text)
+        self.wake.set()
+
+    def close(self, code: int, reason: str) -> None:
+        """Send an error naming ``reason``, then close. The send task does both, in order."""
+        if self.closing:
+            return
+        self.outbox.append(error_msg(reason))
+        self.close_code, self.close_reason = code, reason
+        self.wake.set()
+
+
+class Bridge(threading.Thread):
+    """Moves a worker's queue items onto the event loop, so the loop never waits on a pipe."""
+
+    def __init__(self, worker: WorkerLike, loop: asyncio.AbstractEventLoop, deliver: Callable[[list], None],
+                 name: str):
+        super().__init__(name=name, daemon=True)
+        self.worker, self.loop, self.deliver = worker, loop, deliver
+        self.halt = threading.Event()
+
+    def run(self) -> None:
+        w = self.worker
+        while not self.halt.is_set():
+            items: list[tuple[str, Any]] = []
+            try:
+                with contextlib.suppress(queue.Empty):
+                    items.append(("frame", w.frames.get(timeout=BRIDGE_WAIT_S)))
+                for kind, q in (("state", w.states), ("event", w.events)):
+                    while True:
+                        try:
+                            items.append((kind, q.get_nowait()))
+                        except queue.Empty:
+                            break
+            except (OSError, ValueError, EOFError):     # queues closed under us: the worker is gone
+                return
+            if items:
+                try:
+                    self.loop.call_soon_threadsafe(self.deliver, items)
+                except RuntimeError:                    # the loop has shut down
+                    return
+
+
+class LiveRoom:
+    """A ``sessions.Room`` plus its connections, worker and newest frame and state."""
+
+    def __init__(self, name: str, members: Room):
+        self.name, self.members = name, members
+        self.clients: dict[str, Client] = {}
+        self.worker: WorkerLike | None = None
+        self.bridge: Bridge | None = None
+        self.generation = 0                    # bumped per worker; late items from an old one are dropped
+        self.frame: bytes | None = None
+        self.frame_no = 0                      # frames received from the worker (any generation)
+        self.state_text: str | None = None
+        self.state_no = 0
+        self.worker_error: str | None = None
+        self.worker_started = 0.0
+        self.metrics_t = time.monotonic()
+        self.created = time.monotonic()
+        self.retired = False
+        self.outcomes: dict[str, int] = {}
+        self.watchers_sent: int | None = None  # last count told to the worker (it renders only for an audience)
+
+    def send_to_worker(self, kind: str, payload: Any = None) -> None:
+        if self.worker is None:
+            return
+        with contextlib.suppress(ValueError, OSError):     # queue closed: the worker is being stopped
+            self.worker.send(kind, payload)
+
+    def broadcast(self, text: str) -> None:
+        for c in self.clients.values():
+            c.push(text)
+
+
+def _halt(worker: WorkerLike, bridge: Bridge | None) -> None:
+    """Blocking: stop the bridge first (it reads the worker's queues), then the worker."""
+    if bridge is not None:
+        bridge.halt.set()
+        bridge.join(timeout=1.0)
+    worker.stop()
+
+
+# -------------------------------------------------------------------- server
+class RemoteServer:
+    def __init__(self, cfg: Config, task: str, token: str | None, public: bool, worker_factory: WorkerFactory,
+                 housekeeping_s: float = HOUSEKEEPING_S, silence_s: float = SILENCE_S):
+        if task not in SIMS:
+            raise ValueError(f"unknown task {task!r}; use one of {sorted(SIMS)}")
+        if token is not None and len(token) < MIN_TOKEN_CHARS:
+            raise ValueError(f"the token must be at least {MIN_TOKEN_CHARS} characters")
+        self.cfg, self.rcfg, self.task, self.public = cfg, cfg.remote, task, public
+        self._token = token.encode() if token else None
+        self._worker_factory = worker_factory
+        self._housekeeping_s, self._silence_s = housekeeping_s, silence_s
+        self.rooms: dict[str, LiveRoom] = {}
+        self._ids = itertools.count(1)
+        self._stopping: set[asyncio.Task] = set()
+        self._housekeeper: asyncio.Task | None = None
+
+    # ------------------------------------------------------------- lifecycle
+    async def startup(self) -> None:
+        # Settle teleop.renderer "auto" now, in a thread: the EGL probe takes a second (then it is cached).
+        renderer = await asyncio.to_thread(resolve_renderer, self.cfg.teleop.renderer)
+        self.cfg = self.cfg.replace(teleop=dataclasses.replace(self.cfg.teleop, renderer=renderer))
+        self._housekeeper = asyncio.create_task(self._housekeeping())
+        log_event("server_start", task=self.task, public=self.public, token=self._token is not None,
+                  max_sessions=self.rcfg.max_sessions, renderer=renderer)
+
+    async def shutdown(self) -> None:
+        if self._housekeeper is not None:
+            self._housekeeper.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await self._housekeeper
+        for room in list(self.rooms.values()):
+            for c in room.clients.values():
+                c.close(1001, "server_shutdown")
+            self._retire(room, "shutdown")
+        if self._stopping:
+            await asyncio.gather(*list(self._stopping), return_exceptions=True)
+        log_event("server_stop")
+
+    def health(self) -> dict[str, Any]:
+        ok = self._housekeeper is not None and not self._housekeeper.done()
+        return {"ok": ok, "sessions": sum(r.worker is not None for r in self.rooms.values()),
+                "clients": sum(len(r.clients) for r in self.rooms.values())}
+
+    # ------------------------------------------------------------ connection
+    async def handle(self, ws: WebSocket) -> None:
+        origin, host = ws.headers.get("origin"), ws.headers.get("host")
+        peer = ws.client.host if ws.client else "?"
+        if not origin_allowed(origin, host):
+            log_event("refused", level=logging.WARNING, reason="origin", origin=origin, host=host, peer=peer)
+            await ws.close(code=CLOSE_FORBIDDEN)          # before accepting: the browser gets a plain 403
+            return
+        await ws.accept()
+        if self._token is None and not self.public and proxied(ws.headers):
+            # Bound to localhost without a token, but a tunnel is making it public: refuse, don't expose.
+            await self._refuse(ws, peer, CLOSE_BAD_TOKEN, "token_required",
+                               "reached through a proxy or tunnel: start the server with TELEOP_TOKEN set")
+            return
+        room_name = ws.query_params.get("room", DEFAULT_ROOM)
+        if not ROOM_NAME.fullmatch(room_name):
+            await self._refuse(ws, peer, CLOSE_BAD_REQUEST, "bad_room", "room names are 1-32 of a-z, 0-9 and -")
+            return
+        hello = await self._handshake(ws, peer)
+        if hello is None:
+            return
+        client = Client(f"c{next(self._ids)}", ws, peer, TokenBucket(self.rcfg.max_msgs_per_s), acks=hello.acks)
+        try:
+            room = self._join(room_name, client)
+        except Full as exc:
+            await self._refuse(ws, peer, CLOSE_FULL, exc.code)
+            return
+        log_event("connect", room=room.name, client=client.id, peer=peer, ua=hello.client, role=client.role)
+        sender = asyncio.create_task(self._send_loop(room, client))
+        reason = "error"
+        try:
+            reason = await self._receive_loop(room, client)
+        except Exception:                                  # one bad connection must not take others down
+            log_event("connection_error", level=logging.ERROR, exc_info=True, room=room.name, client=client.id)
+        finally:                                           # no awaits here: this may run while cancelled
+            sender.cancel()
+            self._leave(room, client)
+            log_event("disconnect", room=room.name, client=client.id, reason=client.close_reason or reason,
+                      seconds=round(time.monotonic() - client.connected_at, 1), frames_sent=client.frames_sent,
+                      frames_skipped=client.frames_skipped, inputs=client.inputs, ignored=client.ignored,
+                      dropped=client.dropped, bad_messages=client.bad)
+
+    async def _refuse(self, ws: WebSocket, peer: str, close_code: int, error: str, detail: str = "") -> None:
+        log_event("refused", level=logging.WARNING, reason=error, peer=peer)
+        with contextlib.suppress(Exception):               # the peer may already be gone
+            await ws.send_text(error_msg(error, detail))
+            await ws.close(code=close_code)
+
+    async def _handshake(self, ws: WebSocket, peer: str) -> HelloMsg | None:
+        try:
+            message = await asyncio.wait_for(ws.receive(), timeout=self.rcfg.hello_timeout_s)
+        except asyncio.TimeoutError:
+            await self._refuse(ws, peer, CLOSE_TIMEOUT, "hello_timeout")
+            return None
+        if message["type"] == "websocket.disconnect":
+            return None
+        try:
+            msg = parse_client_message(_payload(message), self.rcfg.max_msg_bytes)
+        except ProtocolError as exc:
+            await self._refuse(ws, peer, CLOSE_BAD_REQUEST, exc.code, exc.detail)
+            return None
+        if not isinstance(msg, HelloMsg):
+            await self._refuse(ws, peer, CLOSE_BAD_REQUEST, "hello_required", "the first message must be a hello")
+            return None
+        if self._token is not None and not hmac.compare_digest((msg.token or "").encode(), self._token):
+            await self._refuse(ws, peer, CLOSE_BAD_TOKEN, "bad_token")
+            return None
+        return msg
+
+    async def _receive_loop(self, room: LiveRoom, client: Client) -> str:
+        ws, r = client.ws, self.rcfg
+        while True:
+            message = await ws.receive()
+            if message["type"] == "websocket.disconnect":
+                return f"closed_by_client:{message.get('code', 1000)}"
+            client.last_rx = time.monotonic()
+            if client.closing:
+                continue
+            if not client.bucket.take():
+                client.dropped += 1
+                if client.dropped >= r.max_msgs_per_s:     # a whole second's worth over the limit
+                    client.close(CLOSE_RATE_LIMITED, "rate_limited")
+                continue
+            try:
+                msg = parse_client_message(_payload(message), r.max_msg_bytes)
+            except ProtocolError as exc:                   # rejected and logged; the connection survives
+                client.bad += 1
+                if client.bad <= MAX_LOGGED_BAD:
+                    log_event("bad_message", level=logging.WARNING, room=room.name, client=client.id,
+                              code=exc.code, detail=exc.detail[:200])
+                client.push(error_msg(exc.code, exc.detail))
+                continue
+            if isinstance(msg, AckMsg):
+                if client.frames_acked < client.frames_sent:
+                    client.frames_acked += 1
+                    client.wake.set()                      # room for the newest frame
+            elif isinstance(msg, PingMsg):
+                client.push(pong_msg(msg.t))
+                for key in ("rtt_ms", "delay_ms", "fps"):
+                    value = getattr(msg, key)
+                    if value is not None:
+                        client.report[key] = round(value, 1)
+            elif isinstance(msg, HelloMsg):
+                client.push(error_msg("unexpected_hello"))
+            elif client.role == CONTROLLER:
+                room.send_to_worker("input", msg)
+                client.inputs += 1
+            else:
+                client.ignored += 1                        # spectators watch; their controls do nothing
+
+    async def _send_loop(self, room: LiveRoom, client: Client) -> None:
+        ws = client.ws
+        try:
+            while True:
+                await client.wake.wait()
+                client.wake.clear()
+                while client.outbox:
+                    await ws.send_text(client.outbox.popleft())
+                if client.closing:
+                    await ws.close(code=client.close_code)
+                    return
+                frame, frame_no = room.frame, room.frame_no
+                window_open = not client.acks or client.frames_sent - client.frames_acked < MAX_IN_FLIGHT
+                if frame is not None and frame_no != client.sent_frame and window_open:
+                    skipped = max(0, frame_no - client.sent_frame - 1) if client.sent_frame else 0
+                    client.frames_skipped += skipped       # newest only: a slow client skips, never lags
+                    client.period_skipped += skipped
+                    client.sent_frame = frame_no
+                    client.frames_sent += 1                # counted before the await: its ack may come first
+                    client.period_sent += 1
+                    await ws.send_bytes(frame)
+                state, state_no = room.state_text, room.state_no
+                if state is not None and state_no != client.sent_state:
+                    client.sent_state = state_no
+                    await ws.send_text(state)
+        except asyncio.CancelledError:
+            raise
+        except Exception:                                  # the socket is gone; the receive task sees it
+            return
+
+    # ----------------------------------------------------------------- rooms
+    def _join(self, name: str, client: Client) -> LiveRoom:
+        room = self.rooms.get(name)
+        if room is None:
+            if len(self.rooms) >= self.rcfg.max_sessions and not self._evict_idle():
+                raise Full("server_full")
+            room = LiveRoom(name, Room(self.public, self.rcfg.session_limit_s, self.rcfg.max_viewers))
+            self.rooms[name] = room
+            log_event("session_start", room=name, task=self.task)
+        try:
+            changes = room.members.join(client.id)
+        except RoomFull:
+            raise Full("room_full") from None
+        room.clients[client.id] = client
+        self._apply_roles(room, changes)
+        return room
+
+    def _leave(self, room: LiveRoom, client: Client) -> None:
+        if room.clients.pop(client.id, None) is None:
+            return
+        self._apply_roles(room, room.members.leave(client.id))
+
+    def _apply_roles(self, room: LiveRoom, changes: list[tuple[str, str]]) -> None:
+        """Record role changes, give a new controller a worker (or a clean input state), tell everyone."""
+        new_controller = None
+        for cid, role in changes:
+            if cid in room.clients:
+                room.clients[cid].role = role
+            if role == CONTROLLER:
+                new_controller = room.clients.get(cid)
+        if new_controller is not None:
+            log_event("controller", room=room.name, client=new_controller.id)
+            if room.worker is not None:
+                room.send_to_worker("reset_input")         # the new controller's seq numbers start over
+            elif not room.retired and not new_controller.closing:
+                self._start_worker(room)
+        self._announce(room)
+        if room.worker is not None and len(room.clients) != room.watchers_sent:
+            room.send_to_worker("watchers", len(room.clients))
+            room.watchers_sent = len(room.clients)
+
+    def _announce(self, room: LiveRoom) -> None:
+        viewers, left = len(room.members.spectators), room.members.turn_remaining()
+        for c in room.clients.values():
+            extra: dict[str, Any] = {"viewers": viewers}
+            position = room.members.position(c.id)
+            if position is not None:
+                extra["position"] = position
+            if left is not None:
+                extra["turn_left_s"] = round(left, 1)
+            c.push(role_msg(c.role or "spectator", **extra))
+
+    def _evict_idle(self) -> bool:
+        """At max_sessions: free the slot of a room nobody is in (its worker is only warm)."""
+        for room in list(self.rooms.values()):
+            if len(room.members) == 0:
+                self._retire(room, "evicted")
+                return True
+        return False
+
+    def _retire(self, room: LiveRoom, reason: str) -> None:
+        room.retired = True
+        if self.rooms.get(room.name) is room:
+            del self.rooms[room.name]
+        self._stop_worker(room)
+        log_event("session_end", room=room.name, reason=reason, seconds=round(time.monotonic() - room.created, 1),
+                  outcomes=room.outcomes)
+
+    # --------------------------------------------------------------- workers
+    def _start_worker(self, room: LiveRoom) -> None:
+        room.generation += 1
+        try:
+            worker = self._worker_factory(self.task, self.cfg)
+            worker.start()
+        except Exception:
+            log_event("worker_start_failed", level=logging.ERROR, exc_info=True, room=room.name)
+            for c in room.clients.values():
+                c.close(CLOSE_WORKER_CRASHED, "worker_crashed")
+            return
+        bridge = Bridge(worker, asyncio.get_running_loop(),
+                        functools.partial(self._deliver, room, room.generation), name=f"bridge-{room.name}")
+        bridge.start()
+        room.worker, room.bridge, room.worker_error = worker, bridge, None
+        room.watchers_sent = None
+        room.frame, room.state_text = None, None
+        room.worker_started = room.metrics_t = time.monotonic()
+        log_event("worker_start", room=room.name, task=self.task, generation=room.generation)
+
+    def _stop_worker(self, room: LiveRoom) -> None:
+        worker, bridge = room.worker, room.bridge
+        room.worker = room.bridge = None
+        room.generation += 1                               # items still in flight from it are dropped
+        if worker is None:
+            return
+        task = asyncio.get_running_loop().create_task(asyncio.to_thread(_halt, worker, bridge))
+        self._stopping.add(task)
+        task.add_done_callback(self._stopping.discard)
+
+    def _deliver(self, room: LiveRoom, generation: int, items: list[tuple[str, Any]]) -> None:
+        """Runs on the event loop, called by the room's bridge thread."""
+        if generation != room.generation:
+            return
+        fresh = False
+        for kind, item in items:
+            if kind == "frame":
+                frame_seq, last_input_seq, jpeg = item
+                room.frame = pack_frame(frame_seq, last_input_seq, jpeg)
+                room.frame_no += 1
+                fresh = True
+            elif kind == "state":
+                room.state_text = state_msg(item)
+                room.state_no += 1
+                fresh = True
+            else:
+                self._on_worker_event(room, *item)
+        if fresh:
+            for c in room.clients.values():
+                c.wake.set()
+
+    def _on_worker_event(self, room: LiveRoom, kind: str, payload: Any) -> None:
+        if kind == "episode_end":
+            room.broadcast(episode_end_msg(payload))
+            outcome = str(payload.get("outcome", "?"))
+            room.outcomes[outcome] = room.outcomes.get(outcome, 0) + 1
+            log_event("episode_end", room=room.name, controller=room.members.controller, **payload)
+        elif kind == "metrics":
+            self._log_metrics(room, payload)
+        elif kind == "ready":
+            log_event("worker_ready", room=room.name, startup_s=round(time.monotonic() - room.worker_started, 2),
+                      **payload)
+        elif kind == "frame_size":                          # rendering was over budget: smaller frames
+            log_event("frame_size", level=logging.WARNING, room=room.name, **payload)
+        elif kind == "error":
+            room.worker_error = str(payload)[-2000:]
+            log_event("worker_error", level=logging.ERROR, room=room.name, error=room.worker_error)
+
+    def _log_metrics(self, room: LiveRoom, worker_metrics: dict[str, Any]) -> None:
+        """Every 10 s per session: the worker's timings plus what reached the controller (remote phase 9)."""
+        now = time.monotonic()
+        seconds, room.metrics_t = max(1e-6, now - room.metrics_t), now
+        fields: dict[str, Any] = {"room": room.name, "clients": len(room.clients), **worker_metrics}
+        controller = room.clients.get(room.members.controller or "")
+        if controller is not None:
+            fields.update(sent_fps=round(controller.period_sent / seconds, 1),
+                          frames_skipped=controller.period_skipped,
+                          **{f"client_{k}": v for k, v in controller.report.items()})
+            controller.period_sent = controller.period_skipped = 0
+        log_event("metrics", **fields)
+
+    # ---------------------------------------------------------- housekeeping
+    async def _housekeeping(self) -> None:
+        while True:
+            await asyncio.sleep(self._housekeeping_s)
+            try:
+                self._sweep()
+            except Exception:
+                log_event("housekeeping_error", level=logging.ERROR, exc_info=True)
+
+    def _sweep(self) -> None:
+        now = time.monotonic()
+        for room in list(self.rooms.values()):
+            if room.worker is not None and not room.worker.alive:
+                exitcode = getattr(getattr(room.worker, "process", None), "exitcode", None)
+                log_event("worker_crashed", level=logging.ERROR, room=room.name, exitcode=exitcode,
+                          error=room.worker_error)
+                for c in room.clients.values():
+                    c.close(CLOSE_WORKER_CRASHED, "worker_crashed")     # the page reconnects: a new worker
+                self._stop_worker(room)
+            changes = room.members.tick()
+            if changes:
+                log_event("turn_over", room=room.name, controller=room.members.controller)
+                self._apply_roles(room, changes)
+                room.send_to_worker("new_episode")         # a new turn is a fresh attempt
+            for c in room.clients.values():
+                if not c.closing and now - c.last_rx > self._silence_s:
+                    c.close(CLOSE_TIMEOUT, "silent")
+            if len(room.members) == 0 and room.members.idle_for() >= self.rcfg.idle_timeout_s:
+                self._retire(room, "idle")
+
+
+# ------------------------------------------------------------------------ app
+def _security_headers(request: Request) -> dict[str, str]:
+    host = request.headers.get("host", "")
+    ws_hosts = f" ws://{host} wss://{host}" if re.fullmatch(r"[A-Za-z0-9.\-:\[\]]{1,255}", host) else ""
+    return {
+        "Content-Security-Policy": ("default-src 'self'; script-src 'self'; style-src 'self'; "
+                                    f"img-src 'self' data: blob:; connect-src 'self'{ws_hosts}; "
+                                    "frame-ancestors 'none'; base-uri 'none'; form-action 'none'"),
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "no-referrer",          # a ?token= in the page URL never leaves in a Referer
+        "Cache-Control": "no-cache",               # tiny files: always revalidate, so a deploy shows at once
+    }
+
+
+def create_app(cfg: Config | None = None, task: str = "place", token: str | None = None,
+               public: bool | None = None, worker_factory: WorkerFactory = WorkerHandle,
+               web_dir: Path | str | None = None, housekeeping_s: float = HOUSEKEEPING_S,
+               silence_s: float = SILENCE_S) -> FastAPI:
+    cfg = cfg or load_config()
+    server = RemoteServer(cfg, task, token or None, cfg.remote.public if public is None else public,
+                          worker_factory, housekeeping_s, silence_s)
+
+    @contextlib.asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        await server.startup()
+        try:
+            yield
+        finally:
+            await server.shutdown()
+
+    app = FastAPI(title="pickplace remote", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.server = server
+
+    @app.middleware("http")
+    async def security_headers(request: Request, call_next):  # noqa: ANN001, ANN202
+        response = await call_next(request)
+        for key, value in _security_headers(request).items():
+            response.headers.setdefault(key, value)
+        return response
+
+    @app.get("/healthz")
+    async def healthz() -> JSONResponse:
+        body = server.health()
+        return JSONResponse(body, status_code=200 if body["ok"] else 503)
+
+    @app.websocket("/ws")
+    async def ws_endpoint(ws: WebSocket) -> None:
+        await server.handle(ws)
+
+    app.mount("/", StaticFiles(directory=Path(web_dir or WEB_DIR), html=True), name="web")
+    return app
+
+
+def _env_flag(name: str, default: bool) -> bool:
+    value = os.environ.get(name)
+    return default if value is None else value.strip().lower() in ("1", "true", "yes", "on")
+
+
+def app_from_env() -> FastAPI:
+    """The app for containers: ``uvicorn pickplace.remote.server:app`` (or ``:app_from_env --factory``).
+
+    Reads PICKPLACE_CONFIG (optional path), TELEOP_TASK (place), TELEOP_PUBLIC
+    and the token variable named by ``remote.token_env``. Inside a container the
+    server listens on every interface, so a token or public mode is required.
+    """
+    cfg = load_config(os.environ.get("PICKPLACE_CONFIG") or None)
+    token = os.environ.get(cfg.remote.token_env) or None
+    public = _env_flag("TELEOP_PUBLIC", cfg.remote.public)
+    check_exposure("0.0.0.0", token, public)
+    setup_logging(os.environ.get("TELEOP_LOG_LEVEL", "INFO"))
+    return create_app(cfg, task=os.environ.get("TELEOP_TASK", "place"), token=token, public=public)
+
+
+@functools.lru_cache(maxsize=1)
+def _env_app() -> FastAPI:
+    return app_from_env()
+
+
+def __getattr__(name: str) -> Any:
+    """``uvicorn pickplace.remote.server:app`` builds the app from the environment on first use.
+
+    A lazy module attribute: importing this module (tests, scripts) has no side effects.
+    """
+    if name == "app":
+        return _env_app()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+__all__ = ["DEFAULT_ROOM", "RemoteServer", "WS_MAX_SIZE", "app_from_env", "check_exposure", "create_app",
+           "is_loopback", "origin_allowed", "proxied"]

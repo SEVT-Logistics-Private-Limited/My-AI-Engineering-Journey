@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0c0e11">
+  <meta name="description" content="Drive a simulated Franka Panda arm from your browser: pick the cube up and set it down on the goal.">
+  <title>Pick-and-Place · Remote</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <main class="app" id="app" data-role="none" data-link="connecting">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Pick-and-Place <span class="brand-sub">remote</span></div>
+      <div class="status" id="status" role="status" aria-live="polite"><span class="status-dot" aria-hidden="true"></span><span id="status-text">Connecting…</span></div>
+      <button class="icon-btn" id="help-btn" type="button" aria-label="Controls (H)" aria-expanded="false" aria-controls="help">?</button>
+    </header>
+
+    <section class="stage" aria-label="Live view">
+      <div class="video" id="video-box">
+        <canvas id="video" width="480" height="360" role="img" aria-label="Live view of the robot arm, the red cube and the green goal"></canvas>
+
+        <div class="hud hud-top">
+          <div class="chips">
+            <span class="chip" id="hud-gripper" data-on="false">Gripper —</span>
+            <span class="chip" id="hud-speed">Speed —</span>
+            <span class="chip" id="hud-lifted" data-on="false">Not lifted</span>
+            <span class="chip" id="hud-goal">Goal —</span>
+            <span class="chip" id="hud-height" data-on="false">Height —</span>
+            <span class="chip chip-alert" id="hud-paused" hidden>Paused</span>
+          </div>
+          <div class="metrics" aria-label="Connection quality">
+            <span id="m-ping">ping —</span><span id="m-delay">delay —</span><span id="m-fps">— fps</span>
+          </div>
+        </div>
+
+        <div class="limit" id="hud-limit" hidden>Workspace limit</div>
+
+        <div class="banner" id="banner" hidden>
+          <strong id="banner-title"></strong>
+          <span id="banner-sub"></span>
+        </div>
+
+        <div class="overlay" id="overlay">
+          <div class="spinner" aria-hidden="true"></div>
+          <p id="overlay-text">Connecting…</p>
+        </div>
+      </div>
+      <p class="hint" id="hint">
+        <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>E</kbd><kbd>Q</kbd> up / down ·
+        <kbd>Space</kbd> grip · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> speed · <kbd>N</kbd> new episode ·
+        <kbd>P</kbd> pause · <kbd>H</kbd> help
+      </p>
+    </section>
+
+    <section class="pad pad-move" aria-label="Move">
+      <div class="stick" id="stick" role="application" aria-label="Move: drag towards where the gripper should go">
+        <div class="stick-ring" aria-hidden="true"></div>
+        <div class="knob" id="knob" aria-hidden="true"></div>
+      </div>
+    </section>
+
+    <section class="pad pad-act" aria-label="Lift and grip">
+      <div class="zpad">
+        <button class="btn hold" type="button" data-control="up" aria-label="Up">▲<small>Up</small></button>
+        <button class="btn hold" type="button" data-control="down" aria-label="Down">▼<small>Down</small></button>
+      </div>
+      <button class="btn grip" id="grip" type="button" aria-label="Open or close the gripper">Grip</button>
+    </section>
+
+    <section class="pad pad-row" aria-label="Session">
+      <button class="btn small" type="button" id="speed-btn">Speed 2</button>
+      <button class="btn small" type="button" data-event="pause">Pause</button>
+      <button class="btn small" type="button" data-event="reset">New episode</button>
+    </section>
+
+    <aside class="help" id="help" hidden aria-labelledby="help-title">
+      <div class="help-card">
+        <div class="help-head">
+          <h2 id="help-title">Controls</h2>
+          <button class="icon-btn" id="help-close" type="button" aria-label="Close">×</button>
+        </div>
+        <p class="help-lead">Pick the red cube up and set it down gently on the green goal. Directions follow the camera: forward moves into the screen.</p>
+        <table>
+          <thead><tr><th>Action</th><th>Keyboard</th><th>Touch</th><th>Gamepad</th></tr></thead>
+          <tbody>
+            <tr><td>Move</td><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows</td><td>Drag the stick</td><td>Left stick or D-pad</td></tr>
+            <tr><td>Up / down</td><td><kbd>E</kbd> / <kbd>Q</kbd></td><td>▲ / ▼</td><td>RT / LT</td></tr>
+            <tr><td>Grip</td><td><kbd>Space</kbd></td><td>Grip</td><td>A</td></tr>
+            <tr><td>Speed</td><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Speed</td><td>LB / RB</td></tr>
+            <tr><td>New episode</td><td><kbd>N</kbd></td><td>New episode</td><td>Back</td></tr>
+            <tr><td>Pause</td><td><kbd>P</kbd></td><td>Pause</td><td>Start</td></tr>
+          </tbody>
+        </table>
+        <p class="help-note">Let go and the arm stops; the gripper keeps its grip. If the connection drops, the arm stops within 0.3 s. One person controls at a time; others watch and take over in turn.</p>
+      </div>
+    </aside>
+  </main>
+</body>
+</html>

@@ -1,0 +1,8 @@
+# Build context for deploy/Dockerfile: the image needs config/, src/, web/ and deploy/requirements.txt.
+*
+!config/
+!src/
+!web/
+!deploy/requirements.txt
+**/__pycache__
+**/*.egg-info

@@ -1,0 +1,10 @@
+# The server image's runtime dependencies (deploy/Dockerfile), pinned to the versions the
+# tests ran with. Only what the remote-control server imports: no RL training, no video tools.
+numpy==2.5.3
+pybullet==3.2.7
+opencv-python-headless==5.1.0.95
+gymnasium==1.4.0
+PyYAML==6.0.3
+fastapi==0.165.0
+uvicorn[standard]==0.54.0
+pydantic==2.13.5
