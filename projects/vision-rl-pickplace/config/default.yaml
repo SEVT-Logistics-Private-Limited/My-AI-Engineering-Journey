@@ -159,12 +159,14 @@ teleop:
   speeds: [0.33, 0.66, 1.0]       # speed levels 1/2/3: fraction of rl.action_scale per control step
   default_speed: 1                # index into speeds
   auto_reset_s: 3.0               # after an episode ends, a new one starts after this long
-  # The remote operator's camera: behind the robot's right shoulder, so the gripper, cube and
-  # goal stay in view. Controls follow this view: forward moves into the screen, left moves
-  # screen-left (the presentation camera used for videos is unchanged).
-  view_eye: [-0.05, -0.30, 0.70]
-  view_target: [0.55, 0.0, 0.05]
-  view_fov_deg: 55
+  # The remote operator's camera: across the table from the robot, a little to its left. From
+  # here the arm never hides the cube or the goal, and the whole reachable box (hand included)
+  # stays in frame. Controls follow this view: forward moves into the screen (towards the
+  # robot), left moves screen-left. The presentation camera used for videos is unchanged.
+  view_eye: [1.25, 0.25, 0.80]
+  view_target: [0.48, 0.0, 0.15]
+  view_fov_deg: 45
+  renderer: auto                  # auto: EGL (OpenGL, ~2x faster) when available, else tiny | egl | tiny
 
 remote:
   # Browser remote control (pip install -e .[remote]; scripts/serve_remote.py).

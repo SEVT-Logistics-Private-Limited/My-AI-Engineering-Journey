@@ -94,7 +94,9 @@ function connect() {
   session.ws = ws;
   session.lastError = null;
   session.hasFrame = false;
-  ws.onopen = () => ws.send(JSON.stringify({ v: PROTOCOL_VERSION, type: "hello", token: params.token, client: "web/1.0" }));
+  // acks: the server keeps at most three frames in flight, so a slow link lowers fps instead of adding lag.
+  ws.onopen = () => ws.send(JSON.stringify({ v: PROTOCOL_VERSION, type: "hello", token: params.token,
+                                             client: "web/1.0", acks: true }));
   ws.onmessage = (e) => {
     if (typeof e.data === "string") onJson(JSON.parse(e.data));
     else onFrame(e.data);
@@ -210,6 +212,7 @@ function onFrame(buf) {
   if (buf.byteLength < 10) return;
   const view = new DataView(buf);
   if (view.getUint8(0) !== 0x01) return;
+  send({ type: "ack", seq: view.getUint32(1) });         // on arrival: the server may send the next one
   frames.next = { buf, lastInputSeq: view.getUint32(5) };
   if (!frames.busy) drawFrames();
 }

@@ -8,7 +8,9 @@ so one server runs up to ``remote.max_sessions`` simulations at once.
 Each connection has two tasks:
     receive: parse with pydantic -> controller input goes to the worker,
              spectator input is ignored, pings are answered
-    send:    queued JSON messages first, then the newest frame and state
+    send:    queued JSON messages first, then the newest frame and state;
+             a client that acknowledges frames gets at most ``MAX_IN_FLIGHT``
+             unacknowledged ones, so a slow link means fewer frames, not lag
 
 Nothing blocks the event loop: one bridge thread per room reads the worker's
 queues and hands items to the loop with ``call_soon_threadsafe``, and stopping
@@ -24,6 +26,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import dataclasses
 import functools
 import hmac
 import ipaddress
@@ -45,11 +48,11 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from ..config import Config, load_config
-from ..teleop import SIMS
+from ..teleop import SIMS, resolve_renderer
 from .logs import log_event, setup_logging
 from .protocol import (
     CLOSE_BAD_REQUEST, CLOSE_BAD_TOKEN, CLOSE_FORBIDDEN, CLOSE_FULL, CLOSE_RATE_LIMITED, CLOSE_TIMEOUT,
-    CLOSE_WORKER_CRASHED, HelloMsg, PingMsg, ProtocolError, episode_end_msg, error_msg, pack_frame,
+    CLOSE_WORKER_CRASHED, AckMsg, HelloMsg, PingMsg, ProtocolError, episode_end_msg, error_msg, pack_frame,
     parse_client_message, pong_msg, role_msg, state_msg,
 )
 from .sessions import CONTROLLER, Room, RoomFull, TokenBucket
@@ -63,6 +66,11 @@ HOUSEKEEPING_S = 0.25      # turn rotation, crash and idle checks
 SILENCE_S = 15.0           # the page pings every 2 s; this much silence means a dead connection
 BRIDGE_WAIT_S = 0.02       # states and events wait at most this long behind a frame
 MAX_OUTBOX = 64            # queued JSON messages before a client counts as too slow
+# Frames sent but not yet acknowledged, per client (with "acks"). Three covers a 250 ms round trip at
+# 12 fps; measured through scripts/slow_link.py, 3 beat 2 on both a 1.6 Mbit/s, 150 ms link (300 vs
+# 370 ms delay) and a 0.4 Mbit/s, 300 ms one (710 vs 760 ms). Without acks the latter's delay grew
+# without bound (pings took 22 s after 45 s).
+MAX_IN_FLIGHT = 3
 MAX_LOGGED_BAD = 5         # bad messages logged per connection; the rest are only counted
 WS_MAX_SIZE = 65_536       # uvicorn drops bigger frames before they reach the parser
 
@@ -130,8 +138,9 @@ def _payload(message: dict[str, Any]) -> str | bytes:
 class Client:
     """One browser connection. Only its send task writes to the socket."""
 
-    def __init__(self, cid: str, ws: WebSocket, peer: str, bucket: TokenBucket):
-        self.id, self.ws, self.peer, self.bucket = cid, ws, peer, bucket
+    def __init__(self, cid: str, ws: WebSocket, peer: str, bucket: TokenBucket, acks: bool = False):
+        self.id, self.ws, self.peer, self.bucket, self.acks = cid, ws, peer, bucket, acks
+        self.frames_acked = 0
         self.role: str | None = None
         self.outbox: deque[str] = deque()
         self.wake = asyncio.Event()
@@ -216,6 +225,7 @@ class LiveRoom:
         self.created = time.monotonic()
         self.retired = False
         self.outcomes: dict[str, int] = {}
+        self.watchers_sent: int | None = None  # last count told to the worker (it renders only for an audience)
 
     def send_to_worker(self, kind: str, payload: Any = None) -> None:
         if self.worker is None:
@@ -255,9 +265,12 @@ class RemoteServer:
 
     # ------------------------------------------------------------- lifecycle
     async def startup(self) -> None:
+        # Settle teleop.renderer "auto" now, in a thread: the EGL probe takes a second (then it is cached).
+        renderer = await asyncio.to_thread(resolve_renderer, self.cfg.teleop.renderer)
+        self.cfg = self.cfg.replace(teleop=dataclasses.replace(self.cfg.teleop, renderer=renderer))
         self._housekeeper = asyncio.create_task(self._housekeeping())
         log_event("server_start", task=self.task, public=self.public, token=self._token is not None,
-                  max_sessions=self.rcfg.max_sessions)
+                  max_sessions=self.rcfg.max_sessions, renderer=renderer)
 
     async def shutdown(self) -> None:
         if self._housekeeper is not None:
@@ -293,7 +306,7 @@ class RemoteServer:
         hello = await self._handshake(ws, peer)
         if hello is None:
             return
-        client = Client(f"c{next(self._ids)}", ws, peer, TokenBucket(self.rcfg.max_msgs_per_s))
+        client = Client(f"c{next(self._ids)}", ws, peer, TokenBucket(self.rcfg.max_msgs_per_s), acks=hello.acks)
         try:
             room = self._join(room_name, client)
         except Full as exc:
@@ -364,7 +377,11 @@ class RemoteServer:
                               code=exc.code, detail=exc.detail[:200])
                 client.push(error_msg(exc.code, exc.detail))
                 continue
-            if isinstance(msg, PingMsg):
+            if isinstance(msg, AckMsg):
+                if client.frames_acked < client.frames_sent:
+                    client.frames_acked += 1
+                    client.wake.set()                      # room for the newest frame
+            elif isinstance(msg, PingMsg):
                 client.push(pong_msg(msg.t))
                 for key in ("rtt_ms", "delay_ms", "fps"):
                     value = getattr(msg, key)
@@ -390,14 +407,15 @@ class RemoteServer:
                     await ws.close(code=client.close_code)
                     return
                 frame, frame_no = room.frame, room.frame_no
-                if frame is not None and frame_no != client.sent_frame:
+                window_open = not client.acks or client.frames_sent - client.frames_acked < MAX_IN_FLIGHT
+                if frame is not None and frame_no != client.sent_frame and window_open:
                     skipped = max(0, frame_no - client.sent_frame - 1) if client.sent_frame else 0
                     client.frames_skipped += skipped       # newest only: a slow client skips, never lags
                     client.period_skipped += skipped
                     client.sent_frame = frame_no
-                    await ws.send_bytes(frame)
-                    client.frames_sent += 1
+                    client.frames_sent += 1                # counted before the await: its ack may come first
                     client.period_sent += 1
+                    await ws.send_bytes(frame)
                 state, state_no = room.state_text, room.state_no
                 if state is not None and state_no != client.sent_state:
                     client.sent_state = state_no
@@ -444,6 +462,9 @@ class RemoteServer:
             elif not room.retired and not new_controller.closing:
                 self._start_worker(room)
         self._announce(room)
+        if room.worker is not None and len(room.clients) != room.watchers_sent:
+            room.send_to_worker("watchers", len(room.clients))
+            room.watchers_sent = len(room.clients)
 
     def _announce(self, room: LiveRoom) -> None:
         viewers, left = len(room.members.spectators), room.members.turn_remaining()
@@ -487,6 +508,7 @@ class RemoteServer:
                         functools.partial(self._deliver, room, room.generation), name=f"bridge-{room.name}")
         bridge.start()
         room.worker, room.bridge, room.worker_error = worker, bridge, None
+        room.watchers_sent = None
         room.frame, room.state_text = None, None
         room.worker_started = room.metrics_t = time.monotonic()
         log_event("worker_start", room=room.name, task=self.task, generation=room.generation)
@@ -533,6 +555,8 @@ class RemoteServer:
         elif kind == "ready":
             log_event("worker_ready", room=room.name, startup_s=round(time.monotonic() - room.worker_started, 2),
                       **payload)
+        elif kind == "frame_size":                          # rendering was over budget: smaller frames
+            log_event("frame_size", level=logging.WARNING, room=room.name, **payload)
         elif kind == "error":
             room.worker_error = str(payload)[-2000:]
             log_event("worker_error", level=logging.ERROR, room=room.name, error=room.worker_error)

@@ -4,8 +4,8 @@ import numpy as np
 import pytest
 
 from pickplace.teleop import (
-    Command, Event, OperatorView, PickPlaceSim, ScriptedInput, StepResult, TeleopSession, TeleopState, make_sim,
-    to_action,
+    Command, Event, OperatorView, PickPlaceSim, ScriptedInput, StepResult, TeleopSession, TeleopState,
+    egl_available, make_sim, resolve_renderer, to_action,
 )
 
 SPEEDS = [0.33, 0.66, 1.0]
@@ -60,6 +60,29 @@ def test_operator_view_heading_and_frame(cfg):
         assert sim.view_yaw == view.yaw
     finally:
         sim.close()
+
+
+def _with_renderer(cfg, renderer):
+    return cfg.replace(teleop=dataclasses.replace(cfg.teleop, renderer=renderer))
+
+
+def test_renderer_choice_and_fallback(cfg):
+    assert resolve_renderer("tiny") == "tiny" and resolve_renderer("egl") == "egl"
+    assert resolve_renderer("auto") == ("egl" if egl_available() else "tiny")
+    with pytest.raises(ValueError):
+        resolve_renderer("vulkan")
+    frames = {}
+    for renderer in ("tiny", "egl") if egl_available() else ("tiny",):
+        sim = PickPlaceSim(_with_renderer(cfg, renderer))
+        try:
+            sim.reset(seed=0)
+            assert sim.renderer == renderer
+            frames[renderer] = sim.render_frame(96, 72).astype(float)
+            assert frames[renderer].std() > 5                          # a picture, not a blank background
+        finally:
+            sim.close()
+    if len(frames) == 2:                                              # same scene, same camera
+        assert np.abs(frames["egl"] - frames["tiny"]).mean() < 25
 
 
 def test_unknown_control_rejected():

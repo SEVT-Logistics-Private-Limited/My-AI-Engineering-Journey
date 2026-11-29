@@ -1,10 +1,11 @@
 """Message protocol, version 1, between the browser and the server.
 
 Browser -> server, JSON text messages:
-    {"v":1,"type":"hello","token":"...","client":"web/1.0"}            first message
+    {"v":1,"type":"hello","token":"...","client":"web/1.0","acks":true}   first message
     {"type":"controls","seq":412,"t":1732861234567,"held":["forward","up"]}   on change + heartbeat
     {"type":"event","seq":413,"name":"toggle_gripper"}                 reset | pause | speed (+"value":0..2)
     {"type":"ping","t":1732861234600}                                  optional: rtt_ms, delay_ms, fps
+    {"type":"ack","seq":88}                                            a frame arrived (when "acks" is on)
 
 Server -> browser:
     binary: [0x01][uint32 frame_seq][uint32 last_input_seq][JPEG bytes]   (big-endian)
@@ -15,9 +16,12 @@ Server -> browser:
     {"type":"error","code":"bad_token"}
 
 ``seq`` lets the receiver drop repeated and stale messages, so an event never
-fires twice; ``last_input_seq`` in each frame lets the browser measure the
-delay from a key press to seeing its effect, which it reports back in its
-pings for the server's logs. The protocol carries control names only: there
+fires twice. With ``acks`` the server keeps at most three frames in flight per
+viewer: on a slow link frames wait at the server (and are replaced by newer
+ones) instead of queueing in network buffers, so the delay stays bounded.
+``last_input_seq`` in each frame lets the browser measure the delay from a key
+press to seeing its effect, which it reports back in its pings for the
+server's logs. The protocol carries control names only: there
 is no path to files, the shell or arbitrary code.
 """
 
@@ -66,6 +70,7 @@ class HelloMsg(_Msg):
     v: int
     token: str | None = Field(default=None, max_length=256)
     client: str = Field(default="", max_length=64)
+    acks: bool = False                     # the client acknowledges every frame: flow control on
 
 
 class ControlsMsg(_Msg):
@@ -95,6 +100,11 @@ class EventMsg(_Msg):
         return self
 
 
+class AckMsg(_Msg):
+    type: Literal["ack"]
+    seq: int = Field(ge=0, le=_U32)        # the frame's seq, for logs; the server counts acks
+
+
 class PingMsg(_Msg):
     type: Literal["ping"]
     t: float
@@ -104,11 +114,11 @@ class PingMsg(_Msg):
     fps: float | None = Field(default=None, ge=0, le=240)              # frames drawn per second
 
 
-ClientMsg = Annotated[HelloMsg | ControlsMsg | EventMsg | PingMsg, Field(discriminator="type")]
+ClientMsg = Annotated[HelloMsg | ControlsMsg | EventMsg | PingMsg | AckMsg, Field(discriminator="type")]
 _CLIENT_MSG = TypeAdapter(ClientMsg)
 
 
-def parse_client_message(raw: str | bytes, max_bytes: int) -> HelloMsg | ControlsMsg | EventMsg | PingMsg:
+def parse_client_message(raw: str | bytes, max_bytes: int) -> HelloMsg | ControlsMsg | EventMsg | PingMsg | AckMsg:
     """Validate one browser message; raise ``ProtocolError`` with a short code otherwise."""
     if not isinstance(raw, str):
         raise ProtocolError("binary_not_allowed")
@@ -161,7 +171,7 @@ def error_msg(code: str, detail: str = "") -> str:
 
 __all__ = [
     "CLOSE_BAD_REQUEST", "CLOSE_BAD_TOKEN", "CLOSE_FORBIDDEN", "CLOSE_FULL", "CLOSE_RATE_LIMITED", "CLOSE_TIMEOUT",
-    "CLOSE_WORKER_CRASHED", "PROTOCOL_VERSION", "ControlsMsg", "EventMsg", "HelloMsg", "PingMsg", "ProtocolError",
-    "episode_end_msg", "error_msg", "pack_frame", "parse_client_message", "pong_msg", "role_msg", "state_msg",
-    "unpack_frame",
+    "CLOSE_WORKER_CRASHED", "PROTOCOL_VERSION", "AckMsg", "ControlsMsg", "EventMsg", "HelloMsg", "PingMsg",
+    "ProtocolError", "episode_end_msg", "error_msg", "pack_frame", "parse_client_message", "pong_msg", "role_msg",
+    "state_msg", "unpack_frame",
 ]

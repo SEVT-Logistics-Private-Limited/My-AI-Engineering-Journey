@@ -189,6 +189,7 @@ class TeleopConfig:
     view_eye: list[float]
     view_target: list[float]
     view_fov_deg: float
+    renderer: str
 
 
 @dataclass(frozen=True)
@@ -299,6 +300,7 @@ def _validate_remote(cfg: Config, check) -> None:
     check(float(np.hypot(t.view_target[0] - t.view_eye[0], t.view_target[1] - t.view_eye[1])) > 1e-3,
           "teleop.view_eye must not be straight above view_target: the view needs a heading for the controls")
     check(10 <= t.view_fov_deg <= 120, "teleop.view_fov_deg must be in [10, 120]")
+    check(t.renderer in ("auto", "egl", "tiny"), "teleop.renderer must be auto, egl or tiny")
     control_hz = 1.0 / (cfg.sim.time_step * cfg.sim.control_substeps)
     check(0 < r.stream_fps <= control_hz + 1e-6,
           f"remote.stream_fps must be in (0, {control_hz:.0f}]: frames are rendered on control ticks")

@@ -128,8 +128,14 @@ def next_json(ws, type_, timeout=10.0, **match):
     return _until(ws, want, timeout)
 
 
-def next_frame(ws, timeout=10.0):
-    return _until(ws, lambda m: unpack_frame(m["bytes"]) if m.get("bytes") is not None else None, timeout)
+def next_frame(ws, timeout=10.0, min_input_seq=0):
+    """The next frame (skipping older buffered ones that don't include input ``min_input_seq`` yet)."""
+    def want(m):
+        if m.get("bytes") is None:
+            return None
+        frame = unpack_frame(m["bytes"])
+        return frame if frame[1] >= min_input_seq else None
+    return _until(ws, want, timeout)
 
 
 def closed_with(ws, timeout=10.0):
@@ -149,8 +155,8 @@ def send(ws, obj):
     ws.send_text(json.dumps(obj))
 
 
-def hello(ws, token=None, v=1):
-    send(ws, {"v": v, "type": "hello", "token": token, "client": "pytest"})
+def hello(ws, token=None, v=1, **extra):
+    send(ws, {"v": v, "type": "hello", "token": token, "client": "pytest", **extra})
 
 
 def sync(ws, t=12345.0):
@@ -217,6 +223,39 @@ def test_next_spectator_takes_over_with_a_clean_input_state(cfg, workers):
         send(b, {"type": "controls", "seq": 1, "held": ["left"]})
         sync(b)
         assert workers.made[0].inputs()[-1].held == ("left",)
+
+
+def frames_within(ws, seconds):
+    """Binary frames that arrive within ``seconds`` (state messages keep flowing meanwhile)."""
+    frames, deadline = [], time.monotonic() + seconds
+    while (left := deadline - time.monotonic()) > 0:
+        try:
+            message = recv(ws, left)
+        except TimeoutError:
+            break
+        if message.get("bytes") is not None:
+            frames.append(unpack_frame(message["bytes"]))
+    return frames
+
+
+def test_flow_control_keeps_at_most_three_frames_in_flight(cfg, workers):
+    with serve(cfg, workers) as client, client.websocket_connect("/ws") as ws:   # the fake worker: 50 fps
+        hello(ws, acks=True)
+        next_json(ws, "role")
+        first = frames_within(ws, 0.5)
+        assert len(first) == 3                                    # then it waits for acknowledgements
+        send(ws, {"type": "ack", "seq": first[0][0]})
+        newer = frames_within(ws, 0.3)
+        assert len(newer) == 1 and newer[0][0] > first[-1][0] + 1  # the newest frame, not the next in line
+        for frame in (*first[1:], newer[0]):                      # a client that acks keeps them coming
+            send(ws, {"type": "ack", "seq": frame[0]})
+        flowing, deadline = 0, time.monotonic() + 1.0
+        while time.monotonic() < deadline:
+            message = recv(ws, 1.0)
+            if message.get("bytes") is not None:
+                flowing += 1
+                send(ws, {"type": "ack", "seq": unpack_frame(message["bytes"])[0]})
+        assert flowing >= 10
 
 
 def test_bad_or_missing_token_is_rejected(cfg, workers):
@@ -392,8 +431,8 @@ def test_end_to_end_with_the_real_simulation(cfg):
         for seq in range(2, 12):
             send(ws, {"type": "controls", "seq": seq, "held": ["up"]})
             time.sleep(0.05)
-        _, last_input_seq, _ = next_frame(ws)
-        assert last_input_seq >= 2                                # frames carry the newest input they include
+        _, last_input_seq, _ = next_frame(ws, min_input_seq=2)   # frames carry the newest input they include
+        assert 2 <= last_input_seq <= 11
 
 
 # ---------------------------------------------------------------- exposure

@@ -13,7 +13,11 @@ robot's own frame: forward is away from the base (+x), left is +y.
 
 from __future__ import annotations
 
+import functools
+import importlib.util
 import math
+import subprocess
+import sys
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from typing import Any, Protocol
@@ -79,8 +83,9 @@ def to_action(held: Iterable[str], state: TeleopState, speeds: list[float], view
 class OperatorView:
     """The remote operator's camera (``teleop.view_*`` in the config).
 
-    Separate from the presentation camera used for videos: it sits behind the
-    robot's shoulder so the controls can follow it intuitively.
+    Separate from the presentation camera used for videos: it faces the robot
+    across the table, where the arm can't hide the cube or the goal, and the
+    controls follow it.
     """
 
     eye: tuple[float, float, float]
@@ -102,7 +107,7 @@ class OperatorView:
         view = p.computeViewMatrix(self.eye, self.target, [0, 0, 1])
         proj = p.computeProjectionMatrixFOV(self.fov_deg, width / height, 0.05, 5.0)
         _, _, rgba, _, _ = p.getCameraImage(width, height, view, proj, renderer=p.ER_TINY_RENDERER,
-                                            physicsClientId=client)
+                                            flags=p.ER_NO_SEGMENTATION_MASK, physicsClientId=client)
         return np.reshape(rgba, (height, width, 4))[..., :3].astype(np.uint8)
 
 
@@ -139,6 +144,7 @@ class ControllableSim(Protocol):
     """What the remote layer needs from any simulator."""
 
     view_yaw: float                                # heading of the frames it renders; controls follow it
+    renderer: str                                  # what draws the frames, for the logs
 
     def reset(self, seed: int | None = None) -> dict[str, Any]: ...
     def step(self, action: np.ndarray) -> StepResult: ...
@@ -147,19 +153,96 @@ class ControllableSim(Protocol):
     def close(self) -> None: ...
 
 
-class PickPlaceSim:
-    """``PickPlaceEnv`` behind ``ControllableSim``: pick the cube up, set it down on the goal."""
+_EGL_PROBE = """
+import importlib.util, sys
+import numpy as np, pybullet as p, pybullet_data
+c = p.connect(p.DIRECT)
+if p.loadPlugin(importlib.util.find_spec("eglRenderer").origin, "_eglRendererPlugin", physicsClientId=c) < 0:
+    sys.exit(4)
+p.setAdditionalSearchPath(pybullet_data.getDataPath(), physicsClientId=c)
+p.loadURDF("plane.urdf", physicsClientId=c)
+view = p.computeViewMatrix([1, 1, 1], [0, 0, 0], [0, 0, 1])
+proj = p.computeProjectionMatrixFOV(60, 4 / 3, 0.05, 5)
+rgba = p.getCameraImage(32, 24, view, proj, physicsClientId=c)[2]
+sys.exit(0 if np.asarray(rgba, dtype=float).std() > 1 else 5)
+"""
 
-    def __init__(self, cfg: Config):
-        from .env_place import PickPlaceEnv  # lazy: keeps this module light for tests of the core
 
-        self.env = PickPlaceEnv(cfg)
+@functools.lru_cache(maxsize=1)
+def egl_available(timeout_s: float = 60.0) -> bool:
+    """Whether PyBullet's EGL plugin loads and draws on this machine (Linux with libEGL).
+
+    Tested in a throwaway process, once per process: when EGL can't start, the
+    plugin ends the whole process (it calls ``exit``) instead of reporting an error.
+    """
+    if importlib.util.find_spec("eglRenderer") is None:
+        return False
+    try:
+        probe = subprocess.run([sys.executable, "-c", _EGL_PROBE], capture_output=True, timeout=timeout_s)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return probe.returncode == 0
+
+
+def resolve_renderer(mode: str) -> str:
+    """``teleop.renderer`` -> what will draw: "auto" becomes "egl" where it works, else "tiny"."""
+    if mode not in ("auto", "egl", "tiny"):
+        raise ValueError(f"unknown renderer {mode!r}")
+    return ("egl" if egl_available() else "tiny") if mode == "auto" else mode
+
+
+def enable_egl(client: int) -> int | None:
+    """Load PyBullet's EGL renderer plugin; return its id, or None if it didn't load.
+
+    With Mesa's CPU rasterizer (llvmpipe) it renders the operator view about
+    twice as fast as TinyRenderer (scripts/bench_stream.py). Only bodies loaded
+    after the plugin are drawn; the envs rebuild the world on every reset, so it
+    must be loaded before the first ``reset``. Check ``egl_available`` first.
+    """
+    import pybullet as p
+
+    spec = importlib.util.find_spec("eglRenderer")
+    if spec is None or spec.origin is None:
+        return None
+    plugin = p.loadPlugin(spec.origin, "_eglRendererPlugin", physicsClientId=client)
+    return plugin if plugin >= 0 else None
+
+
+class _EnvSim:
+    """Shared adapter for the Gymnasium envs: frames come from the operator's camera.
+
+    ``teleop.renderer``: "tiny" is PyBullet's TinyRenderer; "egl" its OpenGL
+    plugin; "auto" picks EGL where ``egl_available``. A blank first picture
+    falls back to TinyRenderer (or fails, if EGL was asked for explicitly).
+    """
+
+    def __init__(self, env: Any, cfg: Config):
+        self.env = env
         self.view = OperatorView.from_config(cfg.teleop)
         self.view_yaw = self.view.yaw
+        self._mode = resolve_renderer(cfg.teleop.renderer)
+        self._egl = enable_egl(env.scene.client) if self._mode == "egl" else None
+        self._requested = cfg.teleop.renderer
+        if self._mode == "egl" and self._egl is None:
+            raise RuntimeError("teleop.renderer is 'egl', but PyBullet's EGL plugin did not load (needs libEGL)")
+        self._egl_checked = self._egl is None
         self._info: dict[str, Any] = {}
 
+    @property
+    def renderer(self) -> str:
+        return "egl" if self._egl is not None else "tiny"
+
     def reset(self, seed: int | None = None) -> dict[str, Any]:
-        _, self._info = self.env.reset(seed=seed)
+        _, self._info = self.env.reset(seed=seed)         # rebuilds the world, so the EGL plugin sees it
+        if not self._egl_checked:
+            self._egl_checked = True
+            if self.view.render(self.env.scene.client, 64, 48).std() < 1.0:   # a blank picture: EGL can't draw here
+                import pybullet as p
+
+                p.unloadPlugin(self._egl, physicsClientId=self.env.scene.client)
+                self._egl = None
+                if self._requested == "egl":
+                    raise RuntimeError("teleop.renderer is 'egl', but the EGL plugin renders blank frames")
         return self._info
 
     def step(self, action: np.ndarray) -> StepResult:
@@ -168,6 +251,19 @@ class PickPlaceSim:
 
     def render_frame(self, width: int, height: int) -> np.ndarray:
         return self.view.render(self.env.scene.client, width, height)
+
+    def close(self) -> None:
+        self.env.close()
+
+
+class PickPlaceSim(_EnvSim):
+    """``PickPlaceEnv`` behind ``ControllableSim``: pick the cube up, set it down on the goal."""
+
+    def __init__(self, cfg: Config):
+        from .env_place import PickPlaceEnv  # lazy: keeps this module light for tests of the core
+
+        # People watch the operator view; the policy's observation is never needed.
+        super().__init__(PickPlaceEnv(cfg, obs_source="ground_truth"), cfg)
 
     def status(self) -> dict[str, Any]:
         return {"lifted": bool(self._info.get("lifted", False)),
@@ -175,41 +271,21 @@ class PickPlaceSim:
                 "limit_hit": self.env.at_workspace_limit,
                 "outcome": self._info.get("outcome")}
 
-    def close(self) -> None:
-        self.env.close()
 
-
-class PickLiftSim:
+class PickLiftSim(_EnvSim):
     """``PickLiftEnv`` behind ``ControllableSim``: pick the cube up and lift it 5 cm."""
 
     def __init__(self, cfg: Config):
         from .env import PickLiftEnv
 
-        self.env = PickLiftEnv(cfg)
-        self.view = OperatorView.from_config(cfg.teleop)
-        self.view_yaw = self.view.yaw
+        super().__init__(PickLiftEnv(cfg, obs_source="ground_truth"), cfg)
         self._success_lift = cfg.task.success_lift
-        self._info: dict[str, Any] = {}
-
-    def reset(self, seed: int | None = None) -> dict[str, Any]:
-        _, self._info = self.env.reset(seed=seed)
-        return self._info
-
-    def step(self, action: np.ndarray) -> StepResult:
-        obs, _, terminated, truncated, self._info = self.env.step(action)
-        return StepResult(obs, terminated, truncated, self._info)
-
-    def render_frame(self, width: int, height: int) -> np.ndarray:
-        return self.view.render(self.env.scene.client, width, height)
 
     def status(self) -> dict[str, Any]:
         return {"lifted": bool(self._info.get("grasped") and self._info.get("lift", 0.0) >= self._success_lift),
                 "dist_to_goal": None,
                 "limit_hit": self.env.at_workspace_limit,
                 "outcome": "success" if self._info.get("is_success") else None}
-
-    def close(self) -> None:
-        self.env.close()
 
 
 SIMS: dict[str, Callable[[Config], ControllableSim]] = {"place": PickPlaceSim, "lift": PickLiftSim}
@@ -309,6 +385,6 @@ class TeleopSession:
 
 __all__ = [
     "CONTROLS", "EVENTS", "Command", "ControllableSim", "Event", "InputSource", "OperatorView", "PickLiftSim",
-    "PickPlaceSim",
+    "PickPlaceSim", "egl_available", "enable_egl", "resolve_renderer",
     "ScriptedInput", "StepResult", "TeleopSession", "TeleopState", "TickResult", "make_sim", "to_action",
 ]

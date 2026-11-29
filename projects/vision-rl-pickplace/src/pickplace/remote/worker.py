@@ -13,16 +13,21 @@ Queues to the server keep only the newest item ("latest only, never queued"):
 a slow consumer gets fewer frames, never a growing delay. Episode ends,
 metrics and errors go through an ordinary queue, since none may be dropped.
 
-Scheduling catches up instead of skipping: rendering at 480x360 (~54 ms)
-overruns one 41.7 ms tick, and the render-free tick after it absorbs the
-delay, so simulated time stays at 24 Hz. Only when the loop falls more than
-``MAX_LAG_TICKS`` behind does it skip ahead, and that counts as an overrun.
+Scheduling catches up instead of skipping: a render longer than one 41.7 ms
+tick is absorbed by the render-free tick after it, so simulated time stays at
+24 Hz. Only when the loop falls more than ``MAX_LAG_TICKS`` behind does it skip
+ahead, and that counts as an overrun. To keep it from happening, frames shrink
+(``shrink``) while rendering takes more than ``RENDER_BUDGET`` of a frame's
+period: a slow CPU gets a smaller picture, never slow motion. Nobody
+connected (``("watchers", 0)``): no rendering at all.
 """
 
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import multiprocessing as mp
+import os
 import queue
 import signal
 import statistics
@@ -36,11 +41,14 @@ import cv2
 import numpy as np
 
 from ..config import Config
-from ..teleop import TeleopSession, make_sim
+from ..teleop import TeleopSession, make_sim, resolve_renderer
 from .ws_input import WebSocketInput
 
 MAX_LAG_TICKS = 2
 METRICS_PERIOD_S = 10.0
+RENDER_BUDGET = 0.7        # share of a frame's period that rendering may take
+BUDGET_WINDOW = 24         # frames per check of the render time
+MIN_FRAME_WIDTH = 240
 
 
 def encode_jpeg(rgb: np.ndarray, quality: int) -> bytes:
@@ -70,6 +78,23 @@ def put_latest(q: Any, item: Any, wait_s: float = 0.02) -> bool:
         return True
     except queue.Full:              # lost a race twice: skip this item; the next one replaces it
         return False
+
+
+def shrink(size: tuple[int, int]) -> tuple[int, int] | None:
+    """The next smaller frame (85% per side, same aspect, width a multiple of 8), or None at the minimum."""
+    w, h = size
+    nw = int(round(w * 0.85 / 8)) * 8
+    return None if nw < MIN_FRAME_WIDTH else (nw, int(round(nw * h / w)))
+
+
+def _quiet_stdout() -> None:
+    """Send this process's C-level stdout (PyBullet and EGL banners) to /dev/null; errors still reach stderr."""
+    try:
+        devnull = os.open(os.devnull, os.O_WRONLY)
+        os.dup2(devnull, 1)
+        os.close(devnull)
+    except OSError:
+        pass
 
 
 def frame_interval(cfg: Config) -> int:
@@ -106,10 +131,12 @@ def worker_main(task: str, cfg: Config, inbox: Any, frames: Any, states: Any, ev
     """Process entry point.
 
     ``inbox`` carries ("input", msg), ("reset_input", None) when control changes
-    hands, and ("new_episode", None) when a public-mode turn starts.
+    hands, ("new_episode", None) when a public-mode turn starts, and
+    ("watchers", n) when the number of people connected changes.
     """
     if threading.current_thread() is threading.main_thread():
         signal.signal(signal.SIGINT, signal.SIG_IGN)   # Ctrl+C is the server's to handle: it stops us via ``stop``
+        _quiet_stdout()
     # Unsent frames and states are worthless at exit; don't let a full pipe hold the process open.
     frames.cancel_join_thread()
     states.cancel_join_thread()
@@ -121,10 +148,14 @@ def worker_main(task: str, cfg: Config, inbox: Any, frames: Any, states: Any, ev
         session = TeleopSession(sim, inp, cfg.teleop, period_s=period, seed=seed)
         every = frame_interval(cfg)
         width, height = cfg.remote.frame_size
+        budget_ms = RENDER_BUDGET * every * period * 1000
+        recent_render: list[float] = []
+        watching = True
         metrics, metrics_t0 = TickMetrics(), time.monotonic()
         fps_window: list[float] = []
         frame_seq, tick = 0, 0
-        events.put(("ready", {"task": task, "frame_interval": every}))
+        events.put(("ready", {"task": task, "frame_interval": every, "renderer": sim.renderer,
+                              "frame_size": [width, height]}))
         next_t = time.perf_counter()
         while not stop.is_set():
             while True:                                   # drain every pending browser message
@@ -138,17 +169,29 @@ def worker_main(task: str, cfg: Config, inbox: Any, frames: Any, states: Any, ev
                     inp.reset()
                 elif kind == "new_episode":
                     session.reset()
+                elif kind == "watchers":
+                    watching = payload > 0
             t0 = time.perf_counter()
             res = session.tick()
             t1 = time.perf_counter()
             metrics.step_ms.append(1000 * (t1 - t0))
-            if tick % every == 0:
+            if watching and tick % every == 0:
                 rgb = sim.render_frame(width, height)
                 t2 = time.perf_counter()
                 jpg = encode_jpeg(rgb, cfg.remote.jpeg_quality)
                 t3 = time.perf_counter()
                 metrics.render_ms.append(1000 * (t2 - t1))
                 metrics.encode_ms.append(1000 * (t3 - t2))
+                recent_render.append(1000 * (t2 - t1))
+                if len(recent_render) >= BUDGET_WINDOW:
+                    slow = statistics.median(recent_render) > budget_ms
+                    smaller = shrink((width, height)) if slow else None
+                    if smaller is not None:
+                        events.put(("frame_size", {"from": [width, height], "to": list(smaller),
+                                                   "render_ms": round(statistics.median(recent_render), 1),
+                                                   "budget_ms": round(budget_ms, 1)}))
+                        width, height = smaller
+                    recent_render.clear()
                 frame_seq += 1
                 metrics.frames += 1
                 put_latest(frames, (frame_seq, inp.last_seq, jpg))
@@ -185,6 +228,8 @@ class WorkerHandle:
     """The server's side of one worker process and its queues."""
 
     def __init__(self, task: str, cfg: Config, seed: int | None = None):
+        # "auto" is settled here (a cached probe), so the worker never loads an EGL plugin that can't start.
+        cfg = cfg.replace(teleop=dataclasses.replace(cfg.teleop, renderer=resolve_renderer(cfg.teleop.renderer)))
         ctx = mp.get_context("spawn")        # no fork: the server process runs threads and an event loop
         self.inbox, self.frames, self.states, self.events = ctx.Queue(), ctx.Queue(1), ctx.Queue(1), ctx.Queue()
         self.stop_event = ctx.Event()
@@ -214,4 +259,5 @@ class WorkerHandle:
             q.close()
 
 
-__all__ = ["WorkerHandle", "TickMetrics", "encode_jpeg", "frame_interval", "put_latest", "worker_main"]
+__all__ = ["RENDER_BUDGET", "WorkerHandle", "TickMetrics", "encode_jpeg", "frame_interval", "put_latest", "shrink",
+           "worker_main"]

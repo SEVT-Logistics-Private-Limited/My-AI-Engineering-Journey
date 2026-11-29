@@ -7,7 +7,9 @@ import numpy as np
 import pytest
 
 from pickplace.remote.protocol import ControlsMsg, EventMsg
-from pickplace.remote.worker import TickMetrics, WorkerHandle, encode_jpeg, frame_interval, put_latest
+import cv2
+
+from pickplace.remote.worker import TickMetrics, WorkerHandle, encode_jpeg, frame_interval, put_latest, shrink
 
 
 def test_put_latest_never_grows():
@@ -27,6 +29,14 @@ def test_frame_interval_follows_stream_fps(cfg):
     for fps, every in ((24, 1), (12, 2), (8, 3)):
         c = dataclasses.replace(cfg, remote=dataclasses.replace(cfg.remote, stream_fps=fps))
         assert frame_interval(c) == every
+
+
+def test_shrink_keeps_the_aspect_and_stops_at_the_minimum():
+    sizes = [(480, 360)]
+    while (smaller := shrink(sizes[-1])) is not None:
+        sizes.append(smaller)
+    assert sizes == [(480, 360), (408, 306), (344, 258), (296, 222), (248, 186)]
+    assert all(w % 8 == 0 and abs(w / h - 4 / 3) < 0.01 for w, h in sizes)
 
 
 def test_jpeg_encoding_produces_a_jpeg():
@@ -88,5 +98,48 @@ def test_worker_reports_a_crash(cfg):
         assert w.process.exitcode not in (0, None)
         kinds = [e[0] for e in _drain(w.events)]
         assert "error" in kinds
+    finally:
+        w.stop()
+
+
+def _wait_event(w, kind, timeout):
+    deadline, seen = time.monotonic() + timeout, []
+    while time.monotonic() < deadline:
+        seen += _drain(w.events)
+        found = [e for e in seen if e[0] == kind]
+        if found:
+            return found[0][1], seen
+        time.sleep(0.05)
+    raise AssertionError(f"no {kind!r} event: {seen}")
+
+
+def test_worker_shrinks_slow_frames_and_renders_only_for_watchers(cfg):
+    # 640x480 at 24 fps is far over the render budget (29 ms) for any CPU renderer: frames must shrink.
+    c = dataclasses.replace(cfg, remote=dataclasses.replace(cfg.remote, frame_size=[640, 480], stream_fps=24))
+    w = WorkerHandle("place", c, seed=0)
+    w.start()
+    try:
+        ready, _ = _wait_event(w, "ready", 30)
+        assert ready["renderer"] in ("tiny", "egl") and ready["frame_size"] == [640, 480]
+        change, _ = _wait_event(w, "frame_size", 30)
+        assert change["from"] == [640, 480] and change["to"] == [544, 408] and change["render_ms"] > change["budget_ms"]
+        time.sleep(0.3)
+        _drain(w.frames)
+        deadline, frames = time.monotonic() + 5, []
+        while not frames and time.monotonic() < deadline:
+            time.sleep(0.05)
+            frames = _drain(w.frames)
+        assert cv2.imdecode(np.frombuffer(frames[-1][2], np.uint8), cv2.IMREAD_COLOR).shape[1] < 640
+        w.send("watchers", 0)                              # nobody connected: no rendering
+        time.sleep(0.5)
+        _drain(w.frames)
+        _drain(w.states)
+        time.sleep(1.0)
+        assert _drain(w.frames) == [] and _drain(w.states) != []      # physics and state go on
+        w.send("watchers", 1)
+        deadline = time.monotonic() + 5                    # someone again: frames resume
+        while not _drain(w.frames):
+            assert time.monotonic() < deadline, "rendering did not resume"
+            time.sleep(0.05)
     finally:
         w.stop()

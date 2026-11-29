@@ -279,11 +279,10 @@ canvas#video { display: block; width: 100%; height: 100%; }
 .app[data-link="closed"] .pad,
 .app[data-link="fatal"] .pad { opacity: .35; pointer-events: none; }
 
-/* Touch screens: show the pads. Portrait: video on top, pads below. */
+/* Touch screens: show the pads. Portrait: video on top, pads under the thumbs. */
 @media (pointer: coarse) {
   :root { --topbar-h: 48px; }
-  .hint { display: none; }
-  .brand-sub { display: none; }
+  .hint, .brand-sub { display: none; }
   .app {
     grid-template-columns: 1fr 1fr;
     grid-template-rows: var(--topbar-h) auto 1fr auto;
@@ -292,24 +291,35 @@ canvas#video { display: block; width: 100%; height: 100%; }
   }
   .video { --chrome: 0px; width: 100%; border-radius: 12px; }
   .pad { display: flex; align-items: center; justify-content: center; gap: 16px; }
-  .pad-move { grid-area: move; }
-  .pad-act { grid-area: act; }
+  .pad-move { grid-area: move; align-self: end; }
+  .pad-act { grid-area: act; align-self: end; }
   .pad-row { grid-area: row; gap: 8px; padding-bottom: 8px; }
-  .chip, .metrics { font-size: 11.5px; padding: 3px 8px; }
-  .metrics { display: none; }
+  /* A small picture: only what matters while driving. The Speed button shows the speed. */
+  .hud-top { inset: 8px 8px auto 8px; }
+  .chips { gap: 4px; }
+  .chip, .metrics { padding: 2px 8px; font-size: 11px; }
+  #hud-speed, #hud-lifted[data-on="false"], #m-ping { display: none; }
+  .metrics { gap: 6px; font-size: 10.5px; }
 }
 
-/* Touch, landscape: stick | video | buttons. */
+/* Touch, landscape: stick | video | buttons, session buttons under the stick. */
 @media (pointer: coarse) and (orientation: landscape) {
+  :root { --topbar-h: 40px; }
   .app {
     grid-template-columns: 1fr auto 1fr;
     grid-template-rows: var(--topbar-h) 1fr auto;
-    grid-template-areas: "top top top" "move stage act" "move row act";
+    grid-template-areas: "top top top" "move stage act" "row stage act";
     column-gap: 12px;
+    row-gap: 4px;
   }
-  .stage { padding-bottom: 0; }
-  .video { width: calc((100dvh - var(--topbar-h) - 64px) * 4 / 3); max-width: 58vw; }
-  .metrics { display: flex; }
+  .stage { padding-bottom: 8px; }
+  .video { width: min(60vw, calc((100dvh - var(--topbar-h) - 12px) * 4 / 3)); }
+  .pad-move { align-self: center; }
+  .pad-act { align-self: center; }
+  .pad-row { flex-wrap: wrap; align-content: flex-end; padding-bottom: 8px; }
+  .stick { width: min(38vh, 150px); }
+  .btn.grip { width: 84px; height: 84px; }
+  .zpad .btn { width: 64px; height: 56px; }
 }
 
 /* -------------------------------------------------------------------- help */

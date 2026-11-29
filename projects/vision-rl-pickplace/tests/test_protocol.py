@@ -3,8 +3,8 @@ import json
 import pytest
 
 from pickplace.remote.protocol import (
-    ControlsMsg, EventMsg, HelloMsg, PingMsg, ProtocolError, error_msg, pack_frame, parse_client_message, role_msg,
-    state_msg, unpack_frame,
+    AckMsg, ControlsMsg, EventMsg, HelloMsg, PingMsg, ProtocolError, error_msg, pack_frame, parse_client_message,
+    role_msg, state_msg, unpack_frame,
 )
 
 MAX = 4096
@@ -21,6 +21,8 @@ def test_valid_messages_parse():
     assert isinstance(parse({"type": "event", "seq": 413, "name": "toggle_gripper"}), EventMsg)
     assert parse({"type": "event", "seq": 414, "name": "speed", "value": 2}).value == 2
     assert isinstance(parse({"type": "ping", "t": 1.5}), PingMsg)
+    assert isinstance(parse({"type": "ack", "seq": 9}), AckMsg)
+    assert parse({"v": 1, "type": "hello", "acks": True}).acks
 
 
 @pytest.mark.parametrize("obj,code", [
