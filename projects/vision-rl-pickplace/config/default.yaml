@@ -153,3 +153,30 @@ place:
       # Added to the success bonus, scaled from 1 at the goal centre to 0 at the goal tolerance:
       # with an all-or-nothing bonus, placements spread up to the tolerance and 8-10% crossed it.
       precision_bonus: 25.0
+
+teleop:
+  # Human control (keyboard, touch, gamepad) through the same 4-D action as the policies.
+  speeds: [0.33, 0.66, 1.0]       # speed levels 1/2/3: fraction of rl.action_scale per control step
+  default_speed: 1                # index into speeds
+  auto_reset_s: 3.0               # after an episode ends, a new one starts after this long
+
+remote:
+  # Browser remote control (pip install -e .[remote]; scripts/serve_remote.py).
+  host: 127.0.0.1                 # localhost only by default; any other address needs a token
+  port: 8000
+  # Measured (scripts/bench_stream.py): CPU rendering takes 54 ms at 480x360 and 33 ms at
+  # 320x240, more than the 41.7 ms tick, so frames stream on every second tick (12 fps)
+  # while physics stays at 24 Hz.
+  stream_fps: 12
+  frame_size: [480, 360]
+  jpeg_quality: 70
+  deadman_s: 0.3                  # no input for this long: movement stops, the gripper holds
+  heartbeat_s: 0.1                # the browser resends the held set this often
+  hello_timeout_s: 3.0
+  idle_timeout_s: 60              # the simulation stops after this long without a controller
+  public: false                   # public mode: no token, but turn limits and a waiting room
+  session_limit_s: 180            # public mode: each controller's turn
+  max_sessions: 1                 # simulations running at once (about one per vCPU)
+  max_msgs_per_s: 50              # per client
+  max_msg_bytes: 4096
+  token_env: TELEOP_TOKEN         # name of the environment variable; never put the token in YAML

@@ -1,0 +1,61 @@
+import json
+
+import pytest
+
+from pickplace.remote.protocol import (
+    ControlsMsg, EventMsg, HelloMsg, PingMsg, ProtocolError, error_msg, pack_frame, parse_client_message, role_msg,
+    state_msg, unpack_frame,
+)
+
+MAX = 4096
+
+
+def parse(obj):
+    return parse_client_message(json.dumps(obj), MAX)
+
+
+def test_valid_messages_parse():
+    assert isinstance(parse({"v": 1, "type": "hello", "token": "abc", "client": "web/1.0"}), HelloMsg)
+    msg = parse({"type": "controls", "seq": 412, "t": 1732861234567, "held": ["forward", "up"]})
+    assert isinstance(msg, ControlsMsg) and msg.held == ("forward", "up")
+    assert isinstance(parse({"type": "event", "seq": 413, "name": "toggle_gripper"}), EventMsg)
+    assert parse({"type": "event", "seq": 414, "name": "speed", "value": 2}).value == 2
+    assert isinstance(parse({"type": "ping", "t": 1.5}), PingMsg)
+
+
+@pytest.mark.parametrize("obj,code", [
+    ({"type": "controls", "seq": 1, "held": ["jump"]}, "invalid_message"),            # unknown control
+    ({"type": "controls", "seq": 1, "held": ["up", "up"]}, "invalid_message"),        # duplicates
+    ({"type": "controls", "seq": -1, "held": []}, "invalid_message"),
+    ({"type": "event", "seq": 1, "name": "self_destruct"}, "invalid_message"),
+    ({"type": "event", "seq": 1, "name": "speed"}, "invalid_message"),                # speed needs a value
+    ({"type": "event", "seq": 1, "name": "speed", "value": 7}, "invalid_message"),
+    ({"type": "shell", "cmd": "rm -rf /"}, "invalid_message"),                         # no such message
+    ({"type": "controls", "seq": 1, "held": [], "extra": 1}, "invalid_message"),      # unknown fields rejected
+    ({"v": 2, "type": "hello"}, "version_mismatch"),
+])
+def test_invalid_messages_rejected_with_a_code(obj, code):
+    with pytest.raises(ProtocolError) as exc:
+        parse(obj)
+    assert exc.value.code == code
+
+
+def test_size_cap_and_binary_and_garbage():
+    with pytest.raises(ProtocolError, match="too_large"):
+        parse_client_message(json.dumps({"type": "ping", "t": 1, "pad": "x" * MAX}), MAX)
+    with pytest.raises(ProtocolError, match="binary_not_allowed"):
+        parse_client_message(b"\x00\x01", MAX)
+    with pytest.raises(ProtocolError, match="invalid_message"):
+        parse_client_message("{not json", MAX)
+
+
+def test_frame_packing_round_trips_big_endian():
+    data = pack_frame(7, 2**32 + 5, b"\xff\xd8jpeg")
+    assert data[0] == 0x01 and data[1:5] == (7).to_bytes(4, "big")
+    assert unpack_frame(data) == (7, 5, b"\xff\xd8jpeg")            # seq wraps at 32 bits
+
+
+def test_server_messages_are_compact_json():
+    assert json.loads(role_msg("spectator")) == {"type": "role", "role": "spectator"}
+    assert json.loads(state_msg({"gripper": "open"})) == {"type": "state", "gripper": "open"}
+    assert json.loads(error_msg("bad_token")) == {"type": "error", "code": "bad_token"}

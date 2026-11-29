@@ -182,6 +182,32 @@ class PlaceConfig:
 
 
 @dataclass(frozen=True)
+class TeleopConfig:
+    speeds: list[float]
+    default_speed: int
+    auto_reset_s: float
+
+
+@dataclass(frozen=True)
+class RemoteConfig:
+    host: str
+    port: int
+    stream_fps: int
+    frame_size: list[int]
+    jpeg_quality: int
+    deadman_s: float
+    heartbeat_s: float
+    hello_timeout_s: float
+    idle_timeout_s: float
+    public: bool
+    session_limit_s: float
+    max_sessions: int
+    max_msgs_per_s: int
+    max_msg_bytes: int
+    token_env: str
+
+
+@dataclass(frozen=True)
 class Config:
     sim: SimConfig
     robot: RobotConfig
@@ -193,6 +219,8 @@ class Config:
     grasp: GraspConfig
     rl: RLConfig
     place: PlaceConfig
+    teleop: TeleopConfig
+    remote: RemoteConfig
 
     def replace(self, **sections: Any) -> "Config":
         """Return a copy with whole sections swapped (configs are immutable)."""
@@ -253,6 +281,29 @@ def _validate(cfg: Config) -> None:
         f"({max_shaped:.2f}); otherwise the agent learns to hover instead of finishing",
     )
     _validate_place(cfg, check)
+    _validate_remote(cfg, check)
+
+
+def _validate_remote(cfg: Config, check) -> None:
+    t, r = cfg.teleop, cfg.remote
+    check(len(t.speeds) >= 1 and all(0 < v <= 1 for v in t.speeds),
+          "teleop.speeds must be fractions of rl.action_scale in (0, 1]")
+    check(list(t.speeds) == sorted(t.speeds), "teleop.speeds must be in increasing order")
+    check(0 <= t.default_speed < len(t.speeds), "teleop.default_speed must index teleop.speeds")
+    check(t.auto_reset_s >= 0, "teleop.auto_reset_s must be non-negative")
+    control_hz = 1.0 / (cfg.sim.time_step * cfg.sim.control_substeps)
+    check(0 < r.stream_fps <= control_hz + 1e-6,
+          f"remote.stream_fps must be in (0, {control_hz:.0f}]: frames are rendered on control ticks")
+    check(len(r.frame_size) == 2 and all(16 <= v <= 1920 for v in r.frame_size),
+          "remote.frame_size must be [width, height] in pixels")
+    check(1 <= r.jpeg_quality <= 100, "remote.jpeg_quality must be in [1, 100]")
+    check(0 < r.heartbeat_s < r.deadman_s,
+          "remote.heartbeat_s must be shorter than remote.deadman_s, or a healthy connection trips the dead-man")
+    check(1 <= r.port <= 65535, "remote.port must be a TCP port")
+    check(min(r.hello_timeout_s, r.idle_timeout_s, r.session_limit_s) > 0, "remote timeouts must be positive")
+    check(r.max_sessions >= 1 and r.max_msgs_per_s >= 1 and r.max_msg_bytes >= 256,
+          "remote.max_sessions, max_msgs_per_s and max_msg_bytes (>= 256) must be positive")
+    check(r.token_env.isidentifier(), "remote.token_env must be an environment variable name")
 
 
 def _validate_place(cfg: Config, check) -> None:
@@ -334,4 +385,5 @@ def load_config(path: str | Path | None = None) -> Config:
     return cfg
 
 
-__all__ = ["Config", "ConfigError", "PlaceConfig", "load_config", "DEFAULT_CONFIG_PATH"]
+__all__ = ["Config", "ConfigError", "PlaceConfig", "RemoteConfig", "TeleopConfig", "load_config",
+           "DEFAULT_CONFIG_PATH"]

@@ -1,0 +1,220 @@
+import dataclasses
+
+import numpy as np
+import pytest
+
+from pickplace.teleop import (
+    Command, Event, PickPlaceSim, ScriptedInput, StepResult, TeleopSession, TeleopState, make_sim, to_action,
+)
+
+SPEEDS = [0.33, 0.66, 1.0]
+
+
+def test_single_controls_map_to_robot_frame_directions():
+    st = TeleopState(speed=2)
+    np.testing.assert_allclose(to_action({"forward"}, st, SPEEDS), [1, 0, 0, -1])
+    np.testing.assert_allclose(to_action({"left"}, st, SPEEDS), [0, 1, 0, -1])
+    np.testing.assert_allclose(to_action({"down"}, st, SPEEDS), [0, 0, -1, -1])
+    np.testing.assert_allclose(to_action(set(), st, SPEEDS), [0, 0, 0, -1])
+
+
+def test_diagonals_are_normalised_and_opposites_cancel():
+    st = TeleopState(speed=2)
+    a = to_action({"forward", "left"}, st, SPEEDS)
+    assert np.linalg.norm(a[:3]) == pytest.approx(1.0)
+    np.testing.assert_allclose(a[:2], [1 / np.sqrt(2)] * 2)
+    np.testing.assert_allclose(to_action({"forward", "back"}, st, SPEEDS)[:3], [0, 0, 0])
+
+
+@pytest.mark.parametrize("level", [0, 1, 2])
+def test_speed_levels_scale_the_motion(level):
+    a = to_action({"right"}, TeleopState(speed=level), SPEEDS)
+    np.testing.assert_allclose(a[:3], [0, -SPEEDS[level], 0])
+
+
+def test_gripper_is_a_latch_not_a_held_key():
+    assert to_action(set(), TeleopState(gripper_closed=True), SPEEDS)[3] == 1.0
+    assert to_action(set(), TeleopState(gripper_closed=False), SPEEDS)[3] == -1.0
+
+
+def test_unknown_control_rejected():
+    with pytest.raises(ValueError, match="unknown control"):
+        to_action({"jump"}, TeleopState(), SPEEDS)
+
+
+class FakeSim:
+    """Counts steps; ends the episode on demand."""
+
+    def __init__(self, end_after: int | None = None):
+        self.end_after, self.steps, self.resets, self.actions = end_after, 0, 0, []
+
+    def reset(self, seed=None):
+        self.resets += 1
+        self.steps = 0
+        return {}
+
+    def step(self, action):
+        self.actions.append(np.asarray(action))
+        self.steps += 1
+        done = self.end_after is not None and self.steps >= self.end_after
+        return StepResult(np.zeros(3), done, self.steps >= 200, {"outcome": "success" if done else "not_lifted"})
+
+    def render_frame(self, w, h):
+        return np.zeros((h, w, 3), np.uint8)
+
+    def status(self):
+        return {"lifted": False, "dist_to_goal": 0.1, "limit_hit": False}
+
+    def close(self):
+        pass
+
+
+def _session(cfg, sim, commands, **kw):
+    return TeleopSession(sim, ScriptedInput(commands), cfg.teleop, period_s=1 / 24, seed=0, **kw)
+
+
+def test_events_toggle_gripper_change_speed_and_pause(cfg):
+    sim = FakeSim()
+    s = _session(cfg, sim, [Command(events=(Event("toggle_gripper"),)), Command(events=(Event("speed", 2),)),
+                            Command(held=frozenset({"up"}), events=(Event("pause"),)), Command(held=frozenset({"up"}))])
+    assert s.tick().state["gripper"] == "closed"
+    assert s.tick().state["speed"] == 3
+    paused = s.tick()
+    assert not paused.stepped and paused.state["paused"]          # paused: no step, held keys ignored
+    assert not s.tick().stepped
+    assert sim.steps == 2
+
+
+def test_speed_event_is_clipped_to_the_available_levels(cfg):
+    s = _session(cfg, FakeSim(), [Command(events=(Event("speed", 9),))])
+    assert s.tick().state["speed"] == len(cfg.teleop.speeds)
+
+
+def test_time_limit_is_ignored_for_humans(cfg):
+    sim = FakeSim()
+    s = _session(cfg, sim, lambda: Command(held=frozenset({"forward"})))
+    for _ in range(250):                       # the env truncates at 200 steps; humans keep going
+        res = s.tick()
+    assert res.stepped and not s.ended and s.steps == 250
+
+
+def test_episode_end_reports_outcome_then_auto_resets(cfg):
+    sim = FakeSim(end_after=5)
+    s = _session(cfg, sim, lambda: Command())
+    ends = [r.episode_end for r in (s.tick() for _ in range(5)) if r.episode_end]
+    assert ends == [{"outcome": "SUCCESS", "seconds": round(5 / 24, 2), "episode": 1}]
+    assert s.ended
+    auto = int(round(cfg.teleop.auto_reset_s * 24))
+    for _ in range(auto):
+        assert not s.tick().stepped                # waiting: the result stays on screen
+    assert not s.ended and s.episode == 2 and sim.resets == 2
+
+
+def test_reset_event_starts_a_new_episode(cfg):
+    sim = FakeSim()
+    s = _session(cfg, sim, [Command(held=frozenset({"up"})), Command(events=(Event("reset"),))])
+    s.tick()
+    res = s.tick()
+    assert not res.stepped and s.episode == 2 and s.steps == 0 and sim.resets == 2
+
+
+def test_make_sim_rejects_unknown_task(cfg):
+    with pytest.raises(ValueError, match="unknown task"):
+        make_sim("juggle", cfg)
+
+
+class Pilot:
+    """Drives the arm with control names only, as a person at a keyboard would, reading what they see."""
+
+    def __init__(self, sim: PickPlaceSim):
+        self.sim, self.phase, self.wait = sim, "approach", 0
+
+    def _towards(self, err, thr=0.006):
+        held = set()
+        for axis, (pos, neg) in enumerate((("forward", "back"), ("left", "right"), ("up", "down"))):
+            if err[axis] > thr:
+                held.add(pos)
+            elif err[axis] < -thr:
+                held.add(neg)
+        return held
+
+    def __call__(self) -> Command:
+        env = self.sim.env
+        ee, obj = env.controller.ee_position(), env.scene.object_state().position
+        goal = env._goal
+        events = []
+        if self.phase == "approach":
+            err = np.r_[obj[:2] - ee[:2], obj[2] + 0.06 - ee[2]]
+            if np.linalg.norm(err[:2]) < 0.008:
+                self.phase = "descend"
+        elif self.phase == "descend":
+            err = obj - ee
+            if abs(err[2]) < 0.008:
+                self.phase, self.wait, err = "grasp", 8, np.zeros(3)
+                events.append(Event("toggle_gripper"))
+        elif self.phase == "grasp":
+            err = np.zeros(3)
+            self.wait -= 1
+            if self.wait <= 0:
+                self.phase = "lift"
+        elif self.phase == "lift":
+            err = np.array([0.0, 0.0, 0.12 - obj[2]])
+            if obj[2] > 0.10:
+                self.phase = "carry"
+        elif self.phase == "carry":
+            err = np.r_[goal[:2] - obj[:2], 0.12 - obj[2]]
+            if np.linalg.norm(err[:2]) < 0.008:
+                self.phase = "lower"
+        elif self.phase == "lower":
+            err = np.r_[goal[:2] - obj[:2], goal[2] + 0.012 - obj[2]]
+            if abs(err[2]) < 0.008:
+                self.phase = "release"
+                events.append(Event("toggle_gripper"))
+                err = np.zeros(3)
+        else:                                       # released: back off upwards
+            err = np.array([0.0, 0.0, 0.05])
+        speed = 0 if self.phase in ("descend", "lower") or np.linalg.norm(err) < 0.03 else 2
+        return Command(held=frozenset(self._towards(err)), events=(Event("speed", speed), *events))
+
+
+def test_a_scripted_person_completes_pick_and_place_headless(cfg):
+    sim = PickPlaceSim(cfg)
+    try:
+        pilot = Pilot(sim)
+        session = TeleopSession(sim, ScriptedInput(pilot), cfg.teleop, period_s=1 / 24, seed=3)
+        end = None
+        for _ in range(600):
+            res = session.tick()
+            if res.episode_end:
+                end = res.episode_end
+                break
+        assert end is not None and end["outcome"] == "SUCCESS", (pilot.phase, sim.status())
+    finally:
+        sim.close()
+
+
+def test_teleop_config_rejects_bad_speeds(tmp_path):
+    import yaml
+
+    from pickplace.config import DEFAULT_CONFIG_PATH, ConfigError, load_config
+
+    data = yaml.safe_load(DEFAULT_CONFIG_PATH.read_text())
+    data["teleop"]["speeds"] = [1.0, 0.5]
+    path = tmp_path / "cfg.yaml"
+    path.write_text(yaml.safe_dump(data))
+    with pytest.raises(ConfigError, match="increasing"):
+        load_config(path)
+
+
+def test_remote_heartbeat_must_beat_the_dead_man(tmp_path, cfg):
+    import yaml
+
+    from pickplace.config import DEFAULT_CONFIG_PATH, ConfigError, load_config
+
+    data = yaml.safe_load(DEFAULT_CONFIG_PATH.read_text())
+    data["remote"]["heartbeat_s"] = 0.5
+    path = tmp_path / "cfg.yaml"
+    path.write_text(yaml.safe_dump(data))
+    with pytest.raises(ConfigError, match="dead-man"):
+        load_config(path)
+    assert dataclasses.is_dataclass(cfg.remote)

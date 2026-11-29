@@ -139,6 +139,12 @@ class PickLiftEnv(gym.Env):
     def close(self):
         self.scene.close()
 
+    @property
+    def at_workspace_limit(self) -> bool:
+        """Whether the commanded end-effector target sits on a workspace bound (read-only)."""
+        return bool(np.any(np.isclose(self._target, self._ee_low, atol=1e-6)
+                           | np.isclose(self._target, self._ee_high, atol=1e-6)))
+
     # ------------------------------------------------------------- helpers
     def _apply_action(self, action: np.ndarray) -> None:
         """Validate, apply and simulate one control step."""
