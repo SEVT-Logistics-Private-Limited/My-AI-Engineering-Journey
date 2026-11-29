@@ -15,6 +15,7 @@
     python scripts/evaluate.py --task place --controller rl --obs-source perception
     python scripts/evaluate.py --task place --controller rl --edge-goals --random-yaw
     python scripts/evaluate.py --task place --controller hybrid   # learned pick + scripted place
+    python scripts/evaluate.py --task place --controller learned  # learned pick + learned place skill
 
 Both controllers see the same seeded object placements, so their numbers are comparable.
 Default seeds (30000+) are the held-out test set used for the README results.
@@ -109,7 +110,8 @@ def evaluate_baseline(cfg, episodes: int, seed: int, video: str | None) -> list[
 
 
 # ---------------------------------------------------------------- pick-and-place
-DEFAULT_MODELS = {"lift": "models/sac_picklift.zip", "place": "models/sac_pickplace.zip"}
+DEFAULT_MODELS = {"lift": "models/sac_picklift.zip", "place": "models/sac_pickplace.zip",
+                  "place_skill": "models/sac_place_skill.zip"}
 
 
 def _place_record(ep: int, outcome: str, info: dict, seconds: float, steps: int | None = None) -> dict:
@@ -155,6 +157,64 @@ def evaluate_place_rl(cfg, model_path: str, obs_source: str, episodes: int, seed
     return records
 
 
+def _load_policy(cfg, path: str):
+    from stable_baselines3 import PPO, SAC  # lazy: the baseline needs no torch
+
+    return (SAC if cfg.rl.algorithm == "SAC" else PPO).load(path, device="cpu")
+
+
+def _learned_pick(env, model, obs, info, rec, max_steps: int):
+    """Run the pick-and-lift policy on its 10-value observation until the cube is lifted."""
+    steps = 0
+    while not info["lifted"] and steps < max_steps:
+        action, _ = model.predict(obs[:10], deterministic=True)
+        obs, _, _, _, info = env.step(action)
+        rec()
+        steps += 1
+    return obs, info, steps
+
+
+def evaluate_place_learned(cfg, lift_model_path: str, place_model_path: str, obs_source: str, episodes: int,
+                           seed: int, video: str | None, edge_goals: bool, random_yaw: bool) -> list[dict]:
+    """Two learned skills chained: the pick-and-lift policy picks, the place-skill policy places.
+
+    The hand-over happens when the cube is lifted, the state the place skill was trained
+    to start from (``train_rl.py --task place-skill``). The env uses the skill's drop
+    height, as in its training; the success rule is unchanged.
+    """
+    pick, place = _load_policy(cfg, lift_model_path), _load_policy(cfg, place_model_path)
+    env = PickPlaceEnv(cfg, obs_source=obs_source, edge_goals=edge_goals,
+                       object_yaw_range=cfg.object.yaw_range if random_yaw else None,
+                       drop_height=cfg.place.rl.skill.drop_height)
+    rec = FrameRecorder(env.scene.client, video is not None)
+    keep = ("distance_to_goal", "distance_moved", "tilt")
+    records = []
+    for ep in range(episodes):
+        t0 = time.time()
+        obs, info = env.reset(seed=seed + ep)
+        rec()
+        obs, info, steps = _learned_pick(env, pick, obs, info, rec, cfg.rl.max_episode_steps)
+        if not info["lifted"]:
+            records.append(_place_record(ep, "pick_failed", {k: info[k] for k in keep}, time.time() - t0, steps))
+            continue
+        done = False
+        while not done:
+            action, _ = place.predict(obs, deterministic=True)
+            obs, _, terminated, truncated, info = env.step(action)
+            rec()
+            steps += 1
+            done = terminated or truncated
+        if video and info["is_success"]:
+            for _ in range(12):  # brief pause on the placed cube, hand moving away
+                env.step(np.array([0, 0, 1.0, -1.0]))
+                rec()
+        records.append(_place_record(ep, info["outcome"], {k: info[k] for k in keep}, time.time() - t0, steps))
+    if video:
+        rec.save(video, fps=24)
+    env.close()
+    return records
+
+
 def evaluate_place_hybrid(cfg, lift_model_path: str, obs_source: str, episodes: int, seed: int,
                           video: str | None, edge_goals: bool, random_yaw: bool) -> list[dict]:
     """Modular controller: the pick-and-lift policy picks, the scripted pipeline places.
@@ -163,10 +223,7 @@ def evaluate_place_hybrid(cfg, lift_model_path: str, obs_source: str, episodes: 
     observation) until the cube is lifted, then ``PickPlacePipeline.place`` takes
     over from that hold. Same env, seeds and success rule as the other controllers.
     """
-    from stable_baselines3 import PPO, SAC  # lazy: the baseline needs no torch
-
-    algo = SAC if cfg.rl.algorithm == "SAC" else PPO
-    model = algo.load(lift_model_path, device="cpu")
+    model = _load_policy(cfg, lift_model_path)
     env = PickPlaceEnv(cfg, obs_source=obs_source, edge_goals=edge_goals,
                        object_yaw_range=cfg.object.yaw_range if random_yaw else None)
     rec = FrameRecorder(env.scene.client, video is not None)
@@ -176,12 +233,7 @@ def evaluate_place_hybrid(cfg, lift_model_path: str, obs_source: str, episodes: 
         t0 = time.time()
         obs, info = env.reset(seed=seed + ep)
         rec()
-        steps = 0
-        while not info["lifted"] and steps < cfg.rl.max_episode_steps:
-            action, _ = model.predict(obs[:10], deterministic=True)
-            obs, _, _, _, info = env.step(action)
-            rec()
-            steps += 1
+        obs, info, steps = _learned_pick(env, model, obs, info, rec, cfg.rl.max_episode_steps)
         if not info["lifted"]:
             keep = ("distance_to_goal", "distance_moved", "tilt")
             records.append(_place_record(ep, "pick_failed", {k: info[k] for k in keep}, time.time() - t0, steps))
@@ -248,8 +300,9 @@ def summarize_place(records: list[dict]) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--task", choices=("lift", "place"), default="lift")
-    parser.add_argument("--controller", choices=("rl", "baseline", "hybrid"), default="rl",
-                        help="hybrid (place only): the pick-and-lift policy picks, the scripted pipeline places")
+    parser.add_argument("--controller", choices=("rl", "baseline", "hybrid", "learned"), default="rl",
+                        help="place only: hybrid = the pick-and-lift policy picks and the scripted pipeline "
+                             "places; learned = the pick-and-lift policy picks and the place-skill policy places")
     parser.add_argument("--model", default=None,
                         help="policy file (default: models/sac_picklift.zip, or models/sac_pickplace.zip for --task place)")
     parser.add_argument("--obs-source", choices=("ground_truth", "perception"), default="ground_truth")
@@ -261,14 +314,15 @@ def main() -> None:
     parser.add_argument("--video", default=None, help="output .gif or .mp4")
     parser.add_argument("--min-success", type=float, default=None,
                         help="exit non-zero if the success rate (0-1) is below this; used as a CI regression gate")
-    parser.add_argument("--lift-model", default=DEFAULT_MODELS["lift"], help="hybrid only: the picking policy")
+    parser.add_argument("--lift-model", default=DEFAULT_MODELS["lift"], help="hybrid, learned: the picking policy")
+    parser.add_argument("--place-model", default=DEFAULT_MODELS["place_skill"], help="learned: the place-skill policy")
     parser.add_argument("--edge-goals", action="store_true",
                         help="place only: goals near the edge of the goal region (out of distribution)")
     parser.add_argument("--random-yaw", action="store_true",
                         help="place, rl only: random cube yaw from object.yaw_range (out of distribution)")
     args = parser.parse_args()
-    if args.task == "lift" and (args.edge_goals or args.random_yaw or args.controller == "hybrid"):
-        parser.error("--edge-goals, --random-yaw and --controller hybrid need --task place")
+    if args.task == "lift" and (args.edge_goals or args.random_yaw or args.controller in ("hybrid", "learned")):
+        parser.error("--edge-goals, --random-yaw and --controller hybrid/learned need --task place")
     args.model = args.model or DEFAULT_MODELS[args.task]
     if args.min_success is not None and not 0.0 <= args.min_success <= 1.0:
         parser.error("--min-success must be between 0 and 1")
@@ -282,8 +336,10 @@ def main() -> None:
     start = time.time()
     if args.controller == "rl" and not Path(args.model).is_file():
         raise SystemExit(f"model not found: {args.model} (train one with scripts/train_rl.py --task {args.task})")
-    if args.controller == "hybrid" and not Path(args.lift_model).is_file():
+    if args.controller in ("hybrid", "learned") and not Path(args.lift_model).is_file():
         raise SystemExit(f"model not found: {args.lift_model} (train one with scripts/train_rl.py)")
+    if args.controller == "learned" and not Path(args.place_model).is_file():
+        raise SystemExit(f"model not found: {args.place_model} (train one with scripts/train_rl.py --task place-skill)")
     if args.task == "place":
         if args.controller == "rl":
             records = evaluate_place_rl(cfg, args.model, args.obs_source, args.episodes, args.seed, args.video,
@@ -293,6 +349,10 @@ def main() -> None:
             records = evaluate_place_hybrid(cfg, args.lift_model, args.obs_source, args.episodes, args.seed,
                                             args.video, args.edge_goals, args.random_yaw)
             label = f"place hybrid[{args.obs_source}]"
+        elif args.controller == "learned":
+            records = evaluate_place_learned(cfg, args.lift_model, args.place_model, args.obs_source, args.episodes,
+                                             args.seed, args.video, args.edge_goals, args.random_yaw)
+            label = f"place learned[{args.obs_source}]"
         else:
             records = evaluate_place_baseline(cfg, args.episodes, args.seed, args.video, args.edge_goals)
             label = "place baseline[perception]"

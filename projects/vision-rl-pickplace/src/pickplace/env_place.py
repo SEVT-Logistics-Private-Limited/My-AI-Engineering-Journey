@@ -61,21 +61,36 @@ OBS_DIM = 17
 
 class PickPlaceEnv(PickLiftEnv):
     _COUPLED_FINGERS = True
+    STARTS = ("scratch", "curriculum", "in_hand", "handover")
 
     def __init__(self, cfg: Config | None = None, obs_source: str | None = None,
-                 render_mode: str | None = None, gui: bool = False, curriculum: bool = False,
-                 edge_goals: bool = False, object_yaw_range: list[float] | None = None):
+                 render_mode: str | None = None, gui: bool = False, start: str = "scratch",
+                 edge_goals: bool = False, object_yaw_range: list[float] | None = None,
+                 drop_height: float | None = None):
         """
-        curriculum        training only: start some episodes with the cube already picked by the
-                          scripted ``pick()``, held above the pick spot or just above the goal
-                          (``place.rl.curriculum``)
+        start             how episodes begin; everything but "scratch" uses the scripted
+                          ``pick()`` and is for training on ground truth:
+                            scratch     arm free, gripper open (evaluation)
+                            curriculum  end-to-end training mix (``place.rl.curriculum``)
+                            in_hand     place-skill training: cube held above the pick spot or
+                                        just above the goal (``place.rl.skill``)
+                            handover    cube held above the pick spot, as the learned pick hands
+                                        it over (place-skill validation)
         edge_goals        out-of-distribution test: goals near the edge of the goal region
         object_yaw_range  override ``rl.object_yaw_range`` (out-of-distribution test)
+        drop_height       releases above this end the episode as a failure; lower ones that are
+                          still above ``place.max_release_height`` only fail the success rule.
+                          Default: ``place.max_release_height`` (every high release ends it)
         """
         super().__init__(cfg, obs_source=obs_source, render_mode=render_mode, gui=gui)
-        if curriculum and self.obs_source != "ground_truth":
-            raise ValueError("the curriculum is for training, which uses obs_source='ground_truth'")
-        self.curriculum = curriculum
+        if start not in self.STARTS:
+            raise ValueError(f"unknown start {start!r}; use one of {self.STARTS}")
+        if start != "scratch" and self.obs_source != "ground_truth":
+            raise ValueError(f"start={start!r} is for training, which uses obs_source='ground_truth'")
+        self.start = start
+        self._drop_height = self.cfg.place.max_release_height if drop_height is None else float(drop_height)
+        if self._drop_height < self.cfg.place.max_release_height:
+            raise ValueError("drop_height must be at least place.max_release_height")
         self.edge_goals = edge_goals
         self.object_yaw_range = object_yaw_range
         self._region = spawn_region(self.cfg)
@@ -110,12 +125,22 @@ class PickPlaceEnv(PickLiftEnv):
 
         self._release.reset()
         self._lifted = self._lifted_obs = False
-        cur = self.cfg.place.rl.curriculum
-        u = self.np_random.random() if self.curriculum else 1.0
-        if u < cur.start_above_goal_prob:
-            self._reset_grasped(above_goal=True)
-        elif u < cur.start_above_goal_prob + cur.start_grasped_prob:
-            self._reset_grasped()
+        cur, skill = self.cfg.place.rl.curriculum, self.cfg.place.rl.skill
+        if self.start == "curriculum":
+            u = self.np_random.random()
+            if u < cur.start_above_goal_prob:
+                self._reset_grasped(above_goal=True)
+            elif u < cur.start_above_goal_prob + cur.start_grasped_prob:
+                self._reset_grasped()
+            else:
+                self._reset_arm()
+        elif self.start == "in_hand":
+            if self.np_random.random() < skill.start_above_goal_prob:
+                self._reset_grasped(above_goal=True)
+            else:
+                self._reset_grasped(height_range=skill.held_height_range)
+        elif self.start == "handover":
+            self._reset_grasped(height_range=skill.held_height_range)
         else:
             self._reset_arm()
         self._update_task_state()
@@ -132,7 +157,9 @@ class PickPlaceEnv(PickLiftEnv):
         reward = place_step_reward(w, self.cfg.place.rl.gamma, self.cfg.task.success_lift, phi, self._phi)
         self._phi = phi
         success = self._outcome is PlaceOutcome.SUCCESS
-        failed = self._outcome in TERMINAL_FAILURES
+        failed = self._outcome in TERMINAL_FAILURES and not (
+            self._outcome is PlaceOutcome.RELEASED_TOO_HIGH and self._release.release_height <= self._drop_height
+        )
         if success:
             reward += w.success_bonus
         elif failed:
@@ -142,12 +169,14 @@ class PickPlaceEnv(PickLiftEnv):
         return obs, float(reward), terminated, truncated, self._place_info()
 
     # ------------------------------------------------------------- helpers
-    def _reset_grasped(self, above_goal: bool = False) -> None:
-        """Curriculum start: the scripted baseline picks the cube and holds it at lift height.
+    def _reset_grasped(self, above_goal: bool = False, height_range: list[float] | None = None) -> None:
+        """Training start: the scripted baseline picks the cube and holds it at lift height.
 
         With ``above_goal`` the hand then carries it to just above the goal (within
         the goal tolerance in xy, cube bottom 3-13 cm above the floor), so the policy
-        meets the lowering, the release and the success reward early.
+        meets the lowering, the release and the success reward early. With
+        ``height_range`` it instead moves straight down or up to a random hand height
+        above the pick spot.
         """
         self.estimator.reset()
         self._object_estimate = self._object_prior.copy()
@@ -160,6 +189,9 @@ class PickPlaceEnv(PickLiftEnv):
             offset = self.np_random.uniform(-1.0, 1.0, size=2) * self.cfg.place.goal_tolerance
             hand_z = self.cfg.object.size / 2 + self.np_random.uniform(0.03, 0.13)
             self.controller.move_linear(np.r_[self._goal[:2] + offset, hand_z])
+        elif result.success and height_range is not None:
+            hand_z = self.np_random.uniform(*height_range)
+            self.controller.move_linear(np.r_[self.controller.ee_position()[:2], hand_z])
         self._target = self.controller.ee_position()
         self._steps = 0
 

@@ -145,12 +145,21 @@ class CurriculumConfig:
 
 
 @dataclass(frozen=True)
+class PlaceSkillConfig:
+    total_timesteps: int
+    start_above_goal_prob: float
+    held_height_range: list[float]
+    drop_height: float
+
+
+@dataclass(frozen=True)
 class PlaceRLConfig:
     max_episode_steps: int
     total_timesteps: int
     gamma: float
     reward: PlaceRewardConfig
     curriculum: CurriculumConfig
+    skill: PlaceSkillConfig
 
 
 @dataclass(frozen=True)
@@ -279,6 +288,16 @@ def _validate_place(cfg: Config, check) -> None:
     check(min(cur.start_grasped_prob, cur.start_above_goal_prob) >= 0
           and cur.start_grasped_prob + cur.start_above_goal_prob <= 1,
           "place.rl.curriculum start probabilities must be non-negative and sum to at most 1")
+    sk = rl.skill
+    check(sk.total_timesteps >= 1, "place.rl.skill.total_timesteps must be positive")
+    check(0 <= sk.start_above_goal_prob <= 1, "place.rl.skill.start_above_goal_prob must be in [0, 1]")
+    check(len(sk.held_height_range) == 2
+          and cfg.workspace.ee_low[2] <= sk.held_height_range[0] <= sk.held_height_range[1] <= cfg.workspace.ee_high[2],
+          "place.rl.skill.held_height_range must be [low, high] inside the workspace's height range")
+    check(sk.held_height_range[0] - cfg.object.size / 2 >= cfg.task.success_lift - 1e-9,
+          "place.rl.skill.held_height_range must keep the cube lifted at least task.success_lift")
+    check(sk.drop_height >= pl.max_release_height,
+          "place.rl.skill.drop_height must be at least place.max_release_height")
     check(w.shaping in ("dense", "potential"), "place.rl.reward.shaping must be dense or potential")
     check(min(w.reach_weight, w.grasp_bonus, w.lift_weight, w.goal_weight, w.lower_weight,
               w.success_bonus, w.fail_penalty) >= 0, "place.rl.reward weights must be non-negative")
