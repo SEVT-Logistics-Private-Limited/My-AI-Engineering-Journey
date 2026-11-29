@@ -30,8 +30,12 @@ from pickplace.env_place import PickPlaceEnv
 def make_env(cfg, seed: int, task: str = "lift", start: str = "scratch") -> Monitor:
     if task in ("place", "place-skill"):
         # Starts other than "scratch" use the scripted pick as the reset (training aids).
-        drop = cfg.place.rl.skill.drop_height if task == "place-skill" else None
-        env = PickPlaceEnv(cfg, obs_source="ground_truth", start=start, drop_height=drop)
+        skill = cfg.place.rl.skill
+        if task == "place-skill":
+            env = PickPlaceEnv(cfg, obs_source="ground_truth", start=start, drop_height=skill.drop_height,
+                               precision_bonus=skill.precision_bonus)
+        else:
+            env = PickPlaceEnv(cfg, obs_source="ground_truth", start=start)
     else:
         env = PickLiftEnv(cfg, obs_source="ground_truth")
     env.reset(seed=seed)
@@ -80,7 +84,8 @@ def main() -> None:
     eval_env = make_env(cfg, cfg.rl.seed + 1000, args.task, start=eval_start)
     model = build_model(cfg, env, out / "tb", args.task)
     callback = EvalCallback(
-        eval_env, n_eval_episodes=20, eval_freq=args.eval_freq, deterministic=True,
+        eval_env, n_eval_episodes=cfg.place.rl.skill.eval_episodes if args.task == "place-skill" else 20,
+        eval_freq=args.eval_freq, deterministic=True,
         best_model_save_path=str(out / "best"), log_path=str(out / "eval"),
     )
 

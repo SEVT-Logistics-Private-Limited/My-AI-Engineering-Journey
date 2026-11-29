@@ -157,6 +157,23 @@ def test_drop_height_softens_only_low_releases(cfg):
             e.close()
 
 
+def test_precision_bonus_pays_more_for_a_centred_placement(cfg):
+    """The scripted placer lands within a few mm of the goal: the bonus is nearly the full amount."""
+    w, bonus = cfg.place.rl.reward, 25.0
+    last = {}
+    for b in (0.0, bonus):
+        e = PickPlaceEnv(cfg, precision_bonus=b)
+        try:
+            rewards, terminated, info = run_episode(e, ScriptedPlacer(), seed=1)
+            assert info["is_success"] and terminated
+            last[b] = rewards[-1]
+            centred = 1.0 - info["distance_to_goal"] / cfg.place.goal_tolerance
+        finally:
+            e.close()
+    assert last[bonus] - last[0.0] == pytest.approx(bonus * centred, abs=1e-6)
+    assert last[bonus] > w.success_bonus + 0.8 * bonus
+
+
 def test_unknown_start_rejected(cfg):
     with pytest.raises(ValueError, match="start"):
         PickPlaceEnv(cfg, start="teleport")

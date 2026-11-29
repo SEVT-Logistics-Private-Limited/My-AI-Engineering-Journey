@@ -147,9 +147,11 @@ class CurriculumConfig:
 @dataclass(frozen=True)
 class PlaceSkillConfig:
     total_timesteps: int
+    eval_episodes: int
     start_above_goal_prob: float
     held_height_range: list[float]
     drop_height: float
+    precision_bonus: float
 
 
 @dataclass(frozen=True)
@@ -290,6 +292,8 @@ def _validate_place(cfg: Config, check) -> None:
           "place.rl.curriculum start probabilities must be non-negative and sum to at most 1")
     sk = rl.skill
     check(sk.total_timesteps >= 1, "place.rl.skill.total_timesteps must be positive")
+    check(sk.eval_episodes >= 1, "place.rl.skill.eval_episodes must be positive")
+    check(sk.precision_bonus >= 0, "place.rl.skill.precision_bonus must be non-negative")
     check(0 <= sk.start_above_goal_prob <= 1, "place.rl.skill.start_above_goal_prob must be in [0, 1]")
     check(len(sk.held_height_range) == 2
           and cfg.workspace.ee_low[2] <= sk.held_height_range[0] <= sk.held_height_range[1] <= cfg.workspace.ee_high[2],
