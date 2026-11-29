@@ -91,10 +91,12 @@ def _plot_series(ax, x, y, t: dict) -> None:
             markeredgecolor=t["surface"], markeredgewidth=1.4, zorder=3)
 
 
-def _mark_checkpoint(ax, step: float, top: float, t: dict) -> None:
+def _mark_checkpoint(ax, step: float, top: float, t: dict, x_max: float) -> None:
     ax.axvline(step, color=t["axis"], linewidth=1, zorder=1)
-    ax.annotate("saved checkpoint", (step, top), xytext=(4, 0), textcoords="offset points",
-                ha="left", va="top", fontsize=8.5, color=t["muted"])
+    # Label on the side with room: a checkpoint near the end of training is labelled to its left.
+    right = step <= 0.75 * x_max
+    ax.annotate("saved checkpoint", (step, top), xytext=(4 if right else -4, 0), textcoords="offset points",
+                ha="left" if right else "right", va="top", fontsize=8.5, color=t["muted"])
 
 
 def render(curve: Curve, theme: str, out: Path, task: TaskStyle = TASKS["lift"]) -> None:
@@ -118,7 +120,7 @@ def render(curve: Curve, theme: str, out: Path, task: TaskStyle = TASKS["lift"])
         ax_s.annotate(f"100% at {curve.steps[first_full] / 1000:.0f}K",
                       (curve.steps[first_full], 100), xytext=(-6, 5), textcoords="offset points",
                       ha="right", va="bottom", fontsize=8.5, color=t["ink2"])
-    _mark_checkpoint(ax_s, ckpt, 60, t)
+    _mark_checkpoint(ax_s, ckpt, 60, t, float(curve.steps[-1]))
 
     # Panel 2: episode length (time limit = no success).
     limit = task.time_limit
@@ -130,10 +132,15 @@ def render(curve: Curve, theme: str, out: Path, task: TaskStyle = TASKS["lift"])
     ax_l.set_title("Steps to finish an episode", loc="left", color=t["ink"], fontsize=11, pad=18)
     ax_l.text(0, 1.03, f"mean over the same episodes; {limit} = time limit, no success",
               transform=ax_l.transAxes, fontsize=8.5, color=t["ink2"])
-    ax_l.annotate(f"{curve.length[-1]:.1f} steps", (curve.steps[-1], curve.length[-1]),
-                  xytext=(0, 10), textcoords="offset points", ha="right", va="bottom",
+    last = f"{curve.length[-1]:.1f} steps"
+    if np.max(curve.length[-6:]) > curve.length[-1] + 0.1 * limit:
+        # Recent points rise above the last one, so a label over it would sit on the line.
+        ax_l.text(0.72, 0.97, f"last: {last}", transform=ax_l.transAxes, ha="right", va="top",
                   fontsize=8.5, color=t["ink2"])
-    _mark_checkpoint(ax_l, ckpt, 0.6 * limit, t)
+    else:
+        ax_l.annotate(last, (curve.steps[-1], curve.length[-1]), xytext=(0, 10), textcoords="offset points",
+                      ha="right", va="bottom", fontsize=8.5, color=t["ink2"])
+    _mark_checkpoint(ax_l, ckpt, 0.6 * limit, t, float(curve.steps[-1]))
 
     fig.tight_layout(w_pad=3)
     out.parent.mkdir(parents=True, exist_ok=True)
