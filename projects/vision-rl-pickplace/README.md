@@ -56,9 +56,9 @@ Ground truth vs camera, out-of-distribution tests, failure analysis, training cu
 
 ## Play it in your browser
 
-<img src="assets/remote_laptop.jpg" width="560" alt="The remote-control page on a laptop: a live 3D view of the robot arm holding the red cube above the green goal, with status chips reading Gripper closed, Speed 2, Lifted, Goal 1.7 cm, Height 9.1 cm, and keyboard hints underneath"> <img src="assets/remote_phone.jpg" width="206" alt="The same page on a phone held upright: the live view on top, the arm holding the cube above the green goal, and a touch stick, up and down buttons and a green Grip button under the thumbs">
+<img src="assets/remote_laptop.gif" width="560" alt="Animation of the remote-control page on a laptop, driven with the keyboard: the arm reaches the red cube, grips and lifts it, carries it over the green goal, lowers it until the height chip turns green with let go, releases it, and a banner reads Placed on the goal"> <img src="assets/remote_phone.gif" width="206" alt="Animation of the same page on a phone held upright, driven by touch: the live view on top, and the stick, Up, Down and Grip buttons lighting up as the arm picks up the cube, carries it to the green goal and sets it down">
 
-*The live demo on a laptop (keyboard) and on a phone (touch), carrying the cube to the green goal.*
+*Real time, through the live page: a full pick-and-place on a laptop (keyboard) and on a phone (touch).*
 
 **[Open the live demo](https://teleop.yellowsea-1b2af215.centralindia.azurecontainerapps.io/)**: no sign-in. If nobody has used it for a while, the first visit takes about 20–25 seconds while the server wakes up.
 
@@ -132,7 +132,7 @@ vision-rl-pickplace/
 ├── deploy/          Dockerfile, Azure Container Apps deploy script and Bicep, runbook
 ├── docs/            the in-depth documentation
 ├── tests/           231 tests
-└── assets/          GIFs, screenshots, figures, training-curve data
+└── assets/          GIFs, figures, training-curve data
 ```
 
 File by file: [code map](docs/how-it-works.md#code-map).

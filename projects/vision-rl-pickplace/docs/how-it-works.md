@@ -141,7 +141,7 @@ vision-rl-pickplace/
 ├── deploy/                    Dockerfile, Azure Container Apps deploy script and Bicep, runbook
 ├── docs/                      This documentation
 ├── tests/                     231 tests
-└── assets/                    Demo GIFs, screenshots, perception figure, training curves
+└── assets/                    Demo GIFs, perception figure, training curves
 ```
 
 ## Testing and CI
