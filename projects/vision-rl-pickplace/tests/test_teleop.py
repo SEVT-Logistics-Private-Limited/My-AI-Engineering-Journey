@@ -3,10 +3,16 @@ import dataclasses
 import numpy as np
 import pytest
 
+import json
+from pathlib import Path
+
+from pickplace.task import rotation_matrix
 from pickplace.teleop import (
-    Command, Event, OperatorView, PickPlaceSim, ScriptedInput, StepResult, TeleopSession, TeleopState,
-    egl_available, make_sim, resolve_renderer, to_action,
+    VISUAL_LINKS, Command, Event, OperatorView, PickPlaceSim, ScriptedInput, StepResult, TeleopSession, TeleopState,
+    egl_available, make_sim, resolve_renderer, scene_description, to_action,
 )
+
+WEB = Path(__file__).resolve().parents[1] / "web"
 
 SPEEDS = [0.33, 0.66, 1.0]
 
@@ -95,6 +101,33 @@ def test_status_reports_positions_and_when_a_release_would_count(cfg):
         assert st["height"] == pytest.approx(st["ee"][2], abs=1e-3)      # nothing held: the gripper's height
     finally:
         sim.close()
+
+
+def test_poses_for_the_3d_view_match_the_simulation(cfg):
+    sim = PickPlaceSim(_with_renderer(cfg, "tiny"))
+    try:
+        sim.reset(seed=0)
+        poses, st = sim.poses(), sim.status()
+        assert len(poses["links"]) == len(VISUAL_LINKS) and all(len(pose) == 7 for pose in poses["links"])
+        assert poses["links"][0] == [0, 0, 0, 0, 0, 0, 1]                  # the base: config robot.base_position
+        for pose in [*poses["links"], poses["cube_pose"]]:
+            assert np.linalg.norm(pose[3:]) == pytest.approx(1.0, abs=1e-3)    # unit quaternions
+        hand = np.array(poses["links"][VISUAL_LINKS.index("panda_hand")])
+        grasp = hand[:3] + rotation_matrix(hand[3:]) @ np.array([0, 0, 0.105])   # panda_grasptarget, per the URDF
+        np.testing.assert_allclose(grasp, st["ee"], atol=1.5e-3)               # the controller's end-effector
+        np.testing.assert_allclose(poses["cube_pose"][:3], st["cube"], atol=1.5e-3)
+    finally:
+        sim.close()
+
+
+def test_scene_description_matches_the_config_and_the_model(cfg):
+    scene = scene_description(cfg, "place")
+    json.dumps(scene)                                                        # sent as JSON, once per connection
+    assert scene["links"] == list(VISUAL_LINKS) and (WEB / scene["model"]).is_file()
+    assert scene["cube"]["size"] == cfg.object.size and scene["goal"]["radius"] == cfg.place.goal_tolerance
+    assert scene["camera"]["eye"] == list(cfg.teleop.view_eye) and scene["camera"]["fov_deg"] == cfg.teleop.view_fov_deg
+    assert scene["period_s"] == pytest.approx(cfg.sim.time_step * cfg.sim.control_substeps)
+    assert scene_description(cfg, "lift")["goal"] is None
 
 
 def test_unknown_control_rejected():

@@ -25,6 +25,7 @@ import numpy as np
 from .config import Config, PlaceConfig
 
 MAX_GOAL_TRIES = 100
+GOAL_RGBA = (0.1, 0.75, 0.25, 1.0)     # the goal disc: sim.Scene draws it, and so does the browser's 3D view
 
 
 class PlaceOutcome(str, Enum):

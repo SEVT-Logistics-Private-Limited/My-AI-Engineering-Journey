@@ -1,28 +1,37 @@
 """Message protocol, version 1, between the browser and the server.
 
 Browser -> server, JSON text messages:
-    {"v":1,"type":"hello","token":"...","client":"web/1.0","acks":true,"resume":"<tab id>"}   first
+    {"v":1,"type":"hello","token":"...","client":"web/1.0","acks":true,"resume":"<tab id>","view":"3d"}   first
     {"type":"controls","seq":412,"t":1732861234567,"held":["forward","up"]}   on change + heartbeat
     {"type":"event","seq":413,"name":"toggle_gripper"}                 reset | pause | speed (+"value":0..2)
     {"type":"ping","t":1732861234600}                                  optional: rtt_ms, delay_ms, fps
     {"type":"ack","seq":88}                                            a frame arrived (when "acks" is on)
+    {"type":"ack","seq":1031,"of":"state"}                             3D view: states up to this seq arrived
 
 Server -> browser:
-    binary: [0x01][uint32 frame_seq][uint32 last_input_seq][JPEG bytes]   (big-endian)
+    binary: [0x01][uint32 frame_seq][uint32 last_input_seq][JPEG bytes]   (big-endian; "video" view only)
+    {"type":"scene", ...}                                              first: what the 3D view draws
     {"type":"role","role":"controller","viewers":2}                   or "spectator" (+ "position")
-    {"type":"state", ...telemetry}
+    {"type":"state","seq":1031,"tick":5120,"input_seq":412, ...telemetry}   every control tick (24 Hz)
     {"type":"episode_end","outcome":"SUCCESS","seconds":17.4}
     {"type":"pong","t":...}
     {"type":"error","code":"bad_token"}
 
+``view`` picks how the page shows the simulation. "video" (the default): the
+server renders JPEG frames. "3d": the page draws the scene itself, at the
+screen's own resolution, from the ``scene`` message and the world poses each
+state then carries (``links``: one ``[x, y, z, qx, qy, qz, qw]`` per robot link
+in the scene's order, ``cube_pose``); the server renders nothing for it.
+
 ``seq`` lets the receiver drop repeated and stale messages, so an event never
 fires twice. With ``acks`` the server keeps at most three frames in flight per
 viewer: on a slow link frames wait at the server (and are replaced by newer
-ones) instead of queueing in network buffers, so the delay stays bounded.
-``last_input_seq`` in each frame lets the browser measure the delay from a key
-press to seeing its effect, which it reports back in its pings for the
-server's logs. The protocol carries control names only: there
-is no path to files, the shell or arbitrary code.
+ones) instead of queueing in network buffers, so the delay stays bounded. A 3D
+view acknowledges states instead (cumulatively, by seq) and gets the same
+guarantee. ``last_input_seq`` in each frame, and ``input_seq`` in each state,
+let the browser measure the delay from a key press to seeing its effect, which
+it reports back in its pings for the server's logs. The protocol carries
+control names only: there is no path to files, the shell or arbitrary code.
 """
 
 from __future__ import annotations
@@ -72,6 +81,7 @@ class HelloMsg(_Msg):
     token: str | None = Field(default=None, max_length=256)
     client: str = Field(default="", max_length=64)
     acks: bool = False                     # the client acknowledges every frame: flow control on
+    view: Literal["video", "3d"] = "video"  # "3d": the page draws the scene from poses; no frames for it
     # A random id per browser tab, kept across reconnects: a dropped controller gets its seat back.
     resume: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{16,64}$")
 
@@ -105,7 +115,8 @@ class EventMsg(_Msg):
 
 class AckMsg(_Msg):
     type: Literal["ack"]
-    seq: int = Field(ge=0, le=_U32)        # the frame's seq, for logs; the server counts acks
+    seq: int = Field(ge=0, le=_U32)        # a frame's seq (for logs; the server counts frame acks), or a state's
+    of: Literal["frame", "state"] = "frame"   # "state": every state up to ``seq`` arrived (3D view)
 
 
 class PingMsg(_Msg):
@@ -152,6 +163,10 @@ def _json(**fields: Any) -> str:
     return json.dumps(fields, separators=(",", ":"))
 
 
+def scene_msg(scene: dict[str, Any]) -> str:
+    return _json(type="scene", **scene)
+
+
 def role_msg(role: str, **extra: Any) -> str:
     return _json(type="role", role=role, **extra)
 
@@ -176,5 +191,5 @@ __all__ = [
     "CLOSE_BAD_REQUEST", "CLOSE_BAD_TOKEN", "CLOSE_FORBIDDEN", "CLOSE_FULL", "CLOSE_RATE_LIMITED", "CLOSE_REPLACED",
     "CLOSE_TIMEOUT", "CLOSE_WORKER_CRASHED", "PROTOCOL_VERSION", "AckMsg", "ControlsMsg", "EventMsg", "HelloMsg",
     "PingMsg", "ProtocolError", "episode_end_msg", "error_msg", "pack_frame", "parse_client_message", "pong_msg",
-    "role_msg", "state_msg", "unpack_frame",
+    "role_msg", "scene_msg", "state_msg", "unpack_frame",
 ]

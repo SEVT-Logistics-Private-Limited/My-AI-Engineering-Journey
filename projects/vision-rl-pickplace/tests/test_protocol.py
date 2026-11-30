@@ -4,7 +4,7 @@ import pytest
 
 from pickplace.remote.protocol import (
     AckMsg, ControlsMsg, EventMsg, HelloMsg, PingMsg, ProtocolError, error_msg, pack_frame, parse_client_message,
-    role_msg, state_msg, unpack_frame,
+    role_msg, scene_msg, state_msg, unpack_frame,
 )
 
 MAX = 4096
@@ -64,3 +64,14 @@ def test_server_messages_are_compact_json():
     assert json.loads(role_msg("spectator")) == {"type": "role", "role": "spectator"}
     assert json.loads(state_msg({"gripper": "open"})) == {"type": "state", "gripper": "open"}
     assert json.loads(error_msg("bad_token")) == {"type": "error", "code": "bad_token"}
+
+
+def test_hello_picks_a_view_and_a_3d_view_acknowledges_states():
+    assert parse({"v": 1, "type": "hello"}).view == "video"                 # pages from before: video, as ever
+    assert parse({"v": 1, "type": "hello", "view": "3d"}).view == "3d"
+    with pytest.raises(ProtocolError) as err:
+        parse({"v": 1, "type": "hello", "view": "4k"})
+    assert err.value.code == "invalid_message"
+    assert parse({"type": "ack", "seq": 9}).of == "frame"
+    assert parse({"type": "ack", "seq": 1031, "of": "state"}).of == "state"
+    assert json.loads(scene_msg({"links": ["panda_link0"]})) == {"type": "scene", "links": ["panda_link0"]}

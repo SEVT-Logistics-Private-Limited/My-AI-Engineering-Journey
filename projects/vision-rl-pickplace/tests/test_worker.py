@@ -10,6 +10,7 @@ from pickplace.remote.protocol import ControlsMsg, EventMsg
 import cv2
 
 from pickplace.remote.worker import TickMetrics, WorkerHandle, encode_jpeg, frame_interval, put_latest, shrink
+from pickplace.teleop import VISUAL_LINKS
 
 
 def test_put_latest_never_grows():
@@ -143,3 +144,32 @@ def test_worker_shrinks_slow_frames_and_renders_only_for_watchers(cfg):
             time.sleep(0.05)
     finally:
         w.stop()
+
+
+def test_worker_sends_poses_to_a_3d_view_and_renders_only_for_video(cfg):
+    c = dataclasses.replace(cfg, remote=dataclasses.replace(cfg.remote, frame_size=[96, 72], stream_fps=12))
+    w = WorkerHandle("place", c, seed=0)
+    w.start()
+    try:
+        _wait_event(w, "ready", 30)
+        w.send("watchers", {"video": 0, "3d": 1})          # everyone draws the scene themselves
+        time.sleep(0.5)
+        _drain(w.frames)
+        time.sleep(1.0)
+        assert _drain(w.frames) == []                       # no rendering for a 3D view
+        state = _drain(w.states)[-1]
+        assert len(state["links"]) == len(VISUAL_LINKS) and all(len(pose) == 7 for pose in state["links"])
+        assert len(state["cube_pose"]) == 7 and state["tick"] > 20 and state["input_seq"] == 0
+        w.send("watchers", {"video": 1, "3d": 1})           # someone on the video stream: frames resume
+        deadline = time.monotonic() + 5
+        while not _drain(w.frames):
+            assert time.monotonic() < deadline, "rendering did not resume"
+            time.sleep(0.05)
+        w.send("watchers", {"video": 1, "3d": 0})           # nobody in 3D: no poses
+        time.sleep(0.5)
+        _drain(w.states)
+        time.sleep(0.2)
+        assert "links" not in _drain(w.states)[-1]
+    finally:
+        w.stop()
+    assert w.process.exitcode == 0

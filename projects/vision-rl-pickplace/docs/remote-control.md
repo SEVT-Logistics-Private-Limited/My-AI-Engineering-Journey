@@ -4,9 +4,9 @@
 
 > **Live demo: [open it and drive](https://teleop.yellowsea-1b2af215.centralindia.azurecontainerapps.io/).** No sign-in. If nobody has used it for a while, the first visit takes about 20–25 seconds while the server wakes up: it scales to zero when idle.
 
-Drive the arm yourself from a laptop or a phone. The simulation runs on a server and streams live video to the page; keyboard, touch or gamepad input goes back. To run it yourself, share it from your computer or deploy your own copy, see the [runbook](../deploy/RUNBOOK.md).
+Drive the arm yourself from a laptop or a phone. The simulation runs on a server; the page draws it in 3D at the screen's own resolution and sends keyboard, touch or gamepad input back. To run it yourself, share it from your computer or deploy your own copy, see the [runbook](../deploy/RUNBOOK.md).
 
-**On this page:** [Taking turns](#taking-turns) · [Where to run it](#where-to-run-it) · [Controls](#controls) · [Architecture](#architecture) · [Measured](#measured) · [How it stays responsive and safe](#how-it-stays-responsive-and-safe)
+**On this page:** [Taking turns](#taking-turns) · [Where to run it](#where-to-run-it) · [Controls](#controls) · [The 3D view](#the-3d-view) · [Architecture](#architecture) · [Measured](#measured) · [How it stays responsive and safe](#how-it-stays-responsive-and-safe)
 
 <img src="../assets/remote_keyboard.gif" width="430" alt="The browser page: live view of the arm with a heads-up display; the arm picks up the red cube and sets it down on the green goal, and a banner reads Placed on the goal"> <img src="../assets/remote_touch.gif" width="430" alt="The same task on a phone in landscape: a touch stick on the left, up, down and grip buttons on the right, the live view in the middle">
 
@@ -39,20 +39,32 @@ On Windows, run it in WSL2: PyBullet has no Windows wheels ([runbook](../deploy/
 
 The display shows the gripper state, whether the cube is lifted, its distance to the goal, and the height of whatever the arm holds. The height turns green with "let go" once releasing would count as setting the cube down.
 
+## The 3D view
+
+The browser draws the scene itself ([`viewer3d.js`](../web/viewer3d.js), with [three.js](../web/vendor/three/README.md)), so the picture is as sharp as the screen: 4K on a 4K monitor, and the same on a phone at its native resolution. The server only sends where things are.
+
+- **What arrives:** once per connection, a `scene` message (camera, cube, goal, play area, the robot's link names). Then each state, 24 times a second, carries the world pose of every robot link and of the cube: about 21 KB/s, against about 119 KB/s for video.
+- **The robot model:** the same Franka Panda meshes the physics uses, exported by [`scripts/export_web_model.py`](../scripts/export_web_model.py) into one 1.4 MB file (16-bit positions, read natively by three.js), downloaded once and cached. The page serves three.js itself, compressed, so the Content-Security-Policy stays `script-src 'self'`.
+- **The look:** studio lighting with soft shadows, which show how high the gripper is above the cube; true-colour tone mapping; anti-aliasing; the camera the controls follow.
+- **Smooth and prompt:** motion is interpolated between states, one tick (42 ms) behind the newest. Rendering never takes more than half the page's main thread, and a device that can't keep up steps down in resolution, then drops shadows.
+- **Video fallback:** browsers without WebGL 2, or a link with `?view=video`, get the server's JPEG stream as before. If the 3D view fails to load, the page switches to video by itself. `?quality=high` or `?quality=low` pins the 3D quality.
+- **Server cost:** nothing is rendered for 3D viewers. A session where everyone watches in 3D costs about 2 ms of CPU per tick, against about one core for video.
+
 ## Architecture
 
 ```text
  Browser (laptop or phone)                         Server
 ┌──────────────────────────┐   WebSocket   ┌──────────────────────────────────────────────┐
-│ canvas: live JPEG video  │◄── frames ────│ FastAPI + uvicorn, asyncio                    │
-│ display: gripper, height,│◄── state ─────│  token, Origin check, rate limit, size cap    │
-│ goal, delay, fps         │               │  rooms: one driver, spectators, turn limits   │
-│ keyboard, touch, gamepad │── controls ──►│  bridge thread ◄─► worker queues              │
-│ → control names          │── frame acks ►│                   ▲ ▼                         │
-└──────────────────────────┘               │ simulation process, one per room, 24 Hz       │
-                                           │  input + dead-man → TeleopSession → env.step  │
-                                           │  → render (EGL) → JPEG → newest frame only    │
-                                           └──────────────────────────────────────────────┘
+│ 3D view (three.js):      │◄── scene ─────│ FastAPI + uvicorn, asyncio                    │
+│ robot, cube, goal drawn  │◄── state ─────│  token, Origin check, rate limit, size cap    │
+│ at the screen's own res. │   + poses     │  rooms: one driver, spectators, turn limits   │
+│ display: gripper, height,│               │  bridge thread ◄─► worker queues              │
+│ goal, delay, fps         │── controls ──►│                   ▲ ▼                         │
+│ keyboard, touch, gamepad │── state acks ►│ simulation process, one per room, 24 Hz       │
+│ → control names          │               │  input + dead-man → TeleopSession → env.step  │
+│ (video view: JPEG frames │◄── frames ────│  → link poses (3D view)                       │
+│  and frame acks instead) │               │  → render (EGL) → JPEG, only for video views  │
+└──────────────────────────┘               └──────────────────────────────────────────────┘
 ```
 
 ## Measured
@@ -67,13 +79,14 @@ The display shows the gripper state, whether the cube is lifted, its distance to
 | Key press to frame, same machine | 85–100 ms median, 12 fps |
 | Over a 1.6 Mbit/s link with 150 ms round trip | about 300 ms, 12 fps |
 | Over a 0.4 Mbit/s link with 300 ms round trip | about 710 ms, 6 fps, and it stays there |
-| Video | 480 × 360 JPEG, about 10 KB per frame, roughly 1 Mbit/s per viewer |
-| Server cost | one simulation needs about one CPU core: rendering takes about 34 ms per frame with the EGL renderer, 68 ms with TinyRenderer (`scripts/bench_stream.py`) |
+| 3D view, per viewer | 24 states a second with every link's pose, about 21 KB/s (0.17 Mbit/s); a 1.4 MB model and 170 KB of three.js on the first visit |
+| Video view, per viewer | 480 × 360 JPEG at 12 fps, about 10 KB per frame: about 119 KB/s (1 Mbit/s) |
+| Server cost | 3D viewers only: about 2 ms of CPU per tick, nothing rendered. With a video viewer: about one core, rendering takes about 34 ms per frame with the EGL renderer, 68 ms with TinyRenderer (`scripts/bench_stream.py`) |
 
 ## How it stays responsive and safe
 
 - **Control names, not actions.** The page sends "forward" or "up"; one tested Python function turns them into robot motion, the same for keyboard, touch and gamepad. Directions follow the camera, which faces the robot so the arm never hides the cube.
 - **Let go and it stops.** The page resends what is held every 100 ms; if nothing arrives for 300 ms (a dropped connection, a hidden tab) the arm stops and the gripper keeps its grip. The page reconnects by itself, and a dropped driver keeps the seat for 5 seconds, so a network switch doesn't hand control to the next in line.
-- **Newest frame only, end to end.** The simulation keeps only its latest frame, the server sends at most three a viewer hasn't acknowledged, and the page decodes only the newest. On a slow link the frame rate drops instead of the delay growing; without the acknowledgements, the 0.4 Mbit/s link's delay grew past 20 seconds within a minute.
+- **Newest only, end to end.** The simulation keeps only its latest frame and state, the server sends a 3D view at most six states it hasn't acknowledged (a video view: three frames), and the page draws only the newest. On a slow link the update rate drops instead of the delay growing; without the acknowledgements, the 0.4 Mbit/s link's delay grew past 20 seconds within a minute.
 - **Each simulation in its own process.** PyBullet's renderer would freeze the web server's event loop; a process keeps it responsive, contains crashes (the page reconnects to a new one), and frames shrink automatically when a slow CPU can't render them in time.
 - **Locked down by default.** The server listens on localhost only; on a network it requires a token, and it refuses connections arriving through a tunnel without one. Cross-site pages can't connect, each client is rate-limited, and the protocol carries control names only, with no path to files or the shell.

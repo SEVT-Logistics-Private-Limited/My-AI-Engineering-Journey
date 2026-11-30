@@ -25,6 +25,7 @@ from typing import Any, Protocol
 import numpy as np
 
 from .config import Config, TeleopConfig
+from .task import GOAL_RGBA
 
 CONTROLS = ("forward", "back", "left", "right", "up", "down")
 EVENTS = ("toggle_gripper", "reset", "pause", "speed")
@@ -79,6 +80,12 @@ def to_action(held: Iterable[str], state: TeleopState, speeds: list[float], view
     return np.r_[v * speeds[state.speed], 1.0 if state.gripper_closed else -1.0]
 
 
+VIEW_NEAR, VIEW_FAR = 0.05, 5.0      # the operator camera's clip planes (m), for the server's frames and the 3D view
+# Robot links with a mesh, in the order the 3D view's poses arrive (web/models/panda.glb has a node per link).
+VISUAL_LINKS = ("panda_link0", "panda_link1", "panda_link2", "panda_link3", "panda_link4", "panda_link5",
+                "panda_link6", "panda_link7", "panda_hand", "panda_leftfinger", "panda_rightfinger")
+
+
 @dataclass(frozen=True)
 class OperatorView:
     """The remote operator's camera (``teleop.view_*`` in the config).
@@ -105,7 +112,7 @@ class OperatorView:
         import pybullet as p
 
         view = p.computeViewMatrix(self.eye, self.target, [0, 0, 1])
-        proj = p.computeProjectionMatrixFOV(self.fov_deg, width / height, 0.05, 5.0)
+        proj = p.computeProjectionMatrixFOV(self.fov_deg, width / height, VIEW_NEAR, VIEW_FAR)
         _, _, rgba, _, _ = p.getCameraImage(width, height, view, proj, renderer=p.ER_TINY_RENDERER,
                                             flags=p.ER_NO_SEGMENTATION_MASK, physicsClientId=client)
         return np.reshape(rgba, (height, width, 4))[..., :3].astype(np.uint8)
@@ -227,6 +234,7 @@ class _EnvSim:
             raise RuntimeError("teleop.renderer is 'egl', but PyBullet's EGL plugin did not load (needs libEGL)")
         self._egl_checked = self._egl is None
         self._info: dict[str, Any] = {}
+        self._links: tuple[list[float], list[int]] | None = None   # base link pose, link indices (see poses)
 
     @property
     def renderer(self) -> str:
@@ -255,6 +263,30 @@ class _EnvSim:
     def close(self) -> None:
         self.env.close()
 
+    def poses(self) -> dict[str, Any]:
+        """World poses for the browser's 3D view, each ``[x, y, z, qx, qy, qz, qw]`` (metres; PyBullet's
+        quaternion order, which is three.js's too): ``links`` in ``VISUAL_LINKS`` order, and ``cube_pose``.
+
+        Link poses are URDF link frames, where the meshes are defined. The base is fixed and body ids
+        survive every rebuild of the world (``Scene`` checks), so its pose and the link indices are
+        looked up once.
+        """
+        import pybullet as p
+
+        scene = self.env.scene
+        c, robot = scene.client, scene.robot_id
+        if self._links is None:
+            by_name = {p.getJointInfo(robot, j, physicsClientId=c)[12].decode(): j
+                       for j in range(p.getNumJoints(robot, physicsClientId=c))}
+            com_pos, com_orn = p.getBasePositionAndOrientation(robot, physicsClientId=c)
+            info = p.getDynamicsInfo(robot, -1, physicsClientId=c)           # [3], [4]: the base's inertial frame
+            pos, orn = p.multiplyTransforms(com_pos, com_orn, *p.invertTransform(info[3], info[4]))
+            self._links = (_pose(pos, orn), [by_name[name] for name in VISUAL_LINKS[1:]])
+        base, indices = self._links
+        states = p.getLinkStates(robot, indices, computeForwardKinematics=1, physicsClientId=c)
+        cube_pos, cube_orn = p.getBasePositionAndOrientation(scene.object_id, physicsClientId=c)
+        return {"links": [base] + [_pose(st[4], st[5]) for st in states], "cube_pose": _pose(cube_pos, cube_orn)}
+
     def _positions(self, max_release: float | None, lifted: bool) -> dict[str, Any]:
         """Where things are, for the HUD's height readout (and scripted players).
 
@@ -273,6 +305,10 @@ class _EnvSim:
 
 def _mm(v: Any) -> list[float] | None:
     return None if v is None else [round(float(x), 3) for x in v]
+
+
+def _pose(pos: Any, orn: Any) -> list[float]:
+    return [round(float(x), 4) for x in (*pos, *orn)]          # 0.1 mm, and about 0.01 degrees
 
 
 class PickPlaceSim(_EnvSim):
@@ -319,6 +355,21 @@ def make_sim(task: str, cfg: Config) -> ControllableSim:
     if task not in SIMS:
         raise ValueError(f"unknown task {task!r}; use one of {sorted(SIMS)}")
     return SIMS[task](cfg)
+
+
+def scene_description(cfg: Config, task: str) -> dict[str, Any]:
+    """What the browser needs to draw the scene itself (web/viewer3d.js); the server sends it once per
+    connection. Everything that moves arrives later, in each state (``poses``)."""
+    return {
+        "model": "models/panda.glb",
+        "links": list(VISUAL_LINKS),
+        "cube": {"size": cfg.object.size, "rgba": list(cfg.object.color_rgba)},
+        "goal": {"radius": cfg.place.goal_tolerance, "rgba": list(GOAL_RGBA)} if task == "place" else None,
+        "camera": {"eye": list(cfg.teleop.view_eye), "target": list(cfg.teleop.view_target),
+                   "fov_deg": cfg.teleop.view_fov_deg, "near": VIEW_NEAR, "far": VIEW_FAR},
+        "workspace": {"x": list(cfg.workspace.object_x), "y": list(cfg.workspace.object_y)},
+        "period_s": cfg.sim.time_step * cfg.sim.control_substeps,
+    }
 
 
 # ---------------------------------------------------------------------- session
@@ -409,6 +460,7 @@ class TeleopSession:
 
 __all__ = [
     "CONTROLS", "EVENTS", "Command", "ControllableSim", "Event", "InputSource", "OperatorView", "PickLiftSim",
-    "PickPlaceSim", "egl_available", "enable_egl", "resolve_renderer",
-    "ScriptedInput", "StepResult", "TeleopSession", "TeleopState", "TickResult", "make_sim", "to_action",
+    "PickPlaceSim", "egl_available", "enable_egl", "resolve_renderer", "scene_description",
+    "ScriptedInput", "StepResult", "TeleopSession", "TeleopState", "TickResult", "VISUAL_LINKS", "make_sim",
+    "to_action",
 ]

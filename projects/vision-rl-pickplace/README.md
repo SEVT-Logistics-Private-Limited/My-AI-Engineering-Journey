@@ -15,7 +15,7 @@
 
 *All acting on the camera. Left: fully learned (learned pick + learned place). Middle: learned pick + scripted place. Right: classical Vision + IK baseline. Real time, 24 fps.*
 
-**100%** pick-and-place success from the camera · **98%** fully learned · **4.4 mm** mean placement error · **99%** learned-pick success · **1.8 mm** 3D localisation error · **231** tests in CI
+**100%** pick-and-place success from the camera · **98%** fully learned · **4.4 mm** mean placement error · **99%** learned-pick success · **1.8 mm** 3D localisation error · **242** tests in CI
 
 **Try it now:** [open the live demo and drive the arm](https://teleop.yellowsea-1b2af215.centralindia.azurecontainerapps.io/) with keyboard, touch or gamepad.
 
@@ -36,7 +36,7 @@
 | **The approach** | Computer vision locates the cube from a depth camera, a state estimator keeps tracking it through occlusion, a reinforcement-learning policy picks it up, a slip-free motion (or a second learned policy) carries it and sets it down, and the camera confirms where it landed. |
 | **Why it matters** | Pick-and-place is a core step in warehouse and logistics automation. This prototype builds the software such systems need (perception, tracking, learned control, motion and testing) without any robot hardware. |
 | **Training cost** | The pick policy trains in 18 minutes and the place policy in 95 minutes on a standard 4-core CPU. No GPU. |
-| **Quality** | Every result is reproducible from its seed. 231 tests and CI gates on the trained policies, the full pipeline and the server image guard against regressions. |
+| **Quality** | Every result is reproducible from its seed. 242 tests and CI gates on the trained policies, the full pipeline and the server image guard against regressions. |
 
 ## Results
 
@@ -64,7 +64,7 @@ Ground truth vs camera, out-of-distribution tests, failure analysis, training cu
 
 - **Drive** with the keyboard (<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> to move, <kbd>E</kbd> / <kbd>Q</kbd> up and down, <kbd>Space</kbd> to grip), the on-screen touch pad or a gamepad.
 - **Take turns:** one person drives; anyone else watches the same live view and waits in line. While someone waits, a turn lasts 3 minutes.
-- **How it works:** the simulation runs on a server (Azure Container Apps) and streams live video to the page over a WebSocket; your inputs go back. About 0.1 s from key press to picture on the same machine; on a slow link the frame rate drops instead of the delay growing.
+- **How it works:** the simulation runs on a server (Azure Container Apps); your browser draws the robot itself in 3D, at your screen's full resolution (4K on a 4K screen), from the robot's poses streamed 24 times a second over a WebSocket (about 21 KB/s). About 0.1 s from key press to picture on the same machine, and on a slow link the update rate drops instead of the delay growing. Browsers without WebGL 2 get a video stream instead.
 
 On your own computer: `python scripts/serve_remote.py --task place`, then open http://127.0.0.1:8000. Controls, architecture and measurements: **[Remote control](docs/remote-control.md)**. Phones, tunnels, Docker and Azure: **[Runbook](deploy/RUNBOOK.md)**.
 
@@ -114,7 +114,7 @@ python scripts/run_baseline.py --task place --episodes 20                       
 python scripts/evaluate.py --task place --controller hybrid --obs-source perception   # learned pick + scripted place, from the camera
 python scripts/evaluate.py --task place --controller learned --obs-source perception  # learned pick + learned place, from the camera
 python scripts/serve_remote.py --task place                                           # drive it yourself: http://127.0.0.1:8000
-pytest -q                                                                             # 231 tests, ~45 s
+pytest -q                                                                             # 242 tests, ~45 s
 ```
 
 Every command, including retraining both policies: [Reproduce](docs/results.md#reproduce).
@@ -131,7 +131,7 @@ vision-rl-pickplace/
 ├── web/             the browser page (no build step)
 ├── deploy/          Dockerfile, Azure Container Apps deploy script and Bicep, runbook
 ├── docs/            the in-depth documentation
-├── tests/           231 tests
+├── tests/           242 tests
 └── assets/          GIFs, figures, training-curve data
 ```
 
@@ -139,7 +139,7 @@ File by file: [code map](docs/how-it-works.md#code-map).
 
 ## Testing and CI
 
-- **231 tests:** perception accuracy, the state estimator, inverse kinematics, both Gymnasium environments, determinism, the success rule (one test per outcome and per reward hack), and the remote-control server (security, turn-taking, flow control, crash recovery).
+- **242 tests:** perception accuracy, the state estimator, inverse kinematics, both Gymnasium environments, determinism, the success rule (one test per outcome and per reward hack), and the remote-control server (security, turn-taking, flow control, crash recovery).
 - **GitHub Actions on every change:** the full suite on Python 3.10 and 3.12; success-rate gates on the trained policies and the full pick-and-place pipeline, so a change that breaks a trained model fails CI; and a job that builds the server's Docker image and drives the arm through it.
 
 Details: [Testing and CI](docs/how-it-works.md#testing-and-ci).
