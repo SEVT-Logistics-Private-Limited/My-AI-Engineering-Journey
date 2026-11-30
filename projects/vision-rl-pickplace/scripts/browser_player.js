@@ -207,7 +207,8 @@ function controlsFor(err, thr = 0.005) {               // controls follow the ca
   console.log(`${MODE}: ${ok ? `SUCCESS in ${ended.seconds} s of episode time` : "no success"}, attempts ${attempts}`);
   await sleep(ok ? 2500 : 500);                         // keep the result banner in the recording
   const video = OUT ? page.video() : null;
-  if (LOG) fs.writeFileSync(LOG, JSON.stringify({ version: 1, mode: MODE, portrait: PORTRAIT, log }));
+  // watchers: the silent 3D viewer counts as a watcher in the server's role messages; replays leave it out.
+  if (LOG) fs.writeFileSync(LOG, JSON.stringify({ version: 1, mode: MODE, portrait: PORTRAIT, watchers: watcher ? 1 : 0, log }));
   watcher?.close();
   await ctx.close();
   if (video) fs.renameSync(await video.path(), `${OUT}/browser_player_${MODE}${PORTRAIT ? "_portrait" : ""}.webm`);

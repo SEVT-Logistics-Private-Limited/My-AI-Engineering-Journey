@@ -85,13 +85,17 @@ const STAGE = () => {
     console.error("usage: node render_replay.js <url> <log.json> <out_dir> [--device laptop|phone] [--fps 24]");
     process.exit(2);
   }
-  const items = JSON.parse(fs.readFileSync(LOG, "utf8")).log;
+  const recording = JSON.parse(fs.readFileSync(LOG, "utf8"));
+  const items = recording.log;
+  const tools = recording.watchers ?? 0;                   // the recorder's own silent viewer: not a person
+  const shown = (msg) => (msg.type === "role" && typeof msg.viewers === "number"
+    ? { ...msg, viewers: Math.max(0, msg.viewers - tools) } : msg);
   const end = items.find((i) => i.in?.type === "episode_end");
   if (!end) throw new Error("the log has no episode end");
   const first = items.find((i) => i.in?.type === "state" && i.in.episode === end.in.episode && i.in.links);
   if (!first) throw new Error("no states with poses in that episode: record it with browser_player.js --log");
   const scene = items.find((i) => i.in?.type === "scene")?.in;
-  const role = items.find((i) => i.in?.type === "role" && i.in.role === "controller")?.in;
+  const role = shown(items.find((i) => i.in?.type === "role" && i.in.role === "controller")?.in);
   const t0 = first.t - LEAD_MS, t1 = end.t + TAIL_MS;
   const virtual = (t) => t - t0 + 2000;                    // virtual ms: positive, with 2 s of history first
 
@@ -123,7 +127,7 @@ const STAGE = () => {
     const batch = [];
     while (next < items.length && items[next].t <= t) {
       const it = items[next++];
-      if (it.in && it.in.type !== "scene") batch.push([it.in, virtual(it.t)]);
+      if (it.in && it.in.type !== "scene") batch.push([shown(it.in), virtual(it.t)]);
       if (it.out?.type === "controls") held = it.out.held;
     }
     await page.evaluate(([b, h, v]) => {
