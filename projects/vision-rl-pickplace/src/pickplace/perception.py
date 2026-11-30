@@ -49,6 +49,15 @@ def pixel_to_world(u: float, v: float, depth: float, K: Intrinsics, T_world_cam:
     return transform_points(T_world_cam, deproject(u, v, depth, K))
 
 
+def world_to_pixel(point: np.ndarray, K: Intrinsics, T_world_cam: np.ndarray) -> tuple[float, float] | None:
+    """World point -> (u, v), the inverse of ``pixel_to_world``; ``None`` behind the camera."""
+    R, t = T_world_cam[:3, :3], T_world_cam[:3, 3]
+    x, y, z = R.T @ (np.asarray(point, dtype=float) - t)
+    if z <= 0:
+        return None
+    return float(K.fx * x / z + K.cx), float(K.fy * y / z + K.cy)
+
+
 class ColorObjectDetector:
     def __init__(self, cfg: PerceptionConfig):
         self.cfg = cfg

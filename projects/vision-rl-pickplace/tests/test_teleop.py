@@ -197,7 +197,7 @@ def test_episode_end_reports_outcome_then_auto_resets(cfg):
     sim = FakeSim(end_after=5)
     s = _session(cfg, sim, lambda: Command())
     ends = [r.episode_end for r in (s.tick() for _ in range(5)) if r.episode_end]
-    assert ends == [{"outcome": "SUCCESS", "seconds": round(5 / 24, 2), "episode": 1}]
+    assert ends == [{"outcome": "SUCCESS", "seconds": round(5 / 24, 2), "episode": 1, "driver": "human"}]
     assert s.ended
     auto = int(round(cfg.teleop.auto_reset_s * 24))
     for _ in range(auto):
@@ -315,3 +315,208 @@ def test_remote_heartbeat_must_beat_the_dead_man(tmp_path, cfg):
     with pytest.raises(ConfigError, match="dead-man"):
         load_config(path)
     assert dataclasses.is_dataclass(cfg.remote)
+
+
+# ------------------------------------------------------------------ "Watch the AI"
+class StubPilot:
+    """Drives forward with the gripper closed; can give up after a number of actions."""
+
+    def __init__(self, gives_up_after=None):
+        self.phase, self.steps, self.resets, self.gives_up_after = "pick", 0, 0, gives_up_after
+
+    def reset(self):
+        self.phase, self.steps = "pick", 0
+        self.resets += 1
+
+    def gave_up(self, info):
+        return self.gives_up_after is not None and self.steps >= self.gives_up_after
+
+    def act(self, obs, info):
+        self.steps += 1
+        return np.array([1.0, 0.0, 0.0, 1.0], np.float32)
+
+
+class FakePilotSim(FakeSim):
+    """FakeSim with what the autopilot needs: steps in pieces, driver settings, a pilot."""
+
+    substeps = 10
+
+    def __init__(self, end_after=None, gives_up_after=None):
+        super().__init__(end_after)
+        self.pilot = StubPilot(gives_up_after)
+        self.driver_ai, self.pieces, self.pending = None, [], None
+        self.obs, self.info = np.zeros(3), {}
+
+    def make_pilot(self, cfg):
+        return self.pilot
+
+    def set_driver(self, ai):
+        self.driver_ai = ai
+
+    def perception(self):
+        return {"estimate": [0.5, 0.0, 0.025], "cube": "seen"} if self.driver_ai else None
+
+    def begin_step(self, action):
+        assert self.pending is None, "a control step is already in flight"
+        self.pending = np.asarray(action)
+        self.pieces.append([])
+
+    def advance(self, n):
+        self.pieces[-1].append(n)
+
+    def end_step(self):
+        assert sum(self.pieces[-1]) == self.substeps
+        action, self.pending = self.pending, None
+        return self.step(action)
+
+
+def _ai_session(cfg, sim, commands, **autopilot):
+    return _session(cfg, sim, commands, autopilot=dataclasses.replace(cfg.autopilot, **autopilot))
+
+
+def test_the_ai_spreads_each_control_step_over_ticks(cfg):
+    sim = FakePilotSim(end_after=3)
+    s = _ai_session(cfg, sim, lambda: Command(), time_scale=0.5)
+    results = [s.tick() for _ in range(6)]
+    assert all(r.stepped for r in results) and sim.driver_ai is True
+    assert sim.pieces == [[5, 5]] * 3                          # half speed: two ticks per control step
+    assert [r.episode_end for r in results[:-1]] == [None] * 5
+    assert results[-1].episode_end == {"outcome": "SUCCESS", "seconds": round(3 / 24, 2), "episode": 1, "driver": "ai",
+                                       "ai": {"episodes": 1, "successes": 1}}
+    state = results[-1].state
+    assert state["driver"] == "ai" and state["gripper"] == "closed"
+    assert state["ai"] == {"phase": "pick", "time_scale": 0.5, "episodes": 1, "successes": 1,
+                           "estimate": [0.5, 0.0, 0.025], "cube": "seen"}
+
+
+def test_moving_hands_the_wheel_back_after_the_step_in_flight(cfg):
+    sim = FakePilotSim()
+    held = iter([Command(), Command(held=frozenset({"forward"}))])
+    s = _ai_session(cfg, sim, lambda: next(held, Command(held=frozenset({"forward"}))))
+    s.tick()                                                  # the AI's step, half done
+    assert sim.pieces == [[5]]
+    taken = s.tick()
+    assert sim.pieces == [[5, 5]] and sim.steps == 1          # completed in one go, then the person drives
+    assert taken.state["driver"] == "human" and sim.driver_ai is False
+    assert taken.state["gripper"] == "closed" and taken.state["ai"]["cube"] is None
+    s.tick()
+    assert sim.steps == 2 and sim.actions[-1][3] == 1.0       # their first step keeps the AI's grip
+
+
+def test_a_grip_press_only_takes_over(cfg):
+    sim = FakePilotSim()
+    s = _ai_session(cfg, sim, [Command(), Command(), Command(events=(Event("toggle_gripper"),))])
+    s.tick()
+    s.tick()
+    assert s.tick().state["driver"] == "human" and s.state.gripper_closed      # not dropped
+
+
+def test_autopilot_event_starts_a_fresh_ai_episode_and_hands_back(cfg):
+    sim = FakePilotSim()
+    s = _ai_session(cfg, sim, [Command(held=frozenset({"forward"})), Command(events=(Event("autopilot"),)),
+                               Command(), Command(events=(Event("autopilot"),))], on_start=False)
+    assert s.tick().state["driver"] == "human" and sim.driver_ai is False
+    started = s.tick()
+    assert not started.stepped and started.state["driver"] == "ai" and started.state["episode"] == 2
+    assert sim.pilot.resets == 2                              # the AI starts every episode itself
+    s.tick()
+    assert s.tick().state["driver"] == "human" and sim.driver_ai is False
+
+
+def test_reset_pause_and_speed_leave_the_ai_driving(cfg):
+    sim = FakePilotSim()
+    s = _ai_session(cfg, sim, [Command(events=(Event("reset"),)), Command(events=(Event("speed", 2),)),
+                               Command(events=(Event("pause"),)), Command()])
+    assert s.tick().state["episode"] == 2
+    assert s.tick().stepped
+    paused = s.tick()
+    assert not paused.stepped and paused.state["paused"] and paused.state["driver"] == "ai"
+
+
+def test_the_ai_gives_up_a_pick_like_the_evaluation_then_goes_again(cfg):
+    sim = FakePilotSim(gives_up_after=2)
+    s = _ai_session(cfg, sim, lambda: Command())
+    ends = [r.episode_end for r in (s.tick() for _ in range(5)) if r.episode_end]
+    assert ends == [{"outcome": "PICK_FAILED", "seconds": round(2 / 24, 2), "episode": 1, "driver": "ai",
+                     "ai": {"episodes": 1, "successes": 0}}]
+    assert s.ai_stats == {"episodes": 1, "successes": 0}
+    for _ in range(int(round(cfg.teleop.auto_reset_s * 24))):
+        s.tick()
+    assert s.episode == 2 and s.ai and s.tick().stepped        # a new episode, the AI still driving
+
+
+def test_the_ai_keeps_the_time_limit(cfg):
+    sim = FakePilotSim()
+    s = _ai_session(cfg, sim, lambda: Command(), time_scale=1.0)
+    ends = [r.episode_end for r in (s.tick() for _ in range(200)) if r.episode_end]
+    assert ends and ends[0]["outcome"] == "NOT_LIFTED" and sim.steps == 200
+
+
+def test_without_an_autopilot_the_event_does_nothing(cfg):
+    sim = FakeSim()
+    s = _session(cfg, sim, [Command(events=(Event("autopilot"),))])
+    state = s.tick().state
+    assert state["driver"] == "human" and state["ai"] is None and s.episode == 1
+
+
+def test_the_ai_places_the_cube_from_the_camera_in_slow_motion(cfg):
+    sim = PickPlaceSim(cfg)
+    try:
+        s = TeleopSession(sim, ScriptedInput(lambda: Command()), cfg.teleop, period_s=1 / 24, seed=1,
+                          autopilot=cfg.autopilot)
+        assert sim.env.obs_source == "perception" and sim.env._drop_height == cfg.place.rl.skill.drop_height
+        modes, ticks, end = set(), 0, None
+        while end is None and ticks < 600:
+            res = s.tick()
+            ticks += 1
+            end = res.episode_end
+            modes.add(res.state["ai"]["cube"])
+            if ticks == 1:
+                frame_no, rgb, overlay = sim.camera_view()
+                assert rgb.shape == (cfg.camera.height, cfg.camera.width, 3) and overlay["size"] == [320, 240]
+                assert overlay["estimate_px"] is not None and set(overlay) >= {"box", "cube", "estimate"}
+        assert end is not None and end["outcome"] == "SUCCESS" and end["driver"] == "ai", end
+        assert ticks == 2 * s.steps                            # every control step drawn over two ticks
+        # Seen while the reset primes the estimate; here the arm then starts above the cube, so "hidden"
+        # (the estimate holds) until the grasp, then "in_hand".
+        assert "in_hand" in modes and modes <= {"seen", "in_hand", "hidden"}
+    finally:
+        sim.close()
+
+
+def test_taking_over_mid_carry_keeps_the_cube_in_hand(cfg):
+    sim = PickPlaceSim(cfg)
+    try:
+        go_up = {"on": False}
+        s = TeleopSession(sim, ScriptedInput(lambda: Command(held=frozenset({"up"})) if go_up["on"] else Command()),
+                          cfg.teleop, period_s=1 / 24, seed=1,
+                          autopilot=dataclasses.replace(cfg.autopilot, obs_source="ground_truth"))
+        for _ in range(400):
+            state = s.tick().state
+            if state["ai"]["phase"] == "place" and state["held"]:
+                break
+        assert state["held"], "the AI never picked the cube up"
+        go_up["on"] = True
+        heights = [s.tick().state for _ in range(12)]
+        assert all(h["driver"] == "human" and h["gripper"] == "closed" and h["held"] for h in heights)
+        assert heights[-1]["height"] > heights[1]["height"]    # the person lifts it further
+        assert sim.env.obs_source == "ground_truth" and sim.env._drop_height == cfg.place.max_release_height
+    finally:
+        sim.close()
+
+
+def test_the_ai_drives_again_once_nobody_presses_anything(cfg):
+    sim = FakePilotSim()
+    held = {"n": 0}
+
+    def person():                                         # drives for 5 ticks, then leaves it alone
+        held["n"] += 1
+        return Command(held=frozenset({"up"})) if held["n"] <= 5 else Command()
+
+    s = _ai_session(cfg, sim, person, on_start=False, resume_after_s=0.5)          # 12 ticks
+    states = [s.tick().state for _ in range(5 + 11)]
+    assert all(st["driver"] == "human" for st in states)
+    resumed = s.tick()
+    assert resumed.state["driver"] == "ai" and resumed.state["episode"] == 2 and sim.driver_ai is True
+    never = _ai_session(cfg, FakePilotSim(), lambda: Command(), on_start=False, resume_after_s=0)
+    assert all(never.tick().state["driver"] == "human" for _ in range(300))

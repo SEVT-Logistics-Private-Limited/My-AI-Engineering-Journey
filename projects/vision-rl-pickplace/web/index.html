@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0c0e11">
-  <meta name="description" content="Drive a simulated Franka Panda arm from your browser: pick the cube up and set it down on the goal.">
+  <meta name="description" content="Drive a simulated Franka Panda arm from your browser, or watch the trained AI do it: pick the cube up and set it down on the goal.">
   <title>Pick-and-Place · Remote</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
@@ -16,6 +16,7 @@
     <header class="topbar">
       <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Pick-and-Place <span class="brand-sub">remote</span></div>
       <div class="status" id="status" role="status" aria-live="polite"><span class="status-dot" aria-hidden="true"></span><span id="status-text">Connecting…</span></div>
+      <button class="ai-btn" type="button" data-autopilot aria-pressed="false" hidden>Watch the AI</button>
       <button class="icon-btn" id="help-btn" type="button" aria-label="Controls (H)" aria-expanded="false" aria-controls="help">?</button>
     </header>
 
@@ -40,6 +41,21 @@
 
         <div class="limit" id="hud-limit" hidden>Workspace limit</div>
 
+        <!-- "Watch the AI": the trained policies drive; the inset is what their camera sees. -->
+        <div class="ai-bar" id="ai-bar" hidden>
+          <span class="ai-dot" aria-hidden="true"></span>
+          <strong>AI driving</strong>
+          <span id="ai-phase"></span>
+          <span class="ai-meta" id="ai-meta"></span>
+          <span class="ai-take" id="ai-take">Move or grip to take over</span>
+          <button class="cam-toggle" id="cam-toggle" type="button" aria-pressed="false" aria-controls="robot-cam">Camera</button>
+        </div>
+        <figure class="robot-cam" id="robot-cam" hidden>
+          <canvas id="robot-cam-canvas" width="640" height="480" role="img"
+                  aria-label="The AI's overhead camera, with the cube it detected outlined"></canvas>
+          <figcaption><span>AI camera</span><span class="cam-mode" id="cam-mode"></span></figcaption>
+        </figure>
+
         <div class="banner" id="banner" hidden>
           <strong id="banner-title"></strong>
           <span id="banner-sub"></span>
@@ -53,7 +69,7 @@
       <p class="hint" id="hint">
         <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>E</kbd><kbd>Q</kbd> up / down ·
         <kbd>Space</kbd> grip · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> speed · <kbd>N</kbd> new episode ·
-        <kbd>P</kbd> pause · <kbd>H</kbd> help
+        <kbd>P</kbd> pause · <kbd>I</kbd> watch the AI · <kbd>H</kbd> help
       </p>
     </section>
 
@@ -76,6 +92,7 @@
       <button class="btn small" type="button" id="speed-btn">Speed 2</button>
       <button class="btn small" type="button" data-event="pause">Pause</button>
       <button class="btn small" type="button" data-event="reset">New episode</button>
+      <button class="btn small ai-pad-btn" type="button" data-autopilot aria-pressed="false" hidden>Watch AI</button>
     </section>
 
     <aside class="help" id="help" hidden aria-labelledby="help-title">
@@ -94,8 +111,10 @@
             <tr><td>Speed</td><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Speed</td><td>LB / RB</td></tr>
             <tr><td>New episode</td><td><kbd>N</kbd></td><td>New episode</td><td>Back</td></tr>
             <tr><td>Pause</td><td><kbd>P</kbd></td><td>Pause</td><td>Start</td></tr>
+            <tr><td>Watch the AI / take over</td><td><kbd>I</kbd></td><td>Watch AI</td><td>Y</td></tr>
           </tbody>
         </table>
+        <p class="help-note"><strong>Watch the AI:</strong> the trained policies drive, in slow motion: a learned pick, then a learned place, finding the cube with the overhead camera. The outline in the 3D view is where the AI believes the cube is; the inset is what its camera sees, with the cube it detected outlined. When the arm hides the cube, the AI keeps its last estimate; once the cube is held, the estimate moves with the hand. Move or grip to take over at any time.</p>
         <p class="help-note">Let go and the arm stops; the gripper keeps its grip. If the connection drops, the arm stops within 0.3 s. One person controls at a time; others watch and take over in turn.</p>
       </div>
     </aside>

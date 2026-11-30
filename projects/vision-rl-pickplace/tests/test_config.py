@@ -114,3 +114,26 @@ def test_curriculum_probabilities_must_sum_to_at_most_one(tmp_path):
                                                                              start_above_goal_prob=0.6))
     with pytest.raises(ConfigError, match="curriculum"):
         load_config(path)
+
+
+@pytest.mark.parametrize("key,value,match", [
+    ("time_scale", 0.3, "time_scale"),       # 1 / 0.3 is not a whole number of ticks
+    ("time_scale", 0.25, "time_scale"),      # 4 ticks don't divide 10 physics steps evenly
+    ("time_scale", 2.0, "time_scale"),       # no fast-forward
+    ("obs_source", "lidar", "obs_source"),
+    ("camera_fps", 0, "camera_fps"),
+    ("resume_after_s", -1, "resume_after_s"),
+])
+def test_autopilot_settings_are_checked(tmp_path, key, value, match):
+    path = _write(tmp_path, lambda d: d["autopilot"].update({key: value}))
+    with pytest.raises(ConfigError, match=match):
+        load_config(path)
+
+
+def test_autopilot_slow_motion_and_policy_paths(cfg):
+    from pickplace.config import PROJECT_ROOT, project_path
+
+    assert cfg.autopilot.ticks_per_step * cfg.autopilot.time_scale == pytest.approx(1.0)
+    assert project_path(cfg.autopilot.pick_policy) == PROJECT_ROOT / "models" / "sac_picklift.npz"
+    assert project_path("/abs/policy.npz").as_posix() == "/abs/policy.npz"
+    assert project_path(cfg.autopilot.place_policy).is_file()

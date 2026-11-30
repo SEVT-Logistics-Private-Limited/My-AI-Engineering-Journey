@@ -32,7 +32,7 @@ class FakeWorker:
     """Stands in for the simulation process: a frame and a state every 20 ms; records what it is sent."""
 
     def __init__(self, task, cfg):
-        self.frames, self.states, self.events = queue.Queue(1), queue.Queue(1), queue.Queue()
+        self.frames, self.states, self.events, self.cameras = queue.Queue(1), queue.Queue(1), queue.Queue(), queue.Queue(1)
         self.received = []
         self.stopped = False
         self._alive = False
@@ -74,6 +74,7 @@ class FakeWorker:
             last = max((p.seq for p in self.inputs()), default=0)
             put_latest(self.frames, (seq, last, b"\xff\xd8fake\xff\xd9"))
             put_latest(self.states, {"gripper": "open", "step": seq})
+            put_latest(self.cameras, (seq, {"size": [320, 240], "box": None}, b"\xff\xd8cam\xff\xd9"))
 
 
 @pytest.fixture
@@ -286,7 +287,7 @@ def test_a_3d_view_gets_the_scene_first_then_states_and_no_frames(cfg, workers):
         assert frames == 0 and len(states) >= 20                  # the fake worker: 50 states a second
         seqs = [m["seq"] for m in states]
         assert seqs == sorted(seqs) and len(set(seqs)) == len(seqs)
-        wait_until(lambda: ("watchers", {"video": 0, "3d": 1}) in workers.made[0].received)
+        wait_until(lambda: ("watchers", {"video": 0, "3d": 1, "camera": 0}) in workers.made[0].received)
 
 
 def test_a_3d_view_keeps_at_most_six_states_in_flight(cfg, workers):
@@ -310,8 +311,8 @@ def test_the_worker_hears_how_people_watch(cfg, workers):
         with client.websocket_connect("/ws") as view3d:
             hello(view3d, view="3d")
             next_json(view3d, "role")
-            wait_until(lambda: ("watchers", {"video": 1, "3d": 1}) in workers.made[0].received)
-        wait_until(lambda: workers.made[0].received[-1] == ("watchers", {"video": 1, "3d": 0}))
+            wait_until(lambda: ("watchers", {"video": 1, "3d": 1, "camera": 0}) in workers.made[0].received)
+        wait_until(lambda: workers.made[0].received[-1] == ("watchers", {"video": 1, "3d": 0, "camera": 0}))
 
 
 def test_static_files_are_compressed_and_keep_the_csp(cfg, workers):
@@ -536,20 +537,25 @@ def test_logs_are_json_lines_without_the_token(cfg, workers):
 
 
 def test_end_to_end_with_the_real_simulation(cfg):
-    """The plan's done-when, with the real worker process: role, frames, state, controls take effect."""
+    """The plan's done-when, with the real worker process: role, frames, state, controls take effect.
+
+    A new simulation starts with the AI driving ("Watch the AI"): the first move takes over."""
     with serve(remote(cfg, frame_size=[96, 72]), WorkerHandle) as client, client.websocket_connect("/ws") as ws:
         hello(ws)
         assert next_json(ws, "role")["role"] == "controller"
         _, _, jpeg = next_frame(ws, timeout=60)                   # the first frame waits for the process to start
         assert jpeg[:2] == b"\xff\xd8" and jpeg[-2:] == b"\xff\xd9"
-        send(ws, {"type": "event", "seq": 1, "name": "toggle_gripper"})
-        state = next_json(ws, "state", gripper="closed", timeout=20)
-        assert state["episode"] == 1 and "dist_to_goal" in state
-        for seq in range(2, 12):
+        assert next_json(ws, "state")["driver"] == "ai"
+        send(ws, {"type": "controls", "seq": 1, "held": ["up"]})
+        next_json(ws, "state", driver="human", timeout=10)
+        send(ws, {"type": "event", "seq": 2, "name": "toggle_gripper"})
+        state = next_json(ws, "state", gripper="closed", timeout=10)
+        assert state["driver"] == "human" and "dist_to_goal" in state
+        for seq in range(3, 13):
             send(ws, {"type": "controls", "seq": seq, "held": ["up"]})
             time.sleep(0.05)
-        _, last_input_seq, _ = next_frame(ws, min_input_seq=2)   # frames carry the newest input they include
-        assert 2 <= last_input_seq <= 11
+        _, last_input_seq, _ = next_frame(ws, min_input_seq=3)   # frames carry the newest input they include
+        assert 3 <= last_input_seq <= 12
 
 
 # ---------------------------------------------------------------- exposure
@@ -625,3 +631,52 @@ def test_serve_script_refuses_a_network_bind_without_a_token():
     out = subprocess.run([sys.executable, str(PROJECT / "scripts" / "serve_remote.py"), "--host", "0.0.0.0"],
                          capture_output=True, text=True, env=env, timeout=60)
     assert out.returncode != 0 and "without a token" in out.stderr
+
+
+# ------------------------------------------------------------ "Watch the AI"
+def next_camera(ws, timeout=5.0):
+    from pickplace.remote.protocol import unpack_camera
+
+    def want(m):
+        data = m.get("bytes")
+        return unpack_camera(data) if data is not None and data[0] == 0x02 else None
+    return _until(ws, want, timeout)
+
+
+def test_robot_camera_frames_go_only_to_pages_that_ask(cfg, workers):
+    with serve(cfg, workers) as client, client.websocket_connect("/ws") as asks, \
+            client.websocket_connect("/ws") as other:
+        hello(asks, acks=True, view="3d")
+        hello(other, acks=True, view="3d")
+        next_json(other, "role")
+        send(asks, {"type": "camera", "on": True})
+        wait_until(lambda: ("watchers", {"video": 0, "3d": 2, "camera": 1}) in workers.made[0].received)
+        seqs = []
+        for _ in range(5):
+            seq, overlay, jpeg = next_camera(asks)
+            assert overlay == {"size": [320, 240], "box": None} and jpeg == b"\xff\xd8cam\xff\xd9"
+            send(asks, {"type": "ack", "seq": seq, "of": "camera"})
+            seqs.append(seq)
+        assert seqs == sorted(set(seqs))                                  # newest only, never repeated
+        deadline = time.monotonic() + 0.5
+        while time.monotonic() < deadline:                                # the other page: states, never camera frames
+            message = recv(other, 1.0)
+            assert message.get("bytes") is None
+            if message.get("text") and json.loads(message["text"])["type"] == "state":
+                send(other, {"type": "ack", "seq": json.loads(message["text"])["seq"], "of": "state"})
+        send(asks, {"type": "camera", "on": False})
+        wait_until(lambda: workers.made[0].received[-1] == ("watchers", {"video": 0, "3d": 2, "camera": 0}))
+
+
+def test_robot_camera_frames_wait_for_acks(cfg, workers):
+    with serve(cfg, workers) as client, client.websocket_connect("/ws") as ws:
+        hello(ws, acks=True, view="3d")
+        send(ws, {"type": "camera", "on": True})
+        got, deadline = 0, time.monotonic() + 1.0                         # never acknowledged: two, then nothing
+        while time.monotonic() < deadline:
+            message = recv(ws, 1.0)
+            if message.get("bytes") is not None and message["bytes"][0] == 0x02:
+                got += 1
+            elif message.get("text") and json.loads(message["text"])["type"] == "state":
+                send(ws, {"type": "ack", "seq": json.loads(message["text"])["seq"], "of": "state"})
+        assert got == 2

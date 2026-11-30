@@ -43,6 +43,8 @@ WORKDIR /app
 COPY config config
 COPY src src
 COPY web web
+# "Watch the AI": numpy copies of the trained policies (~0.5 MB; scripts/export_policy.py), not the 6 MB checkpoints.
+COPY models/*.npz models/
 ENV PATH=/opt/venv/bin:$PATH \
     PYTHONPATH=/app/src \
     PYTHONUNBUFFERED=1 \

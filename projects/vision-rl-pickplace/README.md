@@ -2,7 +2,7 @@
 
 # Vision-RL Pick-and-Place
 
-**Computer vision and robot learning for robotic pick-and-place.** A simulated Franka Panda robot arm finds a cube with a depth camera, picks it up with a policy learned by reinforcement learning on a standard CPU, and sets it down on a goal spot elsewhere on the floor. You can also drive it yourself, live, from a browser or phone.
+**Computer vision and robot learning for robotic pick-and-place.** A simulated Franka Panda robot arm finds a cube with a depth camera, picks it up with a policy learned by reinforcement learning on a standard CPU, and sets it down on a goal spot elsewhere on the floor. Watch the trained AI do it live in your browser, then take over and drive it yourself, from a laptop or a phone.
 
 [![CI](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/workflows/vision-rl-pickplace.yml/badge.svg?branch=main)](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/workflows/vision-rl-pickplace.yml)
 ![Python](https://img.shields.io/badge/python-3.10%20%7C%203.12-2563eb)
@@ -15,9 +15,9 @@
 
 *All acting on the camera. Left: fully learned (learned pick + learned place). Middle: learned pick + scripted place. Right: classical Vision + IK baseline. Real time, 24 fps.*
 
-**100%** pick-and-place success from the camera · **98%** fully learned · **4.4 mm** mean placement error · **99%** learned-pick success · **1.8 mm** 3D localisation error · **242** tests in CI
+**100%** pick-and-place success from the camera · **98%** fully learned · **4.4 mm** mean placement error · **99%** learned-pick success · **1.8 mm** 3D localisation error · **281** tests in CI
 
-**Try it now:** [open the live demo and drive the arm](https://teleop.yellowsea-1b2af215.centralindia.azurecontainerapps.io/) with keyboard, touch or gamepad.
+**Try it now:** [open the live demo](https://teleop.yellowsea-1b2af215.centralindia.azurecontainerapps.io/): watch the trained AI pick and place, then take over with keyboard, touch or gamepad.
 
 </div>
 
@@ -36,7 +36,7 @@
 | **The approach** | Computer vision locates the cube from a depth camera, a state estimator keeps tracking it through occlusion, a reinforcement-learning policy picks it up, a slip-free motion (or a second learned policy) carries it and sets it down, and the camera confirms where it landed. |
 | **Why it matters** | Pick-and-place is a core step in warehouse and logistics automation. This prototype builds the software such systems need (perception, tracking, learned control, motion and testing) without any robot hardware. |
 | **Training cost** | The pick policy trains in 18 minutes and the place policy in 95 minutes on a standard 4-core CPU. No GPU. |
-| **Quality** | Every result is reproducible from its seed. 242 tests and CI gates on the trained policies, the full pipeline and the server image guard against regressions. |
+| **Quality** | Every result is reproducible from its seed. 281 tests and CI gates on the trained policies, the full pipeline and the server image guard against regressions. |
 
 ## Results
 
@@ -62,7 +62,8 @@ Ground truth vs camera, out-of-distribution tests, failure analysis, training cu
 
 **[Open the live demo](https://teleop.yellowsea-1b2af215.centralindia.azurecontainerapps.io/)**: no sign-in. If nobody has used it for a while, the first visit takes about 20–25 seconds while the server wakes up.
 
-- **Drive** with the keyboard (<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> to move, <kbd>E</kbd> / <kbd>Q</kbd> up and down, <kbd>Space</kbd> to grip), the on-screen touch pad or a gamepad.
+- **Watch the AI:** the page opens with the trained policies driving: the learned pick, then the learned place, finding the cube with the camera, in 0.5× slow motion (a whole pick-and-place takes them about a second), with a running tally. An inset shows what the AI's camera sees, and an outline in the 3D view shows where it believes the cube is.
+- **Drive** with the keyboard (<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> to move, <kbd>E</kbd> / <kbd>Q</kbd> up and down, <kbd>Space</kbd> to grip), the on-screen touch pad or a gamepad. Moving or gripping takes over from the AI at once; <kbd>I</kbd> (or **Watch AI**) hands it back.
 - **Take turns:** one person drives; anyone else watches the same live view and waits in line. While someone waits, a turn lasts 3 minutes.
 - **How it works:** the simulation runs on a server (Azure Container Apps); your browser draws the robot itself in 3D, at your screen's full resolution (4K on a 4K screen), from the robot's poses streamed 24 times a second over a WebSocket (about 21 KB/s). About 0.1 s from key press to picture, even live from Azure (102 ms measured from a laptop, drawn at 143 fps), and on a slow link the update rate drops instead of the delay growing. Browsers without WebGL 2 get a video stream instead.
 
@@ -114,7 +115,7 @@ python scripts/run_baseline.py --task place --episodes 20                       
 python scripts/evaluate.py --task place --controller hybrid --obs-source perception   # learned pick + scripted place, from the camera
 python scripts/evaluate.py --task place --controller learned --obs-source perception  # learned pick + learned place, from the camera
 python scripts/serve_remote.py --task place                                           # drive it yourself: http://127.0.0.1:8000
-pytest -q                                                                             # 242 tests, ~45 s
+pytest -q                                                                             # 281 tests, ~60 s
 ```
 
 Every command, including retraining both policies: [Reproduce](docs/results.md#reproduce).
@@ -126,12 +127,12 @@ vision-rl-pickplace/
 ├── src/pickplace/   perception, state estimation, kinematics, environments, success rule
 │   └── remote/      browser remote control: protocol, simulation process, server
 ├── scripts/         evaluate, train, baseline, figures, the remote-control server and its checks
-├── models/          the trained pick and place policies
+├── models/          the trained pick and place policies, and their numpy copies for the live demo
 ├── config/          default.yaml: every setting, validated at load time
 ├── web/             the browser page (no build step)
 ├── deploy/          Dockerfile, Azure Container Apps deploy script and Bicep, runbook
 ├── docs/            the in-depth documentation
-├── tests/           242 tests
+├── tests/           281 tests
 └── assets/          GIFs, figures, training-curve data
 ```
 
@@ -139,8 +140,8 @@ File by file: [code map](docs/how-it-works.md#code-map).
 
 ## Testing and CI
 
-- **242 tests:** perception accuracy, the state estimator, inverse kinematics, both Gymnasium environments, determinism, the success rule (one test per outcome and per reward hack), and the remote-control server (security, turn-taking, flow control, crash recovery).
-- **GitHub Actions on every change:** the full suite on Python 3.10 and 3.12; success-rate gates on the trained policies and the full pick-and-place pipeline, so a change that breaks a trained model fails CI; and a job that builds the server's Docker image and drives the arm through it.
+- **281 tests:** perception accuracy, the state estimator, inverse kinematics, both Gymnasium environments, determinism, the success rule (one test per outcome and per reward hack), the live demo's AI (its numpy policies against the trained ones, slow motion, taking over), and the remote-control server (security, turn-taking, flow control, crash recovery).
+- **GitHub Actions on every change:** the full suite on Python 3.10 and 3.12; success-rate gates on the trained policies and the full pick-and-place pipeline, so a change that breaks a trained model fails CI; and a job that builds the server's Docker image, checks that the AI drives it (camera included), then drives the arm through it.
 
 Details: [Testing and CI](docs/how-it-works.md#testing-and-ci).
 
@@ -163,7 +164,7 @@ Details: [Testing and CI](docs/how-it-works.md#testing-and-ci).
 | [Results](docs/results.md) | Every number, failure analysis, training curves, the evaluation protocol, how to reproduce, known limitations |
 | [How it works](docs/how-it-works.md) | Each stage in depth, the success rule, design decisions, a code map, tests and CI |
 | [Engineering challenges](docs/engineering-challenges.md) | Nine problems found during development, their root causes and measured fixes; the end-to-end RL experiment |
-| [Remote control](docs/remote-control.md) | The browser demo: taking turns, controls, architecture, measurements, how it stays responsive and safe |
+| [Remote control](docs/remote-control.md) | The browser demo: watching the AI, taking turns, controls, architecture, measurements, how it stays responsive and safe |
 | [Runbook](deploy/RUNBOOK.md) | Run it, share it from your computer, Docker, deploy to Azure Container Apps, operations |
 | [Pick policy](models/sac_picklift.zip) · [Place policy](models/sac_place_skill.zip) · [Configuration](config/default.yaml) · [CI workflow](../../.github/workflows/vision-rl-pickplace.yml) | The deployed SAC checkpoints, every setting, and the checks run on every change |
 

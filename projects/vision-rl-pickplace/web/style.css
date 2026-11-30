@@ -11,6 +11,7 @@
   --watch: #f2b84b;
   --bad: #ff6b6b;
   --focus: #7cc4ff;
+  --ai: #7cc4ff;                 /* the AI: its bar, its button, its camera's marks, the estimate's outline */
   --radius: 14px;
   --topbar-h: 52px;
   --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -139,6 +140,23 @@ canvas#video { display: block; width: 100%; height: 100%; }
 }
 .icon-btn:hover { border-color: rgba(255, 255, 255, .22); }
 
+.ai-btn {
+  flex: none;
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid rgba(124, 196, 255, .42);
+  border-radius: 999px;
+  background: rgba(124, 196, 255, .1);
+  color: var(--ai);
+  font-size: 13px;
+  font-weight: 620;
+  cursor: pointer;
+  transition: background-color .15s, border-color .15s;
+}
+.ai-btn:hover { background: rgba(124, 196, 255, .18); }
+.ai-btn[aria-pressed="true"] { color: var(--text); border-color: var(--line); background: var(--bg-raised); }
+.ai-btn:disabled, .ai-pad-btn:disabled { opacity: .45; cursor: default; }
+
 /* --------------------------------------------------------------------- HUD */
 .hud-top {
   position: absolute;
@@ -175,6 +193,80 @@ canvas#video { display: block; width: 100%; height: 100%; }
   border-color: transparent;
   font-weight: 650;
 }
+
+/* "Watch the AI": a bar along the bottom of the view, and the AI's camera at the top right. */
+.ai-bar {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  max-width: calc(100% - 20px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 5px 6px 5px 12px;
+  border: 1px solid rgba(124, 196, 255, .36);
+  border-radius: 18px;
+  background: var(--panel);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  font-size: 12.5px;
+  font-weight: 560;
+  animation: fade-up .25s cubic-bezier(.2, .8, .2, 1);
+}
+.ai-bar strong { color: var(--ai); font-weight: 650; }
+.ai-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--ai);
+  box-shadow: 0 0 0 4px rgba(124, 196, 255, .18);
+  animation: pulse 1.6s ease-in-out infinite;
+}
+.ai-meta, .ai-take { color: var(--muted); font-weight: 500; }
+.ai-meta { font-variant-numeric: tabular-nums; }
+.app:not([data-role="controller"]) .ai-take { display: none; }
+/* The workspace-limit warning is for people: the AI's targets often rest on the floor bound. */
+.app[data-driver="ai"] .limit { display: none; }
+.cam-toggle {
+  padding: 2px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg-raised);
+  font-size: 12px;
+  font-weight: 560;
+  cursor: pointer;
+}
+.cam-toggle[aria-pressed="true"] { color: var(--ai); border-color: rgba(124, 196, 255, .45); }
+
+.robot-cam {
+  position: absolute;
+  top: 44px;
+  right: 10px;
+  width: clamp(150px, 30%, 300px);
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  background: #000;
+  box-shadow: 0 12px 32px -14px rgba(0, 0, 0, .8);
+  pointer-events: none;
+  animation: fade-up .25s cubic-bezier(.2, .8, .2, 1);
+}
+.robot-cam canvas { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; }
+.robot-cam figcaption {
+  position: absolute;
+  inset: auto 0 0 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 14px 8px 5px;
+  background: linear-gradient(transparent, rgba(0, 0, 0, .72));
+  font-size: 11px;
+  font-weight: 560;
+}
+.cam-mode[data-mode="seen"] { color: var(--ok); }
+.cam-mode[data-mode="in_hand"] { color: var(--ai); }
+.cam-mode[data-mode="hidden"] { color: var(--watch); }
 
 .banner {
   position: absolute;
@@ -304,6 +396,17 @@ canvas#video { display: block; width: 100%; height: 100%; }
   .chip, .metrics { padding: 2px 8px; font-size: 11px; }
   #hud-speed, #hud-lifted[data-on="false"], #m-ping { display: none; }
   .metrics { gap: 6px; font-size: 10.5px; }
+  .ai-btn { display: none; }                 /* the session row has it, under the thumbs */
+  /* Two rows: what the AI is doing and the camera switch; then its numbers and the take-over hint. */
+  .ai-bar { left: 8px; right: 8px; bottom: 8px; max-width: none; padding: 4px 4px 4px 10px; gap: 2px 6px; font-size: 11px; }
+  .cam-toggle { order: 1; margin-left: auto; }
+  .ai-bar::after { content: ""; order: 2; flex-basis: 100%; }
+  .ai-meta { order: 3; }
+  .ai-take { order: 4; }
+  .robot-cam { top: 34px; right: 8px; width: 42%; border-radius: 10px; }
+  /* Equal columns at a fixed height: a label that changes ("Watch AI" / "Take over") never moves the pads. */
+  .pad-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .pad-row .btn.small { min-height: 44px; padding: 6px 4px; font-size: 12.5px; line-height: 1.15; text-align: center; }
 }
 
 /* Touch, landscape: stick | video | buttons, session buttons under the stick. */
@@ -320,7 +423,7 @@ canvas#video { display: block; width: 100%; height: 100%; }
   .video { width: min(60vw, calc((100dvh - var(--topbar-h) - 12px) * 4 / 3)); }
   .pad-move { align-self: center; }
   .pad-act { align-self: center; }
-  .pad-row { flex-wrap: wrap; align-content: flex-end; padding-bottom: 8px; }
+  .pad-row { display: flex; flex-wrap: wrap; align-content: flex-end; padding-bottom: 8px; }
   .stick { width: min(38vh, 150px); }
   .btn.grip { width: 84px; height: 84px; }
   .zpad .btn { width: 64px; height: 56px; }

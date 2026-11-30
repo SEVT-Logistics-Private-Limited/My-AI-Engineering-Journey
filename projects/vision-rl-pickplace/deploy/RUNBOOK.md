@@ -76,6 +76,7 @@ The image serves plain HTTP on port 8000; HTTPS comes from Azure's ingress. To t
 docker build -f deploy/Dockerfile -t pickplace-remote .
 docker run -p 8000:8000 -e TELEOP_TOKEN=<16+ characters> pickplace-remote      # http://127.0.0.1:8000/#token=...
 TELEOP_TOKEN=<same> python scripts/remote_smoke.py --url ws://127.0.0.1:8000/ws
+TELEOP_TOKEN=<same> python scripts/remote_smoke.py --url ws://127.0.0.1:8000/ws --view 3d --ai   # the AI drives, its camera works
 ```
 
 In the container the server listens on every interface, so it refuses to start
@@ -244,6 +245,11 @@ and `client_fps`.
   344x258 to keep 12 fps). Physics: about 2.5 ms per 24 Hz tick. One simulation
   needs about one vCPU, so 2 vCPU fits one simulation with room for the server.
 - Video: about 10 KB per frame at 12 fps, roughly 1 Mbit/s per viewer.
+- "Watch the AI": the AI's camera takes a picture every control step (about 40 ms on a
+  CPU), so while it drives at 0.5× it costs half to three quarters of a core; the
+  simulation keeps 24 ticks/s (measured in the image on a 4-core machine). Its camera
+  inset adds about 16 KB/s per viewer who opens it. It runs only while someone has the
+  page open: the simulation still stops 60 s after the last visitor leaves.
 - Delay from key press to frame: about 85-100 ms on the same machine; about 300 ms
   over a 1.6 Mbit/s link with 150 ms round trip; about 710 ms at 6 fps over
   0.4 Mbit/s with 300 ms. On every link it stays bounded: the server keeps at most
@@ -262,6 +268,8 @@ and `client_fps`.
 | The first visit takes long | a cold start after scale to zero, about 23 s: keep one replica warm while demoing |
 | The connection drops | a reload or a network switch (Azure's ingress held a 330 s session); the page reconnects by itself and the driver keeps the seat for 5 s |
 | My phone says "Watching · #1 in line" | another tab or device of yours is driving: close it (one driver at a time) |
+| The arm moves by itself ("AI driving") | "Watch the AI": a new simulation starts with the trained policies driving, and they drive again after 30 s without anyone pressing anything. Move or grip to take over. To turn it off: `autopilot.on_start: false` and `autopilot.resume_after_s: 0` in the config |
+| `autopilot_unavailable` in the logs | the AI's policy files didn't load (an image built without `models/*.npz`): people drive as before; rebuild the image from the current Dockerfile |
 | The new token is refused right after `rotate-token` or `private` | the restart takes about 1-2 minutes; try again then |
 | Cloudflare error 1033 | the tunnel has no server to reach: start the server first, in its own terminal |
 | `cloudflared` never connects | add `--protocol http2`: the default QUIC (UDP) is blocked on many networks |

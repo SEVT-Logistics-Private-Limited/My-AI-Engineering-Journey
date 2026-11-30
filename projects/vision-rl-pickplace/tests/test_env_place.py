@@ -292,3 +292,66 @@ def test_progress_through_the_stages_increases_the_potential(cfg):
     ]
     phis = [_potential(cfg, **s) for s in stages]
     assert all(b > a for a, b in zip(phis, phis[1:])), phis
+
+
+def _joint_states(e):
+    import pybullet as p
+
+    c, robot = e.scene.client, e.scene.robot_id
+    return [p.getJointState(robot, j, physicsClientId=c)[:2] for j in range(p.getNumJoints(robot, physicsClientId=c))]
+
+
+@pytest.mark.parametrize("parts", [(5, 5), (2, 2, 2, 2, 2)])
+def test_a_step_spread_over_ticks_is_exactly_one_step(cfg, parts):
+    """The live demo's slow motion: begin_step, the physics steps in pieces, end_step."""
+    assert sum(parts) == cfg.sim.control_substeps
+    whole, split = PickPlaceEnv(cfg), PickPlaceEnv(cfg)
+    try:
+        whole.reset(seed=3)
+        split.reset(seed=3)
+        policy = ScriptedPlacer()
+        obs = whole._observe()
+        for _ in range(60):
+            action = policy(obs)
+            obs, r, term, trunc, info = whole.step(action)
+            split.begin_step(action)
+            for n in parts:
+                split.scene.step(n)
+            obs2, r2, term2, trunc2, info2 = split.end_step()
+            assert np.array_equal(obs, obs2) and (r, term, trunc) == (r2, term2, trunc2)
+            assert info["outcome"] == info2["outcome"] and np.array_equal(info["object_position"], info2["object_position"])
+            assert _joint_states(whole) == _joint_states(split)
+            if term or trunc:
+                break
+        assert info["lifted"]                      # the comparison covered the grasp, not only the reach
+    finally:
+        whole.close()
+        split.close()
+
+
+def test_switching_settings_between_episodes(cfg):
+    e = PickPlaceEnv(cfg)
+    try:
+        e.set_obs_source("perception")
+        e.reset(seed=1)
+        assert e.last_frame is not None and e.last_frame.rgb.shape == (cfg.camera.height, cfg.camera.width, 3)
+        first = e.last_frame
+        e.step(np.zeros(4))
+        assert e.last_frame is not first                       # a new picture every step under perception
+        e.set_obs_source("ground_truth")
+        e.reset(seed=1)
+        assert e.last_frame is None and e.last_detection is None
+        e.set_drop_height(cfg.place.rl.skill.drop_height)
+        e.set_drop_height(None)
+        with pytest.raises(ValueError):
+            e.set_drop_height(cfg.place.max_release_height / 2)
+        with pytest.raises(ValueError):
+            e.set_obs_source("lidar")
+    finally:
+        e.close()
+    training = PickPlaceEnv(cfg, start="handover")
+    try:
+        with pytest.raises(ValueError, match="training"):
+            training.set_obs_source("perception")
+    finally:
+        training.close()

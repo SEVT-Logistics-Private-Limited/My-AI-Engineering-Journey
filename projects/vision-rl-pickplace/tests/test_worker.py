@@ -61,9 +61,15 @@ def _drain(q):
             return items
 
 
+def _people_drive(cfg):
+    """The streaming mechanics, without the AI's episodes (and their resets) starting by themselves."""
+    return dataclasses.replace(cfg, autopilot=dataclasses.replace(cfg.autopilot, on_start=False))
+
+
 def test_worker_streams_frames_takes_input_and_stops_cleanly(cfg):
     # A small frame keeps this a test of the mechanics, not of the CI runner's CPU.
-    c = dataclasses.replace(cfg, remote=dataclasses.replace(cfg.remote, frame_size=[96, 72], stream_fps=12))
+    c = _people_drive(dataclasses.replace(cfg, remote=dataclasses.replace(cfg.remote, frame_size=[96, 72],
+                                                                         stream_fps=12)))
     w = WorkerHandle("place", c, seed=0)
     w.start()
     try:
@@ -116,7 +122,8 @@ def _wait_event(w, kind, timeout):
 
 def test_worker_shrinks_slow_frames_and_renders_only_for_watchers(cfg):
     # 640x480 at 24 fps is far over the render budget (29 ms) for any CPU renderer: frames must shrink.
-    c = dataclasses.replace(cfg, remote=dataclasses.replace(cfg.remote, frame_size=[640, 480], stream_fps=24))
+    c = _people_drive(dataclasses.replace(cfg, remote=dataclasses.replace(cfg.remote, frame_size=[640, 480],
+                                                                         stream_fps=24)))
     w = WorkerHandle("place", c, seed=0)
     w.start()
     try:
@@ -147,7 +154,8 @@ def test_worker_shrinks_slow_frames_and_renders_only_for_watchers(cfg):
 
 
 def test_worker_sends_poses_to_a_3d_view_and_renders_only_for_video(cfg):
-    c = dataclasses.replace(cfg, remote=dataclasses.replace(cfg.remote, frame_size=[96, 72], stream_fps=12))
+    c = _people_drive(dataclasses.replace(cfg, remote=dataclasses.replace(cfg.remote, frame_size=[96, 72],
+                                                                         stream_fps=12)))
     w = WorkerHandle("place", c, seed=0)
     w.start()
     try:
@@ -173,3 +181,58 @@ def test_worker_sends_poses_to_a_3d_view_and_renders_only_for_video(cfg):
     finally:
         w.stop()
     assert w.process.exitcode == 0
+
+
+def test_worker_ai_drives_and_streams_what_its_camera_sees(cfg):
+    from pickplace.remote.protocol import ControlsMsg
+
+    w = WorkerHandle("place", cfg, seed=0)
+    w.start()
+    try:
+        ready, _ = _wait_event(w, "ready", 30)
+        assert ready["autopilot"] and ready["ai_driving"]
+        w.send("watchers", {"video": 0, "3d": 1, "camera": 1})
+        deadline, cams, states = time.monotonic() + 10, [], []
+        while len(cams) < 4 and time.monotonic() < deadline:
+            cams += _drain(w.cameras)
+            states += _drain(w.states)
+            time.sleep(0.02)
+        assert len(cams) >= 4, "no camera frames while the AI drives"
+        seq, overlay, jpeg = cams[-1]
+        assert [c[0] for c in cams] == sorted({c[0] for c in cams})          # newest only, never repeated
+        image = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR)
+        assert image.shape == (cfg.camera.height, cfg.camera.width, 3) and overlay["size"] == [320, 240]
+        assert overlay["cube"] in ("seen", "in_hand", "hidden") and len(overlay["estimate"]) == 3
+        assert states and states[-1]["driver"] == "ai" and states[-1]["ai"]["time_scale"] == cfg.autopilot.time_scale
+        w.send("input", ControlsMsg(type="controls", seq=1, held=("up",)))  # a person takes the wheel
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            fresh = _drain(w.states)
+            if fresh and fresh[-1]["driver"] == "human":
+                break
+            time.sleep(0.02)
+        else:
+            raise AssertionError("the move did not take over")
+        time.sleep(0.3)
+        _drain(w.cameras)
+        time.sleep(0.5)
+        assert _drain(w.cameras) == []                                       # the camera inset is the AI's
+    finally:
+        w.stop()
+    assert w.process.exitcode == 0
+
+
+def test_worker_runs_without_the_ai_when_its_policies_are_missing(cfg, tmp_path):
+    c = dataclasses.replace(cfg, autopilot=dataclasses.replace(cfg.autopilot, pick_policy=str(tmp_path / "gone.npz")))
+    w = WorkerHandle("place", c, seed=0)
+    w.start()
+    try:
+        ready, seen = _wait_event(w, "ready", 30)
+        assert not ready["autopilot"] and not ready["ai_driving"]
+        assert any(e[0] == "autopilot_unavailable" and "gone.npz" in e[1] for e in seen)
+        deadline = time.monotonic() + 5
+        while not (states := _drain(w.states)) and time.monotonic() < deadline:
+            time.sleep(0.05)
+        assert states and states[-1]["driver"] == "human" and states[-1]["ai"] is None
+    finally:
+        w.stop()

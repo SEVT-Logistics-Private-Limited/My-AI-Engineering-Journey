@@ -77,7 +77,7 @@ function controlsFor(err, thr = 0.005) {               // controls follow the ca
       if (typeof f.payload !== "string") return;
       const m = JSON.parse(f.payload);
       if (m.type === "state") state = m;
-      if (m.type === "episode_end") ended = m;
+      if (m.type === "episode_end" && m.driver !== "ai") ended = m;   // the AI's own episodes are not ours
       if (LOG) log.push({ t: Date.now() - videoStart, in: m });
     });
     ws.on("framesent", (f) => {
@@ -146,16 +146,28 @@ function controlsFor(err, thr = 0.005) {               // controls follow the ca
       await page.keyboard.press(`Digit${level}`);
     }
   }
-  if (OUT || LOG) {                                     // record from a fresh episode
-    await sleep(2000);                                  // let the page's delay and fps meters settle
+  async function newEpisode() {
     const episode = state.episode;
     if (MODE === "touch") await page.locator('[data-event="reset"]').tap(); else await page.keyboard.press("KeyN");
     while (!(state.episode > episode)) await sleep(20);   // states come with frames, every 2nd step: don't wait for a given step
+  }
+  const tookOver = state.driver === "ai";               // "Watch the AI" greets a new session: take the wheel first
+  if (tookOver) {
+    if (MODE === "touch") await page.locator(".ai-pad-btn").tap(); else await page.keyboard.press("KeyI");
+    while (state.driver === "ai") await sleep(20);
+    console.log("took the wheel from the AI");
+  }
+  if (OUT || LOG) {                                     // record from a fresh episode
+    await sleep(2000);                                  // let the page's delay and fps meters settle
+    await newEpisode();
     console.log(`recording: the episode starts ${((Date.now() - videoStart) / 1000).toFixed(1)} s in`);
     await sleep(800);
+  } else if (tookOver) {
+    await newEpisode();                                 // the AI may have moved the cube already
   }
 
   // The task, phase by phase, as a careful person would do it.
+  ended = null;                                         // a result from before this episode is not ours either
   const t0 = Date.now();
   let phase = "approach", until = 0, attempts = 1, shot = false;
   while (Date.now() - t0 < 150000) {

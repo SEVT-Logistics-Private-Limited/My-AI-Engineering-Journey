@@ -91,9 +91,7 @@ class PickPlaceEnv(PickLiftEnv):
         if start != "scratch" and self.obs_source != "ground_truth":
             raise ValueError(f"start={start!r} is for training, which uses obs_source='ground_truth'")
         self.start = start
-        self._drop_height = self.cfg.place.max_release_height if drop_height is None else float(drop_height)
-        if self._drop_height < self.cfg.place.max_release_height:
-            raise ValueError("drop_height must be at least place.max_release_height")
+        self.set_drop_height(drop_height)
         if precision_bonus < 0:
             raise ValueError("precision_bonus must be non-negative")
         self._precision_bonus = float(precision_bonus)
@@ -117,6 +115,18 @@ class PickPlaceEnv(PickLiftEnv):
         self._lifted_obs = False      # what the policy sees (estimator-based under perception)
         self._phi = 0.0
         self._outcome = PlaceOutcome.NOT_LIFTED
+
+    def set_drop_height(self, drop_height: float | None) -> None:
+        """Releases above this end the episode (see ``__init__``); ``None``: ``place.max_release_height``."""
+        height = self.cfg.place.max_release_height if drop_height is None else float(drop_height)
+        if height < self.cfg.place.max_release_height:
+            raise ValueError("drop_height must be at least place.max_release_height")
+        self._drop_height = height
+
+    def set_obs_source(self, obs_source: str) -> None:
+        if obs_source != "ground_truth" and self.start != "scratch":
+            raise ValueError(f"start={self.start!r} is for training, which uses obs_source='ground_truth'")
+        super().set_obs_source(obs_source)
 
     # ------------------------------------------------------------- gym API
     def reset(self, *, seed: int | None = None, options: dict[str, Any] | None = None):
@@ -153,8 +163,9 @@ class PickPlaceEnv(PickLiftEnv):
         self._phi = self._potential()
         return self._observe(), self._place_info()
 
-    def step(self, action: np.ndarray):
-        self._apply_action(action)
+    def end_step(self):
+        """The task's part of ``step`` (see ``PickLiftEnv.begin_step``), once its physics steps have run."""
+        self._steps += 1
         self._update_task_state()
         obs = self._observe()
 

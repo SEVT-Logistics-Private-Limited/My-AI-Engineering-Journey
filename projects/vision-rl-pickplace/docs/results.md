@@ -25,6 +25,7 @@ All numbers come from **100 held-out test episodes** (seeds 30000–30099). In e
 - **Failure breakdown, learned place:** 17 failures in 400 test episodes: 6 `not_released` (held the cube at the goal without letting go), 5 `toppled`, 4 `missed_goal` and 2 `left_workspace`, both with goals near the region's edge. No pick failed. Placement error (11–13 mm mean) is the remaining gap to the scripted place (4.4 mm). The first version of the place policy, before the precision bonus of [engineering challenge 9](engineering-challenges.md), scored 89–90%, with 42 misses in 400 episodes.
 - **Placement error** comes mostly from where the cube sits between the finger pads after the pick, which the hand cannot sense. The baseline's carry only translates it, so for the baseline a seed gives the same error with any goal.
 - **Camera check:** with the arm back home, the photo agrees with the true position to about 1.8 mm on average.
+- **In the live demo** the fully learned controller drives the browser page ("Watch the AI", [remote control](remote-control.md#watch-the-ai)) from numpy copies of the two actors, whose actions match the checkpoints to within 0.00001. Its camera frames there come from PyBullet's EGL renderer instead of TinyRenderer: on development seeds 20000–20099 it placed 96 of 100 with EGL and 94 with TinyRenderer (placement error 11.7 and 11.8 mm), so the live AI performs as evaluated.
 - The edge band was tightened from 5 cm to 2 cm after a first run showed that most 5 cm "edge" goals were ordinary goals (two thirds of the region qualified); the controllers did not change. The camera row of the learned pick + scripted place was re-run after the estimator fix in [engineering challenge 8](engineering-challenges.md) (before: 100%, 4.4 mm (14.1 mm)).
 
 ## The learned place
@@ -121,7 +122,8 @@ python scripts/train_rl.py --task place                                         
 python scripts/plot_training.py --run runs/<name>                                     # training curve → assets/
 python scripts/plot_perception.py                                                     # perception figure → assets/
 python scripts/serve_remote.py --task place                                           # drive it yourself: http://127.0.0.1:8000
-pytest -q                                                                             # 242 tests, ~45 s
+python scripts/export_policy.py                                                       # numpy copies of both policies for the live demo
+pytest -q                                                                             # 281 tests, ~60 s
 ```
 
 Without `--task place`, the scripts run the pick stage on its own (grasp and lift), which is how the pick policy is trained and benchmarked. Useful flags: `--gui` on `run_baseline.py` opens the PyBullet viewer; `--video out.gif` or `--video out.mp4` on `evaluate.py` records the episodes; `--min-success 0.9` makes `evaluate.py` fail below a success rate.

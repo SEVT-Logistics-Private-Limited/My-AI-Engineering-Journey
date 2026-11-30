@@ -3,17 +3,20 @@
 Browser -> server, JSON text messages:
     {"v":1,"type":"hello","token":"...","client":"web/1.0","acks":true,"resume":"<tab id>","view":"3d"}   first
     {"type":"controls","seq":412,"t":1732861234567,"held":["forward","up"]}   on change + heartbeat
-    {"type":"event","seq":413,"name":"toggle_gripper"}                 reset | pause | speed (+"value":0..2)
+    {"type":"event","seq":413,"name":"toggle_gripper"}                 reset | pause | speed (+"value":0..2) | autopilot
     {"type":"ping","t":1732861234600}                                  optional: rtt_ms, delay_ms, fps
     {"type":"ack","seq":88}                                            a frame arrived (when "acks" is on)
     {"type":"ack","seq":1031,"of":"state"}                             3D view: states up to this seq arrived
+    {"type":"ack","seq":40,"of":"camera"}                              a robot-camera frame arrived
+    {"type":"camera","on":true}                                        send me the AI's camera (the page's inset)
 
 Server -> browser:
     binary: [0x01][uint32 frame_seq][uint32 last_input_seq][JPEG bytes]   (big-endian; "video" view only)
+    binary: [0x02][uint32 camera_seq][uint16 n][n bytes of JSON overlay][JPEG bytes]   robot camera, if asked
     {"type":"scene", ...}                                              first: what the 3D view draws
     {"type":"role","role":"controller","viewers":2}                   or "spectator" (+ "position")
     {"type":"state","seq":1031,"tick":5120,"input_seq":412, ...telemetry}   every control tick (24 Hz)
-    {"type":"episode_end","outcome":"SUCCESS","seconds":17.4}
+    {"type":"episode_end","outcome":"SUCCESS","seconds":17.4,"driver":"human"}
     {"type":"pong","t":...}
     {"type":"error","code":"bad_token"}
 
@@ -32,6 +35,16 @@ guarantee. ``last_input_seq`` in each frame, and ``input_seq`` in each state,
 let the browser measure the delay from a key press to seeing its effect, which
 it reports back in its pings for the server's logs. The protocol carries
 control names only: there is no path to files, the shell or arbitrary code.
+
+"Watch the AI": with ``"driver":"ai"`` in the states, the trained policies drive
+(the ``autopilot`` event hands them the wheel; moving or gripping takes it back).
+Each state's ``ai`` then says what they are doing: ``phase`` (pick or place),
+``time_scale`` (slow motion), the session's ``episodes`` and ``successes``, and
+where the AI believes the cube is (``estimate``) and how it knows (``cube``: seen,
+in_hand, hidden). A page that asks for the robot camera gets the frames the AI's
+detector sees, a few per second while the AI drives, each with an overlay in its
+pixels (``box``: the detected cube's corners, ``estimate_px``), and acknowledges
+them like video frames. Older pages ignore all of it: tag 0x02 is not a frame.
 """
 
 from __future__ import annotations
@@ -46,7 +59,9 @@ from ..teleop import CONTROLS
 
 PROTOCOL_VERSION = 1
 FRAME_TAG = 0x01
+CAMERA_TAG = 0x02
 _FRAME_HEADER = struct.Struct(">BII")
+_CAMERA_HEADER = struct.Struct(">BIH")
 _U32 = 2**32 - 1
 
 # WebSocket close codes (4000-4999 belong to the application). The page
@@ -62,7 +77,7 @@ CLOSE_WORKER_CRASHED = 4500    # the simulation died; reconnecting starts a new 
 CLOSE_FULL = 4503              # server at max_sessions, or room at max_viewers
 
 Control = Literal["forward", "back", "left", "right", "up", "down"]
-EventName = Literal["toggle_gripper", "reset", "pause", "speed"]
+EventName = Literal["toggle_gripper", "reset", "pause", "speed", "autopilot"]
 
 
 class ProtocolError(ValueError):
@@ -116,7 +131,12 @@ class EventMsg(_Msg):
 class AckMsg(_Msg):
     type: Literal["ack"]
     seq: int = Field(ge=0, le=_U32)        # a frame's seq (for logs; the server counts frame acks), or a state's
-    of: Literal["frame", "state"] = "frame"   # "state": every state up to ``seq`` arrived (3D view)
+    of: Literal["frame", "state", "camera"] = "frame"   # "state": every state up to ``seq`` arrived (3D view)
+
+
+class CameraMsg(_Msg):
+    type: Literal["camera"]
+    on: bool                               # send this page the AI's camera frames, or stop
 
 
 class PingMsg(_Msg):
@@ -128,11 +148,12 @@ class PingMsg(_Msg):
     fps: float | None = Field(default=None, ge=0, le=240)              # frames drawn per second
 
 
-ClientMsg = Annotated[HelloMsg | ControlsMsg | EventMsg | PingMsg | AckMsg, Field(discriminator="type")]
+ClientMsg = Annotated[HelloMsg | ControlsMsg | EventMsg | PingMsg | AckMsg | CameraMsg, Field(discriminator="type")]
 _CLIENT_MSG = TypeAdapter(ClientMsg)
 
 
-def parse_client_message(raw: str | bytes, max_bytes: int) -> HelloMsg | ControlsMsg | EventMsg | PingMsg | AckMsg:
+def parse_client_message(raw: str | bytes,
+                         max_bytes: int) -> HelloMsg | ControlsMsg | EventMsg | PingMsg | AckMsg | CameraMsg:
     """Validate one browser message; raise ``ProtocolError`` with a short code otherwise."""
     if not isinstance(raw, str):
         raise ProtocolError("binary_not_allowed")
@@ -157,6 +178,21 @@ def unpack_frame(data: bytes) -> tuple[int, int, bytes]:
     if tag != FRAME_TAG:
         raise ProtocolError("bad_frame_tag")
     return frame_seq, last_input_seq, data[_FRAME_HEADER.size:]
+
+
+def pack_camera(camera_seq: int, overlay: dict[str, Any], jpeg: bytes) -> bytes:
+    meta = json.dumps(overlay, separators=(",", ":")).encode()
+    if len(meta) > 0xFFFF:
+        raise ValueError("camera overlay too large")
+    return _CAMERA_HEADER.pack(CAMERA_TAG, camera_seq & _U32, len(meta)) + meta + jpeg
+
+
+def unpack_camera(data: bytes) -> tuple[int, dict[str, Any], bytes]:
+    tag, camera_seq, n = _CAMERA_HEADER.unpack_from(data)
+    if tag != CAMERA_TAG:
+        raise ProtocolError("bad_frame_tag")
+    start = _CAMERA_HEADER.size
+    return camera_seq, json.loads(data[start:start + n]), data[start + n:]
 
 
 def _json(**fields: Any) -> str:
@@ -189,7 +225,7 @@ def error_msg(code: str, detail: str = "") -> str:
 
 __all__ = [
     "CLOSE_BAD_REQUEST", "CLOSE_BAD_TOKEN", "CLOSE_FORBIDDEN", "CLOSE_FULL", "CLOSE_RATE_LIMITED", "CLOSE_REPLACED",
-    "CLOSE_TIMEOUT", "CLOSE_WORKER_CRASHED", "PROTOCOL_VERSION", "AckMsg", "ControlsMsg", "EventMsg", "HelloMsg",
-    "PingMsg", "ProtocolError", "episode_end_msg", "error_msg", "pack_frame", "parse_client_message", "pong_msg",
-    "role_msg", "scene_msg", "state_msg", "unpack_frame",
+    "CLOSE_TIMEOUT", "CLOSE_WORKER_CRASHED", "PROTOCOL_VERSION", "AckMsg", "CameraMsg", "ControlsMsg", "EventMsg",
+    "HelloMsg", "PingMsg", "ProtocolError", "episode_end_msg", "error_msg", "pack_camera", "pack_frame",
+    "parse_client_message", "pong_msg", "role_msg", "scene_msg", "state_msg", "unpack_camera", "unpack_frame",
 ]

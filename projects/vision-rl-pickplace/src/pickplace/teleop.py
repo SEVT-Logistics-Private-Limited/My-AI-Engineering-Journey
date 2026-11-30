@@ -9,6 +9,9 @@ remote server only talks to ``ControllableSim``, and ``PickPlaceSim`` /
 Directions follow the operator's camera (``OperatorView``): forward moves into
 the screen, left moves screen-left, up is +z. With ``view_yaw=0`` they are the
 robot's own frame: forward is away from the base (+x), left is +y.
+
+The trained policies can drive the same session instead ("Watch the AI", see
+``TeleopSession``): the person watching takes the wheel back by moving or gripping.
 """
 
 from __future__ import annotations
@@ -24,11 +27,14 @@ from typing import Any, Protocol
 
 import numpy as np
 
-from .config import Config, TeleopConfig
+from .agent import LearnedPickPlace, MlpActor
+from .config import AutopilotConfig, Config, TeleopConfig, project_path
 from .task import GOAL_RGBA
 
 CONTROLS = ("forward", "back", "left", "right", "up", "down")
-EVENTS = ("toggle_gripper", "reset", "pause", "speed")
+EVENTS = ("toggle_gripper", "reset", "pause", "speed", "autopilot")
+# While the AI drives, these (or any held movement control) hand the wheel back to the person.
+TAKEOVER_EVENTS = frozenset({"toggle_gripper", "autopilot"})
 
 _DIRECTIONS = {
     "forward": (1.0, 0.0, 0.0), "back": (-1.0, 0.0, 0.0),
@@ -233,15 +239,17 @@ class _EnvSim:
         if self._mode == "egl" and self._egl is None:
             raise RuntimeError("teleop.renderer is 'egl', but PyBullet's EGL plugin did not load (needs libEGL)")
         self._egl_checked = self._egl is None
+        self._obs: np.ndarray | None = None
         self._info: dict[str, Any] = {}
         self._links: tuple[list[float], list[int]] | None = None   # base link pose, link indices (see poses)
+        self._pilot_obs_source = "ground_truth"                   # what the AI sees the cube with (make_pilot)
 
     @property
     def renderer(self) -> str:
         return "egl" if self._egl is not None else "tiny"
 
     def reset(self, seed: int | None = None) -> dict[str, Any]:
-        _, self._info = self.env.reset(seed=seed)         # rebuilds the world, so the EGL plugin sees it
+        self._obs, self._info = self.env.reset(seed=seed)  # rebuilds the world, so the EGL plugin sees it
         if not self._egl_checked:
             self._egl_checked = True
             if self.view.render(self.env.scene.client, 64, 48).std() < 1.0:   # a blank picture: EGL can't draw here
@@ -254,8 +262,84 @@ class _EnvSim:
         return self._info
 
     def step(self, action: np.ndarray) -> StepResult:
-        obs, _, terminated, truncated, self._info = self.env.step(action)
-        return StepResult(obs, terminated, truncated, self._info)
+        self._obs, _, terminated, truncated, self._info = self.env.step(action)
+        return StepResult(self._obs, terminated, truncated, self._info)
+
+    # -------------------------------------------- the AI at the wheel (TeleopSession's autopilot)
+    @property
+    def obs(self) -> np.ndarray | None:
+        """The newest observation, what a policy acts on."""
+        return self._obs
+
+    @property
+    def info(self) -> dict[str, Any]:
+        return self._info
+
+    @property
+    def substeps(self) -> int:
+        """Physics steps per control step."""
+        return self.env.cfg.sim.control_substeps
+
+    @property
+    def camera_frames(self) -> int:
+        """Pictures the AI's camera has taken (it takes one per control step when it uses the camera)."""
+        return self.env.camera_frames
+
+    def begin_step(self, action: np.ndarray) -> None:
+        """``step`` in pieces, for slow motion: ``begin_step``, ``advance`` until ``substeps``, ``end_step``."""
+        self.env.begin_step(action)
+
+    def advance(self, substeps: int) -> None:
+        self.env.scene.step(substeps)
+
+    def end_step(self) -> StepResult:
+        self._obs, _, terminated, truncated, self._info = self.env.end_step()
+        return StepResult(self._obs, terminated, truncated, self._info)
+
+    def set_driver(self, ai: bool) -> None:
+        """Settings for who drives: the AI sees the cube as configured (``autopilot.obs_source``);
+        a person's session skips the camera."""
+        self.env.set_obs_source(self._pilot_obs_source if ai else "ground_truth")
+
+    def perception(self) -> dict[str, Any] | None:
+        """Where the AI believes the cube is (its centre, ``estimate``) and how it knows (``cube``):
+        ``seen`` by the camera, ``in_hand`` (held: it moves with the gripper), or ``hidden`` (the arm
+        blocks the view: the last estimate holds). ``None`` unless the cube's position comes from the camera."""
+        env = self.env
+        if env.obs_source != "perception":
+            return None
+        est = env.estimator
+        cube = "in_hand" if est.attached else ("seen" if est.frames_since_detection == 0 else "hidden")
+        return {"estimate": _mm(env.object_estimate), "cube": cube}
+
+    def camera_view(self) -> tuple[int, np.ndarray, dict[str, Any]] | None:
+        """The AI's newest camera frame, as its detector saw it: ``(frame number, rgb, overlay)``.
+
+        The overlay is in the frame's pixels: ``box``, the corners of the detected cube's
+        minimum-area rectangle (None if nothing was detected), and ``estimate_px``, the
+        estimated top face's centre, with ``perception()``'s fields. ``None`` unless the
+        cube's position comes from the camera.
+        """
+        import cv2
+
+        from .perception import world_to_pixel   # lazy: keeps PyBullet out of the web server's process
+
+        env, frame = self.env, self.env.last_frame
+        seen = self.perception()
+        if seen is None or frame is None:
+            return None
+        K, T = env.camera.intrinsics, env.camera.T_world_cam
+        box = None
+        det = env.last_detection
+        if det is not None:
+            contours, _ = cv2.findContours(det.mask.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+            if contours:
+                corners = cv2.boxPoints(cv2.minAreaRect(max(contours, key=cv2.contourArea)))
+                box = [[round(float(u), 1), round(float(v), 1)] for u, v in corners]
+        px = world_to_pixel(env.object_estimate + np.array([0.0, 0.0, env.cfg.object.size / 2]), K, T)
+        overlay = {"size": [K.width, K.height], "box": box,
+                   "estimate_px": None if px is None else [round(px[0], 1), round(px[1], 1)], **seen}
+        return env.camera_frames, frame.rgb, overlay
 
     def render_frame(self, width: int, height: int) -> np.ndarray:
         return self.view.render(self.env.scene.client, width, height)
@@ -317,9 +401,22 @@ class PickPlaceSim(_EnvSim):
     def __init__(self, cfg: Config):
         from .env_place import PickPlaceEnv  # lazy: keeps this module light for tests of the core
 
-        # People watch the operator view; the policy's observation is never needed.
+        # People watch the operator view: a person's session never needs the camera (see set_driver).
         super().__init__(PickPlaceEnv(cfg, obs_source="ground_truth"), cfg)
         self._max_release = cfg.place.max_release_height
+
+    def make_pilot(self, cfg: AutopilotConfig) -> LearnedPickPlace:
+        """The fully learned controller of ``evaluate.py --controller learned``."""
+        self._pilot_obs_source = cfg.obs_source
+        return LearnedPickPlace(MlpActor.load(project_path(cfg.pick_policy)),
+                                MlpActor.load(project_path(cfg.place_policy)),
+                                pick_steps=self.env.cfg.rl.max_episode_steps)
+
+    def set_driver(self, ai: bool) -> None:
+        super().set_driver(ai)
+        # The AI keeps its evaluated rule: a release between 2 and 5 cm up fails the success rule
+        # without ending the episode. A person's release above 2 cm ends it, so the page can say why.
+        self.env.set_drop_height(self.env.cfg.place.rl.skill.drop_height if ai else None)
 
     def status(self) -> dict[str, Any]:
         return {"lifted": bool(self._info.get("lifted", False)),
@@ -338,6 +435,11 @@ class PickLiftSim(_EnvSim):
 
         super().__init__(PickLiftEnv(cfg, obs_source="ground_truth"), cfg)
         self._success_lift = cfg.task.success_lift
+
+    def make_pilot(self, cfg: AutopilotConfig) -> LearnedPickPlace:
+        """The pick-and-lift policy alone; the env's time limit ends its episodes."""
+        self._pilot_obs_source = cfg.obs_source
+        return LearnedPickPlace(MlpActor.load(project_path(cfg.pick_policy)))
 
     def status(self) -> dict[str, Any]:
         return {"lifted": bool(self._info.get("grasped") and self._info.get("lift", 0.0) >= self._success_lift),
@@ -381,26 +483,52 @@ class TickResult:
 
 
 class TeleopSession:
-    """One person driving one simulator, one control tick at a time.
+    """One person driving one simulator, one control tick at a time; or the AI, for them to watch.
 
     The env's time limit does not apply to humans: only success or a terminal
     failure ends an episode, and a new one starts ``auto_reset_s`` later (or on
     a ``reset`` event).
+
+    With ``autopilot`` the trained policies can drive instead ("Watch the AI",
+    ``sim.make_pilot``): from the start (``autopilot.on_start``) or after an
+    ``autopilot`` event, each AI episode starting fresh, under the evaluation's
+    rules and time limit. Each of its control steps is spread over
+    ``autopilot.ticks_per_step`` ticks: slow motion, with exactly the same physics.
+    Moving or gripping hands the wheel back at once, mid-episode, with the gripper
+    as the AI left it (that press only takes over); ``reset``, ``pause`` and
+    ``speed`` don't take over. After an AI episode the next one follows by itself,
+    and after ``autopilot.resume_after_s`` without anyone pressing anything (the
+    page's heartbeats don't count) the AI drives again: whoever opens the page
+    next sees it at work.
     """
 
     def __init__(self, sim: ControllableSim, inp: InputSource, cfg: TeleopConfig, period_s: float,
-                 seed: int | None = None):
+                 seed: int | None = None, autopilot: AutopilotConfig | None = None):
         if period_s <= 0:
             raise ValueError("period_s must be positive")
         self.sim, self.inp, self.cfg, self.period_s = sim, inp, cfg, period_s
         self.state = TeleopState(speed=cfg.default_speed)
         self._rng = np.random.default_rng(seed)
         self._auto_reset_ticks = int(round(cfg.auto_reset_s / period_s))
+        self.pilot: LearnedPickPlace | None = sim.make_pilot(autopilot) if autopilot is not None else None
+        self.time_scale = autopilot.time_scale if autopilot is not None else 1.0
+        self._ticks_per_step = autopilot.ticks_per_step if autopilot is not None else 1
+        self.ai = bool(self.pilot is not None and autopilot.on_start)
+        self.ai_stats = {"episodes": 0, "successes": 0}
+        resume = autopilot.resume_after_s if autopilot is not None else 0
+        self._resume_ticks = int(round(resume / period_s)) if resume > 0 else None
+        self._idle_ticks = 0                     # ticks without a held control or an event, while people drive
+        self._chunks: list[int] = []             # physics steps still to run of the AI's current control step
+        if self.pilot is not None:
+            sim.set_driver(self.ai)
         self.episode = 0
         self.reset()
 
     def reset(self) -> None:
+        self._chunks = []
         self.sim.reset(seed=int(self._rng.integers(2**31 - 1)))
+        if self.pilot is not None:
+            self.pilot.reset()
         self.state.gripper_closed = False
         self.state.paused = False
         self.episode += 1
@@ -414,6 +542,17 @@ class TeleopSession:
 
     def tick(self) -> TickResult:
         cmd = self.inp.poll()
+        if cmd.held or cmd.events:
+            self._idle_ticks = 0
+        elif not self.ai and self.pilot is not None and self._resume_ticks is not None:
+            self._idle_ticks += 1
+            if self._idle_ticks >= self._resume_ticks:   # nobody at the controls: the AI shows how it's done
+                self._start_ai()
+                return TickResult(False, self._telemetry())
+        if self.ai and (cmd.held or any(ev.name in TAKEOVER_EVENTS for ev in cmd.events)):
+            res = self._hand_back()
+            rest = Command(events=tuple(ev for ev in cmd.events if ev.name not in TAKEOVER_EVENTS))
+            return TickResult(False, self._telemetry()) if self._apply(rest) else res
         if self._apply(cmd):                      # a reset event starts a new episode at once
             return TickResult(False, self._telemetry())
         if self.ended:
@@ -423,15 +562,64 @@ class TeleopSession:
             return TickResult(False, self._telemetry())
         if self.state.paused:
             return TickResult(False, self._telemetry())
+        if self.ai:
+            return self._ai_tick()
         res = self.sim.step(to_action(cmd.held, self.state, self.cfg.speeds, self.sim.view_yaw))
         self.steps += 1
         episode_end = None
         if res.terminated:                        # time-limit truncation is ignored on purpose
-            self._ended_ticks = 0
-            self._outcome = str(res.info.get("outcome") or ("success" if res.info.get("is_success") else "ended"))
-            episode_end = {"outcome": self._outcome.upper(), "seconds": round(self.steps * self.period_s, 2),
-                           "episode": self.episode}
+            episode_end = self._end(_outcome_of(res.info))
         return TickResult(True, self._telemetry(), episode_end)
+
+    # ------------------------------------------------------------------ the AI
+    def _ai_tick(self) -> TickResult:
+        if not self._chunks:                      # a new control step: the policy acts on the newest observation
+            info = self.sim.info
+            if self.pilot.gave_up(info):
+                return TickResult(False, self._telemetry(), self._end("pick_failed"))
+            action = self.pilot.act(self.sim.obs, info)
+            self.state.gripper_closed = bool(action[3] > 0)     # so a person taking over keeps the AI's grip
+            self.sim.begin_step(action)
+            self._chunks = [self.sim.substeps // self._ticks_per_step] * self._ticks_per_step
+        self.sim.advance(self._chunks.pop())
+        episode_end = None if self._chunks else self._ai_step_done(self.sim.end_step())
+        return TickResult(True, self._telemetry(), episode_end)
+
+    def _ai_step_done(self, res: StepResult) -> dict[str, Any] | None:
+        self.steps += 1
+        if res.terminated or res.truncated:      # the AI keeps the evaluation's time limit
+            return self._end(_outcome_of(res.info, res.truncated))
+        return None
+
+    def _start_ai(self) -> None:
+        """The AI takes the wheel, with a fresh episode: it starts every episode itself."""
+        self.ai = True
+        self._idle_ticks = 0
+        self.sim.set_driver(True)
+        self.reset()
+
+    def _hand_back(self) -> TickResult:
+        """A person takes the wheel: the AI's control step in flight completes first, so the env
+        only ever switches drivers between control steps. The person drives from the next tick."""
+        episode_end = None
+        if self._chunks:
+            self.sim.advance(sum(self._chunks))
+            self._chunks = []
+            episode_end = self._ai_step_done(self.sim.end_step())
+        self.ai = False
+        self.sim.set_driver(False)
+        return TickResult(True, self._telemetry(), episode_end)
+
+    def _end(self, outcome: str) -> dict[str, Any]:
+        self._ended_ticks = 0
+        self._outcome = outcome
+        end = {"outcome": outcome.upper(), "seconds": round(self.steps * self.period_s, 2),
+               "episode": self.episode, "driver": "ai" if self.ai else "human"}
+        if self.ai:
+            self.ai_stats["episodes"] += 1
+            self.ai_stats["successes"] += int(outcome == "success")
+            end["ai"] = dict(self.ai_stats)      # the page shows the tally with the result
+        return end
 
     def _apply(self, cmd: Command) -> bool:
         """Apply one-shot events; return True if the episode was reset."""
@@ -445,21 +633,38 @@ class TeleopSession:
             elif ev.name == "reset":
                 self.reset()
                 return True
+            elif ev.name == "autopilot":
+                if self.pilot is not None and not self.ai:
+                    self._start_ai()
+                    return True
             elif ev.name not in EVENTS:
                 raise ValueError(f"unknown event {ev.name!r}")
         return False
 
     def _telemetry(self) -> dict[str, Any]:
         st = self.sim.status()                      # task-specific fields (positions, height, ...) pass through
+        ai = None
+        if self.pilot is not None:
+            seen = (self.sim.perception() if self.ai else None) or {"estimate": None, "cube": None}
+            ai = {"phase": self.pilot.phase, "time_scale": self.time_scale, **self.ai_stats, **seen}
         return {**st, "gripper": "closed" if self.state.gripper_closed else "open",
                 "speed": self.state.speed + 1, "paused": self.state.paused,
                 "step": self.steps, "episode": self.episode, "ended": self.ended,
                 "lifted": st.get("lifted", False), "dist_to_goal": st.get("dist_to_goal"),
-                "limit_hit": st.get("limit_hit", False), "outcome": self._outcome}
+                "limit_hit": st.get("limit_hit", False), "outcome": self._outcome,
+                "driver": "ai" if self.ai else "human", "ai": ai}
+
+
+def _outcome_of(info: dict[str, Any], truncated: bool = False) -> str:
+    if info.get("outcome"):
+        return str(info["outcome"])
+    if info.get("is_success"):
+        return "success"
+    return "timeout" if truncated else "ended"
 
 
 __all__ = [
-    "CONTROLS", "EVENTS", "Command", "ControllableSim", "Event", "InputSource", "OperatorView", "PickLiftSim",
+    "CONTROLS", "EVENTS", "TAKEOVER_EVENTS", "Command", "ControllableSim", "Event", "InputSource", "OperatorView", "PickLiftSim",
     "PickPlaceSim", "egl_available", "enable_egl", "resolve_renderer", "scene_description",
     "ScriptedInput", "StepResult", "TeleopSession", "TeleopState", "TickResult", "VISUAL_LINKS", "make_sim",
     "to_action",
