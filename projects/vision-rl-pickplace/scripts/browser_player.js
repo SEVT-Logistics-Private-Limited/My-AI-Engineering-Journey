@@ -1,12 +1,16 @@
 // A scripted player for the browser remote control: completes pick-and-place through the real
 // page the way a person would, reading only what the page receives (its state messages) and
 // pressing keys, or touching the on-screen pad of a phone. It checks the plan's done-when
-// end to end in a real browser, and recorded the README's GIFs.
+// end to end in a real browser, and recorded the demo GIFs and screenshots in the README and docs/.
 //
 //   npm install playwright && npx playwright install chromium     # once
 //   python scripts/serve_remote.py --task place                    # in another terminal
 //   node scripts/browser_player.js http://127.0.0.1:8000/ keyboard
 //   node scripts/browser_player.js http://127.0.0.1:8000/ touch --record out/   # phone, saves a .webm
+//   node scripts/browser_player.js http://127.0.0.1:8000/ touch --portrait --screenshot phone.png
+//
+// --screenshot saves one still mid-carry, the cube held above the goal (keyboard: a 1280x800
+// laptop at 2x). --portrait holds the phone upright instead of sideways.
 //
 // Exit code 0 when the episode ends in SUCCESS (the environment's own success rule).
 // For HTTPS with a self-signed certificate set INSECURE=1.
@@ -16,6 +20,9 @@ const fs = require("fs");
 const [URL_, MODE = "keyboard"] = process.argv.slice(2);
 const recordAt = process.argv.indexOf("--record");
 const OUT = recordAt > 0 ? process.argv[recordAt + 1] || "." : null;
+const shotAt = process.argv.indexOf("--screenshot");
+const SHOT = shotAt > 0 ? process.argv[shotAt + 1] : null;
+const PORTRAIT = process.argv.includes("--portrait");
 // The operator camera's heading, from teleop.view_eye -> view_target in config/default.yaml.
 const YAW = Math.atan2(0.0 - 0.25, 0.48 - 1.25);
 const KEYS = { forward: "KeyW", back: "KeyS", left: "KeyA", right: "KeyD", up: "KeyE", down: "KeyQ" };
@@ -38,11 +45,12 @@ function controlsFor(err, thr = 0.005) {               // controls follow the ca
 
 (async () => {
   if (!URL_ || !["keyboard", "touch"].includes(MODE)) {
-    console.error("usage: node browser_player.js <url> keyboard|touch [--record <dir>]");
+    console.error("usage: node browser_player.js <url> keyboard|touch [--portrait] [--record <dir>] [--screenshot <file.png>]");
     process.exit(2);
   }
   const browser = await chromium.launch();
-  const device = MODE === "touch" ? devices["iPhone 13 landscape"] : { viewport: { width: 1280, height: 800 } };
+  const device = MODE === "touch" ? devices[PORTRAIT ? "iPhone 13" : "iPhone 13 landscape"]
+    : { viewport: { width: 1280, height: 800 }, deviceScaleFactor: SHOT ? 2 : 1 };
   const ctx = await browser.newContext({
     ...device, ignoreHTTPSErrors: Boolean(process.env.INSECURE),
     ...(OUT ? { recordVideo: { dir: OUT, size: device.viewport } } : {}),
@@ -123,7 +131,7 @@ function controlsFor(err, thr = 0.005) {               // controls follow the ca
 
   // The task, phase by phase, as a careful person would do it.
   const t0 = Date.now();
-  let phase = "approach", until = 0, attempts = 1;
+  let phase = "approach", until = 0, attempts = 1, shot = false;
   while (Date.now() - t0 < 150000) {
     if (ended) {
       if (ended.outcome === "SUCCESS") break;
@@ -154,6 +162,7 @@ function controlsFor(err, thr = 0.005) {               // controls follow the ca
       } else if (cube[2] > 0.10) phase = "carry";
     } else if (phase === "carry") {                     // over the goal
       err = [goal[0] - cube[0], goal[1] - cube[1], 0.12 - cube[2]];
+      if (SHOT && !shot && flat(err) < 0.03) { shot = true; await page.screenshot({ path: SHOT }); }
       await speed(flat(err) > 0.08 ? 3 : flat(err) > 0.025 ? 2 : 1);
       if (flat(err) < 0.006) phase = "lower";
     } else if (phase === "lower") {                     // down until the HUD says "let go"

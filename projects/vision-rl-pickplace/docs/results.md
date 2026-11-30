@@ -1,0 +1,146 @@
+# Results
+
+[← Project README](../README.md) · [How it works](how-it-works.md) · [Engineering challenges](engineering-challenges.md) · [Remote control](remote-control.md)
+
+All numbers come from **100 held-out test episodes** (seeds 30000–30099). In each one the cube starts at a random spot on the floor of a 25 × 40 cm workspace and a goal spot is drawn at least 13 cm away. These seeds were evaluated once, after development was frozen, and every controller is scored by the same [success rule](how-it-works.md#6-success-rule).
+
+**On this page:** [Pick and place](#pick-and-place) · [The learned place](#the-learned-place) · [The learned pick](#the-learned-pick) · [Evaluation protocol](#evaluation-protocol) · [Reproduce](#reproduce) · [Known limitations](#known-limitations)
+
+## Pick and place
+
+| Controller | Object position from | Success | Placement error, mean (max) |
+|---|---|---|---|
+| Learned pick + scripted place | **Camera + state estimator** | **100%** (100/100) | 4.4 mm (14.2 mm) |
+| Learned pick + scripted place | Simulator ground truth | **100%** (100/100) | 5.2 mm (21.4 mm) |
+| Learned pick + learned place (fully learned) | **Camera + state estimator** | **98%** (98/100) | 12.8 mm (30.0 mm) |
+| Learned pick + learned place (fully learned) | Simulator ground truth | **95%** (95/100) | 10.5 mm (25.8 mm) |
+| Vision + IK baseline (scripted pick and place) | Camera | **100%** (100/100) | 3.2 mm (7.7 mm) |
+
+| Out of distribution | Baseline | Learned pick + scripted place | Fully learned |
+|---|---|---|---|
+| Goals within 2 cm of the goal region's edge | 100% | 100% | 95% |
+| Cube rotated up to ±45° (the pick policy trained at 0°) | – | 98%: 2 toppled | 95% |
+
+- **Failure breakdown, scripted place:** 2 failures in 600 test episodes, both `toppled` with the cube rotated: the policy does not turn the wrist, so a rotated cube can be held across its diagonal, and released, it settles on an edge (tilt ≈ 54°).
+- **Failure breakdown, learned place:** 17 failures in 400 test episodes: 6 `not_released` (held the cube at the goal without letting go), 5 `toppled`, 4 `missed_goal` and 2 `left_workspace`, both with goals near the region's edge. No pick failed. Placement error (11–13 mm mean) is the remaining gap to the scripted place (4.4 mm). The first version of the place policy, before the precision bonus of [engineering challenge 9](engineering-challenges.md), scored 89–90%, with 42 misses in 400 episodes.
+- **Placement error** comes mostly from where the cube sits between the finger pads after the pick, which the hand cannot sense. The baseline's carry only translates it, so for the baseline a seed gives the same error with any goal.
+- **Camera check:** with the arm back home, the photo agrees with the true position to about 1.8 mm on average.
+- The edge band was tightened from 5 cm to 2 cm after a first run showed that most 5 cm "edge" goals were ordinary goals (two thirds of the region qualified); the controllers did not change. The camera row of the learned pick + scripted place was re-run after the estimator fix in [engineering challenge 8](engineering-challenges.md) (before: 100%, 4.4 mm (14.1 mm)).
+
+## The learned place
+
+A second SAC policy learns the place step: carry the held cube to the goal, lower it and let go. It acts on the same 17-value observation as the [end-to-end experiment](engineering-challenges.md#end-to-end-rl-not-solved-yet) and takes over when the learned pick has lifted the cube (`evaluate.py --task place --controller learned`).
+
+**Training:** SAC, 200,000 steps, 95 minutes on a 4-core CPU. Every training episode starts with the cube already in hand (picked by the scripted pick): half held above the pick spot at a random hand height of 7–22 cm, which covers the learned pick's hand-over, half just above the goal, so the release and its reward are met early. Only a release from above 5 cm ends an episode as a failure; a release between 2 and 5 cm fails the success rule but does not end the episode. On success, a precision bonus of up to +25 is added, scaled from the goal centre (full) to the goal tolerance (none). Validation (50 episodes, starting from the hand-over): first successes at 30,000 steps, 90% at 110,000, 100% at 155,000; the deployed policy is the best validation checkpoint, at 180,000 steps.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/training_curve_place_dark.png">
+  <img src="../assets/training_curve_place.png" width="100%" alt="Two line charts against training steps for the place policy. Validation success rate: 0% up to 25K steps, rising unevenly to 90% at 110K, then 96-100% from 130K and 100% from 155K. Steps to finish an episode: 150-200 of the 200-step limit early on, falling to about 11 steps from 130K. A vertical line marks the saved checkpoint at 180K.">
+</picture>
+
+The values are in [`assets/training_curve_place.csv`](../assets/training_curve_place.csv).
+
+## The learned pick
+
+<img src="../assets/rl_policy.gif" width="420" alt="Trained SAC policy, acting on camera estimates, picking up the cube"> <img src="../assets/baseline.gif" width="420" alt="Classical Vision + IK baseline picking up the cube">
+
+*The pick stage on its own. Left: learned SAC policy acting on camera estimates. Right: classical Vision + IK baseline.*
+
+The pick stage succeeds when the cube is held and lifted at least 5 cm, the first condition of the full success rule. Benchmarked on its own over the same test seeds:
+
+| Controller | Object position from | Success rate |
+|---|---|---|
+| Vision + IK baseline | Camera | **100%** (100/100) |
+| SAC policy | Simulator ground truth (as trained) | **99%** (99/100) |
+| SAC policy | **Camera + state estimator** | **99%** (99/100) |
+| SAC policy, cube rotated ±45° (unseen in training) | Simulator ground truth | **100%** (100/100) |
+
+| Perception (100 placements vs ground truth) | Result |
+|---|---|
+| 3D localisation error, top face | 1.8 mm mean · 2.8 mm max |
+| Yaw error | 0.5° mean · 3.8° max |
+| Detection rate, unoccluded | 100% |
+
+Reproduce any row with `scripts/evaluate.py`, for example `python scripts/evaluate.py --task place --controller hybrid --obs-source perception --episodes 100` for the full task from the camera.
+
+**Training the pick policy:** SAC, 60,000 environment steps, 18 minutes on a 4-core CPU. Validation success first reaches 100% at 25,000 steps; the deployed policy is the best validation checkpoint, at 40,000 steps.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/training_curve_dark.png">
+  <img src="../assets/training_curve.png" width="100%" alt="Two line charts against training steps. Validation success rate: 0% up to 15K steps, 85% at 20K, 100% from 25K with one dip to 95% at 35K. Steps to finish an episode: 100, the time limit, up to 15K, then about 12 steps from 25K onward. A vertical line marks the saved checkpoint at 40K.">
+</picture>
+
+<details>
+<summary>Training curve data (20 validation episodes per point)</summary>
+
+| Training steps | Success rate | Mean episode length | Mean return |
+|---|---|---|---|
+| 5,000 | 0% | 100.0 | -114.20 |
+| 10,000 | 0% | 100.0 | -84.34 |
+| 15,000 | 0% | 100.0 | -84.02 |
+| 20,000 | 85% | 26.6 | -17.41 |
+| 25,000 | 100% | 12.8 | -1.51 |
+| 30,000 | 100% | 14.3 | -2.58 |
+| 35,000 | 95% | 16.1 | -4.71 |
+| 40,000 (saved) | 100% | 11.3 | -0.29 |
+| 45,000 | 100% | 11.8 | -0.71 |
+| 50,000 | 100% | 11.7 | -0.78 |
+| 55,000 | 100% | 11.4 | -0.32 |
+| 60,000 | 100% | 11.7 | -0.60 |
+
+Regenerate the chart from any run with `python scripts/plot_training.py --run runs/<name>`. The values are also in [`assets/training_curve.csv`](../assets/training_curve.csv).
+
+</details>
+
+## Evaluation protocol
+
+| Seeds | Used for |
+|---|---|
+| 0 (one stream) | Training episodes |
+| 1000 (one stream) | Validation during training: selects the saved checkpoint |
+| 10000+, 20000+ | Development: debugging perception, determinism and the place step |
+| **30000–30099** | **Test: the results above, evaluated once** |
+
+Every episode is a pure function of its seed (see [engineering challenge 4](engineering-challenges.md)), so `python scripts/evaluate.py` reproduces these numbers on the same PyBullet build. A seed fixes both the pick spot and the goal, so every controller faces the same episodes. The pick stage's two test failures are analysed under [Known limitations](#known-limitations).
+
+## Reproduce
+
+Install as in the [Quickstart](../README.md#quickstart), then:
+
+```bash
+python scripts/detect_object.py --trials 10                                           # camera → 3D position, with error vs ground truth
+python scripts/run_baseline.py --task place --episodes 20                             # classical Vision + IK pick-and-place
+python scripts/evaluate.py --task place --controller hybrid --obs-source perception   # learned pick + scripted place, from the camera
+python scripts/evaluate.py --task place --controller learned --obs-source perception  # learned pick + learned place, from the camera
+python scripts/evaluate.py --task place --controller baseline --episodes 100          # baseline on the test seeds, with failure breakdown
+python scripts/evaluate.py --task place --controller hybrid --edge-goals --random-yaw # out-of-distribution checks
+python scripts/evaluate.py --controller rl --obs-source perception                    # the pick stage on its own
+python scripts/train_rl.py                                                            # retrain the pick policy (~18 min on 4 CPU cores)
+python scripts/train_rl.py --task place-skill                                         # retrain the place policy (~95 min)
+python scripts/train_rl.py --task place                                               # the end-to-end experiment (PickPlace-v0)
+python scripts/plot_training.py --run runs/<name>                                     # training curve → assets/
+python scripts/plot_perception.py                                                     # perception figure → assets/
+python scripts/serve_remote.py --task place                                           # drive it yourself: http://127.0.0.1:8000
+pytest -q                                                                             # 231 tests, ~45 s
+```
+
+Without `--task place`, the scripts run the pick stage on its own (grasp and lift), which is how the pick policy is trained and benchmarked. Useful flags: `--gui` on `run_baseline.py` opens the PyBullet viewer; `--video out.gif` or `--video out.mp4` on `evaluate.py` records the episodes; `--min-success 0.9` makes `evaluate.py` fail below a success rate.
+
+**Verified from a clean install (November 2026)**, for the pick stage, on a 4-core CPU with Python 3.13, PyTorch 2.15 (CPU), Stable-Baselines3 2.9.2, Gymnasium 1.4.0 and PyBullet 3.2.7 built from source:
+
+- the 47 tests at the time all passed;
+- every pick-stage success rate reproduced exactly, including which seed fails;
+- retraining from scratch took 21 minutes, matched the validation curve at every point, and produced a policy bit-identical to the committed `models/sac_picklift.zip`;
+- perception error varies slightly with the PyBullet build: five seed sets of 100 placements gave 1.6–1.7 mm mean and under 3 mm max error.
+
+## Known limitations
+
+- **Single, uniquely coloured object under fixed lighting.** HSV segmentation is the weakest link for real-world use.
+- **Hidden displacement.** If the hand knocks the cube while the arm fully hides it, the estimate cannot recover until the cube is visible again. This caused the pick stage's camera-mode test failure (seed 30056).
+- **Rare policy stall.** In the pick stage's ground-truth test failure (seed 30023), the policy held a tilted cube but hovered instead of lifting it.
+- **No wrist rotation in the policy.** Rotated cubes are still picked because the 8 cm gripper opening exceeds the cube's 5.7 cm diagonal, but a cube held across its diagonal can topple on release (2 of 100 test episodes at ±45°); elongated objects would need a yaw action.
+- **The learned place is less precise than the scripted one.** 11–13 mm mean placement error against 4.4 mm, and 2–5% of test episodes fail: it occasionally holds the cube at the goal without letting go, topples it, or lets go just off the goal, and it cannot correct a released cube. A single end-to-end policy has not learned the task ([details](engineering-challenges.md#end-to-end-rl-not-solved-yet)).
+- **Placement is checked only once the arm is out of view.** The camera check runs with the arm back home; a cube that bounces or tips while the hand hides it is the same hidden-displacement case as above.
+- **A learned place step lets go with the arm still above the cube.** With camera input, the cube's estimate then relies on the "released cubes rest where they were let go" assumption until the arm moves away. A wrist camera (item 3 of the [roadmap](../README.md#limitations-and-roadmap)) would remove this blind spot.
+- **The goal is a point, not a region,** and there is a single object; placing next to or on top of other objects is not modelled.
+- **Simulation only.** No domain randomisation yet, so sim-to-real transfer is untested. Determinism holds per PyBullet build.

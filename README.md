@@ -47,7 +47,9 @@ flowchart LR
 
 **A simulated robot arm finds a cube on the floor with a depth camera, picks it up using a control policy learned by reinforcement learning in about 18 minutes on a 4-core CPU, and sets it back down at a different spot on the floor.** Research prototype: simulation only, not yet tested on a physical robot.
 
-<img src="projects/vision-rl-pickplace/assets/hybrid_place.gif" width="480" alt="Simulated robot arm finding a red cube with its camera, picking it up with a learned policy and setting it down on a green goal spot elsewhere on the floor">
+<img src="projects/vision-rl-pickplace/assets/remote_laptop.jpg" width="512" alt="The live demo on a laptop: a 3D view of the robot arm holding the red cube above the green goal, with status chips reading Gripper closed, Lifted, Goal 1.7 cm and Height 9.1 cm, and keyboard hints underneath"> <img src="projects/vision-rl-pickplace/assets/remote_phone.jpg" width="188" alt="The same live demo on a phone held upright: the arm holding the cube above the green goal, with a touch stick, up and down buttons and a green Grip button under the thumbs">
+
+*The live demo on a laptop and on a phone: anyone can drive the arm with keyboard or touch, here carrying the cube to the green goal.*
 
 ```mermaid
 flowchart LR
@@ -71,7 +73,7 @@ Results on 100 held-out test episodes, each with a random start spot and a goal 
 - **Play it in your browser:** [open the live demo](https://teleop.yellowsea-1b2af215.centralindia.azurecontainerapps.io/) and drive the arm yourself from a laptop or phone with keyboard, touch or gamepad. The video streams live, about 0.1 s from key press to picture on the same machine, and the delay stays bounded on slow links. It deploys to Azure Container Apps with HTTPS and scales to zero when idle.
 - **Reproducible:** every episode is a pure function of its seed; from a clean install, every success rate of the learned pick reproduced exactly, and retraining produced a bit-identical policy (re-checked November 2026).
 
-[Project write-up](projects/vision-rl-pickplace/README.md) · [Results](projects/vision-rl-pickplace/README.md#results) · [Play it in your browser](projects/vision-rl-pickplace/README.md#play-it-in-your-browser) · [Engineering challenges](projects/vision-rl-pickplace/README.md#engineering-challenges) · [Quickstart](projects/vision-rl-pickplace/README.md#quickstart) · [Source code](projects/vision-rl-pickplace)
+[Project write-up](projects/vision-rl-pickplace/README.md) · [Results](projects/vision-rl-pickplace/docs/results.md) · [Play it in your browser](projects/vision-rl-pickplace/docs/remote-control.md) · [Engineering challenges](projects/vision-rl-pickplace/docs/engineering-challenges.md) · [Quickstart](projects/vision-rl-pickplace/README.md#quickstart) · [Source code](projects/vision-rl-pickplace)
 
 ## Skills and technologies
 

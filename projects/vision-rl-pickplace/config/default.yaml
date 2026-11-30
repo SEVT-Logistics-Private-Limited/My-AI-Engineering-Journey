@@ -116,7 +116,7 @@ place:
       #   dense      r = -step_penalty - (phi_max - phi(s'))  every step <= -step_penalty, so
       #              hovering or looping never beats finishing; value gaps scale with 1/(1-gamma)
       #   potential  r = -step_penalty + gamma*phi(s') - phi(s)  (policy-invariant but a weak
-      #              signal: 0% validation success after 60k steps, see README)
+      #              signal: 0% validation success after 60k steps, see docs/engineering-challenges.md)
       shaping: dense
       step_penalty: 0.1
       reach_weight: 1.0         # per metre, hand to cube (before lifted); as in pick-and-lift
