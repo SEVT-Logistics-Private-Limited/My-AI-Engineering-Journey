@@ -8,9 +8,9 @@ Drive the arm yourself from a laptop or a phone. The simulation runs on a server
 
 **On this page:** [Taking turns](#taking-turns) · [Where to run it](#where-to-run-it) · [Controls](#controls) · [The 3D view](#the-3d-view) · [Architecture](#architecture) · [Measured](#measured) · [How it stays responsive and safe](#how-it-stays-responsive-and-safe)
 
-<img src="../assets/remote_keyboard.gif" width="430" alt="The browser page: live view of the arm with a heads-up display; the arm picks up the red cube and sets it down on the green goal, and a banner reads Placed on the goal"> <img src="../assets/remote_touch.gif" width="430" alt="The same task on a phone in landscape: a touch stick on the left, up, down and grip buttons on the right, the live view in the middle">
+<img src="../assets/remote_laptop.gif" width="560" alt="Animation of the 3D view on a laptop, driven with the keyboard: the arm reaches the red cube, grips and lifts it, carries it to the green goal, lowers it until the height chip turns green with let go, releases it, and a banner reads Placed on the goal"> <img src="../assets/remote_phone.gif" width="206" alt="Animation of the same 3D view on a phone held upright, driven by touch: the stick, the up and down buttons and the grip button light up as the arm picks up the cube, carries it to the green goal and sets it down">
 
-*A full pick-and-place through the page: keyboard only (left, real time) and a phone's touch pad (right, 1.5× speed). A scripted player ([`browser_player.js`](../scripts/browser_player.js)) drives it like a person would, from only what the page receives. It also recorded the README's laptop and phone GIFs (`--record`, with `--portrait` for an upright phone).*
+*Real episodes in the 3D view, in real time: a laptop driven with the keyboard (left) and a phone held upright, driven by touch (right). A scripted player ([`browser_player.js`](../scripts/browser_player.js)) drives the live page like a person would, from only what the page receives, and logs the episode (`--log`); [`render_replay.js`](../scripts/render_replay.js) then plays the log back through the real page on a virtual clock, frame by frame at full quality, so the GIFs are as sharp as the view itself on any machine.*
 
 ## Taking turns
 
@@ -71,9 +71,9 @@ The browser draws the scene itself ([`viewer3d.js`](../web/viewer3d.js), with [t
 
 | Measured | |
 |---|---|
-| Live on Azure (Central India), from a laptop | ping 26 ms, key press to frame 136 ms, 13 fps |
-| Live on Azure, from a phone on mobile data | works |
-| Frame rate held on Azure over a 60 s check | 11.8 fps (11.1 fps before the server image switched to PyBullet's prebuilt build) |
+| Live on Azure (Central India), from a laptop | 3D view: ping 32 ms, key press to picture **102 ms**, **143 fps** (Chrome on Windows). The video view before it: 136 ms, 13 fps |
+| Live on Azure, from a phone on mobile data | works, in 3D and in video |
+| Held on Azure over a 60 s check | 3D view: 23.7 states/s. Video view: 11.4 fps (11.1 fps before the server image switched to PyBullet's prebuilt build) |
 | Session length on Azure | 330 s without a drop: no cut-off for open connections |
 | Waking up after scale to zero | 23 s to the first frame; 0.2 s when it is already running |
 | Key press to frame, same machine | 85–100 ms median, 12 fps |

@@ -134,6 +134,7 @@ vision-rl-pickplace/
 │   ├── remote_smoke.py        End-to-end check of a running server
 │   ├── browser_player.js      Scripted player: pick-and-place through the real page
 │   ├── export_web_model.py    The robot model for the browser's 3D view (web/models/panda.glb)
+│   ├── render_replay.js       Re-renders a logged episode frame by frame in the 3D view (the demo GIFs)
 │   └── viz_theme.py           Shared figure colours
 ├── models/
 │   ├── sac_picklift.zip       Trained pick policy (best validation checkpoint)

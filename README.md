@@ -49,7 +49,7 @@ flowchart LR
 
 <img src="projects/vision-rl-pickplace/assets/remote_laptop.gif" width="512" alt="Animation of the live demo on a laptop, driven with the keyboard: the arm reaches the red cube, grips and lifts it, carries it over the green goal, lowers it until the height chip turns green with let go, releases it, and a banner reads Placed on the goal"> <img src="projects/vision-rl-pickplace/assets/remote_phone.gif" width="188" alt="Animation of the same live demo on a phone held upright, driven by touch: the stick, Up, Down and Grip buttons light up as the arm picks up the cube, carries it to the green goal and sets it down, ending with Placed on the goal">
 
-*The live demo, recorded in real time on a laptop (keyboard) and on a phone (touch): pick up the cube, carry it to the green goal, set it down.*
+*The live demo's 3D view, drawn by the browser at the screen's own resolution, on a laptop (keyboard) and on a phone (touch), in real time: pick up the cube, carry it to the green goal, set it down.*
 
 ```mermaid
 flowchart LR
