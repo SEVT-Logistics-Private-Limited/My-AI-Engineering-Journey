@@ -111,10 +111,10 @@ never go into chat or into the repository: the script uses your own login.
 | | |
 |---|---|
 | Names | resource group `rg-robot-teleop` (Central India), environment `cae-teleop`, app `teleop` |
-| Image | registry `teleop1172532610`, image `teleop:v3`, active revision `teleop--0000004` |
+| Image | registry `teleop1172532610`, image `teleop:v4`, active revision `teleop--0000005` |
 | Size | 2 vCPU / 4 GiB, 0-1 replicas (scales to zero), sticky sessions, monthly budget alert |
-| Build | `teleop:v3`: `az acr build` 1 min 32 s, prebuilt wheels on Python 3.11 (`v1`: 6 min 46 s, about 5 of them compiling PyBullet); `deploy_aca.sh update` 2 min 14 s in all |
-| Checked | `remote_smoke.py --view 3d --hold 60`: 11 links per state, no frames, 23.7 states/s for 60 s without a drop; `remote_smoke.py --hold 60` (video): 11.4 fps. In a browser: the 3D view on a Windows laptop (Chrome: delay 102 ms, 143 fps) and on a phone on mobile data, and `?view=video` |
+| Build | `teleop:v4`: `az acr build` 1 min 34 s, prebuilt wheels on Python 3.11 (`v1`: 6 min 46 s, about 5 of them compiling PyBullet); `deploy_aca.sh update` 2 min 57 s in all |
+| Checked | `teleop:v4`: `remote_smoke.py --view 3d --ai --hold 60`: the AI driving (0.5×) on arrival, its camera's 320 × 240 frames (5.7 KB), handed back, the gripper responds, 21.4 states/s for 60 s without a drop (the AI drives again 30 s into the hold); `--view 3d --hold 60`: 21.0 states/s. In a browser on a laptop: the AI drives on open, the camera inset shows, a key press takes over, a pick-and-place by hand, the AI back after 30 s; on a phone on mobile data: the AI drives, a touch takes over. Scales to zero: no replica 15 min after the last tab closed. (`teleop:v3`: 23.7 states/s in 3D, 11.4 fps video; Chrome on a Windows laptop: delay 102 ms, 143 fps) |
 
 **Deploy** (the quick path, with the Azure CLI):
 
@@ -249,7 +249,8 @@ and `client_fps`.
   CPU), so while it drives at 0.5× it costs half to three quarters of a core; the
   simulation keeps 24 ticks/s (measured in the image on a 4-core machine). Its camera
   inset adds about 16 KB/s per viewer who opens it. It runs only while someone has the
-  page open: the simulation still stops 60 s after the last visitor leaves.
+  page open: the simulation still stops 60 s after the last visitor leaves, and the app
+  still scales to zero (live, `teleop:v4`: no replica 15 minutes after the last tab closed).
 - Delay from key press to frame: about 85-100 ms on the same machine; about 300 ms
   over a 1.6 Mbit/s link with 150 ms round trip; about 710 ms at 6 fps over
   0.4 Mbit/s with 300 ms. On every link it stays bounded: the server keeps at most
