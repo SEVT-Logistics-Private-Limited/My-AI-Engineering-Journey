@@ -9,6 +9,11 @@
 //   node scripts/browser_player.js http://127.0.0.1:8000/ touch --record out/   # phone, saves a .webm
 //   node scripts/browser_player.js http://127.0.0.1:8000/ touch --portrait --screenshot phone.png
 //
+// A recording becomes a README GIF with ffmpeg, from where the episode starts (printed):
+//   ffmpeg -ss <start> -i out/browser_player_keyboard.webm -vf "hqdn3d=3:3:8:8,fps=12,scale=640:-1:flags=lanczos,
+//     split[a][b];[a]palettegen=stats_mode=diff:max_colors=128[p];[b][p]paletteuse=dither=none:diff_mode=rectangle"
+//     remote_laptop.gif           # the phone (touch --portrait): fps=10, scale=300:-1, max_colors=96
+//
 // --screenshot saves one still mid-carry, the cube held above the goal (keyboard: a 1280x800
 // laptop at 2x). --portrait holds the phone upright instead of sideways.
 //
@@ -56,6 +61,7 @@ function controlsFor(err, thr = 0.005) {               // controls follow the ca
     ...(OUT ? { recordVideo: { dir: OUT, size: device.viewport } } : {}),
   });
   const page = await ctx.newPage();
+  const videoStart = Date.now();
   let state = null, ended = null;
   page.on("websocket", (ws) => ws.on("framereceived", (f) => {
     if (typeof f.payload !== "string") return;
@@ -123,9 +129,11 @@ function controlsFor(err, thr = 0.005) {               // controls follow the ca
     }
   }
   if (OUT) {                                            // record from a fresh episode
+    await sleep(2000);                                  // let the page's delay and fps meters settle
     const episode = state.episode;
     if (MODE === "touch") await page.locator('[data-event="reset"]').tap(); else await page.keyboard.press("KeyN");
-    while (!(state.episode > episode && state.step <= 2)) await sleep(20);
+    while (!(state.episode > episode)) await sleep(20);   // states come with frames, every 2nd step: don't wait for a given step
+    console.log(`recording: the episode starts ${((Date.now() - videoStart) / 1000).toFixed(1)} s in`);
     await sleep(800);
   }
 
@@ -182,7 +190,7 @@ function controlsFor(err, thr = 0.005) {               // controls follow the ca
   await sleep(ok ? 2500 : 500);                         // keep the result banner in the recording
   const video = OUT ? page.video() : null;
   await ctx.close();
-  if (video) fs.renameSync(await video.path(), `${OUT}/browser_player_${MODE}.webm`);
+  if (video) fs.renameSync(await video.path(), `${OUT}/browser_player_${MODE}${PORTRAIT ? "_portrait" : ""}.webm`);
   await browser.close();
   process.exit(ok ? 0 : 1);
 })().catch((e) => { console.error(e.message || e); process.exit(2); });

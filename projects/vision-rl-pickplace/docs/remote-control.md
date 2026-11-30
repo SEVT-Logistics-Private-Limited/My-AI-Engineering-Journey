@@ -10,7 +10,7 @@ Drive the arm yourself from a laptop or a phone. The simulation runs on a server
 
 <img src="../assets/remote_keyboard.gif" width="430" alt="The browser page: live view of the arm with a heads-up display; the arm picks up the red cube and sets it down on the green goal, and a banner reads Placed on the goal"> <img src="../assets/remote_touch.gif" width="430" alt="The same task on a phone in landscape: a touch stick on the left, up, down and grip buttons on the right, the live view in the middle">
 
-*A full pick-and-place through the page: keyboard only (left, real time) and a phone's touch pad (right, 1.5× speed). A scripted player ([`browser_player.js`](../scripts/browser_player.js)) drives it like a person would, from only what the page receives. It also takes the README's screenshots (`--screenshot`, with `--portrait` for an upright phone).*
+*A full pick-and-place through the page: keyboard only (left, real time) and a phone's touch pad (right, 1.5× speed). A scripted player ([`browser_player.js`](../scripts/browser_player.js)) drives it like a person would, from only what the page receives. It also recorded the README's laptop and phone GIFs (`--record`, with `--portrait` for an upright phone).*
 
 ## Taking turns
 
