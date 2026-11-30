@@ -87,9 +87,10 @@ jobs:
           done
           docker logs app
           exit 1
-      - name: Take control over WebSocket (role, JPEG frames, gripper responds)
+      - name: Take control over WebSocket (3D view's poses, then video frames; the gripper responds)
         run: |
           pip install "websockets>=13"
+          python scripts/remote_smoke.py --url ws://127.0.0.1:8000/ws --view 3d
           python scripts/remote_smoke.py --url ws://127.0.0.1:8000/ws
       - name: Server logs
         if: always()

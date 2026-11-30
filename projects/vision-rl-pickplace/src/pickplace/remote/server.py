@@ -10,7 +10,9 @@ Each connection has two tasks:
              spectator input is ignored, pings are answered
     send:    queued JSON messages first, then the newest frame and state;
              a client that acknowledges frames gets at most ``MAX_IN_FLIGHT``
-             unacknowledged ones, so a slow link means fewer frames, not lag
+             unacknowledged ones, so a slow link means fewer frames, not lag.
+             A 3D view gets no frames: it draws the scene from the poses in
+             each state, and acknowledges states (``MAX_STATES_IN_FLIGHT``)
 
 Nothing blocks the event loop: one bridge thread per room reads the worker's
 queues and hands items to the loop with ``call_soon_threadsafe``, and stopping
@@ -44,16 +46,17 @@ from typing import Any, Protocol
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request, WebSocket
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from ..config import Config, load_config
-from ..teleop import SIMS, resolve_renderer
+from ..teleop import SIMS, resolve_renderer, scene_description
 from .logs import log_event, setup_logging
 from .protocol import (
     CLOSE_BAD_REQUEST, CLOSE_BAD_TOKEN, CLOSE_FORBIDDEN, CLOSE_FULL, CLOSE_RATE_LIMITED, CLOSE_REPLACED,
     CLOSE_TIMEOUT, CLOSE_WORKER_CRASHED, AckMsg, HelloMsg, PingMsg, ProtocolError, episode_end_msg, error_msg,
-    pack_frame, parse_client_message, pong_msg, role_msg, state_msg,
+    pack_frame, parse_client_message, pong_msg, role_msg, scene_msg, state_msg,
 )
 from .sessions import CONTROLLER, REPLACED, Room, RoomFull, TokenBucket
 from .worker import WorkerHandle
@@ -64,13 +67,16 @@ ROOM_NAME = re.compile(r"[a-z0-9-]{1,32}")
 MIN_TOKEN_CHARS = 16
 HOUSEKEEPING_S = 0.25      # turn rotation, crash and idle checks
 SILENCE_S = 15.0           # the page pings every 2 s; this much silence means a dead connection
-BRIDGE_WAIT_S = 0.02       # states and events wait at most this long behind a frame
+BRIDGE_WAIT_S = 0.005      # states and events wait at most this long (a 3D-only room has no frames to wake it)
 MAX_OUTBOX = 64            # queued JSON messages before a client counts as too slow
 # Frames sent but not yet acknowledged, per client (with "acks"). Three covers a 250 ms round trip at
 # 12 fps; measured through scripts/slow_link.py, 3 beat 2 on both a 1.6 Mbit/s, 150 ms link (300 vs
 # 370 ms delay) and a 0.4 Mbit/s, 300 ms one (710 vs 760 ms). Without acks the latter's delay grew
 # without bound (pings took 22 s after 45 s).
 MAX_IN_FLIGHT = 3
+# States sent to a 3D view but not yet acknowledged: 250 ms of them at 24 Hz. The page acknowledges
+# every second state (cumulatively), so a fast link never waits; a slow one skips states, never lags.
+MAX_STATES_IN_FLIGHT = 6
 MAX_LOGGED_BAD = 5         # bad messages logged per connection; the rest are only counted
 WS_MAX_SIZE = 65_536       # uvicorn drops bigger frames before they reach the parser
 
@@ -146,9 +152,12 @@ def _payload(message: dict[str, Any]) -> str | bytes:
 class Client:
     """One browser connection. Only its send task writes to the socket."""
 
-    def __init__(self, cid: str, ws: WebSocket, peer: str, bucket: TokenBucket, acks: bool = False):
-        self.id, self.ws, self.peer, self.bucket, self.acks = cid, ws, peer, bucket, acks
+    def __init__(self, cid: str, ws: WebSocket, peer: str, bucket: TokenBucket, acks: bool = False,
+                 view: str = "video"):
+        self.id, self.ws, self.peer, self.bucket, self.acks, self.view = cid, ws, peer, bucket, acks, view
         self.frames_acked = 0
+        self.states_in_flight: deque[int] = deque()   # 3D view: seqs of states sent, not yet acknowledged
+        self.states_sent = self.period_states = 0
         self.role: str | None = None
         self.outbox: deque[str] = deque()
         self.wake = asyncio.Event()
@@ -233,7 +242,7 @@ class LiveRoom:
         self.created = time.monotonic()
         self.retired = False
         self.outcomes: dict[str, int] = {}
-        self.watchers_sent: int | None = None  # last count told to the worker (it renders only for an audience)
+        self.watchers_sent: dict[str, int] | None = None  # last counts told to the worker (it renders only for video)
 
     def send_to_worker(self, kind: str, payload: Any = None) -> None:
         if self.worker is None:
@@ -267,6 +276,7 @@ class RemoteServer:
         self._worker_factory = worker_factory
         self._housekeeping_s, self._silence_s = housekeeping_s, silence_s
         self.rooms: dict[str, LiveRoom] = {}
+        self.scene_text = scene_msg(scene_description(cfg, task))   # static: sent first to every connection
         self._ids = itertools.count(1)
         self._stopping: set[asyncio.Task] = set()
         self._housekeeper: asyncio.Task | None = None
@@ -319,13 +329,16 @@ class RemoteServer:
         hello = await self._handshake(ws, peer)
         if hello is None:
             return
-        client = Client(f"c{next(self._ids)}", ws, peer, TokenBucket(self.rcfg.max_msgs_per_s), acks=hello.acks)
+        client = Client(f"c{next(self._ids)}", ws, peer, TokenBucket(self.rcfg.max_msgs_per_s), acks=hello.acks,
+                        view=hello.view)
+        client.push(self.scene_text)                       # before the role: a 3D view starts loading at once
         try:
             room = self._join(room_name, client, hello.resume)
         except Full as exc:
             await self._refuse(ws, peer, CLOSE_FULL, exc.code)
             return
-        log_event("connect", room=room.name, client=client.id, peer=peer, ua=hello.client, role=client.role)
+        log_event("connect", room=room.name, client=client.id, peer=peer, ua=hello.client, role=client.role,
+                  view=client.view)
         sender = asyncio.create_task(self._send_loop(room, client))
         reason = "error"
         try:
@@ -337,8 +350,8 @@ class RemoteServer:
             self._leave(room, client)
             log_event("disconnect", room=room.name, client=client.id, reason=client.close_reason or reason,
                       seconds=round(time.monotonic() - client.connected_at, 1), frames_sent=client.frames_sent,
-                      frames_skipped=client.frames_skipped, inputs=client.inputs, ignored=client.ignored,
-                      dropped=client.dropped, bad_messages=client.bad)
+                      frames_skipped=client.frames_skipped, states_sent=client.states_sent, inputs=client.inputs,
+                      ignored=client.ignored, dropped=client.dropped, bad_messages=client.bad)
 
     async def _refuse(self, ws: WebSocket, peer: str, close_code: int, error: str, detail: str = "") -> None:
         log_event("refused", level=logging.WARNING, reason=error, peer=peer)
@@ -391,7 +404,14 @@ class RemoteServer:
                 client.push(error_msg(exc.code, exc.detail))
                 continue
             if isinstance(msg, AckMsg):
-                if client.frames_acked < client.frames_sent:
+                if msg.of == "state":                      # cumulative: every state up to seq arrived
+                    acked = False
+                    while client.states_in_flight and client.states_in_flight[0] <= msg.seq:
+                        client.states_in_flight.popleft()
+                        acked = True
+                    if acked:
+                        client.wake.set()                  # room for the newest state
+                elif client.frames_acked < client.frames_sent:
                     client.frames_acked += 1
                     client.wake.set()                      # room for the newest frame
             elif isinstance(msg, PingMsg):
@@ -421,7 +441,7 @@ class RemoteServer:
                     return
                 frame, frame_no = room.frame, room.frame_no
                 window_open = not client.acks or client.frames_sent - client.frames_acked < MAX_IN_FLIGHT
-                if frame is not None and frame_no != client.sent_frame and window_open:
+                if client.view == "video" and frame is not None and frame_no != client.sent_frame and window_open:
                     skipped = max(0, frame_no - client.sent_frame - 1) if client.sent_frame else 0
                     client.frames_skipped += skipped       # newest only: a slow client skips, never lags
                     client.period_skipped += skipped
@@ -431,7 +451,13 @@ class RemoteServer:
                     await ws.send_bytes(frame)
                 state, state_no = room.state_text, room.state_no
                 if state is not None and state_no != client.sent_state:
+                    if client.view == "3d":                # flow-controlled: newest only, a few in flight
+                        if len(client.states_in_flight) >= MAX_STATES_IN_FLIGHT:
+                            continue                       # an ack, or the next state, wakes us
+                        client.states_in_flight.append(state_no)
                     client.sent_state = state_no
+                    client.states_sent += 1
+                    client.period_states += 1
                     await ws.send_text(state)
         except asyncio.CancelledError:
             raise
@@ -480,9 +506,11 @@ class RemoteServer:
             elif not room.retired and not new_controller.closing:
                 self._start_worker(room)
         self._announce(room)
-        if room.worker is not None and len(room.clients) != room.watchers_sent:
-            room.send_to_worker("watchers", len(room.clients))
-            room.watchers_sent = len(room.clients)
+        watchers = {"video": sum(c.view == "video" for c in room.clients.values()),
+                    "3d": sum(c.view == "3d" for c in room.clients.values())}
+        if room.worker is not None and watchers != room.watchers_sent:
+            room.send_to_worker("watchers", watchers)
+            room.watchers_sent = watchers
 
     def _announce(self, room: LiveRoom) -> None:
         viewers, left = len(room.members.spectators), room.members.turn_remaining()
@@ -557,8 +585,8 @@ class RemoteServer:
                 room.frame_no += 1
                 fresh = True
             elif kind == "state":
-                room.state_text = state_msg(item)
                 room.state_no += 1
+                room.state_text = state_msg({**item, "seq": room.state_no})
                 fresh = True
             else:
                 self._on_worker_event(room, *item)
@@ -590,10 +618,11 @@ class RemoteServer:
         fields: dict[str, Any] = {"room": room.name, "clients": len(room.clients), **worker_metrics}
         controller = room.clients.get(room.members.controller or "")
         if controller is not None:
-            fields.update(sent_fps=round(controller.period_sent / seconds, 1),
+            fields.update(view=controller.view, sent_fps=round(controller.period_sent / seconds, 1),
                           frames_skipped=controller.period_skipped,
+                          sent_states_per_s=round(controller.period_states / seconds, 1),
                           **{f"client_{k}": v for k, v in controller.report.items()})
-            controller.period_sent = controller.period_skipped = 0
+            controller.period_sent = controller.period_skipped = controller.period_states = 0
         log_event("metrics", **fields)
 
     # ---------------------------------------------------------- housekeeping
@@ -659,6 +688,9 @@ def create_app(cfg: Config | None = None, task: str = "place", token: str | None
 
     app = FastAPI(title="pickplace remote", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.server = server
+    # The 3D view's three.js (690 KB) and robot model (1.4 MB) shrink by about 75% and 30%. HTTP only:
+    # the WebSocket passes through untouched.
+    app.add_middleware(GZipMiddleware, minimum_size=1024)
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):  # noqa: ANN001, ANN202

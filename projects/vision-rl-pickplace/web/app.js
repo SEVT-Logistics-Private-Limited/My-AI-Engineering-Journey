@@ -1,6 +1,8 @@
-// Pick-and-place remote control: video in, control names out.
+// Pick-and-place remote control: the scene in, control names out.
 // Protocol v1 (src/pickplace/remote/protocol.py). Keyboard, touch and gamepad all
 // send the same control names; the server turns them into robot motion.
+// The page draws the scene itself in 3D (viewer3d.js) where WebGL 2 works, and
+// falls back to the server's video frames otherwise (or with ?view=video).
 
 const PROTOCOL_VERSION = 1;
 const HEARTBEAT_MS = 100;            // the held set is resent this often; the server stops the arm after 300 ms of silence
@@ -42,6 +44,7 @@ const ERRORS = {
   replaced: "This page was opened again in another tab or window. Reload to drive from here.",
 };
 const FATAL_CLOSE = new Set([4400, 4401, 4409]);   // a retry cannot fix these
+const STATE_ACK_EVERY = 2;                         // 3D view: acknowledge every second state (cumulative)
 
 const $ = (id) => document.getElementById(id);
 const ui = {
@@ -50,7 +53,7 @@ const ui = {
   goal: $("hud-goal"), height: $("hud-height"), paused: $("hud-paused"), limit: $("hud-limit"), banner: $("banner"),
   bannerTitle: $("banner-title"), bannerSub: $("banner-sub"), ping: $("m-ping"), delay: $("m-delay"),
   fps: $("m-fps"), help: $("help"), helpBtn: $("help-btn"), helpClose: $("help-close"), stick: $("stick"),
-  knob: $("knob"), grip: $("grip"), speedBtn: $("speed-btn"),
+  knob: $("knob"), grip: $("grip"), speedBtn: $("speed-btn"), view3d: $("view3d"),
 };
 const ctx = ui.canvas.getContext("2d", { alpha: false });
 
@@ -68,6 +71,8 @@ function readLink() {
   const query = new URLSearchParams(location.search);
   let token = hash.get("token") ?? query.get("token");
   const room = hash.get("room") ?? query.get("room") ?? "main";
+  const view = hash.get("view") ?? query.get("view");
+  const quality = hash.get("quality") ?? query.get("quality") ?? "auto";   // auto | high | low (3D view)
   if (token !== null) {
     storage.set("token", token);
     hash.delete("token");
@@ -77,10 +82,18 @@ function readLink() {
   } else {
     token = storage.get("token");
   }
-  return { token, room };
+  return { token, room, view, quality };
 }
 
 const params = readLink();
+
+function webgl2Available() {
+  try {
+    return Boolean(document.createElement("canvas").getContext("webgl2"));
+  } catch {
+    return false;
+  }
+}
 
 // One id per tab, kept across reloads and reconnects, so a dropped driver gets the seat back.
 function tabId() {
@@ -97,7 +110,11 @@ const session = {
   ws: null, attempt: 0, retryTimer: 0, retryAt: 0, closeReason: "", lastError: null,
   role: null, viewers: 0, position: null, turnEndsAt: null,
   seq: 0, speed: 2, bannerEpisode: null, bannerTimer: 0, rttMs: null, hasFrame: false,
+  view: params.view !== "video" && webgl2Available() ? "3d" : "video",
+  statesSinceAck: 0, loading3d: null,
 };
+let viewer = null;                                     // the 3D view, once its model has loaded
+ui.app.dataset.view = session.view;
 
 function connect() {
   clearTimeout(session.retryTimer);
@@ -109,8 +126,10 @@ function connect() {
   session.lastError = null;
   session.hasFrame = false;
   // acks: the server keeps at most three frames in flight, so a slow link lowers fps instead of adding lag.
+  session.statesSinceAck = 0;
   ws.onopen = () => ws.send(JSON.stringify({ v: PROTOCOL_VERSION, type: "hello", token: params.token,
-                                             client: "web/1.0", acks: true, resume: resumeId }));
+                                             client: "web/1.0", acks: true, resume: resumeId,
+                                             view: session.view }));
   ws.onmessage = (e) => {
     if (typeof e.data === "string") onJson(JSON.parse(e.data));
     else onFrame(e.data);
@@ -148,6 +167,7 @@ function retryText() {
 
 function onJson(msg) {
   switch (msg.type) {
+    case "scene": return onScene(msg);
     case "role": return onRole(msg);
     case "state": return onState(msg);
     case "episode_end": return onEpisodeEnd(msg);
@@ -203,7 +223,7 @@ function renderStatus() {
   let overlay = session.linkText;
   if (link === "closed") status = overlay = retryText();
   if (link === "open") {
-    overlay = session.hasFrame ? null : "Starting the simulation…";
+    overlay = session.hasFrame ? null : session.loading3d ?? "Starting the simulation…";
     if (session.role === "controller") {
       const waiting = session.viewers;
       const left = session.turnEndsAt != null && waiting > 0 ? (session.turnEndsAt - performance.now()) / 1000 : null;
@@ -220,12 +240,54 @@ function renderStatus() {
   if (overlay != null) setText(ui.overlayText, overlay);
 }
 
+// ---------------------------------------------------------------- 3D view
+// The model loads once per page; reconnects reuse it. If anything about 3D fails, the page
+// reconnects asking for video instead, so people always see the arm.
+function onScene(scene) {
+  if (session.view !== "3d" || viewer || session.loading3d) return;
+  session.loading3d = "Loading the 3D view…";
+  renderStatus();
+  import("./viewer3d.js")
+    .then(async ({ Viewer }) => {
+      const v = new Viewer(ui.view3d, scene, {
+        onFirstFrame: () => { session.hasFrame = true; renderStatus(); },
+        onDisplay: (s) => latency.onFrame(s.input_seq ?? 0),
+        onRender: () => fps.tick(),
+        onFail: (e) => fallbackToVideo(e),
+      }, ["high", "low"].includes(params.quality) ? params.quality : "auto");
+      viewer = v;
+      await v.load((share) => {
+        session.loading3d = `Loading the 3D view… ${Math.round(share * 100)}%`;
+        renderStatus();
+      });
+      session.loading3d = null;
+      ui.view3d.hidden = false;
+      renderStatus();
+    })
+    .catch((e) => fallbackToVideo(e));
+}
+
+function fallbackToVideo(error) {
+  if (session.view !== "3d") return;
+  console.warn("3D view unavailable, using video:", error);
+  viewer?.dispose();
+  viewer = null;
+  session.view = ui.app.dataset.view = "video";
+  session.loading3d = null;
+  session.hasFrame = false;
+  ui.view3d.hidden = true;
+  const ws = session.ws;
+  session.ws = null;                                   // its close event is ignored: we reconnect right away
+  ws?.close(1000);
+  connect();
+}
+
 // ------------------------------------------------------------------ frames
 // Only the newest frame is decoded: a slow device shows fewer frames, never older ones.
 const frames = { next: null, busy: false };
 
 function onFrame(buf) {
-  if (buf.byteLength < 10) return;
+  if (session.view !== "video" || buf.byteLength < 10) return;
   const view = new DataView(buf);
   if (view.getUint8(0) !== 0x01) return;
   send({ type: "ack", seq: view.getUint32(1) });         // on arrival: the server may send the next one
@@ -303,6 +365,13 @@ function setText(el, text) { if (el.textContent !== text) el.textContent = text;
 function setData(el, key, value) { const v = String(value); if (el.dataset[key] !== v) el.dataset[key] = v; }
 
 function onState(s) {
+  if (session.view === "3d") {
+    if (s.seq != null && ++session.statesSinceAck >= STATE_ACK_EVERY) {   // on arrival, like frames
+      session.statesSinceAck = 0;
+      send({ type: "ack", seq: s.seq, of: "state" });
+    }
+    viewer?.push(s);
+  }
   session.speed = s.speed;
   const closed = s.gripper === "closed";
   setText(ui.gripper, closed ? "Gripper closed" : "Gripper open");

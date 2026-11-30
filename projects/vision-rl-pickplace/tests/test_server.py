@@ -21,7 +21,7 @@ from pickplace.remote.protocol import (
     CLOSE_BAD_REQUEST, CLOSE_BAD_TOKEN, CLOSE_FORBIDDEN, CLOSE_FULL, CLOSE_RATE_LIMITED, CLOSE_REPLACED,
     CLOSE_TIMEOUT, CLOSE_WORKER_CRASHED, unpack_frame,
 )
-from pickplace.remote.server import check_exposure, create_app, is_loopback, origin_allowed
+from pickplace.remote.server import MAX_STATES_IN_FLIGHT, check_exposure, create_app, is_loopback, origin_allowed
 from pickplace.remote.worker import WorkerHandle, put_latest
 
 TOKEN = "test-token-0123456789"
@@ -257,6 +257,71 @@ def test_flow_control_keeps_at_most_three_frames_in_flight(cfg, workers):
                 flowing += 1
                 send(ws, {"type": "ack", "seq": unpack_frame(message["bytes"])[0]})
         assert flowing >= 10
+
+
+def states_within(ws, seconds, ack_every=0):
+    """(state messages, binary frames) that arrive within ``seconds``; acknowledges states like the page."""
+    states, frames, deadline = [], 0, time.monotonic() + seconds
+    while (left := deadline - time.monotonic()) > 0:
+        try:
+            message = recv(ws, left)
+        except TimeoutError:
+            break
+        if message.get("bytes") is not None:
+            frames += 1
+        elif (msg := json.loads(message["text"]))["type"] == "state":
+            states.append(msg)
+            if ack_every and len(states) % ack_every == 0:
+                send(ws, {"type": "ack", "seq": msg["seq"], "of": "state"})
+    return states, frames
+
+
+def test_a_3d_view_gets_the_scene_first_then_states_and_no_frames(cfg, workers):
+    with serve(cfg, workers) as client, client.websocket_connect("/ws") as ws:
+        hello(ws, acks=True, view="3d")
+        scene = json.loads(recv(ws, 10)["text"])
+        assert scene["type"] == "scene" and scene["model"] == "models/panda.glb" and scene["links"][0] == "panda_link0"
+        assert next_json(ws, "role")["role"] == "controller"
+        states, frames = states_within(ws, 1.0, ack_every=2)
+        assert frames == 0 and len(states) >= 20                  # the fake worker: 50 states a second
+        seqs = [m["seq"] for m in states]
+        assert seqs == sorted(seqs) and len(set(seqs)) == len(seqs)
+        wait_until(lambda: ("watchers", {"video": 0, "3d": 1}) in workers.made[0].received)
+
+
+def test_a_3d_view_keeps_at_most_six_states_in_flight(cfg, workers):
+    with serve(cfg, workers) as client, client.websocket_connect("/ws") as ws:
+        hello(ws, view="3d")
+        next_json(ws, "role")
+        first, _ = states_within(ws, 0.5)
+        assert len(first) == MAX_STATES_IN_FLIGHT                 # then it waits for acknowledgements
+        send(ws, {"type": "ack", "seq": first[-1]["seq"], "of": "state"})   # cumulative: all of them
+        newer, _ = states_within(ws, 0.3)
+        assert newer and newer[0]["seq"] > first[-1]["seq"] + 1    # the newest state, not the next in line
+        send(ws, {"type": "ack", "seq": newer[-1]["seq"], "of": "state"})
+        flowing, _ = states_within(ws, 1.0, ack_every=2)          # a page that acks keeps them coming
+        assert len(flowing) >= 20
+
+
+def test_the_worker_hears_how_people_watch(cfg, workers):
+    with serve(cfg, workers) as client, client.websocket_connect("/ws") as video:
+        hello(video)
+        next_json(video, "role")
+        with client.websocket_connect("/ws") as view3d:
+            hello(view3d, view="3d")
+            next_json(view3d, "role")
+            wait_until(lambda: ("watchers", {"video": 1, "3d": 1}) in workers.made[0].received)
+        wait_until(lambda: workers.made[0].received[-1] == ("watchers", {"video": 1, "3d": 0}))
+
+
+def test_static_files_are_compressed_and_keep_the_csp(cfg, workers):
+    with serve(cfg, workers) as client:
+        js = client.get("/vendor/three/three.module.min.js", headers={"Accept-Encoding": "gzip"})
+        assert js.status_code == 200 and js.headers["content-encoding"] == "gzip"
+        assert "javascript" in js.headers["content-type"]
+        assert "script-src 'self';" in js.headers["content-security-policy"]   # no CDN, no wasm, no eval
+        glb = client.get("/models/panda.glb")
+        assert glb.status_code == 200 and glb.content[:4] == b"glTF"
 
 
 def test_a_dropped_driver_gets_the_seat_back_from_the_same_tab(cfg, workers):

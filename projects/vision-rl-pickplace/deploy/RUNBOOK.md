@@ -267,6 +267,7 @@ and `client_fps`.
 | `cloudflared` never connects | add `--protocol http2`: the default QUIC (UDP) is blocked on many networks |
 | A phone can't open `http://172.x...` | that is a WSL address, private to the computer: use a tunnel |
 | `pip install` fails building PyBullet on Windows | no Windows wheels: use WSL2 (section 1) |
+| The 3D view doesn't load, or looks wrong on some device | open the link with `?view=video` (the server's video stream) or `?quality=low`; the page also falls back to video by itself when 3D fails |
 | "This page was opened again in another tab" | the same tab's link opened twice (e.g. a duplicated tab); reload the one you want to drive from |
 | `refused` with `reason: origin` | something in front of the app rewrote the `Host` header; it must pass it through |
 | `frame_size` warnings, high `render_ms` | CPU too slow or shared: check `renderer: egl` in `worker_ready`, or lower `remote.stream_fps` |

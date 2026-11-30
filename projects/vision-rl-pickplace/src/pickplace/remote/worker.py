@@ -9,6 +9,9 @@ Loop, every control period (1/24 s):
     drain browser messages -> TeleopSession.tick() -> on frame ticks: render,
     encode JPEG -> put_latest(frames) -> put_latest(states)
 
+Frames are rendered only while someone watches the video stream; a 3D view
+draws the scene in the browser from the world poses each state then carries.
+
 Queues to the server keep only the newest item ("latest only, never queued"):
 a slow consumer gets fewer frames, never a growing delay. Episode ends,
 metrics and errors go through an ordinary queue, since none may be dropped.
@@ -19,7 +22,7 @@ tick is absorbed by the render-free tick after it, so simulated time stays at
 ahead, and that counts as an overrun. To keep it from happening, frames shrink
 (``shrink``) while rendering takes more than ``RENDER_BUDGET`` of a frame's
 period: a slow CPU gets a smaller picture, never slow motion. Nobody
-connected (``("watchers", 0)``): no rendering at all.
+watching the video (``("watchers", {"video": 0, "3d": n})``): no rendering at all.
 """
 
 from __future__ import annotations
@@ -132,7 +135,8 @@ def worker_main(task: str, cfg: Config, inbox: Any, frames: Any, states: Any, ev
 
     ``inbox`` carries ("input", msg), ("reset_input", None) when control changes
     hands, ("new_episode", None) when a public-mode turn starts, and
-    ("watchers", n) when the number of people connected changes.
+    ("watchers", {"video": n, "3d": m}) when who is watching, and how, changes
+    (a bare count means everyone watches video).
     """
     if threading.current_thread() is threading.main_thread():
         signal.signal(signal.SIGINT, signal.SIG_IGN)   # Ctrl+C is the server's to handle: it stops us via ``stop``
@@ -150,7 +154,8 @@ def worker_main(task: str, cfg: Config, inbox: Any, frames: Any, states: Any, ev
         width, height = cfg.remote.frame_size
         budget_ms = RENDER_BUDGET * every * period * 1000
         recent_render: list[float] = []
-        watching = True
+        watch_video, watch_3d = True, False                # until the server says who is watching
+        poses = getattr(sim, "poses", None)
         metrics, metrics_t0 = TickMetrics(), time.monotonic()
         fps_window: list[float] = []
         frame_seq, tick = 0, 0
@@ -170,12 +175,15 @@ def worker_main(task: str, cfg: Config, inbox: Any, frames: Any, states: Any, ev
                 elif kind == "new_episode":
                     session.reset()
                 elif kind == "watchers":
-                    watching = payload > 0
+                    if isinstance(payload, dict):
+                        watch_video, watch_3d = payload.get("video", 0) > 0, payload.get("3d", 0) > 0
+                    else:
+                        watch_video, watch_3d = payload > 0, False
             t0 = time.perf_counter()
             res = session.tick()
             t1 = time.perf_counter()
             metrics.step_ms.append(1000 * (t1 - t0))
-            if watching and tick % every == 0:
+            if watch_video and tick % every == 0:
                 rgb = sim.render_frame(width, height)
                 t2 = time.perf_counter()
                 jpg = encode_jpeg(rgb, cfg.remote.jpeg_quality)
@@ -197,7 +205,10 @@ def worker_main(task: str, cfg: Config, inbox: Any, frames: Any, states: Any, ev
                 put_latest(frames, (frame_seq, inp.last_seq, jpg))
                 now = time.monotonic()
                 fps_window = [t for t in fps_window if now - t < 2.0] + [now]
-            state = dict(res.state, fps=round(len(fps_window) / 2.0, 1), deadman=inp.deadman_tripped)
+            state = dict(res.state, fps=round(len(fps_window) / 2.0, 1), deadman=inp.deadman_tripped,
+                         tick=tick, input_seq=inp.last_seq)
+            if watch_3d and poses is not None:
+                state.update(poses())
             put_latest(states, state)
             if res.episode_end:
                 events.put(("episode_end", res.episode_end))

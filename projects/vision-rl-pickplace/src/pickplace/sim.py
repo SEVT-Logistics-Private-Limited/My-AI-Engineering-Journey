@@ -13,7 +13,7 @@ import pybullet as p
 import pybullet_data
 
 from .config import Config
-from .task import cube_bottom_height, cube_tilt
+from .task import GOAL_RGBA, cube_bottom_height, cube_tilt
 
 # Panda link/joint indices in pybullet_data's franka_panda/panda.urdf.
 ARM_JOINTS = tuple(range(7))
@@ -182,7 +182,7 @@ class Scene:
         """
         radius = self.cfg.place.goal_tolerance if radius is None else radius
         vis = p.createVisualShape(
-            p.GEOM_CYLINDER, radius=radius, length=0.001, rgbaColor=[0.1, 0.75, 0.25, 1.0],
+            p.GEOM_CYLINDER, radius=radius, length=0.001, rgbaColor=list(GOAL_RGBA),
             physicsClientId=self.client,
         )
         return p.createMultiBody(

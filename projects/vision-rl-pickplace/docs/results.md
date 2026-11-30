@@ -121,7 +121,7 @@ python scripts/train_rl.py --task place                                         
 python scripts/plot_training.py --run runs/<name>                                     # training curve → assets/
 python scripts/plot_perception.py                                                     # perception figure → assets/
 python scripts/serve_remote.py --task place                                           # drive it yourself: http://127.0.0.1:8000
-pytest -q                                                                             # 231 tests, ~45 s
+pytest -q                                                                             # 242 tests, ~45 s
 ```
 
 Without `--task place`, the scripts run the pick stage on its own (grasp and lift), which is how the pick policy is trained and benchmarked. Useful flags: `--gui` on `run_baseline.py` opens the PyBullet viewer; `--video out.gif` or `--video out.mp4` on `evaluate.py` records the episodes; `--min-success 0.9` makes `evaluate.py` fail below a success rate.
