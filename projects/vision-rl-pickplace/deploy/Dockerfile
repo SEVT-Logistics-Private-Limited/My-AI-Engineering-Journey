@@ -3,23 +3,30 @@
 #   docker build -f deploy/Dockerfile -t pickplace-remote .          # from projects/vision-rl-pickplace
 #   docker run -p 8000:8000 -e TELEOP_TOKEN=<16+ chars> pickplace-remote
 # Plain multi-stage build, no BuildKit-only features, so `az acr build` and any builder work.
-ARG PYTHON=3.12
+# Python 3.11: the newest Python PyBullet 3.2.7 publishes Linux wheels for, so nothing compiles
+# (on 3.12 the build compiled PyBullet for ~5 minutes).
+ARG PYTHON=3.11
 
-# ---- build: a virtualenv with every dependency; PyBullet compiles here (no wheel for this Python)
+# ---- build: a virtualenv with every dependency, from prebuilt wheels only
 FROM python:${PYTHON}-slim AS build
-RUN apt-get update && apt-get install -y --no-install-recommends build-essential \
+# binutils for `strip` (this stage only; the runtime image never gets it).
+RUN apt-get update && apt-get install -y --no-install-recommends binutils \
     && rm -rf /var/lib/apt/lists/*
-RUN python -m venv /opt/venv
+# Python 3.11's venv seeds setuptools (3.12's doesn't); installing wheels never needs it.
+RUN python -m venv /opt/venv && /opt/venv/bin/pip uninstall -y -q setuptools
 ENV PATH=/opt/venv/bin:$PATH
 COPY deploy/requirements.txt /tmp/requirements.txt
 # Behind a TLS-inspecting proxy, pass its CA certificate (public, used only in this discarded stage):
 #   docker build --build-arg EXTRA_CA_PEM="$(cat proxy-ca.crt)" --build-arg HTTPS_PROXY=... ...
 ARG EXTRA_CA_PEM=""
-# LDFLAGS=-s: PyBullet without debug symbols (107 MB unstripped). pybullet_data ships 140 MB of
-# models; the scene loads only the floor and the Panda (config: robot.urdf), so the rest goes.
+# --only-binary: a pin without a wheel for this Python fails here instead of compiling for minutes.
+# PyBullet's wheel ships its libraries with debug info: strip it (pybullet 134 MB -> 9 MB,
+# eglRenderer 12 MB -> 1 MB). pybullet_data ships 140 MB of models; the scene loads only the
+# floor and the Panda (config: robot.urdf), so the rest goes.
 RUN if [ -n "$EXTRA_CA_PEM" ]; then { cat /etc/ssl/certs/ca-certificates.crt; printf '%s\n' "$EXTRA_CA_PEM"; } \
         > /tmp/ca-all.pem && export PIP_CERT=/tmp/ca-all.pem; fi \
-    && LDFLAGS=-s pip install --no-cache-dir -r /tmp/requirements.txt \
+    && pip install --no-cache-dir --only-binary=:all: -r /tmp/requirements.txt \
+    && cd /opt/venv/lib/python3.*/site-packages && strip --strip-debug pybullet.*.so eglRenderer.*.so \
     && cd "$(python -c 'import pybullet_data; print(pybullet_data.getDataPath())')" \
     && find . -mindepth 1 -maxdepth 1 ! -name '__init__.py' ! -name 'plane*' ! -name 'checker_blue.png' \
         ! -name 'cube.tga' ! -name 'franka_panda' -exec rm -rf {} +

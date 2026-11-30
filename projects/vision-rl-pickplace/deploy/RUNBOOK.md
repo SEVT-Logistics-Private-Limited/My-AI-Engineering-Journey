@@ -81,7 +81,9 @@ TELEOP_TOKEN=<same> python scripts/remote_smoke.py --url ws://127.0.0.1:8000/ws
 In the container the server listens on every interface, so it refuses to start
 without `TELEOP_TOKEN` (or `TELEOP_PUBLIC=1`). It runs as a non-root user, renders
 with EGL (Mesa's CPU rasterizer), and starts with
-`uvicorn pickplace.remote.server:app --proxy-headers`. The image is about 0.9 GB.
+`uvicorn pickplace.remote.server:app --proxy-headers`. The image is about 0.9 GB and
+builds in about a minute: it runs Python 3.11, the newest Python with a prebuilt PyBullet
+wheel, so nothing compiles (`--only-binary` makes a pin without one fail fast instead).
 Behind a TLS-inspecting corporate proxy, add
 `--build-arg EXTRA_CA_PEM="$(cat proxy-ca.crt)" --build-arg HTTPS_PROXY=$HTTPS_PROXY`.
 
@@ -110,7 +112,7 @@ never go into chat or into the repository: the script uses your own login.
 | Names | resource group `rg-robot-teleop` (Central India), environment `cae-teleop`, app `teleop` |
 | Image | registry `teleop1172532610`, image `teleop:v1`, active revision `teleop--0000002` |
 | Size | 2 vCPU / 4 GiB, 0-1 replicas (scales to zero), sticky sessions, monthly budget alert |
-| Build | `az acr build`: 6 min 46 s, about 5 of them compiling PyBullet |
+| Build | `teleop:v1`: `az acr build` 6 min 46 s, about 5 of them compiling PyBullet (Python 3.12); later images install prebuilt wheels on Python 3.11 instead |
 
 **Deploy** (the quick path, with the Azure CLI):
 
@@ -121,7 +123,7 @@ BUDGET_AMOUNT=10 BUDGET_EMAIL=you@example.com deploy/deploy_aca.sh deploy
 ```
 
 It creates everything above, builds the image in the registry with `az acr build`
-(no local Docker needed; the first build compiles PyBullet, a few minutes), and
+(no local Docker needed; a couple of minutes, nothing compiles), and
 prints the link with a newly generated token. Set `TELEOP_TOKEN` to choose your
 own, or `TELEOP_PUBLIC=1` for public mode. Re-running it is safe: existing
 resources are reused.

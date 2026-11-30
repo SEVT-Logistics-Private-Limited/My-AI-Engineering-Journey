@@ -66,7 +66,7 @@ share_link() {
 }
 
 build() {
-  say "building ${REPO}:${TAG} in the registry (compiles PyBullet the first time: a few minutes)"
+  say "building ${REPO}:${TAG} in the registry (prebuilt wheels only: a couple of minutes)"
   az acr build -r "$ACR_NAME" -t "${REPO}:${TAG}" -f "$PROJECT_DIR/deploy/Dockerfile" "$PROJECT_DIR" -o none
 }
 
