@@ -1,0 +1,79 @@
+# Remote control: play it in your browser
+
+[← Project README](../README.md) · [Results](results.md) · [How it works](how-it-works.md) · [Engineering challenges](engineering-challenges.md)
+
+> **Live demo: [open it and drive](https://teleop.yellowsea-1b2af215.centralindia.azurecontainerapps.io/).** No sign-in. If nobody has used it for a while, the first visit takes about 20–25 seconds while the server wakes up: it scales to zero when idle.
+
+Drive the arm yourself from a laptop or a phone. The simulation runs on a server and streams live video to the page; keyboard, touch or gamepad input goes back. To run it yourself, share it from your computer or deploy your own copy, see the [runbook](../deploy/RUNBOOK.md).
+
+**On this page:** [Taking turns](#taking-turns) · [Where to run it](#where-to-run-it) · [Controls](#controls) · [Architecture](#architecture) · [Measured](#measured) · [How it stays responsive and safe](#how-it-stays-responsive-and-safe)
+
+<img src="../assets/remote_keyboard.gif" width="430" alt="The browser page: live view of the arm with a heads-up display; the arm picks up the red cube and sets it down on the green goal, and a banner reads Placed on the goal"> <img src="../assets/remote_touch.gif" width="430" alt="The same task on a phone in landscape: a touch stick on the left, up, down and grip buttons on the right, the live view in the middle">
+
+*A full pick-and-place through the page: keyboard only (left, real time) and a phone's touch pad (right, 1.5× speed). A scripted player ([`browser_player.js`](../scripts/browser_player.js)) drives it like a person would, from only what the page receives. It also takes the README's screenshots (`--screenshot`, with `--portrait` for an upright phone).*
+
+## Taking turns
+
+One person drives at a time. Anyone else who opens the link watches the same live view and joins a line, and the status shows their place ("Watching · #2 in line"). While someone is waiting, the driver's turn lasts 3 minutes, with a countdown next to the status, then control passes to the next in line and the previous driver goes to the back. With nobody waiting, you can drive as long as you like. If your connection drops, your tab keeps its seat for 5 seconds while it reconnects.
+
+## Where to run it
+
+| Where | Command |
+|---|---|
+| The live demo (Azure, public) | open https://teleop.yellowsea-1b2af215.centralindia.azurecontainerapps.io/ |
+| This computer | `python scripts/serve_remote.py --task place`, then open http://127.0.0.1:8000 |
+| A phone on the same Wi-Fi | `TELEOP_TOKEN=<secret> python scripts/serve_remote.py --task place --host 0.0.0.0`, then open the printed link |
+| Azure Container Apps (your own HTTPS link) | after `az login`: `ACR_NAME=<unique-name> deploy/deploy_aca.sh deploy` ([runbook](../deploy/RUNBOOK.md): tunnels, Docker, Azure, operations) |
+
+On Windows, run it in WSL2: PyBullet has no Windows wheels ([runbook](../deploy/RUNBOOK.md#1-on-your-computer-plan-2a)). From WSL, reach a phone through a tunnel, since WSL's own address is private to the computer.
+
+## Controls
+
+| Action | Keyboard | Touch | Gamepad |
+|---|---|---|---|
+| Move (forward = into the screen) | <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrows | drag the stick | left stick or D-pad |
+| Up / down | <kbd>E</kbd> / <kbd>Q</kbd> | ▲ / ▼ | RT / LT |
+| Open / close the gripper | <kbd>Space</kbd> | Grip | A |
+| Speed: fine, normal, fast (7, 24, 72 cm/s) | <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> | Speed | LB / RB |
+| New episode / pause / help | <kbd>N</kbd> / <kbd>P</kbd> / <kbd>H</kbd> | buttons | Back / Start |
+
+The display shows the gripper state, whether the cube is lifted, its distance to the goal, and the height of whatever the arm holds. The height turns green with "let go" once releasing would count as setting the cube down.
+
+## Architecture
+
+```text
+ Browser (laptop or phone)                         Server
+┌──────────────────────────┐   WebSocket   ┌──────────────────────────────────────────────┐
+│ canvas: live JPEG video  │◄── frames ────│ FastAPI + uvicorn, asyncio                    │
+│ display: gripper, height,│◄── state ─────│  token, Origin check, rate limit, size cap    │
+│ goal, delay, fps         │               │  rooms: one driver, spectators, turn limits   │
+│ keyboard, touch, gamepad │── controls ──►│  bridge thread ◄─► worker queues              │
+│ → control names          │── frame acks ►│                   ▲ ▼                         │
+└──────────────────────────┘               │ simulation process, one per room, 24 Hz       │
+                                           │  input + dead-man → TeleopSession → env.step  │
+                                           │  → render (EGL) → JPEG → newest frame only    │
+                                           └──────────────────────────────────────────────┘
+```
+
+## Measured
+
+| Measured | |
+|---|---|
+| Live on Azure (Central India), from a laptop | ping 26 ms, key press to frame 136 ms, 13 fps |
+| Live on Azure, from a phone on mobile data | works |
+| Frame rate held on Azure over a 60 s check | 11.8 fps (11.1 fps before the server image switched to PyBullet's prebuilt build) |
+| Session length on Azure | 330 s without a drop: no cut-off for open connections |
+| Waking up after scale to zero | 23 s to the first frame; 0.2 s when it is already running |
+| Key press to frame, same machine | 85–100 ms median, 12 fps |
+| Over a 1.6 Mbit/s link with 150 ms round trip | about 300 ms, 12 fps |
+| Over a 0.4 Mbit/s link with 300 ms round trip | about 710 ms, 6 fps, and it stays there |
+| Video | 480 × 360 JPEG, about 10 KB per frame, roughly 1 Mbit/s per viewer |
+| Server cost | one simulation needs about one CPU core: rendering takes about 34 ms per frame with the EGL renderer, 68 ms with TinyRenderer (`scripts/bench_stream.py`) |
+
+## How it stays responsive and safe
+
+- **Control names, not actions.** The page sends "forward" or "up"; one tested Python function turns them into robot motion, the same for keyboard, touch and gamepad. Directions follow the camera, which faces the robot so the arm never hides the cube.
+- **Let go and it stops.** The page resends what is held every 100 ms; if nothing arrives for 300 ms (a dropped connection, a hidden tab) the arm stops and the gripper keeps its grip. The page reconnects by itself, and a dropped driver keeps the seat for 5 seconds, so a network switch doesn't hand control to the next in line.
+- **Newest frame only, end to end.** The simulation keeps only its latest frame, the server sends at most three a viewer hasn't acknowledged, and the page decodes only the newest. On a slow link the frame rate drops instead of the delay growing; without the acknowledgements, the 0.4 Mbit/s link's delay grew past 20 seconds within a minute.
+- **Each simulation in its own process.** PyBullet's renderer would freeze the web server's event loop; a process keeps it responsive, contains crashes (the page reconnects to a new one), and frames shrink automatically when a slow CPU can't render them in time.
+- **Locked down by default.** The server listens on localhost only; on a network it requires a token, and it refuses connections arriving through a tunnel without one. Cross-site pages can't connect, each client is rate-limited, and the protocol carries control names only, with no path to files or the shell.

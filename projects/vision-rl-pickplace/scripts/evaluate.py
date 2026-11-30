@@ -18,7 +18,7 @@
     python scripts/evaluate.py --task place --controller learned  # learned pick + learned place skill
 
 Both controllers see the same seeded object placements, so their numbers are comparable.
-Default seeds (30000+) are the held-out test set used for the README results.
+Default seeds (30000+) are the held-out test set behind the published results (docs/results.md).
 """
 
 from __future__ import annotations

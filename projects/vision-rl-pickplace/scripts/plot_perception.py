@@ -1,4 +1,4 @@
-"""Render the perception figure for the README (light and dark variants).
+"""Render the perception figure for docs/how-it-works.md (light and dark variants).
 
     python scripts/plot_perception.py --out-dir assets
 
