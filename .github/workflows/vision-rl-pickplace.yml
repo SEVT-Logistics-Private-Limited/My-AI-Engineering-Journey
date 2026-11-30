@@ -76,7 +76,7 @@ jobs:
           bash -n deploy/deploy_aca.sh
           az bicep build --file deploy/aca.bicep --stdout > /dev/null
           az bicep build --file deploy/budget.bicep --stdout > /dev/null
-      - name: Build the server image (compiles PyBullet, a few minutes)
+      - name: Build the server image (Python 3.11, prebuilt wheels only)
         run: docker build -f deploy/Dockerfile -t pickplace-remote:ci .
       - name: Start it and wait for the healthcheck
         run: |
