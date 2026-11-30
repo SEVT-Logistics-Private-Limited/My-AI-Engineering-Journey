@@ -142,3 +142,14 @@ def test_estimator_attaches_to_a_cube_held_across_its_diagonal():
     for _ in range(2):
         est.update(None, np.array([0.5, 0.1, 0.03]), gripper_width=SIZE * np.sqrt(2), gripper_closed=True)
     assert est.attached
+
+
+def test_world_to_pixel_inverts_pixel_to_world(cfg):
+    from pickplace.perception import pixel_to_world, world_to_pixel
+
+    cam = RGBDCamera(cfg.camera, client=0)          # intrinsics and extrinsics only: no rendering
+    for u, v, depth in [(160.0, 120.0, 0.7), (12.5, 200.25, 0.75), (300.0, 3.0, 0.5)]:
+        point = pixel_to_world(u, v, depth, cam.intrinsics, cam.T_world_cam)
+        assert world_to_pixel(point, cam.intrinsics, cam.T_world_cam) == pytest.approx((u, v), abs=1e-9)
+    behind = np.array(cfg.camera.eye) + np.array([0.0, 0.0, 0.5])   # above an overhead camera
+    assert world_to_pixel(behind, cam.intrinsics, cam.T_world_cam) is None

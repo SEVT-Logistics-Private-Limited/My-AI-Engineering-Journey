@@ -1,8 +1,10 @@
-# Build context for deploy/Dockerfile: the image needs config/, src/, web/ and deploy/requirements.txt.
+# Build context for deploy/Dockerfile: the image needs config/, src/, web/, the policies' numpy copies
+# (models/*.npz) and deploy/requirements.txt.
 *
 !config/
 !src/
 !web/
+!models/*.npz
 !deploy/requirements.txt
 **/__pycache__
 **/*.egg-info

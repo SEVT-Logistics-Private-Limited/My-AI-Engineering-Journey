@@ -16,7 +16,14 @@ import yaml
 
 from .rewards import place_failure_threshold
 
-DEFAULT_CONFIG_PATH = Path(__file__).resolve().parents[2] / "config" / "default.yaml"
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_CONFIG_PATH = PROJECT_ROOT / "config" / "default.yaml"
+
+
+def project_path(path: str | Path) -> Path:
+    """A path from the config: relative ones are relative to the project root (where config/ is)."""
+    path = Path(path)
+    return path if path.is_absolute() else PROJECT_ROOT / path
 
 
 @dataclass(frozen=True)
@@ -214,6 +221,22 @@ class RemoteConfig:
 
 
 @dataclass(frozen=True)
+class AutopilotConfig:
+    pick_policy: str
+    place_policy: str
+    obs_source: str
+    time_scale: float
+    on_start: bool
+    resume_after_s: float
+    camera_fps: float
+
+    @property
+    def ticks_per_step(self) -> int:
+        """Display ticks per control step: 2 at half speed."""
+        return int(round(1.0 / self.time_scale))
+
+
+@dataclass(frozen=True)
 class Config:
     sim: SimConfig
     robot: RobotConfig
@@ -227,6 +250,7 @@ class Config:
     place: PlaceConfig
     teleop: TeleopConfig
     remote: RemoteConfig
+    autopilot: AutopilotConfig
 
     def replace(self, **sections: Any) -> "Config":
         """Return a copy with whole sections swapped (configs are immutable)."""
@@ -318,6 +342,14 @@ def _validate_remote(cfg: Config, check) -> None:
     check(0 <= r.resume_grace_s < r.idle_timeout_s,
           "remote.resume_grace_s must be non-negative and shorter than remote.idle_timeout_s")
     check(r.token_env.isidentifier(), "remote.token_env must be an environment variable name")
+    a = cfg.autopilot
+    check(a.obs_source in ("ground_truth", "perception"), "autopilot.obs_source must be ground_truth or perception")
+    check(0 < a.time_scale <= 1 and abs(a.ticks_per_step * a.time_scale - 1) < 1e-6
+          and cfg.sim.control_substeps % a.ticks_per_step == 0,
+          "autopilot.time_scale must be 1 / n for an n that divides sim.control_substeps (1, 0.5, 0.2 or 0.1 "
+          "with 10 substeps): each control step is drawn over n ticks of equal length")
+    check(0 < a.camera_fps <= control_hz + 1e-6, f"autopilot.camera_fps must be in (0, {control_hz:.0f}]")
+    check(a.resume_after_s >= 0, "autopilot.resume_after_s must be non-negative (0: never)")
 
 
 def _validate_place(cfg: Config, check) -> None:
@@ -399,5 +431,5 @@ def load_config(path: str | Path | None = None) -> Config:
     return cfg
 
 
-__all__ = ["Config", "ConfigError", "PlaceConfig", "RemoteConfig", "TeleopConfig", "load_config",
-           "DEFAULT_CONFIG_PATH"]
+__all__ = ["AutopilotConfig", "Config", "ConfigError", "PlaceConfig", "RemoteConfig", "TeleopConfig", "load_config",
+           "DEFAULT_CONFIG_PATH", "PROJECT_ROOT", "project_path"]

@@ -75,3 +75,28 @@ def test_hello_picks_a_view_and_a_3d_view_acknowledges_states():
     assert parse({"type": "ack", "seq": 9}).of == "frame"
     assert parse({"type": "ack", "seq": 1031, "of": "state"}).of == "state"
     assert json.loads(scene_msg({"links": ["panda_link0"]})) == {"type": "scene", "links": ["panda_link0"]}
+
+
+def test_watch_the_ai_messages():
+    from pickplace.remote.protocol import CameraMsg
+
+    assert parse({"type": "event", "seq": 5, "name": "autopilot"}).name == "autopilot"
+    assert parse({"type": "camera", "on": True}) == CameraMsg(type="camera", on=True)
+    assert parse({"type": "ack", "seq": 40, "of": "camera"}).of == "camera"
+    for bad in ({"type": "camera"}, {"type": "camera", "on": "yes please"}, {"type": "camera", "on": True, "fps": 60}):
+        with pytest.raises(ProtocolError) as err:
+            parse(bad)
+        assert err.value.code == "invalid_message"
+
+
+def test_camera_frames_carry_their_overlay_and_are_not_video_frames():
+    from pickplace.remote.protocol import pack_camera, unpack_camera
+
+    overlay = {"size": [320, 240], "box": [[1.5, 2.0], [3.0, 2.0], [3.0, 4.0], [1.5, 4.0]], "cube": "seen"}
+    data = pack_camera(2**32 + 3, overlay, b"\xff\xd8jpeg")
+    assert data[0] == 0x02 and data[1:5] == (3).to_bytes(4, "big")
+    assert unpack_camera(data) == (3, overlay, b"\xff\xd8jpeg")
+    with pytest.raises(ProtocolError):
+        unpack_frame(data)                                  # an older page's parser refuses it: it skips the message
+    with pytest.raises(ProtocolError):
+        unpack_camera(pack_frame(1, 1, b"jpeg"))

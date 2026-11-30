@@ -115,7 +115,9 @@ vision-rl-pickplace/
 │   ├── env_place.py           Gymnasium environment for the whole task (PickPlace-v0)
 │   ├── rewards.py             Reward math for the whole task (pure; also used by config validation)
 │   ├── sim.py                 PyBullet scene with deterministic resets
-│   ├── teleop.py              Human control: control names → actions, operator camera, sessions
+│   ├── teleop.py              Human control: control names → actions, operator camera, sessions,
+│   │                          and the AI at the wheel ("Watch the AI": slow motion, taking over)
+│   ├── agent.py               The trained policies without PyTorch: numpy SAC actors, pick → place chain
 │   ├── remote/                Browser remote control: protocol, input with dead-man switch,
 │   │                          simulation process, rooms and limits, FastAPI server, JSON logs
 │   ├── config.py              Typed, validated configuration
@@ -135,23 +137,25 @@ vision-rl-pickplace/
 │   ├── browser_player.js      Scripted player: pick-and-place through the real page
 │   ├── export_web_model.py    The robot model for the browser's 3D view (web/models/panda.glb)
 │   ├── render_replay.js       Re-renders a logged episode frame by frame in the 3D view (the demo GIFs)
+│   ├── export_policy.py       Numpy copies of the trained policies for the live demo (models/*.npz)
 │   └── viz_theme.py           Shared figure colours
 ├── models/
 │   ├── sac_picklift.zip       Trained pick policy (best validation checkpoint)
-│   └── sac_place_skill.zip    Trained place policy (best validation checkpoint)
+│   ├── sac_place_skill.zip    Trained place policy (best validation checkpoint)
+│   └── *.npz                  Their actors' weights, for the live demo's AI (scripts/export_policy.py)
 ├── web/                       The browser page (no build step): index.html, app.js, style.css,
 │                              viewer3d.js (the 3D view), models/ (robot model), vendor/three/ (three.js)
 ├── deploy/                    Dockerfile, Azure Container Apps deploy script and Bicep, runbook
 ├── docs/                      This documentation
-├── tests/                     242 tests
+├── tests/                     281 tests
 └── assets/                    Demo GIFs, perception figure, training curves
 ```
 
 ## Testing and CI
 
-- **242 tests:** config validation, camera geometry, perception accuracy, the state estimator, inverse kinematics, the baseline pipeline, both Gymnasium environments, determinism, video and figures. For the place step and the success rule: one test per placement outcome on hand-built states, goal sampling, solvability through the action API from every training start, the drop-height rule, and one test per reward hack (hovering at the goal, pushing, throwing, re-lifting, putting down and picking up again).
-- **Browser remote control:** key-to-action mapping and camera-relative directions, the message protocol (invalid, oversized and stale messages), the dead-man switch, the simulation process (frame rate, frame-size budget, crash reporting), and the server through FastAPI's test client: tokens, roles and turn rotation, rate limits, the Origin and tunnel checks, flow control, idle shutdown, crash recovery, a session with the real simulation, and the 3D view (scene first, poses in every state, no frames, at most six unacknowledged states; the robot model has a node per link and is reproducible from its export script). In a real browser (Chromium): the scripted player completes pick-and-place with the keyboard and with a phone's touch pad, plus checks for releasing keys on a tab switch, two browsers and a killed simulation.
-- **GitHub Actions** on Python 3.10 and 3.12, for every change to this project: the full test suite, a baseline smoke run, **pick-and-place gates** for the baseline and the learned pick + scripted place (at least 90% on 10 episodes each) and for the fully learned controller (at least 90%), and **regression gates on the committed pick policy** (at least 90% success with ground truth and 80% with the camera), so a change that breaks the trained model fails CI. A second job checks the Azure deploy files (the Bicep templates compile, the script parses), builds the server's Docker image, waits for its healthcheck and drives the arm through it over a WebSocket (`scripts/remote_smoke.py`). See the [workflow](../../../.github/workflows/vision-rl-pickplace.yml).
+- **281 tests:** config validation, camera geometry, perception accuracy, the state estimator, inverse kinematics, the baseline pipeline, both Gymnasium environments, determinism, video and figures. For the place step and the success rule: one test per placement outcome on hand-built states, goal sampling, solvability through the action API from every training start, the drop-height rule, and one test per reward hack (hovering at the goal, pushing, throwing, re-lifting, putting down and picking up again).
+- **Browser remote control:** key-to-action mapping and camera-relative directions, the message protocol (invalid, oversized and stale messages), the dead-man switch, the simulation process (frame rate, frame-size budget, crash reporting), and the server through FastAPI's test client: tokens, roles and turn rotation, rate limits, the Origin and tunnel checks, flow control, idle shutdown, crash recovery, a session with the real simulation, and the 3D view (scene first, poses in every state, no frames, at most six unacknowledged states; the robot model has a node per link and is reproducible from its export script). For "Watch the AI": the numpy policies against Stable-Baselines3 and reproducible from the checkpoints, a control step spread over ticks is bit-identical to one step, the AI places the cube from the camera in slow motion, moving or gripping takes over (mid-carry, with the cube kept in hand), it gives up and times out like the evaluation, it drives again when nobody presses anything, the simulation process streams its camera only to pages that ask (two frames in flight at most) and runs without it if its policies are missing. In a real browser (Chromium): the scripted player takes over from the AI and completes pick-and-place with the keyboard and with a phone's touch pad, plus checks for releasing keys on a tab switch, two browsers and a killed simulation.
+- **GitHub Actions** on Python 3.10 and 3.12, for every change to this project: the full test suite, a baseline smoke run, **pick-and-place gates** for the baseline and the learned pick + scripted place (at least 90% on 10 episodes each) and for the fully learned controller (at least 90%), and **regression gates on the committed pick policy** (at least 90% success with ground truth and 80% with the camera), so a change that breaks the trained model fails CI. A second job checks the Azure deploy files (the Bicep templates compile, the script parses), builds the server's Docker image, waits for its healthcheck, checks that the AI is driving and its camera's frames arrive, then takes over and drives the arm through it over a WebSocket (`scripts/remote_smoke.py --ai`). See the [workflow](../../../.github/workflows/vision-rl-pickplace.yml).
 
 ## Techniques used
 
@@ -159,7 +163,7 @@ vision-rl-pickplace/
 |---|---|
 | **Computer vision** | RGB-D perception · HSV segmentation and contour analysis (OpenCV) · pinhole camera model with explicit intrinsics and extrinsics · depth-based 3D deprojection · perspective-bias correction · orientation estimation |
 | **State estimation** | Fusing vision with proprioception (forward kinematics, gripper width) · occlusion handling · grasp detection from finger geometry |
-| **Robot learning** | Gymnasium environment design · reward shaping and diagnosing reward hacking · potential-based shaping and curriculum learning · SAC with Stable-Baselines3 · validation-based checkpoint selection · held-out and out-of-distribution evaluation |
+| **Robot learning** | Gymnasium environment design · reward shaping and diagnosing reward hacking · potential-based shaping and curriculum learning · SAC with Stable-Baselines3 · validation-based checkpoint selection · held-out and out-of-distribution evaluation · serving the trained policies without the training framework (numpy, parity-tested) |
 | **Robotics** | Franka Panda in PyBullet · damped-least-squares inverse kinematics with null-space control · Cartesian control · top-down grasp planning · slip-free carry and placement |
 | **ML engineering** | Seed-deterministic simulation · experiment protocol with data splits · pytest · GitHub Actions with model regression gates · typed, validated YAML config |
 | **Web and deployment** | FastAPI WebSocket server · a simulation process per room with latest-frame-only queues · browser client with keyboard, touch and gamepad input · Docker · Azure Container Apps |

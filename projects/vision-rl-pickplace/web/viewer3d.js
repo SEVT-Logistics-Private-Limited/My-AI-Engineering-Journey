@@ -12,6 +12,7 @@ import { RoundedBoxGeometry } from "./vendor/three/RoundedBoxGeometry.js";
 
 const BACKGROUND = 0x11151b;
 const FLOOR = 0x1a1f26;
+const ESTIMATE = 0x7cc4ff;          // where the AI believes the cube is (style.css --ai)
 const MAX_PIXEL_RATIO = 2;          // beyond 2x a phone looks the same and only gets hotter
 const BUFFER = 12;                  // states kept for interpolation (half a second)
 const DELAY_TICKS = 1;              // drawn one tick behind the newest state: smooth, still prompt
@@ -144,6 +145,21 @@ export class Viewer {
     this.cube.castShadow = this.cube.receiveShadow = true;
     world.add(this.cube);
 
+    // "Watch the AI": where its camera puts the cube, drawn through the arm (no depth test) so the
+    // estimate stays in view while the hand hides the cube. A faint fill makes 1 px edges readable.
+    const box = new THREE.BoxGeometry(size * 1.1, size * 1.1, size * 1.1);
+    this.estimate = new THREE.Group();
+    this.estimate.add(
+      new THREE.Mesh(box, new THREE.MeshBasicMaterial({ color: ESTIMATE, transparent: true, opacity: 0.14,
+                                                        depthTest: false, depthWrite: false })),
+      new THREE.LineSegments(new THREE.EdgesGeometry(box),
+                             new THREE.LineBasicMaterial({ color: ESTIMATE, transparent: true, opacity: 0.95,
+                                                           depthTest: false })));
+    this.estimate.renderOrder = 10;
+    this.estimate.traverse((o) => { o.renderOrder = 10; });
+    this.estimate.visible = false;
+    world.add(this.estimate);
+
     const gltf = await new GLTFLoader().loadAsync(s.model, (e) => {
       if (e.lengthComputable) onProgress(e.loaded / e.total);
     });
@@ -244,6 +260,13 @@ export class Viewer {
     };
     for (let i = 0; i < this.links.length; i += 1) place(this.links[i], a.links[i], b.links[i]);
     if (a.cube_pose) place(this.cube, a.cube_pose, b.cube_pose ?? a.cube_pose);
+    const ea = a.ai?.estimate, eb = b.ai?.estimate;
+    this.estimate.visible = Boolean(ea);
+    if (ea) {
+      pa.fromArray(ea, 0);
+      if (eb && b !== a) pa.lerp(pb.fromArray(eb, 0), alpha);
+      this.estimate.position.copy(pa);
+    }
     if (this.goal) {
       const goal = b.goal ?? a.goal;
       this.goal.visible = Boolean(goal);

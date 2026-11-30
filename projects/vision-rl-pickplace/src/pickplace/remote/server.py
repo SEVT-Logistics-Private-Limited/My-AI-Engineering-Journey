@@ -55,8 +55,8 @@ from ..teleop import SIMS, resolve_renderer, scene_description
 from .logs import log_event, setup_logging
 from .protocol import (
     CLOSE_BAD_REQUEST, CLOSE_BAD_TOKEN, CLOSE_FORBIDDEN, CLOSE_FULL, CLOSE_RATE_LIMITED, CLOSE_REPLACED,
-    CLOSE_TIMEOUT, CLOSE_WORKER_CRASHED, AckMsg, HelloMsg, PingMsg, ProtocolError, episode_end_msg, error_msg,
-    pack_frame, parse_client_message, pong_msg, role_msg, scene_msg, state_msg,
+    CLOSE_TIMEOUT, CLOSE_WORKER_CRASHED, AckMsg, CameraMsg, HelloMsg, PingMsg, ProtocolError, episode_end_msg,
+    error_msg, pack_camera, pack_frame, parse_client_message, pong_msg, role_msg, scene_msg, state_msg,
 )
 from .sessions import CONTROLLER, REPLACED, Room, RoomFull, TokenBucket
 from .worker import WorkerHandle
@@ -77,6 +77,8 @@ MAX_IN_FLIGHT = 3
 # States sent to a 3D view but not yet acknowledged: 250 ms of them at 24 Hz. The page acknowledges
 # every second state (cumulatively), so a fast link never waits; a slow one skips states, never lags.
 MAX_STATES_IN_FLIGHT = 6
+# Robot-camera frames ("Watch the AI" inset, a few per second) sent but not yet acknowledged.
+MAX_CAMERAS_IN_FLIGHT = 2
 MAX_LOGGED_BAD = 5         # bad messages logged per connection; the rest are only counted
 WS_MAX_SIZE = 65_536       # uvicorn drops bigger frames before they reach the parser
 
@@ -87,6 +89,7 @@ class WorkerLike(Protocol):
     frames: Any
     states: Any
     events: Any
+    # Optional: ``cameras``, the AI's camera frames (``WorkerHandle`` has it; a fake may not).
 
     def start(self) -> None: ...
     @property
@@ -157,6 +160,8 @@ class Client:
         self.id, self.ws, self.peer, self.bucket, self.acks, self.view = cid, ws, peer, bucket, acks, view
         self.frames_acked = 0
         self.states_in_flight: deque[int] = deque()   # 3D view: seqs of states sent, not yet acknowledged
+        self.camera_on = False                         # it asked for the AI's camera frames (the page's inset)
+        self.sent_camera = self.cameras_sent = self.cameras_acked = 0
         self.states_sent = self.period_states = 0
         self.role: str | None = None
         self.outbox: deque[str] = deque()
@@ -208,8 +213,8 @@ class Bridge(threading.Thread):
             try:
                 with contextlib.suppress(queue.Empty):
                     items.append(("frame", w.frames.get(timeout=BRIDGE_WAIT_S)))
-                for kind, q in (("state", w.states), ("event", w.events)):
-                    while True:
+                for kind, q in (("state", w.states), ("event", w.events), ("camera", getattr(w, "cameras", None))):
+                    while q is not None:
                         try:
                             items.append((kind, q.get_nowait()))
                         except queue.Empty:
@@ -236,6 +241,8 @@ class LiveRoom:
         self.frame_no = 0                      # frames received from the worker (any generation)
         self.state_text: str | None = None
         self.state_no = 0
+        self.camera: bytes | None = None       # the AI camera's newest frame, packed
+        self.camera_no = 0
         self.worker_error: str | None = None
         self.worker_started = 0.0
         self.metrics_t = time.monotonic()
@@ -350,7 +357,8 @@ class RemoteServer:
             self._leave(room, client)
             log_event("disconnect", room=room.name, client=client.id, reason=client.close_reason or reason,
                       seconds=round(time.monotonic() - client.connected_at, 1), frames_sent=client.frames_sent,
-                      frames_skipped=client.frames_skipped, states_sent=client.states_sent, inputs=client.inputs,
+                      frames_skipped=client.frames_skipped, states_sent=client.states_sent,
+                      cameras_sent=client.cameras_sent, inputs=client.inputs,
                       ignored=client.ignored, dropped=client.dropped, bad_messages=client.bad)
 
     async def _refuse(self, ws: WebSocket, peer: str, close_code: int, error: str, detail: str = "") -> None:
@@ -403,8 +411,17 @@ class RemoteServer:
                               code=exc.code, detail=exc.detail[:200])
                 client.push(error_msg(exc.code, exc.detail))
                 continue
-            if isinstance(msg, AckMsg):
-                if msg.of == "state":                      # cumulative: every state up to seq arrived
+            if isinstance(msg, CameraMsg):
+                if msg.on != client.camera_on:
+                    client.camera_on = msg.on
+                    self._update_watchers(room)
+                    client.wake.set()                      # the newest camera frame, at once
+            elif isinstance(msg, AckMsg):
+                if msg.of == "camera":
+                    if client.cameras_acked < client.cameras_sent:
+                        client.cameras_acked += 1
+                        client.wake.set()
+                elif msg.of == "state":                    # cumulative: every state up to seq arrived
                     acked = False
                     while client.states_in_flight and client.states_in_flight[0] <= msg.seq:
                         client.states_in_flight.popleft()
@@ -449,6 +466,12 @@ class RemoteServer:
                     client.frames_sent += 1                # counted before the await: its ack may come first
                     client.period_sent += 1
                     await ws.send_bytes(frame)
+                camera, camera_no = room.camera, room.camera_no
+                if (client.camera_on and camera is not None and camera_no != client.sent_camera
+                        and (not client.acks or client.cameras_sent - client.cameras_acked < MAX_CAMERAS_IN_FLIGHT)):
+                    client.sent_camera = camera_no
+                    client.cameras_sent += 1
+                    await ws.send_bytes(camera)
                 state, state_no = room.state_text, room.state_no
                 if state is not None and state_no != client.sent_state:
                     if client.view == "3d":                # flow-controlled: newest only, a few in flight
@@ -506,8 +529,13 @@ class RemoteServer:
             elif not room.retired and not new_controller.closing:
                 self._start_worker(room)
         self._announce(room)
-        watchers = {"video": sum(c.view == "video" for c in room.clients.values()),
-                    "3d": sum(c.view == "3d" for c in room.clients.values())}
+        self._update_watchers(room)
+
+    def _update_watchers(self, room: LiveRoom) -> None:
+        """Tell the worker who watches, and how: it renders video and encodes camera frames only when asked."""
+        clients = room.clients.values()
+        watchers = {"video": sum(c.view == "video" for c in clients), "3d": sum(c.view == "3d" for c in clients),
+                    "camera": sum(c.camera_on for c in clients)}
         if room.worker is not None and watchers != room.watchers_sent:
             room.send_to_worker("watchers", watchers)
             room.watchers_sent = watchers
@@ -559,7 +587,7 @@ class RemoteServer:
         bridge.start()
         room.worker, room.bridge, room.worker_error = worker, bridge, None
         room.watchers_sent = None
-        room.frame, room.state_text = None, None
+        room.frame, room.state_text, room.camera = None, None, None
         room.worker_started = room.metrics_t = time.monotonic()
         log_event("worker_start", room=room.name, task=self.task, generation=room.generation)
 
@@ -588,6 +616,11 @@ class RemoteServer:
                 room.state_no += 1
                 room.state_text = state_msg({**item, "seq": room.state_no})
                 fresh = True
+            elif kind == "camera":
+                camera_seq, overlay, jpeg = item
+                room.camera = pack_camera(camera_seq, overlay, jpeg)
+                room.camera_no += 1
+                fresh = True
             else:
                 self._on_worker_event(room, *item)
         if fresh:
@@ -607,6 +640,8 @@ class RemoteServer:
                       **payload)
         elif kind == "frame_size":                          # rendering was over budget: smaller frames
             log_event("frame_size", level=logging.WARNING, room=room.name, **payload)
+        elif kind == "autopilot_unavailable":               # its policies didn't load: people drive, as before
+            log_event("autopilot_unavailable", level=logging.WARNING, room=room.name, error=str(payload)[:500])
         elif kind == "error":
             room.worker_error = str(payload)[-2000:]
             log_event("worker_error", level=logging.ERROR, room=room.name, error=room.worker_error)

@@ -36,10 +36,10 @@ import gymnasium as gym
 import numpy as np
 from gymnasium import spaces
 
-from .camera import RGBDCamera, render_presentation
+from .camera import RGBDCamera, RGBDFrame, render_presentation
 from .config import Config, load_config
 from .kinematics import PandaController
-from .perception import ColorObjectDetector, ObjectStateEstimator
+from .perception import ColorObjectDetector, Detection, ObjectStateEstimator
 from .sim import Scene
 
 OBS_DIM = 10
@@ -86,6 +86,20 @@ class PickLiftEnv(gym.Env):
         # Fallback if the object is never seen: centre of the spawn region, on the floor.
         self._object_prior = np.array([np.mean(ws.object_x), np.mean(ws.object_y), self.cfg.object.size / 2])
         self._object_estimate = self._object_prior.copy()
+        self.last_frame: RGBDFrame | None = None          # the newest camera frame and detection (perception only)
+        self.last_detection: Detection | None = None
+        self.camera_frames = 0                            # frames captured so far: tells a new last_frame apart
+
+    def set_obs_source(self, obs_source: str) -> None:
+        """Switch where the observation's object position comes from.
+
+        Switch to ``perception`` before a ``reset``: the reset primes the estimator
+        with a clear view before the arm moves into the frame (the live demo resets
+        when the AI takes over). Switching to ``ground_truth`` works at any time.
+        """
+        if obs_source not in ("ground_truth", "perception"):
+            raise ValueError(f"unknown obs_source {obs_source!r}")
+        self.obs_source = obs_source
 
     # ------------------------------------------------------------- gym API
     def reset(self, *, seed: int | None = None, options: dict[str, Any] | None = None):
@@ -114,6 +128,7 @@ class PickLiftEnv(gym.Env):
         # Perception needs a clear view before the arm moves into the frame.
         self.estimator.reset()
         self._object_estimate = self._object_prior.copy()
+        self.last_frame = self.last_detection = None
         self._gripper_closed = False
         if self.obs_source == "perception":
             self._update_estimate()
@@ -123,12 +138,34 @@ class PickLiftEnv(gym.Env):
         self._steps = 0
 
     def step(self, action: np.ndarray):
-        self._apply_action(action)
-        rl = self.cfg.rl
+        self.begin_step(action)
+        self.scene.step(self.cfg.sim.control_substeps)
+        return self.end_step()
+
+    def begin_step(self, action: np.ndarray) -> None:
+        """First part of ``step``: validate the action and set the arm's and gripper's targets.
+
+        ``step`` is ``begin_step``, then ``sim.control_substeps`` physics steps
+        (``scene.step``), then ``end_step``. The live demo's slow motion spreads the
+        physics steps over several display ticks; the result is exactly the same.
+        """
+        action = np.clip(np.asarray(action, dtype=np.float64), -1.0, 1.0)
+        if action.shape != (4,):
+            raise ValueError(f"action must have shape (4,), got {action.shape}")
+        # Integrate on the commanded target, not the measured pose, so small
+        # actions are not swallowed by tracking error.
+        self._target = np.clip(self._target + action[:3] * self.cfg.rl.action_scale, self._ee_low, self._ee_high)
+        self._gripper_closed = bool(action[3] > 0)
+        self.controller.set_gripper(closed=self._gripper_closed)
+        self.controller.command_pose(self._target)
+
+    def end_step(self):
+        """Last part of ``step``, once its physics steps have run: observe, reward, end the episode?"""
+        self._steps += 1
         obs = self._observe()
         reward, success = self._reward()
         terminated = success
-        truncated = self._steps >= rl.max_episode_steps
+        truncated = self._steps >= self.cfg.rl.max_episode_steps
         return obs, reward, terminated, truncated, self._info(success)
 
     def render(self):
@@ -140,32 +177,25 @@ class PickLiftEnv(gym.Env):
         self.scene.close()
 
     @property
+    def object_estimate(self) -> np.ndarray:
+        """Where perception puts the cube's centre (world frame): the policy's input under ``perception``."""
+        return self._object_estimate.copy()
+
+    @property
     def at_workspace_limit(self) -> bool:
         """Whether the commanded end-effector target sits on a workspace bound (read-only)."""
         return bool(np.any(np.isclose(self._target, self._ee_low, atol=1e-6)
                            | np.isclose(self._target, self._ee_high, atol=1e-6)))
 
     # ------------------------------------------------------------- helpers
-    def _apply_action(self, action: np.ndarray) -> None:
-        """Validate, apply and simulate one control step."""
-        action = np.clip(np.asarray(action, dtype=np.float64), -1.0, 1.0)
-        if action.shape != (4,):
-            raise ValueError(f"action must have shape (4,), got {action.shape}")
-        # Integrate on the commanded target, not the measured pose, so small
-        # actions are not swallowed by tracking error.
-        self._target = np.clip(self._target + action[:3] * self.cfg.rl.action_scale, self._ee_low, self._ee_high)
-        self._gripper_closed = bool(action[3] > 0)
-        self.controller.set_gripper(closed=self._gripper_closed)
-        self.controller.command_pose(self._target)
-        self.scene.step(self.cfg.sim.control_substeps)
-        self._steps += 1
-
     def render_frame(self, width: int = 480, height: int = 360) -> np.ndarray:
         return render_presentation(self.scene.client, width, height)
 
     def _update_estimate(self) -> None:
         frame = self.camera.capture()
         det = self.detector.detect(frame.rgb, frame.depth, self.camera.intrinsics, self.camera.T_world_cam)
+        self.last_frame, self.last_detection = frame, det      # what the camera saw, for the live demo's inset
+        self.camera_frames += 1
         est = self.estimator.update(
             det, self.controller.ee_position(), self.controller.gripper_width(), self._gripper_closed,
         )

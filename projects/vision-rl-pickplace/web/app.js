@@ -3,6 +3,8 @@
 // send the same control names; the server turns them into robot motion.
 // The page draws the scene itself in 3D (viewer3d.js) where WebGL 2 works, and
 // falls back to the server's video frames otherwise (or with ?view=video).
+// "Watch the AI": the trained policies can drive instead; the page then shows what
+// they are doing, and the frames their camera sees. Moving or gripping takes over.
 
 const PROTOCOL_VERSION = 1;
 const HEARTBEAT_MS = 100;            // the held set is resent this often; the server stops the arm after 300 ms of silence
@@ -26,7 +28,14 @@ const OUTCOMES = {
   RELEASED_TOO_HIGH: "Dropped from too high",
   TOPPLED: "The cube toppled over",
   LEFT_WORKSPACE: "The cube left the table",
+  PICK_FAILED: "The pick didn't lift the cube",
+  NOT_RELEASED: "Never let go of the cube",
+  NOT_AT_REST: "The cube was still moving",
+  MISSED_GOAL: "Set down off the goal",
+  TIMEOUT: "Out of time",
 };
+const AI_PHASES = { pick: "picking up the cube", place: "placing it on the goal" };
+const CAM_MODES = { seen: "Cube seen", in_hand: "Cube in hand", hidden: "Cube hidden" };
 const ERRORS = {
   bad_token: "Wrong or missing token. Open the full link you were given.",
   token_required: "This server has no token, so it refuses connections through a tunnel. Its owner needs to restart it with TELEOP_TOKEN set.",
@@ -54,8 +63,12 @@ const ui = {
   bannerTitle: $("banner-title"), bannerSub: $("banner-sub"), ping: $("m-ping"), delay: $("m-delay"),
   fps: $("m-fps"), help: $("help"), helpBtn: $("help-btn"), helpClose: $("help-close"), stick: $("stick"),
   knob: $("knob"), grip: $("grip"), speedBtn: $("speed-btn"), view3d: $("view3d"),
+  aiBar: $("ai-bar"), aiPhase: $("ai-phase"), aiMeta: $("ai-meta"), camToggle: $("cam-toggle"),
+  robotCam: $("robot-cam"), camCanvas: $("robot-cam-canvas"), camMode: $("cam-mode"),
+  aiButtons: document.querySelectorAll("[data-autopilot]"),
 };
 const ctx = ui.canvas.getContext("2d", { alpha: false });
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 // ---------------------------------------------------------------- the link
 const storage = {
@@ -112,6 +125,10 @@ const session = {
   seq: 0, speed: 2, bannerEpisode: null, bannerTimer: 0, rttMs: null, hasFrame: false,
   view: params.view !== "video" && webgl2Available() ? "3d" : "video",
   statesSinceAck: 0, loading3d: null,
+  task: "place", driver: "human", aiAvailable: false, aiText: "",
+  // The AI's camera inset: open by default where there is room for it; the choice is kept for the tab.
+  cameraWanted: (storage.get("camera") ?? (matchMedia("(min-width: 700px)").matches ? "1" : "0")) === "1",
+  cameraOn: false,                                     // what this connection asked the server for
 };
 let viewer = null;                                     // the 3D view, once its model has loaded
 ui.app.dataset.view = session.view;
@@ -125,6 +142,7 @@ function connect() {
   session.ws = ws;
   session.lastError = null;
   session.hasFrame = false;
+  session.cameraOn = false;                            // a new connection starts without the camera
   // acks: the server keeps at most three frames in flight, so a slow link lowers fps instead of adding lag.
   session.statesSinceAck = 0;
   ws.onopen = () => ws.send(JSON.stringify({ v: PROTOCOL_VERSION, type: "hello", token: params.token,
@@ -132,6 +150,7 @@ function connect() {
                                              view: session.view }));
   ws.onmessage = (e) => {
     if (typeof e.data === "string") onJson(JSON.parse(e.data));
+    else if (e.data.byteLength && new Uint8Array(e.data, 0, 1)[0] === 0x02) onCamera(e.data);
     else onFrame(e.data);
   };
   ws.onclose = (e) => onClose(ws, e);
@@ -199,6 +218,7 @@ function setRole(role) {
   session.role = role;
   ui.app.dataset.role = role ?? "none";
   keepAwake(role === "controller");
+  renderAiButtons();
   renderStatus();
 }
 
@@ -224,14 +244,16 @@ function renderStatus() {
   if (link === "closed") status = overlay = retryText();
   if (link === "open") {
     overlay = session.hasFrame ? null : session.loading3d ?? "Starting the simulation…";
+    const ai = session.driver === "ai";
     if (session.role === "controller") {
       const waiting = session.viewers;
       const left = session.turnEndsAt != null && waiting > 0 ? (session.turnEndsAt - performance.now()) / 1000 : null;
-      status = "You're in control";
+      status = ai ? "AI driving" : "You're in control";   // the AI bar says how to take over
       if (left != null) status += ` · ${clock(left)} left`;
       if (waiting > 0) status += ` · ${waiting} ${left != null ? "waiting" : "watching"}`;
     } else {
-      status = session.position ? `Watching · #${session.position} in line` : "Watching";
+      status = ai ? "Watching the AI" : "Watching";
+      if (session.position) status += ` · #${session.position} in line`;
       if (session.reconnecting) status += " · the driver is reconnecting";
     }
   }
@@ -244,6 +266,7 @@ function renderStatus() {
 // The model loads once per page; reconnects reuse it. If anything about 3D fails, the page
 // reconnects asking for video instead, so people always see the arm.
 function onScene(scene) {
+  session.task = scene.goal ? "place" : "lift";
   if (session.view !== "3d" || viewer || session.loading3d) return;
   session.loading3d = "Loading the 3D view…";
   renderStatus();
@@ -392,12 +415,128 @@ function onState(s) {
   ui.paused.hidden = !s.paused;
   ui.limit.hidden = !s.limit_hit;
   if (!s.ended && session.bannerEpisode != null && s.episode !== session.bannerEpisode) hideBanner();
+  onAi(s);
 }
 
+// ------------------------------------------------------------------ the AI
+function onAi(s) {
+  const ai = s.ai ?? null;
+  const driver = s.driver === "ai" ? "ai" : "human";
+  const available = ai != null;
+  if (driver !== session.driver || available !== session.aiAvailable) {
+    session.driver = ui.app.dataset.driver = driver;
+    session.aiAvailable = available;
+    ui.aiBar.hidden = driver !== "ai";
+    renderAiButtons();
+    renderStatus();
+    updateCamera();
+  }
+  if (driver !== "ai") return;
+  const placed = session.task === "place" ? "placed" : "lifted";
+  const text = `${AI_PHASES[ai.phase] ?? ""}|${ai.time_scale}× speed${ai.episodes ? ` · ${ai.successes}/${ai.episodes} ${placed}` : ""}`;
+  if (text !== session.aiText) {                       // a few changes per episode, not one per state
+    session.aiText = text;
+    const [phase, meta] = text.split("|");
+    setText(ui.aiPhase, session.task === "lift" ? "lifting the cube" : phase);
+    setText(ui.aiMeta, meta);
+  }
+}
+
+function renderAiButtons() {
+  const ai = session.driver === "ai";
+  for (const btn of ui.aiButtons) {
+    btn.hidden = !session.aiAvailable;
+    btn.disabled = session.role !== "controller";
+    btn.setAttribute("aria-pressed", String(ai));
+    setText(btn, ai ? "Take over" : btn.classList.contains("ai-pad-btn") ? "Watch AI" : "Watch the AI");
+  }
+}
+
+// The AI's camera: asked for only while the AI drives and the inset is open.
+function updateCamera() {
+  const show = session.driver === "ai" && session.cameraWanted;
+  ui.robotCam.hidden = !show;
+  ui.camToggle.setAttribute("aria-pressed", String(session.cameraWanted));
+  const want = show && session.ws?.readyState === WebSocket.OPEN;
+  if (want !== session.cameraOn) {
+    session.cameraOn = want;
+    send({ type: "camera", on: want });
+  }
+}
+
+const camera = { next: null, busy: false, ctx: ui.camCanvas.getContext("2d", { alpha: false }) };
+
+function onCamera(buf) {
+  if (buf.byteLength < 8) return;
+  const view = new DataView(buf);
+  const seq = view.getUint32(1), n = view.getUint16(5);
+  send({ type: "ack", seq, of: "camera" });            // on arrival: the server may send the next one
+  let overlay;
+  try {
+    overlay = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 7, n)));
+  } catch { return; }
+  camera.next = { overlay, jpeg: new Uint8Array(buf, 7 + n) };
+  if (!camera.busy) drawCamera();
+}
+
+async function drawCamera() {
+  camera.busy = true;
+  while (camera.next) {
+    const { overlay, jpeg } = camera.next;
+    camera.next = null;
+    try {
+      const img = await decodeJpeg(new Blob([jpeg], { type: "image/jpeg" }));
+      paintCamera(img, overlay);
+      img.close?.();
+    } catch { /* a damaged frame: skip it */ }
+  }
+  camera.busy = false;
+}
+
+// The frame as the detector saw it, with what it found: the cube's outline (solid when the estimate
+// trusts it, dashed when the arm hides part of it) and the estimate itself, a cross-hair.
+function paintCamera(img, o) {
+  const c = ui.camCanvas, g = camera.ctx;
+  const k = c.width / (o.size?.[0] ?? img.width);
+  g.drawImage(img, 0, 0, c.width, c.height);
+  g.lineWidth = 3;
+  g.lineJoin = "round";
+  if (o.box) {
+    g.strokeStyle = o.cube === "seen" ? css("--ok") : css("--watch");
+    g.setLineDash(o.cube === "seen" ? [] : [10, 8]);
+    g.beginPath();
+    o.box.forEach(([u, v], i) => (i ? g.lineTo(u * k, v * k) : g.moveTo(u * k, v * k)));
+    g.closePath();
+    g.stroke();
+    g.setLineDash([]);
+  }
+  if (o.estimate_px) {
+    const [x, y] = [o.estimate_px[0] * k, o.estimate_px[1] * k], r = 9;
+    g.strokeStyle = css("--ai");
+    g.beginPath();
+    g.arc(x, y, r, 0, 2 * Math.PI);
+    g.moveTo(x - 2 * r, y); g.lineTo(x - r, y); g.moveTo(x + r, y); g.lineTo(x + 2 * r, y);
+    g.moveTo(x, y - 2 * r); g.lineTo(x, y - r); g.moveTo(x, y + r); g.lineTo(x, y + 2 * r);
+    g.stroke();
+  }
+  setText(ui.camMode, CAM_MODES[o.cube] ?? "");
+  setData(ui.camMode, "mode", o.cube ?? "");
+}
+
+ui.camToggle.addEventListener("click", () => {
+  session.cameraWanted = !session.cameraWanted;
+  storage.set("camera", session.cameraWanted ? "1" : "0");
+  updateCamera();
+});
+for (const btn of ui.aiButtons) btn.addEventListener("click", () => sendEvent("autopilot"));
+
 function onEpisodeEnd(m) {
-  const title = OUTCOMES[m.outcome] ?? String(m.outcome).replaceAll("_", " ").toLowerCase();
+  const outcome = OUTCOMES[m.outcome] ?? String(m.outcome).replaceAll("_", " ").toLowerCase();
+  const title = m.driver === "ai" ? `AI · ${outcome}` : outcome;
   setText(ui.bannerTitle, m.outcome === "SUCCESS" ? `${title} ✓` : title);
-  setText(ui.bannerSub, `Episode ${m.episode} · ${Number(m.seconds).toFixed(1)} s · the next one starts shortly`);
+  const tally = m.ai ? ` · ${m.ai.successes}/${m.ai.episodes} ${session.task === "place" ? "placed" : "lifted"}` : "";
+  const time = m.driver === "ai" ? `${Number(m.seconds).toFixed(1)} s of robot time` : `${Number(m.seconds).toFixed(1)} s`;
+  setText(ui.bannerSub, `Episode ${m.episode} · ${time}${tally} · the next one starts shortly`);
   ui.banner.dataset.outcome = m.outcome;
   ui.banner.hidden = false;
   session.bannerEpisode = m.episode;
@@ -494,8 +633,8 @@ addEventListener("keydown", (e) => {
     if (!e.repeat) sendEvent("speed", Number(digit[1]) - 1);
     return;
   }
-  if (e.code === "KeyN" || e.code === "KeyP") {
-    if (!e.repeat) sendEvent(e.code === "KeyN" ? "reset" : "pause");
+  if (e.code === "KeyN" || e.code === "KeyP" || e.code === "KeyI") {
+    if (!e.repeat) sendEvent({ KeyN: "reset", KeyP: "pause", KeyI: "autopilot" }[e.code]);
     return;
   }
   const control = KEYMAP[e.code];
@@ -607,6 +746,7 @@ function pollGamepads() {
     const prev = padPrev.get(gp.index) ?? [];
     const pressed = (i) => on(i) && !prev[i];          // fire on press, not while held
     if (pressed(0)) sendEvent("toggle_gripper");
+    if (pressed(3)) sendEvent("autopilot");            // Y (Xbox) / triangle
     if (pressed(4)) changeSpeed(-1);
     if (pressed(5)) changeSpeed(+1);
     if (pressed(8)) sendEvent("reset");
