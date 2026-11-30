@@ -87,9 +87,10 @@ The browser draws the scene itself ([`viewer3d.js`](../web/viewer3d.js), with [t
 |---|---|
 | Live on Azure (Central India), from a laptop | 3D view: ping 32 ms, key press to picture **102 ms**, **143 fps** (Chrome on Windows). The video view before it: 136 ms, 13 fps |
 | Live on Azure, from a phone on mobile data | works, in 3D and in video |
-| Held on Azure over a 60 s check | 3D view: 23.7 states/s. Video view: 11.4 fps (11.1 fps before the server image switched to PyBullet's prebuilt build) |
+| Live on Azure, the AI (`teleop:v4`) | Drives on arrival on a laptop and on a phone on mobile data; the camera inset shows; a key press or a touch takes over; a pick-and-place by hand works; the AI drives again after 30 s without input. The check (`remote_smoke.py --ai`): the AI at 0.5×, its camera's frames 5.7 KB each |
+| Held on Azure over a 60 s check | 3D view: 21.4 states/s with the AI driving again 30 s in (`teleop:v4`); 23.7 states/s with nobody driving (`teleop:v3`). Video view: 11.4 fps (11.1 fps before the server image switched to PyBullet's prebuilt build) |
 | Session length on Azure | 330 s without a drop: no cut-off for open connections |
-| Waking up after scale to zero | 23 s to the first frame; 0.2 s when it is already running |
+| Waking up after scale to zero | 23 s to the first frame; 0.2 s when it is already running. With the AI it still scales to zero: no replica 15 min after the last tab closed |
 | Key press to frame, same machine | 85–100 ms median, 12 fps |
 | Over a 1.6 Mbit/s link with 150 ms round trip | about 300 ms, 12 fps |
 | Over a 0.4 Mbit/s link with 300 ms round trip | about 710 ms, 6 fps, and it stays there |
