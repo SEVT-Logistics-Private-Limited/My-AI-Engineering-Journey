@@ -110,10 +110,10 @@ never go into chat or into the repository: the script uses your own login.
 | | |
 |---|---|
 | Names | resource group `rg-robot-teleop` (Central India), environment `cae-teleop`, app `teleop` |
-| Image | registry `teleop1172532610`, image `teleop:v2`, active revision `teleop--0000003` |
+| Image | registry `teleop1172532610`, image `teleop:v3`, active revision `teleop--0000004` |
 | Size | 2 vCPU / 4 GiB, 0-1 replicas (scales to zero), sticky sessions, monthly budget alert |
-| Build | `teleop:v2`: `az acr build` 1 min 43 s, prebuilt wheels on Python 3.11 (`v1`: 6 min 46 s, about 5 of them compiling PyBullet); `deploy_aca.sh update` 2 min 29 s in all |
-| Checked | `remote_smoke.py --hold 60`: in control, the gripper responds, 11.8 fps for 60 s without a drop (`v1`: 11.1 fps); driving it in a browser works |
+| Build | `teleop:v3`: `az acr build` 1 min 32 s, prebuilt wheels on Python 3.11 (`v1`: 6 min 46 s, about 5 of them compiling PyBullet); `deploy_aca.sh update` 2 min 14 s in all |
+| Checked | `remote_smoke.py --view 3d --hold 60`: 11 links per state, no frames, 23.7 states/s for 60 s without a drop; `remote_smoke.py --hold 60` (video): 11.4 fps. In a browser: the 3D view on a Windows laptop (Chrome: delay 102 ms, 143 fps) and on a phone on mobile data, and `?view=video` |
 
 **Deploy** (the quick path, with the Azure CLI):
 

@@ -58,13 +58,13 @@ Ground truth vs camera, out-of-distribution tests, failure analysis, training cu
 
 <img src="assets/remote_laptop.gif" width="560" alt="Animation of the remote-control page on a laptop, driven with the keyboard: the arm reaches the red cube, grips and lifts it, carries it over the green goal, lowers it until the height chip turns green with let go, releases it, and a banner reads Placed on the goal"> <img src="assets/remote_phone.gif" width="206" alt="Animation of the same page on a phone held upright, driven by touch: the live view on top, and the stick, Up, Down and Grip buttons lighting up as the arm picks up the cube, carries it to the green goal and sets it down">
 
-*Real time, through the live page: a full pick-and-place on a laptop (keyboard) and on a phone (touch).*
+*A full pick-and-place in the live page's 3D view, on a laptop (keyboard) and on a phone (touch), in real time: real episodes, re-rendered frame by frame at full quality ([how](docs/remote-control.md)).*
 
 **[Open the live demo](https://teleop.yellowsea-1b2af215.centralindia.azurecontainerapps.io/)**: no sign-in. If nobody has used it for a while, the first visit takes about 20–25 seconds while the server wakes up.
 
 - **Drive** with the keyboard (<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> to move, <kbd>E</kbd> / <kbd>Q</kbd> up and down, <kbd>Space</kbd> to grip), the on-screen touch pad or a gamepad.
 - **Take turns:** one person drives; anyone else watches the same live view and waits in line. While someone waits, a turn lasts 3 minutes.
-- **How it works:** the simulation runs on a server (Azure Container Apps); your browser draws the robot itself in 3D, at your screen's full resolution (4K on a 4K screen), from the robot's poses streamed 24 times a second over a WebSocket (about 21 KB/s). About 0.1 s from key press to picture on the same machine, and on a slow link the update rate drops instead of the delay growing. Browsers without WebGL 2 get a video stream instead.
+- **How it works:** the simulation runs on a server (Azure Container Apps); your browser draws the robot itself in 3D, at your screen's full resolution (4K on a 4K screen), from the robot's poses streamed 24 times a second over a WebSocket (about 21 KB/s). About 0.1 s from key press to picture, even live from Azure (102 ms measured from a laptop, drawn at 143 fps), and on a slow link the update rate drops instead of the delay growing. Browsers without WebGL 2 get a video stream instead.
 
 On your own computer: `python scripts/serve_remote.py --task place`, then open http://127.0.0.1:8000. Controls, architecture and measurements: **[Remote control](docs/remote-control.md)**. Phones, tunnels, Docker and Azure: **[Runbook](deploy/RUNBOOK.md)**.
 

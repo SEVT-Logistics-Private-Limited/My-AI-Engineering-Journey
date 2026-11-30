@@ -1,7 +1,8 @@
 // A scripted player for the browser remote control: completes pick-and-place through the real
 // page the way a person would, reading only what the page receives (its state messages) and
 // pressing keys, or touching the on-screen pad of a phone. It checks the plan's done-when
-// end to end in a real browser, and recorded the demo GIFs and screenshots in the README and docs/.
+// end to end in a real browser, and its --log recordings, re-rendered by render_replay.js, are the
+// demo GIFs in the README and docs/.
 //
 //   npm install playwright && npx playwright install chromium     # once
 //   python scripts/serve_remote.py --task place                    # in another terminal
@@ -17,6 +18,11 @@
 // --screenshot saves one still mid-carry, the cube held above the goal (keyboard: a 1280x800
 // laptop at 2x). --portrait holds the phone upright instead of sideways.
 //
+// --log <file.json> records the episode for scripts/render_replay.js, which re-renders it frame
+// by frame in the 3D view: every message the page receives, the controls it sends, and when. A
+// silent 3D watcher joins meanwhile, so the states carry every link's pose even when the page
+// itself uses the (faster) video view: node scripts/browser_player.js <url>?view=video touch --log ep.json
+//
 // Exit code 0 when the episode ends in SUCCESS (the environment's own success rule).
 // For HTTPS with a self-signed certificate set INSECURE=1.
 const { chromium, devices } = require("playwright");
@@ -28,6 +34,8 @@ const OUT = recordAt > 0 ? process.argv[recordAt + 1] || "." : null;
 const shotAt = process.argv.indexOf("--screenshot");
 const SHOT = shotAt > 0 ? process.argv[shotAt + 1] : null;
 const PORTRAIT = process.argv.includes("--portrait");
+const logAt = process.argv.indexOf("--log");
+const LOG = logAt > 0 ? process.argv[logAt + 1] : null;
 // The operator camera's heading, from teleop.view_eye -> view_target in config/default.yaml.
 const YAW = Math.atan2(0.0 - 0.25, 0.48 - 1.25);
 const KEYS = { forward: "KeyW", back: "KeyS", left: "KeyA", right: "KeyD", up: "KeyE", down: "KeyQ" };
@@ -50,7 +58,7 @@ function controlsFor(err, thr = 0.005) {               // controls follow the ca
 
 (async () => {
   if (!URL_ || !["keyboard", "touch"].includes(MODE)) {
-    console.error("usage: node browser_player.js <url> keyboard|touch [--portrait] [--record <dir>] [--screenshot <file.png>]");
+    console.error("usage: node browser_player.js <url> keyboard|touch [--portrait] [--record <dir>] [--screenshot <file.png>] [--log <file.json>]");
     process.exit(2);
   }
   const browser = await chromium.launch();
@@ -63,16 +71,26 @@ function controlsFor(err, thr = 0.005) {               // controls follow the ca
   const page = await ctx.newPage();
   const videoStart = Date.now();
   let state = null, ended = null;
-  page.on("websocket", (ws) => ws.on("framereceived", (f) => {
-    if (typeof f.payload !== "string") return;
-    const m = JSON.parse(f.payload);
-    if (m.type === "state") state = m;
-    if (m.type === "episode_end") ended = m;
-  }));
+  const log = [];
+  page.on("websocket", (ws) => {
+    ws.on("framereceived", (f) => {
+      if (typeof f.payload !== "string") return;
+      const m = JSON.parse(f.payload);
+      if (m.type === "state") state = m;
+      if (m.type === "episode_end") ended = m;
+      if (LOG) log.push({ t: Date.now() - videoStart, in: m });
+    });
+    ws.on("framesent", (f) => {
+      if (!LOG || typeof f.payload !== "string") return;
+      const m = JSON.parse(f.payload);
+      if (m.type === "controls" || m.type === "event") log.push({ t: Date.now() - videoStart, out: m });
+    });
+  });
   await page.goto(URL_);
   while (!(state && state.ee && (await page.evaluate(() => document.getElementById("overlay").hidden)))) await sleep(100);
   const roleOk = await page.evaluate(() => document.getElementById("app").dataset.role === "controller");
   if (!roleOk) throw new Error("someone else is in control");
+  const watcher = LOG ? watch3d(URL_) : null;
 
   // Input: the same control names, through keys or through the touch pad (one finger at a time).
   const pressed = new Set();
@@ -128,7 +146,7 @@ function controlsFor(err, thr = 0.005) {               // controls follow the ca
       await page.keyboard.press(`Digit${level}`);
     }
   }
-  if (OUT) {                                            // record from a fresh episode
+  if (OUT || LOG) {                                     // record from a fresh episode
     await sleep(2000);                                  // let the page's delay and fps meters settle
     const episode = state.episode;
     if (MODE === "touch") await page.locator('[data-event="reset"]').tap(); else await page.keyboard.press("KeyN");
@@ -189,8 +207,30 @@ function controlsFor(err, thr = 0.005) {               // controls follow the ca
   console.log(`${MODE}: ${ok ? `SUCCESS in ${ended.seconds} s of episode time` : "no success"}, attempts ${attempts}`);
   await sleep(ok ? 2500 : 500);                         // keep the result banner in the recording
   const video = OUT ? page.video() : null;
+  // watchers: the silent 3D viewer counts as a watcher in the server's role messages; replays leave it out.
+  if (LOG) fs.writeFileSync(LOG, JSON.stringify({ version: 1, mode: MODE, portrait: PORTRAIT, watchers: watcher ? 1 : 0, log }));
+  watcher?.close();
   await ctx.close();
   if (video) fs.renameSync(await video.path(), `${OUT}/browser_player_${MODE}${PORTRAIT ? "_portrait" : ""}.webm`);
   await browser.close();
   process.exit(ok ? 0 : 1);
 })().catch((e) => { console.error(e.message || e); process.exit(2); });
+
+// A silent 3D viewer next to the page (Node's own WebSocket): while one is connected, the server puts
+// every robot link's pose in each state, which the page's log then holds. It acknowledges states like
+// the page does, and never controls anything: it connects after the page, so it only watches.
+function watch3d(pageUrl) {
+  const u = new URL(pageUrl);
+  const token = new URLSearchParams(u.hash.slice(1)).get("token") ?? u.searchParams.get("token");
+  const room = u.searchParams.get("room") ?? "main";
+  const ws = new WebSocket(`${u.protocol === "https:" ? "wss" : "ws"}://${u.host}/ws?room=${encodeURIComponent(room)}`);
+  let states = 0;
+  ws.onopen = () => ws.send(JSON.stringify({ v: 1, type: "hello", token, client: "player-watcher/1.0", acks: true,
+                                             view: "3d" }));
+  ws.onmessage = (e) => {
+    if (typeof e.data !== "string") return;
+    const m = JSON.parse(e.data);
+    if (m.type === "state" && ++states % 2 === 0) ws.send(JSON.stringify({ type: "ack", seq: m.seq, of: "state" }));
+  };
+  return ws;
+}
