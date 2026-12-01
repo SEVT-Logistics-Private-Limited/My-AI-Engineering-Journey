@@ -9,6 +9,7 @@ Browser -> server, JSON text messages:
     {"type":"ack","seq":1031,"of":"state"}                             3D view: states up to this seq arrived
     {"type":"ack","seq":40,"of":"camera"}                              a robot-camera frame arrived
     {"type":"camera","on":true}                                        send me the AI's camera (the page's inset)
+    {"type":"instruct","text":"place the block in the green zone"}     controller only: plan it and run it
 
 Server -> browser:
     binary: [0x01][uint32 frame_seq][uint32 last_input_seq][JPEG bytes]   (big-endian; "video" view only)
@@ -18,6 +19,11 @@ Server -> browser:
     {"type":"state","seq":1031,"tick":5120,"input_seq":412, ...telemetry}   every control tick (24 Hz)
     {"type":"episode_end","outcome":"SUCCESS","seconds":17.4,"driver":"human"}
     {"type":"pong","t":...}
+    {"type":"plan_wait","waking":true}                                the planner is slow to answer (a cold start)
+    {"type":"plan","steps":[{"action":"FIND","object":"RED_BLOCK"},...],"source":"planner"|"fallback",...}
+    {"type":"step","index":2,"status":"running"|"done"|"failed","detail":"..."}
+    {"type":"plan_done","success":true,"seconds":6.4}
+    {"type":"plan_error","message":"I can't see a blue block"}
     {"type":"error","code":"bad_token"}
 
 ``view`` picks how the page shows the simulation. "video" (the default): the
@@ -35,6 +41,13 @@ guarantee. ``last_input_seq`` in each frame, and ``input_seq`` in each state,
 let the browser measure the delay from a key press to seeing its effect, which
 it reports back in its pings for the server's logs. The protocol carries
 control names only: there is no path to files, the shell or arbitrary code.
+
+Instructions (Plan B): the controller sends ``instruct`` (at most 200 characters, one every 3 s); the
+server asks the planner (``planning/``), checks the plan, tells everyone in the room (``plan``, with
+``source`` "fallback" if the built-in rule planner answered because the planner was slow or down) and
+the simulation runs it, reporting each step (``step``) and the end (``plan_done`` or ``plan_error``,
+which also reports a refusal, a cancellation or a rate limit). A key press or touch cancels the plan.
+A page that joins mid-plan is sent the messages it missed. Older pages ignore all of it.
 
 "Watch the AI": with ``"driver":"ai"`` in the states, the trained policies drive
 (the ``autopilot`` event hands them the wheel; moving or gripping takes it back).
@@ -139,6 +152,13 @@ class CameraMsg(_Msg):
     on: bool                               # send this page the AI's camera frames, or stop
 
 
+class InstructMsg(_Msg):
+    type: Literal["instruct"]
+    # The real limit (planning.max_instruction_chars) is enforced by the server with a message a
+    # person can read; this only keeps a message from being huge.
+    text: str = Field(max_length=4000)
+
+
 class PingMsg(_Msg):
     type: Literal["ping"]
     t: float
@@ -148,12 +168,13 @@ class PingMsg(_Msg):
     fps: float | None = Field(default=None, ge=0, le=240)              # frames drawn per second
 
 
-ClientMsg = Annotated[HelloMsg | ControlsMsg | EventMsg | PingMsg | AckMsg | CameraMsg, Field(discriminator="type")]
+ClientMsg = Annotated[HelloMsg | ControlsMsg | EventMsg | PingMsg | AckMsg | CameraMsg | InstructMsg,
+                      Field(discriminator="type")]
 _CLIENT_MSG = TypeAdapter(ClientMsg)
 
 
-def parse_client_message(raw: str | bytes,
-                         max_bytes: int) -> HelloMsg | ControlsMsg | EventMsg | PingMsg | AckMsg | CameraMsg:
+def parse_client_message(raw: str | bytes, max_bytes: int) -> (
+        HelloMsg | ControlsMsg | EventMsg | PingMsg | AckMsg | CameraMsg | InstructMsg):
     """Validate one browser message; raise ``ProtocolError`` with a short code otherwise."""
     if not isinstance(raw, str):
         raise ProtocolError("binary_not_allowed")
@@ -219,6 +240,23 @@ def pong_msg(t: float) -> str:
     return _json(type="pong", t=t)
 
 
+def plan_msg(steps: list[dict[str, Any]], source: str, **extra: Any) -> str:
+    return _json(type="plan", steps=steps, source=source, **extra)
+
+
+def plan_error_msg(message: str, **extra: Any) -> str:
+    return _json(type="plan_error", message=message, **extra)
+
+
+def plan_wait_msg() -> str:
+    return _json(type="plan_wait", waking=True)
+
+
+def raw_msg(message: dict[str, Any]) -> str:
+    """A message the simulation worker built (``step``, ``plan_done``, ``plan_error``), as JSON text."""
+    return json.dumps(message, separators=(",", ":"))
+
+
 def error_msg(code: str, detail: str = "") -> str:
     return _json(type="error", code=code, detail=detail) if detail else _json(type="error", code=code)
 
@@ -226,6 +264,7 @@ def error_msg(code: str, detail: str = "") -> str:
 __all__ = [
     "CLOSE_BAD_REQUEST", "CLOSE_BAD_TOKEN", "CLOSE_FORBIDDEN", "CLOSE_FULL", "CLOSE_RATE_LIMITED", "CLOSE_REPLACED",
     "CLOSE_TIMEOUT", "CLOSE_WORKER_CRASHED", "PROTOCOL_VERSION", "AckMsg", "CameraMsg", "ControlsMsg", "EventMsg",
-    "HelloMsg", "PingMsg", "ProtocolError", "episode_end_msg", "error_msg", "pack_camera", "pack_frame",
-    "parse_client_message", "pong_msg", "role_msg", "scene_msg", "state_msg", "unpack_camera", "unpack_frame",
+    "HelloMsg", "InstructMsg", "PingMsg", "ProtocolError", "episode_end_msg", "error_msg", "pack_camera", "pack_frame",
+    "parse_client_message", "plan_error_msg", "plan_msg", "plan_wait_msg", "pong_msg", "raw_msg", "role_msg", "scene_msg",
+    "state_msg", "unpack_camera", "unpack_frame",
 ]

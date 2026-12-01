@@ -49,6 +49,7 @@ import cv2
 import numpy as np
 
 from ..config import Config
+from ..planning.spec import parse_steps
 from ..teleop import TeleopSession, make_sim, resolve_renderer
 from .ws_input import WebSocketInput
 
@@ -150,7 +151,8 @@ def worker_main(task: str, cfg: Config, inbox: Any, frames: Any, states: Any, ev
     """Process entry point.
 
     ``inbox`` carries ("input", msg), ("reset_input", None) when control changes
-    hands, ("new_episode", None) when a public-mode turn starts, and
+    hands, ("new_episode", None) when a public-mode turn starts, ("plan", {"steps", "zone"}) to run a
+    checked plan (its progress comes back as ("plan_event", message) on ``events``), and
     ("watchers", {"video": n, "3d": m, "camera": c}) when who is watching, and how,
     changes (a bare count means everyone watches video). ``cameras`` gets the AI's
     camera frames, ``(seq, overlay, jpeg)``, while someone watches them.
@@ -199,6 +201,10 @@ def worker_main(task: str, cfg: Config, inbox: Any, frames: Any, states: Any, ev
                     inp.reset()
                 elif kind == "new_episode":
                     session.reset()
+                elif kind == "plan":                          # a checked plan: ``{"steps": [...], "zone": name}``
+                    refusal = session.start_plan(parse_steps(payload["steps"]), payload["zone"])
+                    if refusal:
+                        events.put(("plan_event", {"type": "plan_error", "message": refusal}))
                 elif kind == "watchers":
                     if isinstance(payload, dict):
                         watch_video, watch_3d = payload.get("video", 0) > 0, payload.get("3d", 0) > 0
@@ -208,6 +214,8 @@ def worker_main(task: str, cfg: Config, inbox: Any, frames: Any, states: Any, ev
             t0 = time.perf_counter()
             before = pictures()
             res = session.tick()
+            for message in session.take_plan_events():        # step by step, as the plan runs
+                events.put(("plan_event", message))
             t1 = time.perf_counter()
             metrics.step_ms.append(1000 * (t1 - t0))
             render_due = watch_video and (tick % every == 0 or render_late)

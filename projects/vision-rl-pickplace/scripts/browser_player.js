@@ -23,6 +23,13 @@
 // silent 3D watcher joins meanwhile, so the states carry every link's pose even when the page
 // itself uses the (faster) video view: node scripts/browser_player.js <url>?view=video touch --log ep.json
 //
+// --instruct "<text>" gives an instruction through the page's own box instead (keyboard or touch), and
+// checks the whole flow: the letters typed do not drive the arm, the plan appears (and says whose it is),
+// each step ticks through running -> done, and the block ends up inside the named zone (from the scene
+// message's zone and the state's cube position). Add --screenshot <file.png> for stills, mid-plan and at the end:
+//   node scripts/browser_player.js http://127.0.0.1:8000/ keyboard --instruct "place the block in the green zone"
+//   node scripts/browser_player.js http://127.0.0.1:8000/ touch --portrait --instruct "put the cube in the blue zone" --screenshot phone.png
+//
 // Exit code 0 when the episode ends in SUCCESS (the environment's own success rule).
 // For HTTPS with a self-signed certificate set INSECURE=1.
 const { chromium, devices } = require("playwright");
@@ -34,6 +41,8 @@ const OUT = recordAt > 0 ? process.argv[recordAt + 1] || "." : null;
 const shotAt = process.argv.indexOf("--screenshot");
 const SHOT = shotAt > 0 ? process.argv[shotAt + 1] : null;
 const PORTRAIT = process.argv.includes("--portrait");
+const instrAt = process.argv.indexOf("--instruct");
+const INSTRUCT = instrAt > 0 ? process.argv[instrAt + 1] : null;
 const logAt = process.argv.indexOf("--log");
 const LOG = logAt > 0 ? process.argv[logAt + 1] : null;
 // The operator camera's heading, from teleop.view_eye -> view_target in config/default.yaml.
@@ -70,20 +79,27 @@ function controlsFor(err, thr = 0.005) {               // controls follow the ca
   });
   const page = await ctx.newPage();
   const videoStart = Date.now();
-  let state = null, ended = null;
+  let state = null, ended = null, scene = null, plan = null, planEnd = null;
   const log = [];
+  const messages = [];                                  // every JSON message the page received (--instruct)
+  const sent = [];                                      // the controls, events and instructions the page sent
   page.on("websocket", (ws) => {
     ws.on("framereceived", (f) => {
       if (typeof f.payload !== "string") return;
       const m = JSON.parse(f.payload);
+      if (m.type === "scene") scene = m;
+      if (m.type === "plan") plan = m;
+      if (m.type === "plan_done" || m.type === "plan_error") planEnd = m;
+      if (m.type !== "state") messages.push(m);
       if (m.type === "state") state = m;
       if (m.type === "episode_end" && m.driver !== "ai") ended = m;   // the AI's own episodes are not ours
       if (LOG) log.push({ t: Date.now() - videoStart, in: m });
     });
     ws.on("framesent", (f) => {
-      if (!LOG || typeof f.payload !== "string") return;
+      if (typeof f.payload !== "string") return;
       const m = JSON.parse(f.payload);
-      if (m.type === "controls" || m.type === "event") log.push({ t: Date.now() - videoStart, out: m });
+      if (m.type === "controls" || m.type === "event" || m.type === "instruct") sent.push(m);
+      if (LOG && (m.type === "controls" || m.type === "event")) log.push({ t: Date.now() - videoStart, out: m });
     });
   });
   await page.goto(URL_);
@@ -91,6 +107,84 @@ function controlsFor(err, thr = 0.005) {               // controls follow the ca
   const roleOk = await page.evaluate(() => document.getElementById("app").dataset.role === "controller");
   if (!roleOk) throw new Error("someone else is in control");
   const watcher = LOG ? watch3d(URL_) : null;
+  if (INSTRUCT) {
+    const ok = await runInstruction();
+    await ctx.close();
+    await browser.close();
+    process.exit(ok ? 0 : 1);
+  }
+
+  // One instruction, through the page's box (see the header). Returns true when everything checked out.
+  async function runInstruction() {
+    const problems = [];
+    const check = (cond, what) => { if (!cond) { problems.push(what); console.log(`  FAIL ${what}`); } else console.log(`  ok   ${what}`); };
+    const box = page.locator("#instruct-text");
+    await page.waitForFunction(() => !document.getElementById("instruct").hidden, null, { timeout: 30000 });
+    // Typing in the box must not drive the arm: the AI is driving now, and letters like w, a, s, d, p, n, i
+    // are controls everywhere else on the page.
+    await sleep(300);
+    const mark = sent.length;
+    if (MODE === "touch") await box.tap(); else await box.click();
+    await page.keyboard.type(INSTRUCT, { delay: 12 });
+    await sleep(400);
+    // w, a, s, d, e, q, space, p, n, i, h and the digits are controls everywhere else on the page. Typing sent none of them.
+    const leaked = sent.slice(mark).filter((m) => (m.type === "controls" && m.held.length) || m.type === "event");
+    check(leaked.length === 0, `typing ${INSTRUCT.length} characters sent no control or event (${leaked.length} leaked${leaked.length ? `: ${JSON.stringify(leaked[0])}` : ""})`);
+    check(!state.paused, "typing did not pause the simulation");
+    check((await box.inputValue()) === INSTRUCT, "the box holds exactly what was typed");
+    // Record every status each step shows, from inside the page: polling from here would miss FIND's quarter second.
+    await page.evaluate(() => {
+      window.__seen = [[], [], [], []];
+      const list = document.getElementById("plan-steps");
+      new MutationObserver(() => {
+        list.querySelectorAll("li").forEach((li, i) => { if (window.__seen[i] && !window.__seen[i].includes(li.dataset.status)) window.__seen[i].push(li.dataset.status); });
+      }).observe(list, { childList: true, subtree: true, attributes: true });
+    });
+    const t0 = Date.now();
+    plan = planEnd = null;                              // only what the server says from here on is about this instruction
+    if (MODE === "touch") await page.locator("#instruct-send").tap(); else await page.keyboard.press("Enter");
+    // The plan appears, with its source, and its steps are listed.
+    while (!plan && Date.now() - t0 < 30000) await sleep(20);
+    await page.waitForFunction(() => document.querySelectorAll("#plan-steps li").length > 0, null, { timeout: 30000 });
+    check(sent.filter((m) => m.type === "instruct").length === 1 && sent.at(-1).type !== undefined, "exactly one instruction was sent");
+    check(plan && plan.steps.map((s) => s.action).join() === "FIND,PICK,PLACE,END", `a plan arrived: ${plan?.steps?.map((s) => s.action).join(" ")} -> ${plan?.zone} (${plan?.source})`);
+    const labels = await page.locator("#plan-steps li .step-text").allTextContents();
+    check(labels.length === 4 && /^Find the red block/.test(labels[0]) && /^Place it in the \w+ zone/.test(labels[2]), `the plan panel reads: ${labels.join(" | ")}`);
+    check(await page.locator("#plan-tag").isHidden() === (plan?.source !== "fallback"), "the fallback label shows exactly when the planner's answer was not used");
+    if (SHOT) await page.screenshot({ path: SHOT.replace(/(\.png)?$/, "_plan.png") });
+    // Each step ticks through running -> done, in order, read from the page's own list.
+    let shotMid = false;
+    while (!planEnd && Date.now() - t0 < 120000) {
+      if (SHOT && !shotMid && (await page.locator("#plan-steps li").nth(1).getAttribute("data-status")) === "running") {
+        shotMid = true;
+        await page.screenshot({ path: SHOT.replace(/(\.png)?$/, "_running.png") });
+      }
+      await sleep(40);
+    }
+    const seen = await page.evaluate(() => window.__seen);
+    check(planEnd?.type === "plan_done" && planEnd.success === true, `the plan finished: ${JSON.stringify(planEnd)}`);
+    await sleep(500);
+    const final = await page.locator("#plan-steps li").evaluateAll((els) => els.map((e) => e.dataset.status));
+    check(final.length === 4 && final.every((s) => s === "done"), `every step shows done: ${final.join(",")}`);
+    check([0, 1, 2].every((i) => seen[i].includes("running") && seen[i].at(-1) === "done" && seen[i].indexOf("running") < seen[i].indexOf("done")),
+          `FIND, PICK and PLACE were each shown running, then done: ${seen.map((s) => s.join(">")).join(" | ")}`);
+    check(/Done in [\d.]+ s/.test(await page.locator("#plan-note").textContent()), `the note says: ${await page.locator("#plan-note").textContent()}`);
+    // The block is inside the zone the plan named.
+    const zone = scene.zones.find((z) => z.name === plan.zone);
+    const cube = state.cube;
+    const inside = Math.abs(cube[0] - zone.center[0]) <= zone.size[0] / 2 && Math.abs(cube[1] - zone.center[1]) <= zone.size[1] / 2;
+    check(inside, `the block is inside ${plan.zone}: cube (${cube[0]}, ${cube[1]}) vs centre (${zone.center}) half-size ${zone.size[0] / 2}`);
+    const end = messages.find((m) => m.type === "episode_end" && m.driver === "plan");
+    check(end?.outcome === "SUCCESS", `the episode ended as a plan success: ${JSON.stringify(end)}`);
+    // Phone: the box sits above the controls.
+    if (MODE === "touch") {
+      const [b, p] = await Promise.all([page.locator("#instruct").boundingBox(), page.locator(".pad-move").boundingBox()]);
+      check(PORTRAIT ? b.y + b.height <= p.y + 1 : true, `the instruction box is above the controls (box bottom ${Math.round(b.y + b.height)}, pad top ${Math.round(p.y)})`);
+    }
+    if (SHOT) await page.screenshot({ path: SHOT.replace(/(\.png)?$/, "_done.png") });
+    console.log(`${MODE} instruct: ${problems.length ? `${problems.length} problem(s)` : "ALL CHECKS PASSED"} in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+    return problems.length === 0;
+  }
 
   // Input: the same control names, through keys or through the touch pad (one finger at a time).
   const pressed = new Set();

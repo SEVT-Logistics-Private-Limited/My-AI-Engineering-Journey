@@ -19,6 +19,10 @@ queues and hands items to the loop with ``call_soon_threadsafe``, and stopping
 a worker (joining a process) runs in a thread. Only a connection's send task
 writes to its socket.
 
+Instructions (``instruct``, controller only): the server asks the planner service over HTTP without
+blocking (``planning.client``, 5 s, then the built-in fallback planner), checks the plan (``planning.validate``,
+``planning.ground``), tells the room, and hands it to the simulation worker, whose step events it relays.
+
 Security: localhost by default and a token whenever the bind address isn't
 (``check_exposure``), an Origin check against cross-site pages, a rate limit
 and size cap per client, and a protocol of control names only.
@@ -51,12 +55,18 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from ..config import Config, load_config
+from ..planning.client import PlannerClient, PlanResult
+from ..planning.ground import GroundingError, ground_plan
+from ..planning.spec import PlannerRejected, PlanRequest, step_text
+from ..planning.validate import PlanProblem, validate_plan
 from ..teleop import SIMS, resolve_renderer, scene_description
+from ..zones import Zone, zones_from_config
 from .logs import log_event, setup_logging
 from .protocol import (
     CLOSE_BAD_REQUEST, CLOSE_BAD_TOKEN, CLOSE_FORBIDDEN, CLOSE_FULL, CLOSE_RATE_LIMITED, CLOSE_REPLACED,
-    CLOSE_TIMEOUT, CLOSE_WORKER_CRASHED, AckMsg, CameraMsg, HelloMsg, PingMsg, ProtocolError, episode_end_msg,
-    error_msg, pack_camera, pack_frame, parse_client_message, pong_msg, role_msg, scene_msg, state_msg,
+    CLOSE_TIMEOUT, CLOSE_WORKER_CRASHED, AckMsg, CameraMsg, HelloMsg, InstructMsg, PingMsg, ProtocolError,
+    episode_end_msg, error_msg, pack_camera, pack_frame, parse_client_message, plan_error_msg, plan_msg,
+    plan_wait_msg, pong_msg, raw_msg, role_msg, scene_msg, state_msg,
 )
 from .sessions import CONTROLLER, REPLACED, Room, RoomFull, TokenBucket
 from .worker import WorkerHandle
@@ -174,6 +184,7 @@ class Client:
         self.period_sent = self.period_skipped = 0  # since the last metrics line
         self.inputs = self.ignored = self.dropped = self.bad = 0
         self.report: dict[str, float] = {}          # the page's own measurements, from its pings
+        self.last_instruct = float("-inf")          # when it last sent an instruction (monotonic)
 
     @property
     def closing(self) -> bool:
@@ -250,6 +261,8 @@ class LiveRoom:
         self.retired = False
         self.outcomes: dict[str, int] = {}
         self.watchers_sent: dict[str, int] | None = None  # last counts told to the worker (it renders only for video)
+        self.planning = False                  # an instruction is with the planner right now
+        self.plan_log: list[str] = []          # the newest plan's messages, for people who join while it runs
 
     def send_to_worker(self, kind: str, payload: Any = None) -> None:
         if self.worker is None:
@@ -260,6 +273,12 @@ class LiveRoom:
     def broadcast(self, text: str) -> None:
         for c in self.clients.values():
             c.push(text)
+
+    def announce_plan(self, text: str, final: bool = False) -> None:
+        """A plan message for everyone in the room. Kept for whoever joins while the plan runs; the plan's end
+        (``final``: done, failed, refused) clears the log, so nobody is shown a stale plan from before they came."""
+        self.plan_log = [] if final else (self.plan_log + [text])[-64:]
+        self.broadcast(text)
 
 
 def _halt(worker: WorkerLike, bridge: Bridge | None) -> None:
@@ -273,7 +292,8 @@ def _halt(worker: WorkerLike, bridge: Bridge | None) -> None:
 # -------------------------------------------------------------------- server
 class RemoteServer:
     def __init__(self, cfg: Config, task: str, token: str | None, public: bool, worker_factory: WorkerFactory,
-                 housekeeping_s: float = HOUSEKEEPING_S, silence_s: float = SILENCE_S):
+                 housekeeping_s: float = HOUSEKEEPING_S, silence_s: float = SILENCE_S,
+                 planner: PlannerClient | None = None):
         if task not in SIMS:
             raise ValueError(f"unknown task {task!r}; use one of {sorted(SIMS)}")
         if token is not None and len(token) < MIN_TOKEN_CHARS:
@@ -287,6 +307,12 @@ class RemoteServer:
         self._ids = itertools.count(1)
         self._stopping: set[asyncio.Task] = set()
         self._housekeeper: asyncio.Task | None = None
+        # Instructions: the planner is another service (its URL is in the environment, never in the config).
+        pc = cfg.planning
+        self.planner = planner or PlannerClient(os.environ.get(pc.url_env) or None, timeout_s=pc.timeout_s,
+                                                slow_after_s=pc.slow_after_s)
+        self.zones: dict[str, Zone] = zones_from_config(cfg) if task == "place" else {}
+        self._plans: set[asyncio.Task] = set()
 
     # ------------------------------------------------------------- lifecycle
     async def startup(self) -> None:
@@ -295,7 +321,8 @@ class RemoteServer:
         self.cfg = self.cfg.replace(teleop=dataclasses.replace(self.cfg.teleop, renderer=renderer))
         self._housekeeper = asyncio.create_task(self._housekeeping())
         log_event("server_start", task=self.task, public=self.public, token=self._token is not None,
-                  max_sessions=self.rcfg.max_sessions, renderer=renderer)
+                  max_sessions=self.rcfg.max_sessions, renderer=renderer,
+                  planner="configured" if self.planner.url else "none (fallback planner)")
 
     async def shutdown(self) -> None:
         if self._housekeeper is not None:
@@ -306,8 +333,11 @@ class RemoteServer:
             for c in room.clients.values():
                 c.close(1001, "server_shutdown")
             self._retire(room, "shutdown")
-        if self._stopping:
-            await asyncio.gather(*list(self._stopping), return_exceptions=True)
+        for task in list(self._plans):
+            task.cancel()
+        if self._stopping or self._plans:
+            await asyncio.gather(*list(self._stopping), *list(self._plans), return_exceptions=True)
+        await self.planner.aclose()
         log_event("server_stop")
 
     def health(self) -> dict[str, Any]:
@@ -344,6 +374,8 @@ class RemoteServer:
         except Full as exc:
             await self._refuse(ws, peer, CLOSE_FULL, exc.code)
             return
+        for text in room.plan_log:                         # a plan already running (or just finished): catch up
+            client.push(text)
         log_event("connect", room=room.name, client=client.id, peer=peer, ua=hello.client, role=client.role,
                   view=client.view)
         sender = asyncio.create_task(self._send_loop(room, client))
@@ -411,7 +443,9 @@ class RemoteServer:
                               code=exc.code, detail=exc.detail[:200])
                 client.push(error_msg(exc.code, exc.detail))
                 continue
-            if isinstance(msg, CameraMsg):
+            if isinstance(msg, InstructMsg):
+                self._instruct(room, client, msg.text)
+            elif isinstance(msg, CameraMsg):
                 if msg.on != client.camera_on:
                     client.camera_on = msg.on
                     self._update_watchers(room)
@@ -571,6 +605,96 @@ class RemoteServer:
         log_event("session_end", room=room.name, reason=reason, seconds=round(time.monotonic() - room.created, 1),
                   outcomes=room.outcomes)
 
+    # ----------------------------------------------------------- instructions
+    def _refuse_instruction(self, client: Client, message: str) -> None:
+        """Said to the one who asked (a spectator, too fast, empty, too long): nothing else changes."""
+        client.push(plan_error_msg(message))
+
+    def _instruct(self, room: LiveRoom, client: Client, text: str) -> None:
+        """An ``instruct`` message: refuse politely, or start planning it in the background."""
+        pc = self.cfg.planning
+        text = text.strip()
+        now = time.monotonic()
+        if self.task != "place" or not self.zones:
+            self._refuse_instruction(client, "This simulation does not take instructions.")
+        elif client.role != CONTROLLER:
+            self._refuse_instruction(client, "Only the person driving can give instructions.")
+        elif now - client.last_instruct < pc.min_interval_s:
+            self._refuse_instruction(client, "One instruction at a time: wait a few seconds.")
+        elif not text:
+            self._refuse_instruction(client, "Type an instruction first.")
+        elif len(text) > pc.max_instruction_chars:
+            self._refuse_instruction(client, f"Instructions can be at most {pc.max_instruction_chars} characters "
+                                             f"(this one has {len(text)}).")
+        elif room.planning:
+            self._refuse_instruction(client, "I'm still working out your last instruction.")
+        elif room.worker is None:
+            self._refuse_instruction(client, "The simulation is not running yet.")
+        else:
+            client.last_instruct = now
+            room.planning = True
+            task = asyncio.get_running_loop().create_task(self._plan(room, client, text))
+            self._plans.add(task)
+            task.add_done_callback(self._plans.discard)
+            return
+
+    def _check_plan(self, steps: list[Any]) -> Zone:
+        """Everything that can be checked before the arm moves: names, order, the zone and that it is reachable."""
+        validate_plan(steps, self.cfg.scene.objects, list(self.zones))
+        return ground_plan(steps, self.zones, self.cfg)
+
+    async def _plan(self, room: LiveRoom, client: Client, text: str) -> None:
+        t0 = time.monotonic()
+        log_event("instruct", room=room.name, client=client.id, chars=len(text))
+        try:
+            request = PlanRequest(instruction=text, objects=list(self.cfg.scene.objects), locations=list(self.zones))
+            room.plan_log = []                                   # a new plan: forget the old one
+            try:
+                result = await self.planner.plan(request, on_slow=lambda: room.broadcast(plan_wait_msg()))
+            except PlannerRejected as exc:                       # the planner understood and said no
+                log_event("plan_rejected", room=room.name, code=exc.code, ms=round(1000 * (time.monotonic() - t0)))
+                room.announce_plan(plan_error_msg(exc.message), final=True)
+                return
+            try:
+                zone = self._check_plan(result.response.steps)
+            except (PlanProblem, GroundingError) as exc:
+                result, zone = self._second_opinion(request, result, exc)
+                if zone is None:
+                    log_event("plan_invalid", level=logging.WARNING, room=room.name, source=result.source,
+                              error=str(exc)[:200])
+                    room.announce_plan(plan_error_msg(exc.message), final=True)
+                    return
+            if room.retired or room.worker is None or room.members.controller != client.id:
+                room.announce_plan(plan_error_msg("The controls changed hands, so I dropped the instruction."), final=True)
+                return
+            steps = result.response.steps
+            log_event("plan", room=room.name, source=result.source, model=result.response.model,
+                      planner_ms=result.response.latency_ms, total_ms=round(1000 * (time.monotonic() - t0)),
+                      steps=[step_text(s) for s in steps], detail=result.detail[:200])
+            room.announce_plan(plan_msg([s.model_dump() for s in steps], result.source, zone=zone.name,
+                                        model=result.response.model, detail=result.detail,
+                                        confidence=result.response.confidence))
+            room.send_to_worker("plan", {"steps": [s.model_dump() for s in steps], "zone": zone.name})
+        except asyncio.CancelledError:
+            raise
+        except Exception:                                        # never leave the page waiting for an answer
+            log_event("plan_failed", level=logging.ERROR, exc_info=True, room=room.name)
+            room.announce_plan(plan_error_msg("Something went wrong while planning. Please try again."), final=True)
+        finally:
+            room.planning = False
+
+    def _second_opinion(self, request: PlanRequest, result: PlanResult, problem: Exception) -> tuple[PlanResult, Zone | None]:
+        """The planner's plan did not pass the checks (a model's output is never trusted blindly): if the
+        built-in rules can plan the same instruction, use their plan and say so; else the problem stands."""
+        if result.source != "planner":
+            return result, None
+        try:
+            fallback = self.planner.fallback.plan(request)
+            zone = self._check_plan(fallback.steps)
+        except (PlannerRejected, PlanProblem, GroundingError):
+            return result, None
+        return PlanResult(fallback, "fallback", f"the planner's plan could not run: {problem}"[:300]), zone
+
     # --------------------------------------------------------------- workers
     def _start_worker(self, room: LiveRoom) -> None:
         room.generation += 1
@@ -633,6 +757,10 @@ class RemoteServer:
             outcome = str(payload.get("outcome", "?"))
             room.outcomes[outcome] = room.outcomes.get(outcome, 0) + 1
             log_event("episode_end", room=room.name, controller=room.members.controller, **payload)
+        elif kind == "plan_event":                          # a step began, finished or failed; the plan ended
+            room.announce_plan(raw_msg(payload), final=payload.get("type") in ("plan_done", "plan_error"))
+            if payload.get("type") in ("plan_done", "plan_error"):
+                log_event("plan_end", room=room.name, **{k: v for k, v in payload.items() if k != "type"})
         elif kind == "metrics":
             self._log_metrics(room, payload)
         elif kind == "ready":
@@ -708,10 +836,10 @@ def _security_headers(request: Request) -> dict[str, str]:
 def create_app(cfg: Config | None = None, task: str = "place", token: str | None = None,
                public: bool | None = None, worker_factory: WorkerFactory = WorkerHandle,
                web_dir: Path | str | None = None, housekeeping_s: float = HOUSEKEEPING_S,
-               silence_s: float = SILENCE_S) -> FastAPI:
+               silence_s: float = SILENCE_S, planner: PlannerClient | None = None) -> FastAPI:
     cfg = cfg or load_config()
     server = RemoteServer(cfg, task, token or None, cfg.remote.public if public is None else public,
-                          worker_factory, housekeeping_s, silence_s)
+                          worker_factory, housekeeping_s, silence_s, planner)
 
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:

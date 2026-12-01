@@ -56,3 +56,20 @@ def test_page_modules_resolve_locally():
         assert (WEB / spec).is_file(), spec
     app = (WEB / "app.js").read_text()
     assert 'import("./viewer3d.js")' in app                     # three.js loads only for the 3D view
+
+
+def test_instruction_box_is_wired_into_the_page():
+    """B5: the page, its module and the protocol agree on names (the browser player covers the behaviour)."""
+    html = (WEB / "index.html").read_text()
+    for element in ("instruct", "instruct-form", "instruct-text", "instruct-send", "examples", "plan", "plan-steps",
+                    "plan-tag", "plan-note"):
+        assert f'id="{element}"' in html, element
+    assert 'maxlength="200"' in html                                 # the plan spec's limit
+    plan_js = (WEB / "plan.js").read_text()
+    app = (WEB / "app.js").read_text()
+    for message in ("plan_wait", "plan", "step", "plan_done", "plan_error"):
+        assert f'"{message}"' in plan_js and f'"{message}"' in app, message
+    assert 'type: "instruct"' in plan_js
+    assert 'from "./plan.js"' in app and (WEB / "plan.js").is_file()
+    assert "innerHTML" not in plan_js                                 # server text is only ever set as text
+    assert "style=" not in html                                       # the CSP forbids inline styles
