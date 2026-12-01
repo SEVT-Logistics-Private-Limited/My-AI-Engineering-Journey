@@ -126,6 +126,7 @@ Other measurements:
 - Every zone × 20 random cube positions, with the real learned skills: 60/60 (in the test suite).
 - In a real browser (Chromium, laptop and phone sizes): the typed instruction, the plan, each step running then done and the block inside the zone, 3–6 s from pressing Go to the plan's end on a software-rendered CPU (the arm itself works for 1.5 s of robot time, shown at half speed).
 - Perception is as accurate with the zones on the floor: identical detection error with and without them, including blocks sitting on a zone (tested).
+- "Watch the AI" is as good with the zones on the floor: the fully learned controller from the camera placed 94 of the 100 development episodes (seeds 20000–20099) with them drawn and 94 without, the same six episodes failing in both (the 94 matches the TinyRenderer figure in [remote control](remote-control.md#watch-the-ai)).
 
 ## Limits
 
