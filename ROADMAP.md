@@ -2,16 +2,16 @@
 
 [Home](README.md)
 
-Status as of November 2026. Project plans come from each project's own roadmap: [Vision-RL Pick-and-Place](projects/vision-rl-pickplace/README.md#limitations-and-roadmap) and the [Yodha implementation repository](https://github.com/SEVT-Logistics-Private-Limited/tiny-llm-jetson#roadmap).
+Status as of December 2026. Project plans come from each project's own roadmap: [Vision-RL Pick-and-Place](projects/vision-rl-pickplace/README.md#limitations-and-roadmap) and the [Yodha implementation repository](https://github.com/SEVT-Logistics-Private-Limited/tiny-llm-jetson#roadmap).
 
 ## Done
 
 | Area | Work |
 |---|---|
-| **Yodha** | Telugu voice assistant v10.1, in production on Azure: Telugu-first retrieval over the vehicle manuals, three-model LLM fallback, token streaming with sentence-by-sentence speech, sign-in and rate limiting, tests before every deployment |
+| **Yodha** | Telugu voice assistant v10.1, in production on Azure: Telugu-first retrieval over the vehicle manuals (currently switched off in the live deployment), three-model LLM fallback, token streaming with sentence-by-sentence speech, sign-in and rate limiting, tests before every deployment |
 | **Telugu language model** | A 25M-parameter GPT-style model trained from scratch on 50,000 Telugu sentences, plus a conversational fine-tune |
 | **GPU scaling study** | The same model trained at sizes from 984 parameters to 3.07 billion, to find how large a model a Jetson Orin Nano and an A100 can train |
-| **Vision-RL Pick-and-Place** | Simulation prototype: camera perception, state estimation, a learned SAC pick and a planned carry and place: 100% pick-and-place success from the camera on 100 held-out tests (99% for the learned pick alone); with a learned place as well, 98% fully learned; 131 tests in CI |
+| **Vision-RL Pick-and-Place** | Simulation prototype: camera perception, state estimation, a learned SAC pick and a planned carry and place: 100% pick-and-place success from the camera on 100 held-out tests (99% for the learned pick alone); with a learned place as well, 98% fully learned; 281 tests in CI |
 | **Engineering notes** | All 34 topics in the [notes](docs/README.md) |
 
 ## In progress

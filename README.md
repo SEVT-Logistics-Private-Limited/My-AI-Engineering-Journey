@@ -16,7 +16,7 @@ Rishi Sasanala · [Email](mailto:rishisasanala@gmail.com)
 
 This repository is my AI engineering portfolio. Both projects are my own work: I designed, built and tested both, and deployed Yodha to production.
 
-- **[Yodha](#yodha-telugu-voice-ai-assistant)**, a Telugu voice assistant that answers vehicle questions from the manuals, is in production on Azure. Its application and model-training code live in a [separate repository](https://github.com/SEVT-Logistics-Private-Limited/tiny-llm-jetson); the write-up is here.
+- **[Yodha](#yodha-telugu-voice-ai-assistant)**, a Telugu voice assistant built to answer vehicle questions from the manuals, is in production on Azure (its manual retrieval is currently switched off in the live deployment, see below). Its application and model-training code live in a [separate repository](https://github.com/SEVT-Logistics-Private-Limited/tiny-llm-jetson); the write-up is here.
 - **[Vision-RL Pick-and-Place](#vision-rl-pick-and-place)**, a robot-learning prototype in simulation, lives entirely in this repository: code, trained model, tests and CI.
 - **[34 engineering notes](#engineering-notes)** explain the concepts the projects rely on, from GPUs to RAG. Each ends with where the concept appears in the code.
 
@@ -28,6 +28,8 @@ This repository is my AI engineering portfolio. Both projects are my own work: I
 [![API version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Ftelugu-voice-app.gentletree-f4002f64.southindia.azurecontainerapps.io%2F&query=%24.version&label=API%20version&color=0078d4)](https://telugu-voice-app.gentletree-f4002f64.southindia.azurecontainerapps.io/openapi.json)
 
 **Ask a vehicle question out loud in Telugu and hear the answer in Telugu, grounded in the vehicle manuals.** In production on Azure Container Apps; sign-in required.
+
+**Current status of the live deployment:** it runs with its manual knowledge base switched off (the service reports `"kb": "disabled"` at `GET /`, checked 1 December 2026), so live answers currently come from the language model without retrieval from the manuals. The retrieval pipeline is implemented; turning it back on needs the knowledge-base volume attached to the container ([details](projects/telugu-voice-assistant/README.md#architecture-and-deployment)).
 
 ```mermaid
 flowchart LR
@@ -47,9 +49,9 @@ flowchart LR
 
 **A simulated robot arm finds a cube on the floor with a depth camera, picks it up using a control policy learned by reinforcement learning in about 18 minutes on a 4-core CPU, and sets it back down at a different spot on the floor.** Research prototype: simulation only, not yet tested on a physical robot.
 
-<img src="projects/vision-rl-pickplace/assets/remote_laptop.gif" width="512" alt="Animation of the live demo on a laptop, driven with the keyboard: the arm reaches the red cube, grips and lifts it, carries it over the green goal, lowers it until the height chip turns green with let go, releases it, and a banner reads Placed on the goal"> <img src="projects/vision-rl-pickplace/assets/remote_phone.gif" width="188" alt="Animation of the same live demo on a phone held upright, driven by touch: the stick, Up, Down and Grip buttons light up as the arm picks up the cube, carries it to the green goal and sets it down, ending with Placed on the goal">
+<a href="projects/vision-rl-pickplace/assets/pick-and-place-demo.mp4"><img src="projects/vision-rl-pickplace/assets/pick-and-place-demo-poster.jpg" width="640" alt="Poster frame of a 71-second screen recording of the live demo: the 3D view shows the robot arm above the red cube and the green goal, with the AI camera inset, and a label reading Watch the 71 s demo. Select it to play the video."></a>
 
-*The live demo's 3D view, drawn by the browser at the screen's own resolution, on a laptop (keyboard) and on a phone (touch), in real time: pick up the cube, carry it to the green goal, set it down.*
+*Video, 71 s, no sound (1.4 MB; opens in GitHub's viewer): a screen recording of the live demo. The trained AI picks up the cube and sets it on the green goal, at half speed, with an inset of what its camera sees; then a person takes over and drives the arm by hand. Simulation only.*
 
 ```mermaid
 flowchart LR
