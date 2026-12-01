@@ -1,0 +1,151 @@
+# Instructions: from words to the arm
+
+[← Project README](../README.md) · [Results](results.md) · [How it works](how-it-works.md) · [Remote control](remote-control.md) · [Runbook](../deploy/RUNBOOK.md)
+
+Type *"place the block in the green zone"* in the live page and watch the arm do it: the page shows the plan, then each step as the arm carries it out, with checks, clear error messages and a fallback when the planner is down.
+
+<img src="../assets/instruction_demo.gif" width="720" alt="Animation of the page: the instruction put the red block in the blue zone is typed into the box and sent; a plan appears (Find the red block, Pick up the red block, Place it in the blue zone, Done) with a label saying the fallback planner was used; each step shows a spinner while the arm works and a tick when it is done; the red block ends inside the blue square on the floor">
+
+*A real episode, re-rendered frame by frame from a logged browser session ([`browser_player.js --instruct`](../scripts/browser_player.js), [`render_replay.js --from-instruction --page`](../scripts/render_replay.js)). The arm moves at half speed, as in "Watch the AI".*
+
+**On this page:** [A brain and a body](#a-brain-and-a-body) · [The plan language](#the-plan-language) · [What happens when you type](#what-happens-when-you-type) · [How a plan runs](#how-a-plan-runs) · [What the page shows](#what-the-page-shows) · [Run it](#run-it) · [Measured](#measured) · [Limits](#limits)
+
+## A brain and a body
+
+| | The planner (the "brain", a separate service) | This project (the "body") |
+|---|---|---|
+| Job | Understands language, decides *what* to do | Knows the world and *does* it |
+| Input | "place the block in the green space" | A list of steps |
+| Output | `FIND RED_BLOCK → PICK RED_BLOCK → PLACE GREEN_ZONE → END` | The arm moving the block |
+| Knows about | words and the step vocabulary | where things are, how to grasp, whether a step worked |
+
+The planner never moves the arm and the body never reads English. **They only talk through one agreed message: the plan** ([spec v1](../tests/fixtures/plan_spec_v1/PLAN_SPEC.md)). No code is shared between the two repositories; the only link is one setting, `PLANNER_URL`. Until a real planner is attached, a built-in rule planner ([`fake_planner.py`](../src/pickplace/planning/fake_planner.py)) answers with the same API, so the body never waits for the brain.
+
+## The plan language
+
+| Action | Argument | Example |
+|---|---|---|
+| `FIND` | object | `FIND RED_BLOCK` |
+| `PICK` | object (the one just found) | `PICK RED_BLOCK` |
+| `PLACE` | location | `PLACE GREEN_ZONE` |
+| `END` | none | `END` |
+
+Names in v1: the object `RED_BLOCK` and the locations `GREEN_ZONE`, `BLUE_ZONE`, `PURPLE_ZONE`: three flat coloured squares on the floor (`scene.zones` in the [config](../config/default.yaml)), each 10 cm wide inside the region the place skill was trained on (the skill is accurate to about 3 cm), not overlapping, and never red, so the camera cannot mistake one for the block (checked when the config loads). The robot and the block pass through them: they are painted on the floor.
+
+An instruction the robot cannot do ("make me tea") is an `unsupported` error, never a guessed plan. One that names something that is not in the scene ("the blue block", "the red zone") is `cannot_plan`.
+
+The contract is three files, written by the planner's repository and copied unchanged into [`tests/fixtures/plan_spec_v1/`](../tests/fixtures/plan_spec_v1): `PLAN_SPEC.md`, `plan_schema.json` and `plan_cases.jsonl` (30 requests with their expected plans, which both test suites run). A change needs both people's approval and bumps `spec_version`. [`planning/spec.py`](../src/pickplace/planning/spec.py) mirrors the schema in pydantic, and a test checks that the two accept and reject the same documents.
+
+## What happens when you type
+
+```
+ Browser                 Server (web process)               Planner service (the brain)
+   │ {"type":"instruct",        │                                       │
+   │  "text":"place the block   │  POST /plan                           │
+   │   in the green zone"}      │  {"instruction": "...",               │
+   │ ─────────────────────────▶ │   "objects": ["RED_BLOCK"],           │
+   │                            │   "locations": ["GREEN_ZONE", ...]}   │
+   │                            │ ────────────────────────────────────▶ │  restricted to valid names
+   │                            │  {"steps": [FIND, PICK, PLACE, END]}  │
+   │                            │ ◀──────────────────────────────────── │  (5 s, then the fallback)
+   │   {"type":"plan", ...}     │ (1) VALIDATE  real names, sensible order?
+   │ ◀───────────────────────── │ (2) GROUND    block -> camera; zone -> its centre
+   │                            │        │ ("plan", steps, zone)
+   │                            │        ▼
+   │                            │  Simulation process (worker): (3) EXECUTE
+   │   {"type":"step", ...}     │     FIND   the camera sees the block
+   │ ◀───────────────────────── │     PICK   learned pick policy until "lifted"
+   │   {"type":"plan_done"}     │     PLACE  learned place skill, goal = the zone's centre,
+   │                            │            until the block rests inside the zone
+```
+
+1. **Validate** ([`validate.py`](../src/pickplace/planning/validate.py)): every name must exist in this scene and the order must make sense: names that are not in the scene, `PICK` without a `FIND` first, `PLACE` before `PICK`, no `END` or steps after it, too many steps. A model's output is never trusted blindly; each rule has a plain-words message and a unit test. If the planner's plan fails the checks and the built-in rules can plan the same words, their plan runs instead and the page says so.
+2. **Ground** ([`ground.py`](../src/pickplace/planning/ground.py)): a location becomes its zone's centre; an object becomes where the camera puts it now (`perception.py`); both must be reachable. `planning.grounding: truth` takes the block's position from the simulator instead, to tell "the planner was wrong" from "the camera was wrong" when debugging.
+3. **Execute** ([`executor.py`](../src/pickplace/planning/executor.py)): each step is a skill that already exists. The place skill already takes a goal position: in "Watch the AI" it is a random spot, here it is the zone's centre.
+4. **Report**: each step's result goes to the browser as it happens.
+
+The planner is asked from the web server with `httpx.AsyncClient`, so a slow planner never freezes anyone's video. The server answers an `instruct` only from the person driving, at most one every 3 seconds, 200 characters at most.
+
+## How a plan runs
+
+The executor is a state machine that runs **inside the simulation loop, one control step at a time**, the way the "Watch the AI" autopilot does, so it never blocks. A new instruction starts a fresh scene (the block somewhere new, at least 13 cm from the zone, as the place skill was trained), driven by the same two learned policies as "Watch the AI".
+
+| Step | Skill used | Success check | Time limit |
+|---|---|---|---|
+| `FIND` | the detector | the block is seen in 3 frames in a row | 2 s |
+| `PICK` | learned pick policy | grasped and lifted at least 5 cm | 150 control steps |
+| `PLACE` | learned place skill, **goal = the zone's centre** | block's centre **inside the zone**, let go, resting, upright | 200 control steps |
+| `END` | none | the plan is done | |
+
+- **Failures:** a failed step is retried **once**, then the plan stops and says which step failed and why ("I couldn't put the red block in the purple zone: it toppled over."). The checks are the success rule of the place task with the zone as the target ([`task.py`](../src/pickplace/task.py)).
+- **Looking again.** A first grasp that misses often knocks the block away while the arm hides it, so the camera's estimate is stale. A retry that has to pick therefore first backs the hand out of the way until the block is seen again, then picks. On the same 100 cube positions, 2 plans failed at PICK without it and 1 with it.
+- **Backing out of the view.** At the start of an instruction the arm hides the block in about 1 start in 4. `FIND` then moves the hand back towards the robot's base until the block is seen again (1–6 control steps in every one of the 10 such starts out of 40 measured). Without it, `FIND` failed on 28% of 120 plans.
+- **Letting go properly.** The learned place skill sometimes opens the gripper but leaves the open hand resting against the block (it leans on a fingertip and still counts as held), then waits until time runs out. After 6 control steps of that, the hand rises until the block is free and the success check runs as usual.
+- **Taking over:** any key press or touch cancels the plan and hands the controls to the person, as it does for the AI. So does the reset key, and a new instruction replaces a running one.
+- **Events:** each step reports `running`, `done` or `failed`.
+
+## What the page shows
+
+The page gets an **instruction box** with example buttons and a **plan panel**: each step with a live icon (waiting, spinning, ✓ or ✗) and, for the place step, the zone's colour. While the planner is slow to answer, a note says *"Planner waking up…"* (a cold start of a scaled-to-zero container); when the built-in rules answered, a small *"fallback planner used"* label says so, with the reason on hover. A failed or cancelled plan says why, in words. On a phone the box sits between the view and the controls. Typing in the box never drives the arm: the keys that control it everywhere else are ignored while it has focus (the browser player checks that no control or event is sent while it types). Anyone who joins while a plan runs is caught up on it.
+
+## Run it
+
+```bash
+python scripts/fake_planner_server.py                     # the planner API on port 8100 (the rules, as a service)
+PLANNER_URL=http://localhost:8100 python scripts/serve_remote.py --task place    # open http://127.0.0.1:8000
+```
+
+Without `PLANNER_URL` the built-in rules answer inside the server. With a real planner: a Colab notebook's tunnel (`PLANNER_URL=https://<random>.trycloudflare.com`), a service on a laptop (`http://localhost:8100`), or in Azure the planner app's internal address; see the [runbook](../deploy/RUNBOOK.md#5-instructions-plan-b).
+
+```bash
+python scripts/run_plan_fixtures.py --url $PLANNER_URL --markdown mismatches.md   # the 30 shared cases, end to end; mismatches ready to file as an issue
+python scripts/remote_smoke.py --url ws://127.0.0.1:8000/ws --instruct "place the block in the green zone"
+node scripts/browser_player.js http://127.0.0.1:8000/ keyboard --instruct "place the block in the green zone"
+python scripts/evaluate_instructions.py --workers 4                              # the 100-instruction evaluation below
+```
+
+## Measured
+
+[`scripts/evaluate_instructions.py`](../scripts/evaluate_instructions.py): 100 instructions (balanced over the three zones; 8 verbs, 4 ways to say "the block", 9 ways to say "in the zone", 5 politeness prefixes, "violet" for purple: most are not in the shared fixtures) × a random cube position each. Every instruction goes through the whole path of the live page: planner, checks, grounding, the executor, the learned skills and the camera, headless. It succeeds when the plan ends and the block's centre is inside the zone the instruction asked for (the simulator's own check).
+
+| | Cube positions A (seed 40000) | Cube positions B (seed 50000) |
+|---|---|---|
+| **Block ends in the correct zone** | **99%** (99/100) | **100%** (100/100) |
+| Failed: planner wrong | 0 | 0 |
+| Failed: grounding (the checks, or the camera never found the block) | 0 | 0 |
+| Failed: pick (after its retry) | 1 | 0 |
+| Failed: place (after its retry) | 0 | 0 |
+| Robot time, first step to end (median / p95) | 1.17 s / 1.46 s | 1.17 s / 1.50 s |
+| Instruction to finished in the live page, at half speed (median / p95) | 2.3 s / 2.9 s | 2.3 s / 3.0 s |
+| Refusals as expected (the 8 `unsupported` and `cannot_plan` fixtures) | 8/8 | 8/8 |
+
+These runs use **the built-in rule planner**, so the "planner wrong" row measures the rules, not a trained model: all 200 plans came from the fallback, and a real planner's accuracy is measured with the same script (`--planner-url`). What the table does show is the body: given a right plan, the arm puts the block in the zone 199 times in 200. The one failure is the learned pick policy missing a block that its own first grasp had pushed against the hand.
+
+Other measurements:
+
+- Every zone × 20 random cube positions, with the real learned skills: 60/60 (in the test suite).
+- In a real browser (Chromium, laptop and phone sizes): the typed instruction, the plan, each step running then done and the block inside the zone, 3–6 s from pressing Go to the plan's end on a software-rendered CPU (the arm itself works for 1.5 s of robot time, shown at half speed).
+- Perception is as accurate with the zones on the floor: identical detection error with and without them, including blocks sitting on a zone (tested).
+
+## Limits
+
+- **One block, one place:** a plan is `FIND, PICK, PLACE, END` for one block and one zone. Several coloured blocks (the detector only finds red), multi-step instructions ("put the red block in green and the yellow block in blue") and stacking (`PLACE ON_<object>`, which needs a new or scripted "place on top" skill) are the next version of the spec.
+- **The planner is a separate project.** This repository ships the plan format, a rule-based stand-in and everything that runs a plan; the language model that replaces the rules is built against the same spec and attached through `PLANNER_URL`.
+- **The learned skills are not perfect:** the pick policy misses about 1% of the time and the fully learned place 2–5%, as in the [results](results.md); a retry recovers most of them.
+- **A fresh scene for every instruction:** an instruction does not continue from where the arm was.
+- **No deployment from here:** the Azure parts (the planner as a second, internal-only container app, `PLANNER_URL` on the teleop app, scale-to-zero of both) are prepared in `deploy/` and described in the [runbook](../deploy/RUNBOOK.md#5-instructions-plan-b) but have not been run against Azure.
+
+## Code map
+
+| Where | What |
+|---|---|
+| [`planning/spec.py`](../src/pickplace/planning/spec.py) | the plan spec v1 as pydantic models |
+| [`planning/client.py`](../src/pickplace/planning/client.py) | async client: 5 s timeout, falls back to the rules |
+| [`planning/fake_planner.py`](../src/pickplace/planning/fake_planner.py), [`fake_server.py`](../src/pickplace/planning/fake_server.py) | the rules, as a library and as a service on port 8100 |
+| [`planning/validate.py`](../src/pickplace/planning/validate.py), [`ground.py`](../src/pickplace/planning/ground.py) | the checks; names to places |
+| [`planning/executor.py`](../src/pickplace/planning/executor.py) | the step state machine |
+| [`planning/headless.py`](../src/pickplace/planning/headless.py) | run a plan without a browser (tests, evaluation) |
+| [`zones.py`](../src/pickplace/zones.py), `Scene` in [`sim.py`](../src/pickplace/sim.py), [`env_place.py`](../src/pickplace/env_place.py) | the zones: geometry, drawing, `reset(options={"target_zone": ...})` |
+| [`teleop.py`](../src/pickplace/teleop.py) | `TeleopSession.start_plan`: a plan as a zone episode |
+| [`remote/server.py`](../src/pickplace/remote/server.py), [`protocol.py`](../src/pickplace/remote/protocol.py), [`worker.py`](../src/pickplace/remote/worker.py) | `instruct` → planner → `plan` / `step` / `plan_done` / `plan_error` |
+| [`web/plan.js`](../web/plan.js), `index.html`, `style.css` | the instruction box and the plan panel |

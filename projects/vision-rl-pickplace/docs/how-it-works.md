@@ -118,6 +118,10 @@ vision-rl-pickplace/
 │   ├── teleop.py              Human control: control names → actions, operator camera, sessions,
 │   │                          and the AI at the wheel ("Watch the AI": slow motion, taking over)
 │   ├── agent.py               The trained policies without PyTorch: numpy SAC actors, pick → place chain
+│   ├── zones.py               Named zones: flat coloured squares the block can be sent to
+│   ├── planning/              Instructions: plan spec v1 (pydantic), planner client with fallback,
+│   │                          rule-based fake planner (+ service), validator, grounding, step executor,
+│   │                          headless runner
 │   ├── remote/                Browser remote control: protocol, input with dead-man switch,
 │   │                          simulation process, rooms and limits, FastAPI server, JSON logs
 │   ├── config.py              Typed, validated configuration
@@ -134,7 +138,10 @@ vision-rl-pickplace/
 │   ├── bench_stream.py        Render / encode cost per frame, per renderer and size
 │   ├── slow_link.py           A slow network link for latency tests
 │   ├── remote_smoke.py        End-to-end check of a running server
-│   ├── browser_player.js      Scripted player: pick-and-place through the real page
+│   ├── browser_player.js      Scripted player: pick-and-place, or --instruct, through the real page
+│   ├── fake_planner_server.py The rule-based planner as a service with the real planner's API (port 8100)
+│   ├── run_plan_fixtures.py   The shared plan fixtures against any planner URL
+│   ├── evaluate_instructions.py  100 instructions x random cube positions: % ending in the right zone
 │   ├── export_web_model.py    The robot model for the browser's 3D view (web/models/panda.glb)
 │   ├── render_replay.js       Re-renders a logged episode frame by frame in the 3D view (the demo GIFs)
 │   ├── export_policy.py       Numpy copies of the trained policies for the live demo (models/*.npz)
@@ -144,18 +151,19 @@ vision-rl-pickplace/
 │   ├── sac_place_skill.zip    Trained place policy (best validation checkpoint)
 │   └── *.npz                  Their actors' weights, for the live demo's AI (scripts/export_policy.py)
 ├── web/                       The browser page (no build step): index.html, app.js, style.css,
-│                              viewer3d.js (the 3D view), models/ (robot model), vendor/three/ (three.js)
+│                              viewer3d.js (the 3D view), plan.js (instruction box and plan panel), models/ (robot model), vendor/three/ (three.js)
 ├── deploy/                    Dockerfile, Azure Container Apps deploy script and Bicep, runbook
 ├── docs/                      This documentation
-├── tests/                     281 tests
+├── tests/                     596 tests; fixtures/plan_spec_v1/ is the plan contract shared with the planner
 └── assets/                    Demo GIFs, perception figure, training curves
 ```
 
 ## Testing and CI
 
-- **281 tests:** config validation, camera geometry, perception accuracy, the state estimator, inverse kinematics, the baseline pipeline, both Gymnasium environments, determinism, video and figures. For the place step and the success rule: one test per placement outcome on hand-built states, goal sampling, solvability through the action API from every training start, the drop-height rule, and one test per reward hack (hovering at the goal, pushing, throwing, re-lifting, putting down and picking up again).
+- **596 tests:** config validation, camera geometry, perception accuracy, the state estimator, inverse kinematics, the baseline pipeline, both Gymnasium environments, determinism, video and figures. For the place step and the success rule: one test per placement outcome on hand-built states, goal sampling, solvability through the action API from every training start, the drop-height rule, and one test per reward hack (hovering at the goal, pushing, throwing, re-lifting, putting down and picking up again).
 - **Browser remote control:** key-to-action mapping and camera-relative directions, the message protocol (invalid, oversized and stale messages), the dead-man switch, the simulation process (frame rate, frame-size budget, crash reporting), and the server through FastAPI's test client: tokens, roles and turn rotation, rate limits, the Origin and tunnel checks, flow control, idle shutdown, crash recovery, a session with the real simulation, and the 3D view (scene first, poses in every state, no frames, at most six unacknowledged states; the robot model has a node per link and is reproducible from its export script). For "Watch the AI": the numpy policies against Stable-Baselines3 and reproducible from the checkpoints, a control step spread over ticks is bit-identical to one step, the AI places the cube from the camera in slow motion, moving or gripping takes over (mid-carry, with the cube kept in hand), it gives up and times out like the evaluation, it drives again when nobody presses anything, the simulation process streams its camera only to pages that ask (two frames in flight at most) and runs without it if its policies are missing. In a real browser (Chromium): the scripted player takes over from the AI and completes pick-and-place with the keyboard and with a phone's touch pad, plus checks for releasing keys on a tab switch, two browsers and a killed simulation.
-- **GitHub Actions** on Python 3.10 and 3.12, for every change to this project: the full test suite, a baseline smoke run, **pick-and-place gates** for the baseline and the learned pick + scripted place (at least 90% on 10 episodes each) and for the fully learned controller (at least 90%), and **regression gates on the committed pick policy** (at least 90% success with ground truth and 80% with the camera), so a change that breaks the trained model fails CI. A second job checks the Azure deploy files (the Bicep templates compile, the script parses), builds the server's Docker image, waits for its healthcheck, checks that the AI is driving and its camera's frames arrive, then takes over and drives the arm through it over a WebSocket (`scripts/remote_smoke.py --ai`). See the [workflow](../../../.github/workflows/vision-rl-pickplace.yml).
+- **Instructions:** the pydantic mirror and the shared JSON schema accept and reject the same documents; the shared fixtures run against the fake planner as a library and over HTTP; the client's timeout, outages, malformed answers and refusals; one test per validator rule; grounding's coordinates and refusals; the executor's state machine on scripted observations (each success check, time limit, retry, the look-again and let-go recoveries); every zone × 20 random cube positions with the real learned skills; any key press, reset or a new instruction mid-plan; the web server (who may ask, rate limit, length limit, planner outage, slow planner, refusals, invalid plans, catching up late joiners) and the real simulation process end to end; the page's wiring; and the instruction box in a real browser (`browser_player.js --instruct`).
+- **GitHub Actions** on Python 3.10 and 3.12, for every change to this project: the full test suite, a baseline smoke run, **pick-and-place gates** for the baseline and the learned pick + scripted place (at least 90% on 10 episodes each) and for the fully learned controller (at least 90%), and **regression gates on the committed pick policy** (at least 90% success with ground truth and 80% with the camera), so a change that breaks the trained model fails CI. A second job checks the Azure deploy files (the Bicep templates compile, the script parses), builds the server's Docker image, waits for its healthcheck, checks that the AI is driving and its camera's frames arrive, then takes over and drives the arm through it over a WebSocket (`scripts/remote_smoke.py --ai`), then gives it an instruction (`--instruct`). See the [workflow](../../../.github/workflows/vision-rl-pickplace.yml).
 
 ## Techniques used
 

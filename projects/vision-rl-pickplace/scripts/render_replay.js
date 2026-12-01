@@ -8,6 +8,9 @@
 //   ffmpeg -framerate 24 -i frames/%05d.png -vf "scale=640:-1:flags=lanczos,split[a][b];
 //     [a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5" remote_laptop.gif
 //
+// An instruction's episode (browser_player.js --instruct "..." --log ep.json): add --from-instruction to start
+// where the instruction is typed (the box filled in, then the plan and its steps), and --page to frame the whole
+// page, plan panel included, instead of only the 3D view.
 // --device laptop: a 1280x800 window at 2x; frames show the 3D view and its HUD (#video-box).
 // --device phone: an iPhone 13 held upright; frames show the whole page, the touch pad moving with the
 // recorded controls. The connection meters are hidden: a replay has no connection to measure.
@@ -26,6 +29,8 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const FPS = Number(arg("--fps", 24));
 const LEAD_MS = 1000 * Number(arg("--lead", 0.4));   // before the episode's first move
 const TAIL_MS = 1000 * Number(arg("--tail", 2.5));   // after it ends, for the result banner
+const FROM_INSTRUCTION = process.argv.includes("--from-instruction");
+const WHOLE_PAGE = process.argv.includes("--page");
 
 // Runs in the page before its own scripts: a clock, animation frames and timers that only move when
 // told to, and a WebSocket that replays messages instead of connecting.
@@ -96,7 +101,9 @@ const STAGE = () => {
   if (!first) throw new Error("no states with poses in that episode: record it with browser_player.js --log");
   const scene = items.find((i) => i.in?.type === "scene")?.in;
   const role = shown(items.find((i) => i.in?.type === "role" && i.in.role === "controller")?.in);
-  const t0 = first.t - LEAD_MS, t1 = end.t + TAIL_MS;
+  const typed = items.find((i) => i.out?.type === "instruct");
+  if (FROM_INSTRUCTION && !typed) throw new Error("the log has no instruction: record it with browser_player.js --instruct");
+  const t0 = (FROM_INSTRUCTION ? typed.t : first.t) - LEAD_MS, t1 = end.t + TAIL_MS;
   const virtual = (t) => t - t0 + 2000;                    // virtual ms: positive, with 2 s of history first
 
   const browser = await chromium.launch();
@@ -123,6 +130,7 @@ const STAGE = () => {
   // History first (the HUD and the pose buffer catch up), then one picture per frame.
   let next = items.findIndex((i) => i.t >= t0 - 2000);
   let held = [];
+  let text = "";
   const deliverUpTo = async (t) => {
     const batch = [];
     while (next < items.length && items[next].t <= t) {
@@ -130,15 +138,19 @@ const STAGE = () => {
       if (it.in && it.in.type !== "scene") batch.push([shown(it.in), virtual(it.t)]);
       if (it.out?.type === "controls") held = it.out.held;
     }
-    await page.evaluate(([b, h, v]) => {
+    // The box shows what was typed from the moment of sending (a replay has no keyboard).
+    if (typed && t >= typed.t - LEAD_MS) text = typed.out.text;
+    await page.evaluate(([b, h, v, s]) => {
       for (const [msg, t] of b) __replay.deliver(msg, t);
       __replay.pads(h);
+      const box = document.getElementById("instruct-text");
+      if (box && s && box.value !== s) box.value = s;
       __replay.advance(v);
-    }, [batch, held, virtual(t)]);
+    }, [batch, held, virtual(t), text]);
   };
   for (let t = t0 - 2000; t < t0; t += 1000 / FPS) await deliverUpTo(t);
   fs.mkdirSync(OUT, { recursive: true });
-  const clip = DEVICE === "phone" ? undefined : await page.evaluate(() => {
+  const clip = DEVICE === "phone" || WHOLE_PAGE ? undefined : await page.evaluate(() => {
     const r = document.getElementById("video-box").getBoundingClientRect();
     return { x: r.x, y: r.y, width: r.width, height: r.height };
   });

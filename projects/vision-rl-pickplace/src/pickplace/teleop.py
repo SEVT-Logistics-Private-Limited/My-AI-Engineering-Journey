@@ -712,8 +712,7 @@ class TeleopSession:
         run = self.plan
         ex = run.executor
         if not self._chunks:                      # a new control step: the executor acts on the newest observation
-            find = ex.current is not None and ex.current.action == "FIND"
-            action = ex.act(self.sim.obs, self.sim.info, self._sight() if find else Sight(True), run.ended)
+            action = ex.act(self.sim.obs, self.sim.info, self._sight() if ex.wants_sight else Sight(True), run.ended)
             self._flush_plan_events()
             if ex.finished:
                 return self._finish_plan()

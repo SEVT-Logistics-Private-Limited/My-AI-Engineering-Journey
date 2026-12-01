@@ -99,7 +99,7 @@ function controlsFor(err, thr = 0.005) {               // controls follow the ca
       if (typeof f.payload !== "string") return;
       const m = JSON.parse(f.payload);
       if (m.type === "controls" || m.type === "event" || m.type === "instruct") sent.push(m);
-      if (LOG && (m.type === "controls" || m.type === "event")) log.push({ t: Date.now() - videoStart, out: m });
+      if (LOG && (m.type === "controls" || m.type === "event" || m.type === "instruct")) log.push({ t: Date.now() - videoStart, out: m });
     });
   });
   await page.goto(URL_);
@@ -109,7 +109,12 @@ function controlsFor(err, thr = 0.005) {               // controls follow the ca
   const watcher = LOG ? watch3d(URL_) : null;
   if (INSTRUCT) {
     const ok = await runInstruction();
+    const video = OUT ? page.video() : null;
+    // For render_replay.js (--from-instruction --page): the recorded episode is the instruction's.
+    if (LOG) fs.writeFileSync(LOG, JSON.stringify({ version: 1, mode: MODE, portrait: PORTRAIT, watchers: watcher ? 1 : 0, log }));
+    watcher?.close();
     await ctx.close();
+    if (video) fs.renameSync(await video.path(), `${OUT}/browser_player_instruct_${MODE}${PORTRAIT ? "_portrait" : ""}.webm`);
     await browser.close();
     process.exit(ok ? 0 : 1);
   }
@@ -182,6 +187,7 @@ function controlsFor(err, thr = 0.005) {               // controls follow the ca
       check(PORTRAIT ? b.y + b.height <= p.y + 1 : true, `the instruction box is above the controls (box bottom ${Math.round(b.y + b.height)}, pad top ${Math.round(p.y)})`);
     }
     if (SHOT) await page.screenshot({ path: SHOT.replace(/(\.png)?$/, "_done.png") });
+    await sleep(2500);                                  // keep the result in a recording
     console.log(`${MODE} instruct: ${problems.length ? `${problems.length} problem(s)` : "ALL CHECKS PASSED"} in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
     return problems.length === 0;
   }

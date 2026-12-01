@@ -168,8 +168,10 @@ def test_a_cube_dropped_after_lifting_is_not_still_picked():
 def test_pick_times_out_retries_with_a_fresh_budget_then_fails():
     ex, pick, _ = make()
     to_pick(ex)                                                       # PICK's first action came with the FIND that ended
-    assert until_retry(ex, info) == 10 and len(pick.seen) == 11       # pick_steps actions, then the retry's first
-    assert ex.drain()[-1] == StepEvent(1, "running", "trying again")
+    assert until_retry(ex, info) == 10 and len(pick.seen) == 10       # pick_steps actions; the call that noticed looks instead
+    assert ex.drain()[-1] == StepEvent(1, "running", "trying again") and ex._mode == "refind"
+    run(ex, [info()] * 3)                                             # the cube is seen again in 3 frames: back to picking
+    assert ex._mode == "pick" and len(pick.seen) == 11
     until_retry(ex, info)
     assert ex.status == "failed" and (ex.failure.index, ex.failure.action) == (1, "PICK")
     assert "couldn't pick up the red block" in ex.failure.message
@@ -179,7 +181,8 @@ def test_pick_times_out_retries_with_a_fresh_budget_then_fails():
 def test_a_pick_that_succeeds_on_the_retry_goes_on():
     ex, *_ = make()
     to_pick(ex)
-    run(ex, [info()] * 11)
+    until_retry(ex, info)
+    run(ex, [info()] * 3)
     ex.act(OBS, info(held=True, lift=0.06), SEEN)
     assert ex.current.action == "PLACE"
 
@@ -238,9 +241,11 @@ def test_a_place_retry_with_the_cube_on_the_floor_picks_it_up_first_then_places(
     ex, pick, place = make()
     to_place(ex, pick, place)
     ex.act(OBS, info(held=False, outcome="released_too_high"), SEEN, ended=True)   # dropped
-    assert ex.drain()[-1] == StepEvent(2, "running", "trying again") and ex._mode == "regrasp"
-    run(ex, [info(), info(held=True, lift=0.03)])
-    assert pick.seen == [10, 10, 10] and ex.phase == "pick"   # the retry's first action came with the failure
+    assert ex.drain()[-1] == StepEvent(2, "running", "trying again") and ex._mode == "refind" and not pick.seen
+    run(ex, [info()] * 3)                                             # look again first: the cube is seen in 3 frames
+    assert ex._mode == "regrasp" and pick.seen == [10]                # ... and the third call already picks
+    run(ex, [info(held=True, lift=0.03)])
+    assert pick.seen == [10, 10] and ex.phase == "pick"
     ex.act(OBS, info(held=True, lift=0.06), SEEN)                                  # up again: back to placing
     assert ex._mode == "place" and ex.phase == "place" and place.seen[-1] == 17
     ex.act(OBS, info(success=True, outcome="success"), SEEN)
@@ -251,7 +256,7 @@ def test_a_cube_that_cannot_be_picked_up_again_ends_the_plan():
     ex, *_ = make()
     to_place(ex)
     ex.act(OBS, info(outcome="toppled"), SEEN, ended=True)
-    run(ex, [info()] * 11)
+    run(ex, [info()] * (3 + 11))
     assert ex.status == "failed" and "couldn't pick it up again" in ex.failure.message
 
 
@@ -298,3 +303,44 @@ def test_a_cube_still_held_is_not_unstuck_and_progress_resets_the_count():
     run(ex, [info(held=False, outcome="not_released")] * 3 + [info(held=False, outcome="not_at_rest")])
     run(ex, [info(held=False, outcome="not_released")] * 3)                          # the count started over
     assert len(place.seen) == 17 and ex._stuck == 3
+
+
+# ------------------------------------------------- a retry that must pick looks again first (refind)
+def test_a_failed_grasp_often_knocks_the_cube_away_so_the_retry_backs_out_and_looks_before_it_picks():
+    ex, pick, _ = make()
+    to_pick(ex, pick)
+    until_retry(ex, info)
+    pick.seen.clear()
+    assert ex.wants_sight and ex.phase == "pick"
+    acts = run(ex, [info()] * 2, HIDDEN)                              # the arm still hides the cube: back out of its way
+    assert all(np.array_equal(a, CLEAR_VIEW) for a in acts) and not pick.seen
+    run(ex, [info()], SEEN)                                           # seen once is not enough: a gap restarts the count
+    run(ex, [info()], HIDDEN)
+    assert ex._mode == "refind"
+    assert np.array_equal(ex.act(OBS, info(), SEEN), HOLD)
+    run(ex, [info()], SEEN)
+    ex.act(OBS, info(), SEEN)
+    assert ex._mode == "pick" and not ex.wants_sight and len(pick.seen) == 1
+
+
+def test_only_find_and_looking_again_ask_for_sight():
+    ex, pick, place = make()
+    assert ex.wants_sight                                            # FIND
+    to_place(ex, pick, place)
+    assert not ex.wants_sight                                        # PLACE with the cube in hand
+
+
+def test_a_cube_that_cannot_be_found_again_after_a_failed_grasp_ends_the_plan_with_that_reason():
+    ex, *_ = make(cfg=ExecutorConfig(3, 2.0, 5, 5, retries=1))
+    to_pick(ex)
+    until_retry(ex, info)
+    run(ex, [info()] * 60, HIDDEN)                                    # 2 s of looking, never seen
+    assert ex.status == "failed" and "lost sight" in ex.failure.message and ex.failure.action == "PICK"
+
+
+def test_a_cube_pushed_out_of_reach_ends_the_retry_at_once():
+    ex, *_ = make()
+    to_pick(ex)
+    until_retry(ex, info)
+    ex.act(OBS, info(), Sight(False, "I can't reach the red block: it is outside my workspace.", fatal=True))
+    assert ex.status == "failed" and "outside my workspace" in ex.failure.message

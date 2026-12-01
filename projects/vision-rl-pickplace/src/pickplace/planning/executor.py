@@ -15,9 +15,10 @@ END    none               (the plan is done)
 ====== ================== ================================================ ==============
 
 PLACE's goal is the zone's centre: the env puts it in the observation the place policy reads
-(``PickPlaceEnv.reset(options={"target_zone": ...})``). A failed step is retried ``retries`` times
-(PLACE retried with the cube on the floor first picks it up again), then the plan stops and says
-which step failed and why. ``cancel`` stops it at once (a person took the controls).
+(``PickPlaceEnv.reset(options={"target_zone": ...})``). A failed step is retried ``retries`` times, then the plan stops and says
+which step failed and why. A failed grasp often knocks the cube away while the arm hides it, leaving the
+camera's estimate stale, so a retry that has to pick (PICK, or PLACE with the cube on the floor) first looks
+again: it backs the hand out of the way until the cube is seen in ``find_frames`` frames, then picks. ``cancel`` stops it at once (a person took the controls).
 
 Steps are read by their ``action`` (``spec.Step`` objects or anything with the same fields), so
 this module needs no pydantic. Each step reports ``running``, ``done`` or ``failed`` as events.
@@ -83,7 +84,8 @@ class PlanExecutor:
     failure: Failure | None = None
     elapsed_steps: int = 0
     events: list[StepEvent] = field(default_factory=list)
-    _mode: str = field(default="", init=False)          # find | pick | place | regrasp
+    _mode: str = field(default="", init=False)          # find | refind | pick | place | regrasp
+    _after: str = field(default="", init=False)         # refind: what to do once the cube is seen again
     _n: int = field(default=0, init=False)              # control steps spent on this attempt
     _seen: int = field(default=0, init=False)           # consecutive frames the cube was seen (FIND)
     _attempt: int = field(default=0, init=False)
@@ -108,6 +110,11 @@ class PlanExecutor:
         return "place" if self._mode == "place" else "pick"
 
     @property
+    def wants_sight(self) -> bool:
+        """Whether the executor needs to know what the camera sees this control step (FIND, and looking again)."""
+        return self._mode in ("find", "refind")
+
+    @property
     def current(self) -> Any | None:
         return self.steps[self.index] if 0 <= self.index < len(self.steps) else None
 
@@ -129,7 +136,7 @@ class PlanExecutor:
             return HOLD.copy()
         self._n += 1
         self.elapsed_steps += 1
-        if self._mode == "find":                       # look; if the arm is in the way, back it out of the view
+        if self._mode in ("find", "refind"):           # look; if the arm is in the way, back it out of the view
             return (HOLD if self._visible else CLEAR_VIEW).copy()
         if self._mode in ("pick", "regrasp"):
             return self.pick(np.asarray(obs)[:10])
@@ -157,6 +164,15 @@ class PlanExecutor:
                 return self._done()
             if self._n >= self._limit("pick"):
                 self._retry_or_fail(f"I couldn't pick up {the(self.current.object)}.")
+        elif mode == "refind":                          # a retry that must pick: first see the cube again
+            if sight.fatal:
+                return self._fail(sight.detail or f"I can't find {the(self._object())} any more.")
+            self._seen = self._seen + 1 if sight.ok else 0
+            self._visible = sight.ok
+            if self._seen >= self.cfg.find_frames:
+                self._mode, self._n = self._after, 0
+            elif self._n >= self._limit("find"):
+                self._fail(f"I lost sight of {the(self._object())} after the failed attempt and couldn't find it again.")
         elif mode == "regrasp":                         # PLACE's retry, cube on the floor: pick it up again
             if self._holding_lifted(info):
                 self._mode, self._n = "place", 0
@@ -216,8 +232,11 @@ class PlanExecutor:
             return self._fail(message)
         self._attempt += 1
         self._n = self._seen = self._stuck = 0
-        if self._mode == "place" and not self._holding:       # the cube is on the floor: pick it up first
-            self._mode = "regrasp"
+        if self._mode == "pick" or (self._mode == "place" and not self._holding):
+            # The failed attempt may have knocked the cube away while the arm hid it: look again, then pick
+            # (PLACE with the cube on the floor: pick it up first).
+            self._after = "pick" if self._mode == "pick" else "regrasp"
+            self._mode = "refind"
         self.events.append(StepEvent(self.index, "running", "trying again"))
 
     def _fail(self, message: str) -> None:

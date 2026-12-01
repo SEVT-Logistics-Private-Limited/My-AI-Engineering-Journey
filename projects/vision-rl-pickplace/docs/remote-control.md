@@ -6,7 +6,7 @@
 
 Watch the trained AI pick and place, then drive the arm yourself from a laptop or a phone. The simulation runs on a server; the page draws it in 3D at the screen's own resolution and sends keyboard, touch or gamepad input back. To run it yourself, share it from your computer or deploy your own copy, see the [runbook](../deploy/RUNBOOK.md).
 
-**On this page:** [Watch the AI](#watch-the-ai) · [Taking turns](#taking-turns) · [Where to run it](#where-to-run-it) · [Controls](#controls) · [The 3D view](#the-3d-view) · [Architecture](#architecture) · [Measured](#measured) · [How it stays responsive and safe](#how-it-stays-responsive-and-safe)
+**On this page:** [Watch the AI](#watch-the-ai) · [Give it an instruction](#give-it-an-instruction) · [Taking turns](#taking-turns) · [Where to run it](#where-to-run-it) · [Controls](#controls) · [The 3D view](#the-3d-view) · [Architecture](#architecture) · [Measured](#measured) · [How it stays responsive and safe](#how-it-stays-responsive-and-safe)
 
 <img src="../assets/remote_laptop.gif" width="560" alt="Animation of the 3D view on a laptop, driven with the keyboard: the arm reaches the red cube, grips and lifts it, carries it to the green goal, lowers it until the height chip turns green with let go, releases it, and a banner reads Placed on the goal"> <img src="../assets/remote_phone.gif" width="206" alt="Animation of the same 3D view on a phone held upright, driven by touch: the stick, the up and down buttons and the grip button light up as the arm picks up the cube, carries it to the green goal and sets it down">
 
@@ -22,6 +22,10 @@ The page opens with the trained policies driving: the fully learned controller f
 - **What the AI sees:** the inset shows the 320 × 240 frames of the overhead camera, as its detector gets them, a few times a second while the inset is open. On top: the detected cube's outline (solid when the estimate trusts it, dashed when the arm hides part of it) and the estimate itself as a cross-hair. The label says how the AI knows where the cube is: *seen*, *in hand* (held, so the estimate moves with the gripper), or *hidden* (the arm blocks the view and the last estimate holds). In the 3D view, a blue outline drawn through the arm marks the estimate.
 - **No PyTorch on the server:** the live demo runs numpy copies of the two SAC actors ([`scripts/export_policy.py`](../scripts/export_policy.py), [`agent.py`](../src/pickplace/agent.py)), about 0.5 MB in all. Their actions match Stable-Baselines3 to within 0.00001 (tested) and take about 15 µs each.
 - **Its camera in the live demo:** the server loads PyBullet's EGL renderer for speed, so the AI's camera frames come from it rather than from TinyRenderer as in the evaluation. On the same 100 development episodes, the fully learned controller placed 96 with EGL and 94 with TinyRenderer (placement error 11.7 and 11.8 mm).
+
+## Give it an instruction
+
+Type what the robot should do ("place the block in the green zone") and it plans and does it, step by step, with the same learned skills. The box and the plan panel sit under the view (above the pads on a phone). Any key press or touch stops the plan and hands the controls over. The messages are in the [protocol](../src/pickplace/remote/protocol.py) (`instruct`, `plan`, `step`, `plan_done`, `plan_error`); everything else about it is on its own page: **[Instructions](instructions.md)**.
 
 ## Taking turns
 
