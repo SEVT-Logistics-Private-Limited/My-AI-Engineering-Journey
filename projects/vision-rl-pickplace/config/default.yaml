@@ -206,3 +206,30 @@ autopilot:
   on_start: true                  # a new simulation starts with the AI driving, until someone moves or grips
   resume_after_s: 30              # and it drives again after this long without anyone pressing anything (0: never)
   camera_fps: 6                   # the page's inset of what the AI's camera sees (only while someone watches it)
+
+scene:
+  # Things an instruction can name (planning/, Plan B). The planner may only answer with these names.
+  objects: [RED_BLOCK]
+  # Flat, visual-only patches on the floor: the robot and the cube pass through them. Each lies inside
+  # the region the place skill was trained on (goals: the spawn region minus place.goal_tolerance), they
+  # do not overlap, and none is red, so the camera never mistakes a zone for the block. 10 cm wide:
+  # the place skill is accurate to 3 cm. The block's colour is object.color_rgba (red); the zones'
+  # hues (green, blue, purple) are far from red, so perception.hsv_ranges never fire on them.
+  zones:
+    - {name: GREEN_ZONE,  center: [0.47, -0.12], size: [0.10, 0.10], color: [0.12, 0.62, 0.28, 1.0]}
+    - {name: BLUE_ZONE,   center: [0.47,  0.12], size: [0.10, 0.10], color: [0.15, 0.36, 0.85, 1.0]}
+    - {name: PURPLE_ZONE, center: [0.58,  0.00], size: [0.10, 0.10], color: [0.55, 0.25, 0.80, 1.0]}
+
+planning:
+  # Instruction -> plan -> arm (the live page's instruction box). The planner is another service;
+  # its URL comes from the environment variable named here. Unset: the fake planner answers.
+  url_env: PLANNER_URL
+  timeout_s: 5.0                  # the planner gets this long, then the fake planner answers
+  slow_after_s: 1.5               # "planner waking up..." shows after this long without an answer
+  min_interval_s: 3.0             # at most one instruction per this long per person
+  executor:
+    find_frames: 3                # FIND: the camera must see the cube in this many consecutive frames
+    find_timeout_s: 2.0
+    pick_steps: 150               # PICK: grasped and lifted 5 cm within this many control steps
+    place_steps: 200              # PLACE: inside the zone, released, at rest and upright within this many
+    retries: 1                    # a failed step is tried once more, then the plan stops and says why

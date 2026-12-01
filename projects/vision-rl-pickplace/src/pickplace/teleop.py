@@ -30,6 +30,7 @@ import numpy as np
 from .agent import LearnedPickPlace, MlpActor
 from .config import AutopilotConfig, Config, TeleopConfig, project_path
 from .task import GOAL_RGBA
+from .zones import zones_from_config
 
 CONTROLS = ("forward", "back", "left", "right", "up", "down")
 EVENTS = ("toggle_gripper", "reset", "pause", "speed", "autopilot")
@@ -402,7 +403,7 @@ class PickPlaceSim(_EnvSim):
         from .env_place import PickPlaceEnv  # lazy: keeps this module light for tests of the core
 
         # People watch the operator view: a person's session never needs the camera (see set_driver).
-        super().__init__(PickPlaceEnv(cfg, obs_source="ground_truth"), cfg)
+        super().__init__(PickPlaceEnv(cfg, obs_source="ground_truth", zones=True), cfg)
         self._max_release = cfg.place.max_release_height
 
     def make_pilot(self, cfg: AutopilotConfig) -> LearnedPickPlace:
@@ -423,7 +424,8 @@ class PickPlaceSim(_EnvSim):
                 "dist_to_goal": round(float(self._info.get("distance_to_goal", 0.0)), 4),
                 "limit_hit": self.env.at_workspace_limit,
                 "outcome": self._info.get("outcome"),
-                "goal": _mm(self._info.get("goal")),
+                "goal": None if self.env.target_zone is not None else _mm(self._info.get("goal")),
+                "zone": self._info.get("zone"),
                 **self._positions(self._max_release, lifted=bool(self._info.get("lifted", False)))}
 
 
@@ -467,6 +469,7 @@ def scene_description(cfg: Config, task: str) -> dict[str, Any]:
         "links": list(VISUAL_LINKS),
         "cube": {"size": cfg.object.size, "rgba": list(cfg.object.color_rgba)},
         "goal": {"radius": cfg.place.goal_tolerance, "rgba": list(GOAL_RGBA)} if task == "place" else None,
+        "zones": [z.describe() for z in zones_from_config(cfg).values()] if task == "place" else [],
         "camera": {"eye": list(cfg.teleop.view_eye), "target": list(cfg.teleop.view_target),
                    "fov_deg": cfg.teleop.view_fov_deg, "near": VIEW_NEAR, "far": VIEW_FAR},
         "workspace": {"x": list(cfg.workspace.object_x), "y": list(cfg.workspace.object_y)},

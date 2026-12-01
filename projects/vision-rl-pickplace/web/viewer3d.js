@@ -129,6 +129,15 @@ export class Viewer {
       new THREE.LineBasicMaterial({ color: 0x4a5767 }));
     world.add(outline);
 
+    // Named zones (instructions): flat coloured squares on the floor, drawn from the scene message.
+    for (const z of s.zones ?? []) {
+      const patch = new THREE.Mesh(new THREE.PlaneGeometry(z.size[0], z.size[1]),
+                                   new THREE.MeshStandardMaterial({ color: srgb(z.rgba).multiplyScalar(0.85), roughness: 0.8 }));
+      patch.position.set(z.center[0], z.center[1], 0.001);
+      patch.receiveShadow = true;
+      world.add(patch);
+    }
+
     if (s.goal) {
       const disc = new THREE.CylinderGeometry(s.goal.radius, s.goal.radius, 0.0012, 64);
       disc.rotateX(Math.PI / 2);                       // the cylinder's axis: three's y -> simulation z

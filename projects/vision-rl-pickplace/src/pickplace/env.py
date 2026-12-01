@@ -51,7 +51,7 @@ class PickLiftEnv(gym.Env):
     _COUPLED_FINGERS = False
 
     def __init__(self, cfg: Config | None = None, obs_source: str | None = None,
-                 render_mode: str | None = None, gui: bool = False):
+                 render_mode: str | None = None, gui: bool = False, zones: bool = False):
         super().__init__()
         self.cfg = cfg or load_config()
         self.obs_source = obs_source or self.cfg.rl.obs_source
@@ -61,7 +61,7 @@ class PickLiftEnv(gym.Env):
             raise ValueError(f"unsupported render_mode {render_mode!r}")
         self.render_mode = render_mode
 
-        self.scene = Scene(self.cfg, gui=gui, coupled_fingers=self._COUPLED_FINGERS)
+        self.scene = Scene(self.cfg, gui=gui, coupled_fingers=self._COUPLED_FINGERS, zones=zones)
         self.controller = PandaController(self.scene)
         self.camera = RGBDCamera(self.cfg.camera, self.scene.client)
         self.detector = ColorObjectDetector(self.cfg.perception)
