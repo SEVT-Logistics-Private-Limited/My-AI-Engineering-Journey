@@ -1,0 +1,115 @@
+"""The planner client: asks the planner, and never leaves the page without a plan."""
+
+import asyncio
+
+import httpx
+import pytest
+
+from pickplace.planning.client import PlannerClient
+from pickplace.planning.fake_server import create_fake_planner_app
+from pickplace.planning.spec import LOCATIONS_V1, OBJECTS_V1, PlannerRejected, PlanRequest
+
+REQ = PlanRequest(instruction="place the block in the green zone", objects=list(OBJECTS_V1), locations=list(LOCATIONS_V1))
+GOOD = {"spec_version": "1", "steps": [{"action": "FIND", "object": "RED_BLOCK"}, {"action": "PICK", "object": "RED_BLOCK"},
+                                       {"action": "PLACE", "location": "BLUE_ZONE"}, {"action": "END"}],
+        "confidence": 0.99, "model": "planner-500m@v1", "latency_ms": 12}
+
+
+def run(coro):
+    return asyncio.run(coro)
+
+
+def client_for(handler, **kw) -> PlannerClient:
+    return PlannerClient("http://planner.test", transport=httpx.MockTransport(handler), **kw)
+
+
+def test_the_planner_answer_is_used_and_marked_as_the_planners():
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["path"], seen["body"] = request.url.path, request.read()
+        return httpx.Response(200, json=GOOD)
+
+    result = run(client_for(handler).plan(REQ))
+    assert (result.source, result.response.model) == ("planner", "planner-500m@v1")
+    assert result.response.steps[2].location == "BLUE_ZONE"      # the planner's, not the fake's (green)
+    assert seen["path"] == "/plan" and b"place the block in the green zone" in seen["body"]
+
+
+def test_no_planner_url_means_the_fake_planner_and_says_so():
+    result = run(PlannerClient(None).plan(REQ))
+    assert result.source == "fallback" and result.response.steps[2].location == "GREEN_ZONE"
+    assert "no planner" in result.detail
+
+
+def test_it_talks_to_the_fake_planner_service_like_to_the_real_one():
+    transport = httpx.ASGITransport(app=create_fake_planner_app())
+    result = run(PlannerClient("http://fake.test", transport=transport).plan(REQ))
+    assert result.source == "planner" and result.response.model == "fake-rules@v1"
+
+
+@pytest.mark.parametrize("handler", [
+    lambda r: httpx.Response(500, text="boom"),
+    lambda r: httpx.Response(503, json={"detail": "loading"}),
+    lambda r: httpx.Response(200, text="<html>not json</html>"),
+    lambda r: httpx.Response(200, json={"spec_version": "1", "steps": [{"action": "JUMP"}], "confidence": 1,
+                                        "model": "m", "latency_ms": 1}),
+    lambda r: httpx.Response(200, json={**GOOD, "spec_version": "2"}),
+    lambda r: httpx.Response(422, text="not an error body"),
+], ids=["500", "503", "html", "bad-step", "bad-version", "bad-422"])
+def test_an_outage_or_a_malformed_answer_falls_back(handler):
+    result = run(client_for(handler).plan(REQ))
+    assert result.source == "fallback" and result.response.steps[2].location == "GREEN_ZONE"
+    assert result.detail
+
+
+def test_a_connection_error_falls_back():
+    def handler(request):
+        raise httpx.ConnectError("refused")
+
+    assert run(client_for(handler).plan(REQ)).source == "fallback"
+
+
+def test_a_slow_planner_is_given_the_timeout_then_replaced():
+    async def go():
+        async def slow(request):
+            await asyncio.sleep(5)
+            return httpx.Response(200, json=GOOD)
+
+        class Slow(httpx.AsyncBaseTransport):
+            async def handle_async_request(self, request):
+                return await slow(request)
+
+        called = []
+        client = PlannerClient("http://planner.test", timeout_s=0.3, slow_after_s=0.1, transport=Slow())
+        return await client.plan(REQ, on_slow=lambda: called.append(1)), called
+
+    result, called = run(go())
+    assert result.source == "fallback" and "0.3" in result.detail
+    assert called == [1]                      # "planner waking up..." was shown once
+
+
+def test_a_fast_planner_never_shows_the_waking_up_notice():
+    called = []
+    run(client_for(lambda r: httpx.Response(200, json=GOOD), slow_after_s=0.2).plan(REQ, on_slow=lambda: called.append(1)))
+    assert called == []
+
+
+@pytest.mark.parametrize("code", ["unsupported", "cannot_plan", "bad_request"])
+def test_a_refusal_is_the_answer_and_does_not_fall_back(code):
+    handler = lambda r: httpx.Response(422, json={"error": code, "message": "no can do"})
+    with pytest.raises(PlannerRejected) as exc:
+        run(client_for(handler).plan(REQ))
+    assert (exc.value.code, exc.value.message) == (code, "no can do")
+
+
+def test_health_check():
+    assert run(client_for(lambda r: httpx.Response(200, json={"ok": True, "model": "m", "loaded": True})).healthy())
+    assert not run(client_for(lambda r: httpx.Response(200, json={"ok": True, "model": "m", "loaded": False})).healthy())
+    assert not run(client_for(lambda r: httpx.Response(500)).healthy())
+    assert not run(PlannerClient(None).healthy())
+
+
+def test_timeout_must_be_positive():
+    with pytest.raises(ValueError):
+        PlannerClient("http://x", timeout_s=0)

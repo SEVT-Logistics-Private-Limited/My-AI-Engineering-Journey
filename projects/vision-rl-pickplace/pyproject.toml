@@ -19,8 +19,8 @@ dependencies = [
 [project.optional-dependencies]
 rl = ["stable-baselines3>=2.3", "tensorboard>=2.14"]
 # Browser remote control: scripts/serve_remote.py (OpenCV is already a core dependency).
-remote = ["fastapi>=0.110", "uvicorn[standard]>=0.29", "pydantic>=2.5"]
-dev = ["pytest>=8.0", "matplotlib>=3.7", "httpx>=0.27"]   # httpx: FastAPI's test client
+remote = ["fastapi>=0.110", "uvicorn[standard]>=0.29", "pydantic>=2.5", "httpx>=0.27"]   # httpx: the planner client
+dev = ["pytest>=8.0", "matplotlib>=3.7", "httpx>=0.27", "jsonschema>=4.18"]   # httpx: FastAPI's test client; jsonschema: the plan contract test
 
 [tool.setuptools.packages.find]
 where = ["src"]
