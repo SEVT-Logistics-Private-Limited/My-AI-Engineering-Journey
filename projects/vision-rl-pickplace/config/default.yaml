@@ -227,9 +227,14 @@ planning:
   timeout_s: 5.0                  # the planner gets this long, then the fake planner answers
   slow_after_s: 1.5               # "planner waking up..." shows after this long without an answer
   min_interval_s: 3.0             # at most one instruction per this long per person
+  grounding: camera               # where the block's position comes from: camera | truth (ground truth: for debugging)
   executor:
     find_frames: 3                # FIND: the camera must see the cube in this many consecutive frames
     find_timeout_s: 2.0
     pick_steps: 150               # PICK: grasped and lifted 5 cm within this many control steps
     place_steps: 200              # PLACE: inside the zone, released, at rest and upright within this many
     retries: 1                    # a failed step is tried once more, then the plan stops and says why
+    # PLACE: the learned place skill sometimes lets go but leaves the open hand against the cube (it leans on
+    # a fingertip, still counted as held), then waits there until time runs out. After this many steps of
+    # that, the hand rises until the cube is free; the success check then runs as usual.
+    unstick_steps: 6

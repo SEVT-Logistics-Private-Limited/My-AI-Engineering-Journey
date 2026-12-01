@@ -29,6 +29,7 @@ import numpy as np
 
 from .agent import LearnedPickPlace, MlpActor
 from .config import AutopilotConfig, Config, TeleopConfig, project_path
+from .planning.executor import PlanExecutor, Sight
 from .task import GOAL_RGBA
 from .zones import zones_from_config
 
@@ -249,8 +250,11 @@ class _EnvSim:
     def renderer(self) -> str:
         return "egl" if self._egl is not None else "tiny"
 
-    def reset(self, seed: int | None = None) -> dict[str, Any]:
-        self._obs, self._info = self.env.reset(seed=seed)  # rebuilds the world, so the EGL plugin sees it
+    def reset(self, seed: int | None = None, target_zone: str | None = None) -> dict[str, Any]:
+        if target_zone is not None and not hasattr(self.env, "target_zone"):
+            raise ValueError("this task has no zones")
+        options = None if target_zone is None else {"target_zone": target_zone}
+        self._obs, self._info = self.env.reset(seed=seed, options=options)  # rebuilds the world, so the EGL plugin sees it
         if not self._egl_checked:
             self._egl_checked = True
             if self.view.render(self.env.scene.client, 64, 48).std() < 1.0:   # a blank picture: EGL can't draw here
@@ -405,7 +409,20 @@ class PickPlaceSim(_EnvSim):
         # People watch the operator view: a person's session never needs the camera (see set_driver).
         super().__init__(PickPlaceEnv(cfg, obs_source="ground_truth", zones=True), cfg)
         self._max_release = cfg.place.max_release_height
+        self._objects = tuple(cfg.scene.objects)
 
+    def locate(self, name: str, source: str = "camera"):
+        """Where the named object is, for the planner's grounding (``planning/ground.py``): the camera's
+        estimate and whether the newest frame sees the cube, or the simulator's own position (``source="truth"``,
+        or whenever the cube's position doesn't come from the camera). ``None`` for a name not in the scene."""
+        from .planning.ground import Located
+
+        if name not in self._objects:
+            return None
+        seen = self.perception() if source == "camera" else None
+        if seen is None:
+            return Located(self.env.scene.object_state().position.copy(), True, "truth")
+        return Located(np.array(seen["estimate"], float), seen["cube"] in ("seen", "in_hand"), "camera")
     def make_pilot(self, cfg: AutopilotConfig) -> LearnedPickPlace:
         """The fully learned controller of ``evaluate.py --controller learned``."""
         self._pilot_obs_source = cfg.obs_source
@@ -485,6 +502,15 @@ class TickResult:
     episode_end: dict[str, Any] | None = None
 
 
+@dataclass
+class _PlanRun:
+    """A plan being executed: its state machine, the object it looks for, and whether the env's last step ended the episode."""
+
+    executor: PlanExecutor
+    obj: str
+    ended: bool = False
+
+
 class TeleopSession:
     """One person driving one simulator, one control tick at a time; or the AI, for them to watch.
 
@@ -503,13 +529,24 @@ class TeleopSession:
     and after ``autopilot.resume_after_s`` without anyone pressing anything (the
     page's heartbeats don't count) the AI drives again: whoever opens the page
     next sees it at work.
+
+    With ``config`` (and the AI's policies) the session can also run a *plan*
+    (``start_plan``, from an instruction such as "place the block in the green zone"):
+    a fresh episode whose goal is the named zone, driven by ``planning.executor`` with the
+    same two learned skills, one control step per tick. The AI's rules and slow motion
+    apply, but the env's time limit does not: the executor has its own per-step limits.
+    A key press or touch cancels the plan and hands the controls over, as it does for the
+    AI. Progress leaves as messages (``take_plan_events``): ``step``, ``plan_done``, ``plan_error``.
     """
 
     def __init__(self, sim: ControllableSim, inp: InputSource, cfg: TeleopConfig, period_s: float,
-                 seed: int | None = None, autopilot: AutopilotConfig | None = None):
+                 seed: int | None = None, autopilot: AutopilotConfig | None = None, config: Config | None = None):
         if period_s <= 0:
             raise ValueError("period_s must be positive")
         self.sim, self.inp, self.cfg, self.period_s = sim, inp, cfg, period_s
+        self.config = config
+        self.plan: _PlanRun | None = None
+        self._plan_out: list[dict[str, Any]] = []
         self.state = TeleopState(speed=cfg.default_speed)
         self._rng = np.random.default_rng(seed)
         self._auto_reset_ticks = int(round(cfg.auto_reset_s / period_s))
@@ -527,9 +564,17 @@ class TeleopSession:
         self.episode = 0
         self.reset()
 
-    def reset(self) -> None:
+    def reset(self, target_zone: str | None = None) -> None:
         self._chunks = []
-        self.sim.reset(seed=int(self._rng.integers(2**31 - 1)))
+        if self.plan is not None:
+            self._cancel_plan("The scene was reset, so I stopped the plan.")
+            self.ai = False
+            self.sim.set_driver(False)
+        seed = int(self._rng.integers(2**31 - 1))
+        if target_zone is None:
+            self.sim.reset(seed=seed)
+        else:
+            self.sim.reset(seed=seed, target_zone=target_zone)
         if self.pilot is not None:
             self.pilot.reset()
         self.state.gripper_closed = False
@@ -565,6 +610,8 @@ class TeleopSession:
             return TickResult(False, self._telemetry())
         if self.state.paused:
             return TickResult(False, self._telemetry())
+        if self.plan is not None:
+            return self._plan_tick()
         if self.ai:
             return self._ai_tick()
         res = self.sim.step(to_action(cmd.held, self.state, self.cfg.speeds, self.sim.view_yaw))
@@ -608,17 +655,104 @@ class TeleopSession:
         if self._chunks:
             self.sim.advance(sum(self._chunks))
             self._chunks = []
-            episode_end = self._ai_step_done(self.sim.end_step())
+            if self.plan is None:
+                episode_end = self._ai_step_done(self.sim.end_step())
+            else:
+                self.sim.end_step()               # a plan has no time limit of the env's: its executor owns them
+                self.steps += 1
+        if self.plan is not None:
+            self._cancel_plan("You took the controls, so I stopped the plan.")
         self.ai = False
         self.sim.set_driver(False)
         return TickResult(True, self._telemetry(), episode_end)
 
-    def _end(self, outcome: str) -> dict[str, Any]:
+    # ------------------------------------------------------------------ plans
+    def start_plan(self, steps: list[Any], zone: str) -> str | None:
+        """Run a validated plan whose PLACE names ``zone``. A fresh episode starts at once (the cube
+        somewhere new, the arm free) and the AI's skills drive it. Returns a message for the person if
+        plans can't run here (no skills loaded, no zones), else None; progress arrives as events."""
+        if self.pilot is None or self.config is None or not hasattr(self.sim, "locate"):
+            return "Instructions aren't available: the robot's skills are not loaded."
+        if self.pilot.place is None:
+            return "Instructions aren't available: the robot has no place skill."
+        cfg = self.config
+        if self.plan is not None:                       # a new instruction replaces the one still running
+            self._cancel_plan("A new instruction replaced this plan.")
+        self.ai = True
+        self.sim.set_driver(True)                       # the AI's view of the cube: the camera
+        self.reset(target_zone=zone)
+        self._idle_ticks = 0
+        self.plan = _PlanRun(
+            PlanExecutor(steps, self.pilot.pick, self.pilot.place, cfg.planning.executor, self.period_s,
+                         cfg.task.success_lift, cfg.object.size),
+            next(s.object for s in steps if s.action == "FIND"))
+        self._flush_plan_events()
+        return None
+
+    def take_plan_events(self) -> list[dict[str, Any]]:
+        """Messages for the browser since the last call: ``step``, ``plan_done``, ``plan_error``."""
+        out, self._plan_out = self._plan_out, []
+        return out
+
+    def _flush_plan_events(self) -> None:
+        for ev in self.plan.executor.drain():
+            self._plan_out.append({"type": "step", "index": ev.index, "status": ev.status, "detail": ev.detail})
+
+    def _sight(self) -> Sight:
+        """Does the camera (or, with ``planning.grounding: truth``, the simulator) put the object somewhere reachable?"""
+        from .planning.ground import GroundingError, ground_object
+
+        try:
+            ground_object(self.plan.obj, self.sim, self.config, self.config.planning.grounding)
+        except GroundingError as exc:
+            return Sight(False, exc.message, fatal=exc.code in ("unreachable", "unknown_object"))
+        return Sight(True)
+
+    def _plan_tick(self) -> TickResult:
+        run = self.plan
+        ex = run.executor
+        if not self._chunks:                      # a new control step: the executor acts on the newest observation
+            find = ex.current is not None and ex.current.action == "FIND"
+            action = ex.act(self.sim.obs, self.sim.info, self._sight() if find else Sight(True), run.ended)
+            self._flush_plan_events()
+            if ex.finished:
+                return self._finish_plan()
+            self.pilot.phase = ex.phase           # the page's "AI" readout: picking or placing
+            self.state.gripper_closed = bool(action[3] > 0)
+            self.sim.begin_step(action)
+            self._chunks = [self.sim.substeps // self._ticks_per_step] * self._ticks_per_step
+        self.sim.advance(self._chunks.pop())
+        if not self._chunks:
+            run.ended = self.sim.end_step().terminated      # the env's time limit is ignored on purpose
+            self.steps += 1
+        return TickResult(True, self._telemetry())
+
+    def _finish_plan(self) -> TickResult:
+        ex = self.plan.executor
+        seconds = round(ex.elapsed_steps * self.period_s, 2)
+        if ex.status == "done":
+            self._plan_out.append({"type": "plan_done", "success": True, "seconds": seconds})
+            outcome = "success"
+        else:
+            self._plan_out.append({"type": "plan_error", "message": ex.failure.message, "step": ex.failure.index})
+            outcome = "plan_failed"
+        end = self._end(outcome, driver="plan")
+        self.plan, self.ai = None, False
+        self.sim.set_driver(False)
+        return TickResult(True, self._telemetry(), end)
+
+    def _cancel_plan(self, message: str) -> None:
+        self.plan.executor.cancel()
+        self._plan_out.append({"type": "plan_error", "message": message, "step": self.plan.executor.index})
+        self.plan = None
+
+    def _end(self, outcome: str, driver: str | None = None) -> dict[str, Any]:
         self._ended_ticks = 0
         self._outcome = outcome
+        driver = driver or ("ai" if self.ai else "human")
         end = {"outcome": outcome.upper(), "seconds": round(self.steps * self.period_s, 2),
-               "episode": self.episode, "driver": "ai" if self.ai else "human"}
-        if self.ai:
+               "episode": self.episode, "driver": driver}
+        if driver == "ai":
             self.ai_stats["episodes"] += 1
             self.ai_stats["successes"] += int(outcome == "success")
             end["ai"] = dict(self.ai_stats)      # the page shows the tally with the result
@@ -655,7 +789,8 @@ class TeleopSession:
                 "step": self.steps, "episode": self.episode, "ended": self.ended,
                 "lifted": st.get("lifted", False), "dist_to_goal": st.get("dist_to_goal"),
                 "limit_hit": st.get("limit_hit", False), "outcome": self._outcome,
-                "driver": "ai" if self.ai else "human", "ai": ai}
+                "driver": "ai" if self.ai else "human", "ai": ai,
+                "plan_step": None if self.plan is None else self.plan.executor.index}
 
 
 def _outcome_of(info: dict[str, Any], truncated: bool = False) -> str:

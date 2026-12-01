@@ -263,6 +263,7 @@ class ExecutorConfig:
     pick_steps: int           # PICK: grasped and lifted within this many steps
     place_steps: int          # PLACE: inside the zone, released and at rest within this many steps
     retries: int              # a failed step is retried this many times, then the plan stops
+    unstick_steps: int = 6    # PLACE: gripper open but still touching the cube this long: lift the hand off it
 
 
 @dataclass(frozen=True)
@@ -271,6 +272,7 @@ class PlanningConfig:
     timeout_s: float          # the planner gets this long, then the fake planner answers
     slow_after_s: float       # "planner waking up..." appears after this long without an answer
     min_interval_s: float     # at most one instruction per this long per person
+    grounding: str            # where object positions come from: camera | truth (debugging)
     executor: ExecutorConfig
 
 
@@ -445,8 +447,9 @@ def _validate_scene(cfg: Config, check) -> None:
     check(p.url_env.isidentifier(), "planning.url_env must be an environment variable name")
     check(0 < p.slow_after_s < p.timeout_s, "planning: need 0 < slow_after_s < timeout_s")
     check(p.min_interval_s >= 0, "planning.min_interval_s must be non-negative")
+    check(p.grounding in ("camera", "truth"), "planning.grounding must be camera or truth")
     e = p.executor
-    check(min(e.find_frames, e.pick_steps, e.place_steps) >= 1 and e.find_timeout_s > 0 and e.retries >= 0,
+    check(min(e.find_frames, e.pick_steps, e.place_steps, e.unstick_steps) >= 1 and e.find_timeout_s > 0 and e.retries >= 0,
           "planning.executor: counts must be positive (retries may be 0)")
 
 

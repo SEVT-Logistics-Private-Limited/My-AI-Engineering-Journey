@@ -139,10 +139,10 @@ def _make_session(sim: Any, inp: WebSocketInput, cfg: Config, period: float, see
                   events: Any) -> TeleopSession:
     """A session with the AI available, or without it if its policies can't be loaded (reported, not fatal)."""
     try:
-        return TeleopSession(sim, inp, cfg.teleop, period_s=period, seed=seed, autopilot=cfg.autopilot)
+        return TeleopSession(sim, inp, cfg.teleop, period_s=period, seed=seed, autopilot=cfg.autopilot, config=cfg)
     except (OSError, ValueError, KeyError) as exc:
         events.put(("autopilot_unavailable", f"{type(exc).__name__}: {exc}"))
-        return TeleopSession(sim, inp, cfg.teleop, period_s=period, seed=seed)
+        return TeleopSession(sim, inp, cfg.teleop, period_s=period, seed=seed, config=cfg)
 
 
 def worker_main(task: str, cfg: Config, inbox: Any, frames: Any, states: Any, events: Any, stop: Any,
