@@ -17,7 +17,7 @@
 
 **100%** pick-and-place success from the camera · **98%** fully learned · **4.4 mm** mean placement error · **99%** learned-pick success · **1.8 mm** 3D localisation error · **281** tests in CI
 
-**Try it now:** [open the live demo](https://teleop.yellowsea-1b2af215.centralindia.azurecontainerapps.io/): watch the trained AI pick and place, then take over with keyboard, touch or gamepad.
+**Try it now:** [open the live demo](https://teleop.yellowsea-1b2af215.centralindia.azurecontainerapps.io/): watch the trained AI pick and place, then take over with keyboard, touch or gamepad. Or [watch the 71-second video](assets/pick-and-place-demo.mp4).
 
 </div>
 
@@ -56,9 +56,9 @@ Ground truth vs camera, out-of-distribution tests, failure analysis, training cu
 
 ## Play it in your browser
 
-<img src="assets/remote_laptop.gif" width="560" alt="Animation of the remote-control page on a laptop, driven with the keyboard: the arm reaches the red cube, grips and lifts it, carries it over the green goal, lowers it until the height chip turns green with let go, releases it, and a banner reads Placed on the goal"> <img src="assets/remote_phone.gif" width="206" alt="Animation of the same page on a phone held upright, driven by touch: the live view on top, and the stick, Up, Down and Grip buttons lighting up as the arm picks up the cube, carries it to the green goal and sets it down">
+<a href="assets/pick-and-place-demo.mp4"><img src="assets/pick-and-place-demo-poster.jpg" width="640" alt="Poster frame of a 71-second screen recording of the live demo: the 3D view shows the robot arm above the red cube and the green goal, with the AI camera inset, and a label reading Watch the 71 s demo. Select it to play the video."></a>
 
-*A full pick-and-place in the live page's 3D view, on a laptop (keyboard) and on a phone (touch), in real time: real episodes, re-rendered frame by frame at full quality ([how](docs/remote-control.md)).*
+*Video, 71 s, no sound (1.4 MB; opens in GitHub's viewer): a screen recording of the live demo. The trained AI picks up the cube and sets it on the green goal, at half speed, with an inset of what its camera sees; then a person takes over and drives the arm by hand. Simulation only. The laptop and phone animations are on the [remote control page](docs/remote-control.md).*
 
 **[Open the live demo](https://teleop.yellowsea-1b2af215.centralindia.azurecontainerapps.io/)**: no sign-in. If nobody has used it for a while, the first visit takes about 20–25 seconds while the server wakes up.
 

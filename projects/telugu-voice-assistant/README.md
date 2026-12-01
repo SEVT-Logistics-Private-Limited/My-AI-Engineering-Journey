@@ -16,20 +16,23 @@
 > [!NOTE]
 > **Status: live in production.** Yodha runs on Azure Container Apps, is tested and redeployed automatically on every push to `main`, and requires sign-in. The status badges above read the live service directly.
 
+> [!IMPORTANT]
+> **Live knowledge base: switched off for now.** As of 1 December 2026, `GET /` on the live service reports `"kb": "disabled"`, so live answers currently come from Gemini without retrieval from the manuals. The retrieval pipeline described below is implemented; it needs the ChromaDB volume attached to the container ([Architecture and deployment](#architecture-and-deployment)). The status can be checked at any time: `GET /` reports `"kb": "loaded"` or `"kb": "disabled"`.
+
 ## Executive summary
 
 | Area | Summary |
 |---|---|
 | **Challenge** | Vehicle manuals are long, written in English and text-only, so answers are slow to find for Telugu speakers. |
 | **Solution** | Yodha listens to a question in Telugu, finds the relevant section of the vehicle manual, has a large language model (LLM) answer from that section, and speaks the answer back in Telugu. |
-| **Trust** | Answers are grounded in the manual rather than the model's memory: a relevance threshold on retrieved text, explicit "don't make things up" rules, and a three-model fallback if the primary LLM is unavailable. |
+| **Trust** | With the knowledge base loaded, answers are grounded in the manual rather than the model's memory: a relevance threshold on retrieved text, explicit "don't make things up" rules, and a three-model fallback if the primary LLM is unavailable. The live deployment currently runs with the knowledge base switched off (see the status note above). |
 | **Production readiness** | A live web service on Azure with invite-only sign-in, HTTP security headers, tests that gate every deployment, and endpoints that report service health and knowledge-base status. |
 | **In-house capability** | A small Telugu language model built from scratch, developing LLM expertise beyond calling external APIs. It is not yet used by the live assistant. |
 
 ## Key capabilities
 
 - **Voice in, voice out, in Telugu.** Speech to text, a Telugu answer, then text to speech.
-- **Answers grounded in the manuals.** Retrieval-augmented generation (RAG): manuals are indexed in ChromaDB with multilingual e5 embeddings, and the best-matching section is used only when it is relevant enough. The Telugu question is searched directly; it is translated to English and searched again only when that misses.
+- **Answers grounded in the manuals (when the knowledge base is loaded).** Retrieval-augmented generation (RAG): manuals are indexed in ChromaDB with multilingual e5 embeddings, and the best-matching section is used only when it is relevant enough. The Telugu question is searched directly; it is translated to English and searched again only when that misses.
 - **Instant answers for simple questions.** Rules answer simple questions without calling the LLM.
 - **Conversation memory.** The last 8 messages are included with each question, so follow-ups work.
 - **Streaming.** Answers stream back token by token, and each sentence is spoken as soon as it is complete.
@@ -121,7 +124,7 @@ pytest voice-assistant/tests
 | **Sign-in** | Invite-only accounts. Passwords are stored as PBKDF2-SHA256 hashes (600,000 iterations); sessions use HMAC-SHA256-signed tokens that expire after 12 hours by default |
 | **Fail closed** | If the account list or the token-signing secret is missing, every login is refused |
 | **Rate limiting** | In-memory sliding-window limiter on the API |
-| **HTTP headers** | Content-Security-Policy, HSTS (one year), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`; the microphone is allowed for the page itself only |
+| **HTTP headers** | Content-Security-Policy (inline script and style are allowed, see the limitations), HSTS (one year), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`; the microphone is allowed for the page itself only |
 | **Secrets** | Stored as GitHub Actions secrets and passed to Azure Container Apps as secret references, never as plain environment variables |
 | **Debug endpoint** | Off unless explicitly enabled, and sign-in required even then |
 
@@ -156,6 +159,9 @@ A separate scaling study trained the same architecture at sizes from 984 paramet
 
 **Known limitations**
 
+- **Knowledge base switched off in the live deployment.** `GET /` reports `"kb": "disabled"` (checked 1 December 2026), so live answers do not use the manuals until the ChromaDB volume is attached again.
+- **The container runs as root.** The Dockerfile has an unprivileged user (`yodha`, uid 10001) ready, but after switching to it the knowledge base stopped loading from the mounted volume in production. It goes back to the unprivileged user once the volume is mounted writable for that user.
+- **The Content-Security-Policy allows inline scripts and styles.** The web app is a single HTML file with inline code, so `script-src` and `style-src` include `'unsafe-inline'`. The policy still blocks other origins for scripts and connections, framing and plug-in objects.
 - **Not yet evaluated.** Retrieval accuracy, answer quality and latency have not been measured yet; see [Testing and evaluation](#testing-and-evaluation).
 - **Knowledge source.** Answers come from the indexed vehicle manuals, which are in English. Telugu questions are matched directly by a multilingual embedding model and translated only when that misses.
 - **One section per answer.** Retrieval uses the single best-matching section, and only if its similarity distance is 0.35 or less.
