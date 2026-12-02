@@ -106,7 +106,7 @@ Every episode is a pure function of its seed (see [engineering challenge 4](engi
 
 ## Reproduce
 
-Install as in the [Quickstart](../README.md#quickstart), then:
+Install as in [Run it](../README.md#run-it), then:
 
 ```bash
 python scripts/detect_object.py --trials 10                                           # camera → 3D position, with error vs ground truth
@@ -143,6 +143,6 @@ Without `--task place`, the scripts run the pick stage on its own (grasp and lif
 - **No wrist rotation in the policy.** Rotated cubes are still picked because the 8 cm gripper opening exceeds the cube's 5.7 cm diagonal, but a cube held across its diagonal can topple on release (2 of 100 test episodes at ±45°); elongated objects would need a yaw action.
 - **The learned place is less precise than the scripted one.** 11–13 mm mean placement error against 4.4 mm, and 2–5% of test episodes fail: it occasionally holds the cube at the goal without letting go, topples it, or lets go just off the goal, and it cannot correct a released cube. A single end-to-end policy has not learned the task ([details](engineering-challenges.md#end-to-end-rl-not-solved-yet)).
 - **Placement is checked only once the arm is out of view.** The camera check runs with the arm back home; a cube that bounces or tips while the hand hides it is the same hidden-displacement case as above.
-- **A learned place step lets go with the arm still above the cube.** With camera input, the cube's estimate then relies on the "released cubes rest where they were let go" assumption until the arm moves away. A wrist camera (item 3 of the [roadmap](../README.md#limitations-and-roadmap)) would remove this blind spot.
+- **A learned place step lets go with the arm still above the cube.** With camera input, the cube's estimate then relies on the "released cubes rest where they were let go" assumption until the arm moves away. A wrist camera (item 3 of the [roadmap](../../../ROADMAP.md#planned)) would remove this blind spot.
 - **The goal is a point, not a region,** and there is a single object; placing next to or on top of other objects is not modelled.
 - **Simulation only.** No domain randomisation yet, so sim-to-real transfer is untested. Determinism holds per PyBullet build.

@@ -2,7 +2,7 @@
 
 [Home](README.md)
 
-Status as of December 2026. Project plans come from each project's own roadmap: [Vision-RL Pick-and-Place](projects/vision-rl-pickplace/README.md#limitations-and-roadmap) and the [Yodha implementation repository](https://github.com/SEVT-Logistics-Private-Limited/tiny-llm-jetson#roadmap).
+Status as of December 2026. Project limits are listed in each write-up: [Vision-RL Pick-and-Place](projects/vision-rl-pickplace/README.md#limits-and-next-steps) and [Yodha](projects/telugu-voice-assistant/README.md#limits-and-next-steps); Yodha's detailed plan is in its [implementation repository](https://github.com/SEVT-Logistics-Private-Limited/tiny-llm-jetson#roadmap).
 
 ## Done
 

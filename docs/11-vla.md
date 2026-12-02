@@ -101,7 +101,7 @@ Why we built it this way: separate parts train in minutes on a CPU, and each one
 Next steps toward a full VLA:
 1. **Add language:** accept an instruction such as "put the blue cube by the wall", typed or spoken (through speech-to-text, as our voice assistant does), and turn it into a goal for the robot.
 2. **Give the goal to the policy:** train one goal-conditioned policy that follows many instructions, instead of one fixed task.
-3. **Learn vision too:** replace the colour detector with a learned image model (item 4 of the project [roadmap](../projects/vision-rl-pickplace/README.md#limitations-and-roadmap)), then compare against an open VLA model fine-tuned on demonstrations from our simulator.
+3. **Learn vision too:** replace the colour detector with a learned image model (visual RL from pixels, on the [roadmap](../ROADMAP.md#planned)), then compare against an open VLA model fine-tuned on demonstrations from our simulator.
 
 ### Telugu Voice AI Assistant
 
