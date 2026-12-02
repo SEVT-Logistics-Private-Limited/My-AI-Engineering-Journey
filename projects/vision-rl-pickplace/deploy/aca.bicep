@@ -29,6 +29,9 @@ param teleopToken string = ''
 @description('Public mode: no token; a waiting room, turn limits and a session cap keep it fair.')
 param publicMode bool = false
 
+@description('The planner service\'s address inside the environment, for instructions (e.g. http://planner). Empty: the built-in rule planner answers.')
+param plannerUrl string = ''
+
 @description('0 scales to zero when idle (a first visitor waits for a cold start); 1 while demoing.')
 @minValue(0)
 @maxValue(1)
@@ -125,7 +128,8 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
           name: appName
           image: '${acr.properties.loginServer}/${imageRepository}:${imageTag}'
           resources: { cpu: json('2.0'), memory: '4Gi' }  // one simulation needs about one vCPU
-          env: concat(empty(teleopToken) ? [] : [ { name: 'TELEOP_TOKEN', secretRef: 'teleop-token' } ], [
+          env: concat(empty(teleopToken) ? [] : [ { name: 'TELEOP_TOKEN', secretRef: 'teleop-token' } ],
+                      empty(plannerUrl) ? [] : [ { name: 'PLANNER_URL', value: plannerUrl } ], [
             { name: 'TELEOP_PUBLIC', value: publicMode ? '1' : '0' }
           ])
           probes: [

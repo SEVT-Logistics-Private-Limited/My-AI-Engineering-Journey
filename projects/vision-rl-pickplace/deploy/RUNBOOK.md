@@ -282,3 +282,48 @@ and `client_fps`.
 | `frame_size` warnings, high `render_ms` | CPU too slow or shared: check `renderer: egl` in `worker_ready`, or lower `remote.stream_fps` |
 | High `client_delay_ms` | slow link: the server already sends fewer frames rather than lag; lower `jpeg_quality` or `frame_size` |
 | The app won't start | `deploy/deploy_aca.sh logs`: a token shorter than 16 characters, or neither a token nor `TELEOP_PUBLIC=1` |
+
+## 5. Instructions (Plan B)
+
+Instructions need a planner: a service with the plan API ([spec v1](../tests/fixtures/plan_spec_v1/PLAN_SPEC.md)) at `PLANNER_URL`.
+Without one, the server's built-in rule planner answers (the page labels those plans "fallback planner used"), so the
+feature always works. The URL is read from the environment (`planning.url_env` in the config), never from a file.
+
+| Stage | Where the planner runs | `PLANNER_URL` |
+|---|---|---|
+| Early | the rules, as a service: `python scripts/fake_planner_server.py` | `http://localhost:8100` |
+| First integration (M1) | the planner's Colab notebook (GPU), shared by a Cloudflare tunnel | `https://<random>.trycloudflare.com` |
+| Local full test | the planner service on a laptop (CPU) | `http://localhost:8100` |
+| Live | a second Container App, `planner`, **internal ingress only** | its internal address, e.g. `http://planner` |
+
+```bash
+python scripts/run_plan_fixtures.py --url $PLANNER_URL --markdown mismatches.md   # the 35 shared cases against the planner
+PLANNER_URL=$PLANNER_URL python scripts/serve_remote.py --task place               # the page, with that planner
+PLANNER_URL=$PLANNER_URL python scripts/evaluate_instructions.py --workers 4       # the 100-instruction evaluation
+```
+
+File any mismatch as an issue on the planner's repository (`--markdown` writes it ready to paste): the contract is the
+two repositories' shared fixtures, and a planner problem is fixed there.
+
+**Deploy (with the planner's team).** The planner app is theirs (its image, an internal-only ingress, scale to zero); the
+teleop app only needs to know where it is:
+
+1. Deploy the `planner` app in the same environment (`cae-teleop`) with `ingress: internal`. Find its address:
+   `az containerapp show -n planner -g rg-robot-teleop --query properties.configuration.ingress.fqdn -o tsv`
+   (inside the environment `http://planner` also works).
+2. `PLANNER_URL=http://planner ACR_NAME=<registry> deploy/deploy_aca.sh planner-url` sets it on the teleop app (a new
+   revision starts). Empty `PLANNER_URL=` removes it again: back to the built-in rules. For a first deploy, set
+   `PLANNER_URL` when running `deploy_aca.sh deploy` or `bicep` (the Bicep parameter is `plannerUrl`).
+3. Build and roll out the image that has the instruction code: `TAG=v5 deploy/deploy_aca.sh update`
+   (the image now also installs `httpx`, the planner client).
+4. Check it end to end, on the live link: `python scripts/remote_smoke.py --url wss://<teleop-app>/ws --instruct "place the block in the green zone" --timeout 120`.
+   It passes only if a plan arrives, every step reports running then done and the episode ends in success.
+5. **Both apps scale to zero when idle.** Check it the way the [live deployment's](#3-azure-container-apps-plan-2b) was
+   checked: close every tab, wait 15 minutes, then `az containerapp replica list -n teleop -g rg-robot-teleop` and the same
+   for `planner` must be empty. The first instruction after that waits for two cold starts; the page shows
+   *"Planner waking up…"* while the planner starts, and after 5 s the built-in rules answer instead (so a cold planner
+   costs a label, not a failure).
+
+Done when an instruction typed on a phone, using the live link, ends with the block in the right zone.
+*Status: these files and commands are prepared and tested locally (the smoke test above against a local server and a
+local planner service); they have not been run against Azure.*

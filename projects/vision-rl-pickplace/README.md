@@ -15,7 +15,7 @@
 
 *All acting on the camera. Left: fully learned (learned pick + learned place). Middle: learned pick + scripted place. Right: classical Vision + IK baseline. Real time, 24 fps.*
 
-**100%** pick-and-place success from the camera · **98%** fully learned · **4.4 mm** mean placement error · **99%** learned-pick success · **1.8 mm** 3D localisation error · **281** tests in CI
+**100%** pick-and-place success from the camera · **98%** fully learned · **4.4 mm** mean placement error · **99%** learned-pick success · **1.8 mm** 3D localisation error · **632** tests in CI
 
 **Try it now:** [open the live demo](https://teleop.yellowsea-1b2af215.centralindia.azurecontainerapps.io/): watch the trained AI pick and place, then take over with keyboard, touch or gamepad. Or [watch the 71-second video](assets/pick-and-place-demo.mp4).
 
@@ -26,7 +26,7 @@
 > [!NOTE]
 > **Status: research prototype.** Built and evaluated in a physics simulator (PyBullet); not yet tested on a physical robot. The path to hardware is in the [roadmap](#limitations-and-roadmap).
 
-**Contents:** [Overview](#overview) · [Results](#results) · [Play it in your browser](#play-it-in-your-browser) · [How it works](#how-it-works) · [Engineering challenges](#engineering-challenges) · [Quickstart](#quickstart) · [Project structure](#project-structure) · [Testing and CI](#testing-and-ci) · [Limitations and roadmap](#limitations-and-roadmap) · [Documentation](#documentation)
+**Contents:** [Overview](#overview) · [Results](#results) · [Play it in your browser](#play-it-in-your-browser) · [Give it an instruction](#give-it-an-instruction) · [How it works](#how-it-works) · [Engineering challenges](#engineering-challenges) · [Quickstart](#quickstart) · [Project structure](#project-structure) · [Testing and CI](#testing-and-ci) · [Limitations and roadmap](#limitations-and-roadmap) · [Documentation](#documentation)
 
 ## Overview
 
@@ -36,7 +36,7 @@
 | **The approach** | Computer vision locates the cube from a depth camera, a state estimator keeps tracking it through occlusion, a reinforcement-learning policy picks it up, a slip-free motion (or a second learned policy) carries it and sets it down, and the camera confirms where it landed. |
 | **Why it matters** | Pick-and-place is a core step in warehouse and logistics automation. This prototype builds the software such systems need (perception, tracking, learned control, motion and testing) without any robot hardware. |
 | **Training cost** | The pick policy trains in 18 minutes and the place policy in 95 minutes on a standard 4-core CPU. No GPU. |
-| **Quality** | Every result is reproducible from its seed. 281 tests and CI gates on the trained policies, the full pipeline and the server image guard against regressions. |
+| **Quality** | Every result is reproducible from its seed. 632 tests and CI gates on the trained policies, the full pipeline and the server image guard against regressions. |
 
 ## Results
 
@@ -68,6 +68,14 @@ Ground truth vs camera, out-of-distribution tests, failure analysis, training cu
 - **How it works:** the simulation runs on a server (Azure Container Apps); your browser draws the robot itself in 3D, at your screen's full resolution (4K on a 4K screen), from the robot's poses streamed 24 times a second over a WebSocket (about 21 KB/s). About 0.1 s from key press to picture, even live from Azure (102 ms measured from a laptop, drawn at 143 fps), and on a slow link the update rate drops instead of the delay growing. Browsers without WebGL 2 get a video stream instead.
 
 On your own computer: `python scripts/serve_remote.py --task place`, then open http://127.0.0.1:8000. Controls, architecture and measurements: **[Remote control](docs/remote-control.md)**. Phones, tunnels, Docker and Azure: **[Runbook](deploy/RUNBOOK.md)**.
+
+## Give it an instruction
+
+<img src="assets/instruction_demo.gif" width="560" alt="Animation of the page: the instruction put the red block in the blue zone is sent; a plan appears (Find the red block, Pick up the red block, Place it in the blue zone, Done) and each step shows a spinner while the arm works and a tick when it is done; the red block ends inside the blue square on the floor">
+
+Type *"place the block in the green zone"* and the arm does it: a planner turns the words into a plan (`FIND RED_BLOCK → PICK RED_BLOCK → PLACE GREEN_ZONE → END`), the page shows it, and the arm carries it out step by step with the two learned skills while each step ticks off. Three coloured zones lie on the floor. The plan is checked before anything moves (real names, sensible order), a failed step is retried once and then reported in words, any key press takes over, and if the planner is slow or down, built-in rules answer instead (the page says so).
+
+The planner is a separate service: **the only link is the plan format** ([spec v1](tests/fixtures/plan_spec_v1/PLAN_SPEC.md), with 35 shared test cases) and one setting, `PLANNER_URL`. Here the rules stand in for it. On 100 instructions with random cube positions, the block ended in the correct zone **99% and 100%** of the time on two independent sets (199/200; median 2.3 s from instruction to finished at the page's half speed). The one failure was a missed grasp. Details, the plan's flow, failure handling and limits: **[Instructions](docs/instructions.md)**.
 
 ## How it works
 
@@ -115,7 +123,7 @@ python scripts/run_baseline.py --task place --episodes 20                       
 python scripts/evaluate.py --task place --controller hybrid --obs-source perception   # learned pick + scripted place, from the camera
 python scripts/evaluate.py --task place --controller learned --obs-source perception  # learned pick + learned place, from the camera
 python scripts/serve_remote.py --task place                                           # drive it yourself: http://127.0.0.1:8000
-pytest -q                                                                             # 281 tests, ~60 s
+pytest -q                                                                             # 632 tests, ~2.5 min
 ```
 
 Every command, including retraining both policies: [Reproduce](docs/results.md#reproduce).
@@ -132,7 +140,7 @@ vision-rl-pickplace/
 ├── web/             the browser page (no build step)
 ├── deploy/          Dockerfile, Azure Container Apps deploy script and Bicep, runbook
 ├── docs/            the in-depth documentation
-├── tests/           281 tests
+├── tests/           632 tests
 └── assets/          GIFs, figures, training-curve data
 ```
 
@@ -140,7 +148,7 @@ File by file: [code map](docs/how-it-works.md#code-map).
 
 ## Testing and CI
 
-- **281 tests:** perception accuracy, the state estimator, inverse kinematics, both Gymnasium environments, determinism, the success rule (one test per outcome and per reward hack), the live demo's AI (its numpy policies against the trained ones, slow motion, taking over), and the remote-control server (security, turn-taking, flow control, crash recovery).
+- **632 tests:** perception accuracy, the state estimator, inverse kinematics, both Gymnasium environments, determinism, the success rule (one test per outcome and per reward hack), the live demo's AI (its numpy policies against the trained ones, slow motion, taking over), the remote-control server (security, turn-taking, flow control, crash recovery), and instructions (the plan contract against the shared fixtures, the validator's rejections, grounding, the executor's step logic, every zone across 20 random cube positions with the learned skills, taking over mid-plan, and the page in a real browser).
 - **GitHub Actions on every change:** the full suite on Python 3.10 and 3.12; success-rate gates on the trained policies and the full pick-and-place pipeline, so a change that breaks a trained model fails CI; and a job that builds the server's Docker image, checks that the AI drives it (camera included), then drives the arm through it.
 
 Details: [Testing and CI](docs/how-it-works.md#testing-and-ci).
@@ -164,6 +172,7 @@ Details: [Testing and CI](docs/how-it-works.md#testing-and-ci).
 | [Results](docs/results.md) | Every number, failure analysis, training curves, the evaluation protocol, how to reproduce, known limitations |
 | [How it works](docs/how-it-works.md) | Each stage in depth, the success rule, design decisions, a code map, tests and CI |
 | [Engineering challenges](docs/engineering-challenges.md) | Nine problems found during development, their root causes and measured fixes; the end-to-end RL experiment |
+| [Instructions](docs/instructions.md) | Words to arm: the plan format, the planner link, validation and grounding, the executor, what the page shows, the 100-instruction evaluation, limits |
 | [Remote control](docs/remote-control.md) | The browser demo: watching the AI, taking turns, controls, architecture, measurements, how it stays responsive and safe |
 | [Runbook](deploy/RUNBOOK.md) | Run it, share it from your computer, Docker, deploy to Azure Container Apps, operations |
 | [Pick policy](models/sac_picklift.zip) · [Place policy](models/sac_place_skill.zip) · [Configuration](config/default.yaml) · [CI workflow](../../.github/workflows/vision-rl-pickplace.yml) | The deployed SAC checkpoints, every setting, and the checks run on every change |
@@ -174,7 +183,7 @@ This project applies topics explained in [My AI Engineering Journey](../../READM
 
 | # | Topic | Used | How it is used here |
 |---|---|---|---|
-| 11 | [VLA](../../docs/11-vla.md#vision-rl-pick-and-place) | Partly | Vision and action are built: camera → learned policy → arm. There is no language part: the task is fixed in code, not given as an instruction |
+| 11 | [VLA](../../docs/11-vla.md#vision-rl-pick-and-place) | Partly | Vision and action are built: camera → learned policy → arm. The language part is a planner behind a fixed [plan format](docs/instructions.md): instructions become `FIND`/`PICK`/`PLACE` plans that the learned skills carry out. Here the planner is a rule-based stand-in; a trained language model attaches through the same API |
 | 13 | [ROS](../../docs/13-ros.md#vision-rl-pick-and-place) | Not yet | Runs as one Python program in simulation; each part maps to a ROS 2 node, the planned step toward a real robot |
 | 21 | [Reinforcement Learning](../../docs/21-reinforcement-learning.md#vision-rl-pick-and-place) | Yes | The core of the pick: a SAC policy learns to reach, grasp and lift the cube by trial and error, guided by rewards and penalties |
 

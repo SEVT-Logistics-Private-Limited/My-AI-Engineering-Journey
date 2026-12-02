@@ -6,6 +6,8 @@
 // "Watch the AI": the trained policies can drive instead; the page then shows what
 // they are doing, and the frames their camera sees. Moving or gripping takes over.
 
+import { Instructions } from "./plan.js";
+
 const PROTOCOL_VERSION = 1;
 const HEARTBEAT_MS = 100;            // the held set is resent this often; the server stops the arm after 300 ms of silence
 const PING_MS = 2000;
@@ -29,6 +31,7 @@ const OUTCOMES = {
   TOPPLED: "The cube toppled over",
   LEFT_WORKSPACE: "The cube left the table",
   PICK_FAILED: "The pick didn't lift the cube",
+  PLAN_FAILED: "The plan didn't work out",
   NOT_RELEASED: "Never let go of the cube",
   NOT_AT_REST: "The cube was still moving",
   MISSED_GOAL: "Set down off the goal",
@@ -68,6 +71,7 @@ const ui = {
   aiButtons: document.querySelectorAll("[data-autopilot]"),
 };
 const ctx = ui.canvas.getContext("2d", { alpha: false });
+const instructions = new Instructions({ send: (msg) => send(msg), canControl: () => canControl() });
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 // ---------------------------------------------------------------- the link
@@ -186,11 +190,12 @@ function retryText() {
 
 function onJson(msg) {
   switch (msg.type) {
-    case "scene": return onScene(msg);
+    case "scene": instructions.onScene(msg); return onScene(msg);
     case "role": return onRole(msg);
     case "state": return onState(msg);
     case "episode_end": return onEpisodeEnd(msg);
     case "pong": session.rttMs = performance.now() - msg.t; return;
+    case "plan_wait": case "plan": case "step": case "plan_done": case "plan_error": instructions.onMessage(msg); return;
     case "error":
       session.lastError = msg.code;
       if (!(msg.code in ERRORS)) console.warn("server:", msg.code, msg.detail ?? "");
@@ -216,6 +221,7 @@ function setRole(role) {
     latency.reset();
   }
   session.role = role;
+  instructions.setRole(role);
   ui.app.dataset.role = role ?? "none";
   keepAwake(role === "controller");
   renderAiButtons();
@@ -433,7 +439,9 @@ function onAi(s) {
   }
   if (driver !== "ai") return;
   const placed = session.task === "place" ? "placed" : "lifted";
-  const text = `${AI_PHASES[ai.phase] ?? ""}|${ai.time_scale}× speed${ai.episodes ? ` · ${ai.successes}/${ai.episodes} ${placed}` : ""}`;
+  const following = s.plan_step != null;              // running your instruction, not the demo
+  const tally = ai.episodes && !following ? ` · ${ai.successes}/${ai.episodes} ${placed}` : "";
+  const text = `${following ? "following your instruction · " : ""}${AI_PHASES[ai.phase] ?? ""}|${ai.time_scale}× speed${tally}`;
   if (text !== session.aiText) {                       // a few changes per episode, not one per state
     session.aiText = text;
     const [phase, meta] = text.split("|");
@@ -532,10 +540,10 @@ for (const btn of ui.aiButtons) btn.addEventListener("click", () => sendEvent("a
 
 function onEpisodeEnd(m) {
   const outcome = OUTCOMES[m.outcome] ?? String(m.outcome).replaceAll("_", " ").toLowerCase();
-  const title = m.driver === "ai" ? `AI · ${outcome}` : outcome;
+  const title = m.driver === "ai" ? `AI · ${outcome}` : m.driver === "plan" ? `Instruction · ${outcome}` : outcome;
   setText(ui.bannerTitle, m.outcome === "SUCCESS" ? `${title} ✓` : title);
   const tally = m.ai ? ` · ${m.ai.successes}/${m.ai.episodes} ${session.task === "place" ? "placed" : "lifted"}` : "";
-  const time = m.driver === "ai" ? `${Number(m.seconds).toFixed(1)} s of robot time` : `${Number(m.seconds).toFixed(1)} s`;
+  const time = m.driver === "human" ? `${Number(m.seconds).toFixed(1)} s` : `${Number(m.seconds).toFixed(1)} s of robot time`;
   setText(ui.bannerSub, `Episode ${m.episode} · ${time}${tally} · the next one starts shortly`);
   ui.banner.dataset.outcome = m.outcome;
   ui.banner.hidden = false;
@@ -616,7 +624,9 @@ setInterval(() => {
 }, PING_MS);
 
 // Keyboard ----------------------------------------------------------------
+const typing = (e) => e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
 addEventListener("keydown", (e) => {
+  if (typing(e)) return;                              // the instruction box: letters are letters, not controls
   if (e.ctrlKey || e.metaKey || e.altKey) return;     // leave browser shortcuts alone
   if (e.code === "KeyH" || (e.code === "Escape" && !ui.help.hidden)) {
     e.preventDefault();
@@ -646,11 +656,13 @@ addEventListener("keydown", (e) => {
   }
 });
 addEventListener("keyup", (e) => {
+  if (typing(e)) return;
   if (e.code === "Space") e.preventDefault();
   const control = KEYMAP[e.code];
   if (control && held.keyboard.delete(control)) sendControls();
 });
 addEventListener("blur", releaseAll);                  // switching windows lets go of everything
+addEventListener("focusin", (e) => { if (typing(e)) releaseAll(); });   // into the box: let go of anything held
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) releaseAll();
   else keepAwake(session.role === "controller");

@@ -11,12 +11,14 @@
 #   deploy/deploy_aca.sh logs                 # live logs (JSON lines)
 #   MIN_REPLICAS=1 deploy/deploy_aca.sh scale # keep one replica warm while demoing (0: scale to zero again)
 #   deploy/deploy_aca.sh public | private     # switch the running app: no token / a new token (prints the link)
+#   PLANNER_URL=http://planner deploy/deploy_aca.sh planner-url   # where instructions are planned (set; empty: the built-in rules)
 #   deploy/deploy_aca.sh status | url | budget | bicep | delete
 #
 # Settings, as environment variables (defaults in brackets):
 #   RESOURCE_GROUP [rg-robot-teleop]  LOCATION [centralindia]  ACR_NAME (required)  APP_NAME [teleop]
 #   ENV_NAME [cae-teleop]  TAG [v1]  MIN_REPLICAS [0; 1 while demoing: no cold start]
 #   TELEOP_TOKEN [generated]  TELEOP_PUBLIC [0; 1 = no token, waiting room and turn limits]
+#   PLANNER_URL [none: the built-in rule planner answers instructions]  the planner app's internal address
 #   BUDGET_AMOUNT and BUDGET_EMAIL [none; a monthly cost budget with e-mail alerts]
 set -euo pipefail
 
@@ -91,6 +93,7 @@ cmd_deploy() {
     az containerapp env create -n "$ENV_NAME" -g "$RG" -l "$LOCATION" -o none
   fi
   local secrets=() envs=("TELEOP_PUBLIC=$PUBLIC")
+  [[ -z "${PLANNER_URL:-}" ]] || envs+=("PLANNER_URL=$PLANNER_URL")
   if [[ -n "$TOKEN" ]]; then
     secrets=(--secrets "teleop-token=$TOKEN")
     envs+=("TELEOP_TOKEN=secretref:teleop-token")
@@ -208,7 +211,7 @@ env = os.environ
 p = {"acrName": env["ACR_NAME"], "appName": env.get("APP_NAME", "teleop"),
      "environmentName": env.get("ENV_NAME", "cae-teleop"), "imageTag": env.get("TAG", "v1"),
      "teleopToken": env.get("TOKEN", ""), "publicMode": env.get("TELEOP_PUBLIC", "0") == "1",
-     "minReplicas": int(env.get("MIN_REPLICAS", "0")), "budgetAmount": int(env.get("BUDGET_AMOUNT") or 0),
+     "plannerUrl": env.get("PLANNER_URL", ""), "minReplicas": int(env.get("MIN_REPLICAS", "0")), "budgetAmount": int(env.get("BUDGET_AMOUNT") or 0),
      "budgetEmail": env.get("BUDGET_EMAIL", "")}
 json.dump({"$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
            "contentVersion": "1.0.0.0", "parameters": {k: {"value": v} for k, v in p.items()}}, open(sys.argv[1], "w"))
@@ -217,6 +220,19 @@ PY
   say "deploying aca.bicep to $RG"
   az deployment group create -g "$RG" -n teleop -f "$DEPLOY_DIR/aca.bicep" -p "@$PARAMS_FILE" -o none
   share_link
+}
+
+# Point a running app at the planner service (or, with PLANNER_URL empty or unset, back at the built-in rules).
+cmd_planner_url() {
+  preflight
+  if [[ -n "${PLANNER_URL:-}" ]]; then
+    [[ "$PLANNER_URL" =~ ^https?://[A-Za-z0-9._:-]+(/.*)?$ ]] || die "PLANNER_URL must look like http://planner"
+    az containerapp update -n "$APP" -g "$RG" --set-env-vars "PLANNER_URL=$PLANNER_URL" -o none
+    say "$APP now asks the planner at $PLANNER_URL (a new revision starts; sessions restart)"
+  else
+    az containerapp update -n "$APP" -g "$RG" --remove-env-vars PLANNER_URL -o none
+    say "$APP uses the built-in rule planner"
+  fi
 }
 
 cmd_delete() {
@@ -238,6 +254,7 @@ case "${1:-}" in
   public) cmd_public ;;
   private) cmd_private ;;
   budget) cmd_budget ;;
+  planner-url) cmd_planner_url ;;
   bicep) cmd_bicep ;;
   delete) cmd_delete ;;
   *) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit 1 ;;

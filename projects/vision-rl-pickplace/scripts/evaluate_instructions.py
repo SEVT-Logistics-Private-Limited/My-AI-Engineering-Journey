@@ -1,0 +1,189 @@
+"""End-to-end evaluation of instructions (Plan B, B9): words in, block in a zone out.
+
+    python scripts/evaluate_instructions.py --workers 4                       # the built-in rule planner
+    python scripts/evaluate_instructions.py --planner-url $PLANNER_URL        # the real planner service
+    python scripts/evaluate_instructions.py --list                            # just print the 100 instructions
+
+100 instructions (the shared fixtures' wordings and many that are not in them) x random cube positions. Each one
+goes through the whole path of the live page: the planner (``planning.client``, with its 5 s timeout and
+fallback), the plan's checks, grounding, and the executor driving the learned pick and place skills in the
+simulation, the camera finding the block (``planning.headless``). It succeeds when the plan ends and the block's
+centre is inside the zone the instruction asked for. Failures are counted by cause:
+
+    planner    a plan for the wrong zone, or a refusal of an instruction the robot can do
+    grounding  the plan did not pass the checks, or the camera never found the block (FIND)
+    pick       the learned pick did not lift the block (after its retry)
+    place      the learned place did not leave the block in the zone (after its retry)
+
+Times: the planner's answer (wall clock), the robot's time from the plan's first step to its end (simulated
+seconds; the live demo shows them in slow motion, ``autopilot.time_scale``), and their sum, instruction to finished.
+Also checks that the planner refuses what it should (the fixtures' unsupported and cannot_plan cases).
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import multiprocessing as mp
+import os
+import random
+import statistics
+import sys
+import time
+from collections import Counter
+from pathlib import Path
+
+from pickplace.config import load_config
+from pickplace.planning.client import PlannerClient
+from pickplace.planning.ground import GroundingError, ground_plan
+from pickplace.planning.headless import HeadlessRobot
+from pickplace.planning.spec import LOCATIONS_V1, OBJECTS_V1, PlannerRejected, PlanRequest
+from pickplace.planning.validate import PlanProblem, validate_plan
+
+ZONES = {"GREEN_ZONE": ("green", "emerald"), "BLUE_ZONE": ("blue", "navy"), "PURPLE_ZONE": ("purple", "violet")}
+VERBS = ["place", "put", "move", "drop", "set", "carry", "bring", "take"]
+THINGS = ["the block", "the red block", "the cube", "the red cube"]
+# {c}: the colour word. Fixed phrases, so the 100 are reproducible; the shared fixtures use only a few of them.
+WHERES = ["in the {c} zone", "in the {c} space", "on the {c} pad", "into the {c} area", "to the {c} square",
+          "onto the {c} spot", "in the {c} region", "on the {c} patch", "to the {c} target"]
+POLITE = ["", "please ", "can you ", "now ", "okay, "]
+
+
+def build_instructions(n: int = 100, seed: int = 0) -> list[dict]:
+    """``n`` instructions, balanced over the three zones, each with the zone it means."""
+    rng = random.Random(seed)
+    out, seen = [], set()
+    zones = list(ZONES)
+    while len(out) < n:
+        zone = zones[len(out) % 3]
+        colour = ZONES[zone][0] if zone != "PURPLE_ZONE" or rng.random() < 0.7 else "violet"
+        text = f"{rng.choice(POLITE)}{rng.choice(VERBS)} {rng.choice(THINGS)} {rng.choice(WHERES).format(c=colour)}".strip()
+        if text in seen:
+            continue
+        seen.add(text)
+        out.append({"id": len(out), "text": text, "zone": zone})
+    return out
+
+
+def check_refusals(client: PlannerClient, fixtures: Path) -> tuple[int, int]:
+    """How many of the fixtures' unsupported / cannot_plan / bad_request cases the planner refuses as expected."""
+    cases = [json.loads(line) for line in (fixtures / "plan_cases.jsonl").read_text().splitlines() if line.strip()]
+    cases = [c for c in cases if "error" in c["expect"] and c["tier"] != "bad_request" and "request" in c]
+    right = 0
+    for case in cases:
+        try:
+            req = PlanRequest.model_validate(case["request"])
+            asyncio.run(client.plan(req))
+        except PlannerRejected as exc:
+            right += exc.code == case["expect"]["error"]
+        except Exception:
+            pass
+    return right, len(cases)
+
+
+def work(args: tuple) -> list[dict]:
+    """One worker process: its share of the instructions, one robot, one planner client."""
+    shard, planner_url, seed, ground_truth = args
+    cfg = load_config()
+    client = PlannerClient(planner_url or None, timeout_s=cfg.planning.timeout_s)
+    rows = []
+    with HeadlessRobot(cfg, seed=seed, ground_truth=ground_truth) as robot:
+        for item in shard:
+            row = {**item, "ok": False, "cause": None, "planner_s": None, "robot_s": None, "message": "", "source": None}
+            req = PlanRequest(instruction=item["text"], objects=list(OBJECTS_V1), locations=list(LOCATIONS_V1))
+            t0 = time.perf_counter()
+            try:
+                result = asyncio.run(client.plan(req))
+            except PlannerRejected as exc:
+                row.update(cause="planner", message=f"refused ({exc.code}): {exc.message}",
+                           planner_s=time.perf_counter() - t0)
+                rows.append(row)
+                continue
+            row.update(planner_s=time.perf_counter() - t0, source=result.source)
+            steps = result.response.steps
+            try:
+                validate_plan(steps, cfg.scene.objects, list(robot.zones))
+                zone = ground_plan(steps, robot.zones, cfg)
+            except (PlanProblem, GroundingError) as exc:
+                row.update(cause="grounding", message=exc.message)
+                rows.append(row)
+                continue
+            if zone.name != item["zone"]:
+                row.update(cause="planner", message=f"planned {zone.name}, asked for {item['zone']}")
+                rows.append(row)
+                continue
+            run = robot.run_plan(steps)
+            row["robot_s"] = run.seconds if run.success else None
+            if run.success and run.zone_ok:
+                row["ok"] = True
+            else:
+                cause = {"FIND": "grounding", "PICK": "pick", "PLACE": "place"}.get(run.failed_step or "", "place")
+                row.update(cause=cause, message=run.message)
+            rows.append(row)
+    return rows
+
+
+def pct(ok: int, n: int) -> str:
+    return f"{100 * ok / n:.0f}% ({ok}/{n})" if n else "n/a"
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--n", type=int, default=100, help="how many instructions (default 100)")
+    ap.add_argument("--planner-url", default=os.environ.get("PLANNER_URL"), help="default: $PLANNER_URL, else the built-in rules")
+    ap.add_argument("--workers", type=int, default=1, help="processes (one robot each; about one per CPU)")
+    ap.add_argument("--seed", type=int, default=40000, help="the cube positions' seed (distinct per worker)")
+    ap.add_argument("--ground-truth", action="store_true", help="find the block from the simulator instead of the camera (debugging)")
+    ap.add_argument("--list", action="store_true", help="print the instructions and exit")
+    ap.add_argument("--out", type=Path, help="write every result as JSON")
+    args = ap.parse_args()
+    items = build_instructions(args.n)
+    if args.list:
+        for it in items:
+            print(f"{it['id']:3d}  {it['zone']:<12} {it['text']}")
+        return
+    shards = [items[i::args.workers] for i in range(args.workers)]
+    jobs = [(s, args.planner_url, args.seed + i, args.ground_truth) for i, s in enumerate(shards)]
+    t0 = time.time()
+    if args.workers == 1:
+        rows = work(jobs[0])
+    else:
+        with mp.get_context("spawn").Pool(args.workers) as pool:
+            rows = [r for part in pool.map(work, jobs) for r in part]
+    rows.sort(key=lambda r: r["id"])
+    n, ok = len(rows), sum(r["ok"] for r in rows)
+    causes = Counter(r["cause"] for r in rows if not r["ok"])
+    planner_s = [r["planner_s"] for r in rows if r["planner_s"] is not None]
+    robot_s = [r["robot_s"] for r in rows if r["robot_s"] is not None]
+    cfg = load_config()
+    slow = 1 / cfg.autopilot.time_scale
+    sources = Counter(r["source"] for r in rows if r["source"])
+    fixtures = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "plan_spec_v1"
+    refused = check_refusals(PlannerClient(args.planner_url or None, timeout_s=cfg.planning.timeout_s), fixtures)
+    print(f"\nplanner: {args.planner_url or 'built-in rules'}; plans from: {dict(sources)}; {time.time() - t0:.0f} s wall")
+    print(f"block in the correct zone: {pct(ok, n)}")
+    for cause in ("planner", "grounding", "pick", "place"):
+        print(f"  failed, {cause:<9}: {causes.get(cause, 0)}")
+    if planner_s:
+        print(f"planner answer: median {1000 * statistics.median(planner_s):.0f} ms, p95 "
+              f"{1000 * sorted(planner_s)[int(0.95 * (len(planner_s) - 1))]:.0f} ms")
+    if robot_s:
+        print(f"robot, first step to end: median {statistics.median(robot_s):.2f} s, p95 "
+              f"{sorted(robot_s)[int(0.95 * (len(robot_s) - 1))]:.2f} s of robot time "
+              f"(x{slow:g} in the live demo: median {slow * statistics.median(robot_s):.1f} s)")
+        total = [p + slow * r for p, r in zip(planner_s, robot_s)]
+        print(f"instruction to finished in the live demo: median {statistics.median(total):.1f} s, "
+              f"p95 {sorted(total)[int(0.95 * (len(total) - 1))]:.1f} s")
+    print(f"refusals as expected (unsupported / cannot_plan fixtures): {pct(*refused)}")
+    for r in rows:
+        if not r["ok"]:
+            print(f"  FAIL #{r['id']} [{r['cause']}] {r['text']!r} -> {r['message']}")
+    if args.out:
+        args.out.write_text(json.dumps({"planner": args.planner_url, "n": n, "ok": ok, "causes": dict(causes),
+                                        "rows": rows}, indent=1))
+    sys.exit(0 if ok == n else 1)
+
+
+if __name__ == "__main__":
+    main()

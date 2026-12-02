@@ -92,6 +92,8 @@ jobs:
           pip install "websockets>=13"
           python scripts/remote_smoke.py --url ws://127.0.0.1:8000/ws --view 3d --ai
           python scripts/remote_smoke.py --url ws://127.0.0.1:8000/ws
+      - name: Give it an instruction (the rule planner plans it, the learned skills put the block in the zone)
+        run: python scripts/remote_smoke.py --url ws://127.0.0.1:8000/ws --instruct "place the block in the green zone"
       - name: Server logs
         if: always()
         run: docker logs app

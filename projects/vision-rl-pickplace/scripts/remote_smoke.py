@@ -3,6 +3,7 @@
     python scripts/remote_smoke.py --url ws://127.0.0.1:8000/ws                   # local server
     python scripts/remote_smoke.py --url ws://127.0.0.1:8000/ws --view 3d         # what the 3D view gets
     python scripts/remote_smoke.py --url ws://127.0.0.1:8000/ws --view 3d --ai    # and the AI, with its camera
+    python scripts/remote_smoke.py --url ws://127.0.0.1:8000/ws --instruct "place the block in the green zone"
     TELEOP_TOKEN=<token> python scripts/remote_smoke.py --url wss://<app>.azurecontainerapps.io/ws --hold 330
 
 Passes (exit 0) when the server hands this client control, streams a JPEG frame
@@ -13,6 +14,9 @@ takes the wheel first. With ``--ai`` it must be driving, and before taking over
 the check asks for the AI's camera and waits for a frame with its overlay. It
 reports the time to the first frame, which after a scale to zero includes the
 cold start.
+With ``--instruct "<text>"`` it then gives that instruction, as the page's box does, and passes only
+if a plan arrives, every step reports running then done, and the block ends in the zone (the episode's
+own success rule): the planner, the checks and the learned skills, end to end, on a live deployment.
 ``--hold`` then keeps the session open (a platform with a request timeout would
 cut it) and reports the frame rate it got. CI runs it against the Docker image;
 run it after a deploy too. The token, if any, is read from TELEOP_TOKEN. Needs
@@ -83,8 +87,50 @@ async def hold(ws: websockets.ClientConnection, seconds: float, view: str) -> st
     return f"held {seconds:g} s without a drop at {rate}"
 
 
+async def follow_plan(ws: websockets.ClientConnection, text: str, view: str, timeout_s: float) -> str:
+    """Give an instruction and watch it run: the plan, then each step running and done, then the end.
+
+    Acknowledges frames and states like the page, so the server's flow control keeps sending.
+    """
+    await ws.send(json.dumps({"type": "instruct", "text": text}))
+    started = time.monotonic()
+    plan, steps, waking, states = None, [], False, 0
+    deadline = started + timeout_s
+    while (left := deadline - time.monotonic()) > 0:
+        message = await asyncio.wait_for(ws.recv(), timeout=left)
+        if isinstance(message, bytes):
+            if not await ack(ws, message):
+                await ack_camera(ws, message)
+            continue
+        msg = json.loads(message)
+        kind = msg["type"]
+        if kind == "state" and view == "3d":
+            states += 1
+            await ack_state(ws, msg, states)
+        elif kind == "plan_wait":
+            waking = True
+        elif kind == "plan":
+            plan = {**msg, "_t": time.monotonic() - started}
+        elif kind == "step":
+            steps.append((msg["index"], msg["status"]))
+        elif kind == "plan_error":
+            raise RuntimeError(f"the instruction failed: {msg['message']}")
+        elif kind == "plan_done":
+            if plan is None:
+                raise RuntimeError("the plan ended without a plan message")
+            expected = [(i, s) for i in range(len(plan["steps"])) for s in ("running", "done")]
+            if not msg["success"] or steps != expected:
+                raise RuntimeError(f"the plan did not run cleanly: success={msg['success']}, steps={steps}")
+            names = " ".join(s["action"] for s in plan["steps"])
+            return (f"instruction ok: {names} -> {plan['zone']} by the {plan['source']}"
+                    f"{' (after a cold-start notice)' if waking else ''}, plan after "
+                    f"{plan.get('_t', 0):.1f} s, finished in {msg['seconds']:g} s of robot time "
+                    f"({time.monotonic() - started:.1f} s on the clock)")
+    raise TimeoutError(f"the instruction did not finish within {timeout_s:g} s (plan={plan is not None}, steps={steps})")
+
+
 async def check(url: str, token: str | None, timeout_s: float, hold_s: float, view: str = "video",
-                ai: bool = False) -> str:
+                ai: bool = False, instruct: str | None = None) -> str:
     started = time.monotonic()
     async with websockets.connect(url, max_size=2**22, open_timeout=timeout_s) as ws:
         await ws.send(json.dumps({"v": 1, "type": "hello", "token": token, "client": "smoke/1.0", "acks": True,
@@ -158,6 +204,8 @@ async def check(url: str, token: str | None, timeout_s: float, hold_s: float, vi
                     if camera is not None:
                         result += (f", its camera {camera['size'][0]}x{camera['size'][1]} "
                                    f"({camera['jpeg_bytes'] / 1024:.1f} KB, cube {camera['cube']})")
+                    if instruct:
+                        result += "; " + await follow_plan(ws, instruct, view, timeout_s)
                     return result + ("; " + await hold(ws, hold_s, view) if hold_s > 0 else "")
         raise TimeoutError(f"no complete round trip within {timeout_s:g} s (role={role}, frame={bool(frame_bytes)}, "
                            f"ai={ai_seen is not None}, camera={camera is not None})")
@@ -173,10 +221,12 @@ def main() -> None:
                         help="video: JPEG frames; 3d: the scene and poses the browser's 3D view draws")
     parser.add_argument("--ai", action="store_true",
                         help="the AI must be driving, and its camera's frames must arrive before taking over")
+    parser.add_argument("--instruct", metavar="TEXT",
+                        help="then give this instruction and require it to run to success (needs the place task)")
     args = parser.parse_args()
     try:
         result = asyncio.run(check(args.url, os.environ.get("TELEOP_TOKEN") or None, args.timeout, args.hold,
-                                   args.view, args.ai))
+                                   args.view, args.ai, args.instruct))
     except (OSError, RuntimeError, TimeoutError, websockets.exceptions.WebSocketException) as exc:
         sys.exit(f"FAIL {args.url}: {exc or f'no reply within {args.timeout:g} s'}")
     print(f"OK {args.url}: {result}")
