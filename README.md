@@ -49,9 +49,9 @@ flowchart LR
 
 **A simulated robot arm finds a cube on the floor with a depth camera, picks it up using a control policy learned by reinforcement learning in about 18 minutes on a 4-core CPU, and sets it back down at a different spot on the floor.** Research prototype: simulation only, not yet tested on a physical robot.
 
-<a href="projects/vision-rl-pickplace/assets/pick-and-place-demo.mp4"><img src="projects/vision-rl-pickplace/assets/pick-and-place-demo-poster.jpg" width="640" alt="Poster frame of a 71-second screen recording of the live demo: the 3D view shows the robot arm above the red cube and the green goal, with the AI camera inset, and a label reading Watch the 71 s demo. Select it to play the video."></a>
+<img src="projects/vision-rl-pickplace/assets/pick-and-place-demo.gif" width="640" alt="Screen recording of the live demo, playing in a loop: the trained AI picks up the red cube and sets it on the green goal several times, with an inset of what its camera sees and a banner reading AI placed on the goal; then a person takes over and drives the arm by hand">
 
-*Video, 71 s, no sound (1.4 MB; opens in GitHub's viewer): a screen recording of the live demo. The trained AI picks up the cube and sets it on the green goal, at half speed, with an inset of what its camera sees; then a person takes over and drives the arm by hand. Simulation only.*
+*The live demo, recorded in the browser: the trained AI picks up the cube and sets it on the green goal (half speed, with an inset of what its camera sees), then a person takes over and drives the arm (3× speed). Simulation only. [Full 71-second video](projects/vision-rl-pickplace/assets/pick-and-place-demo.mp4).*
 
 ```mermaid
 flowchart LR

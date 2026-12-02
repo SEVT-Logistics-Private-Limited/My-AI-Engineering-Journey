@@ -17,7 +17,7 @@
 
 **100%** pick-and-place success from the camera · **98%** fully learned · **4.4 mm** mean placement error · **99%** learned-pick success · **1.8 mm** 3D localisation error · **281** tests in CI
 
-**Try it now:** [open the live demo](https://teleop.yellowsea-1b2af215.centralindia.azurecontainerapps.io/): watch the trained AI pick and place, then take over with keyboard, touch or gamepad. Or [watch the 71-second video](assets/pick-and-place-demo.mp4).
+**Try it now:** [open the live demo](https://teleop.yellowsea-1b2af215.centralindia.azurecontainerapps.io/): watch the trained AI pick and place, then take over with keyboard, touch or gamepad. Or [watch it in action](#play-it-in-your-browser).
 
 </div>
 
@@ -56,9 +56,9 @@ Ground truth vs camera, out-of-distribution tests, failure analysis, training cu
 
 ## Play it in your browser
 
-<a href="assets/pick-and-place-demo.mp4"><img src="assets/pick-and-place-demo-poster.jpg" width="640" alt="Poster frame of a 71-second screen recording of the live demo: the 3D view shows the robot arm above the red cube and the green goal, with the AI camera inset, and a label reading Watch the 71 s demo. Select it to play the video."></a>
+<img src="assets/pick-and-place-demo.gif" width="640" alt="Screen recording of the live demo, playing in a loop: the trained AI picks up the red cube and sets it on the green goal several times, with an inset of what its camera sees and a banner reading AI placed on the goal; then a person takes over and drives the arm by hand">
 
-*Video, 71 s, no sound (1.4 MB; opens in GitHub's viewer): a screen recording of the live demo. The trained AI picks up the cube and sets it on the green goal, at half speed, with an inset of what its camera sees; then a person takes over and drives the arm by hand. Simulation only. The laptop and phone animations are on the [remote control page](docs/remote-control.md).*
+*The live demo, recorded in the browser: the trained AI picks up the cube and sets it on the green goal (half speed, with an inset of what its camera sees), then a person takes over and drives the arm (3× speed). Simulation only. [Full 71-second video](assets/pick-and-place-demo.mp4) · laptop and phone recordings on the [remote control page](docs/remote-control.md).*
 
 **[Open the live demo](https://teleop.yellowsea-1b2af215.centralindia.azurecontainerapps.io/)**: no sign-in. If nobody has used it for a while, the first visit takes about 20–25 seconds while the server wakes up.
 
