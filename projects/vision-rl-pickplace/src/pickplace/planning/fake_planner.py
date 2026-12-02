@@ -17,6 +17,9 @@ from .spec import (
 )
 
 MODEL = "fake-rules@v1"
+# The rules are deterministic and answer only on an exact match (anything else is refused), so a plan
+# they give is the plan their rules mean: confidence 1.0, by definition (PLAN_SPEC.md, "confidence").
+CONFIDENCE = 1.0
 
 OBJECT_NOUNS = frozenset({"block", "cube", "box", "brick"})
 ZONE_NOUNS = frozenset({"zone", "area", "space", "square", "spot", "pad", "patch", "region", "target", "corner"})
@@ -47,7 +50,7 @@ class FakePlanner:
         zone = self._zone(words, request)
         steps = [FindStep(action="FIND", object=obj), PickStep(action="PICK", object=obj),
                  PlaceStep(action="PLACE", location=zone), EndStep(action="END")]
-        return PlanResponse(steps=steps, confidence=0.9, model=MODEL,
+        return PlanResponse(steps=steps, confidence=CONFIDENCE, model=MODEL,
                             latency_ms=int(round(1000 * (time.perf_counter() - t0))))
 
     # ------------------------------------------------------------------ rules

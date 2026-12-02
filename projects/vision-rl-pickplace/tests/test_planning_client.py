@@ -138,15 +138,15 @@ def test_the_fixture_runner_passes_the_fake_planner_service_and_reports_mismatch
     try:
         ok = subprocess.run([sys.executable, str(script), "--url", url, "--fake-only"], capture_output=True, text=True, timeout=60)
         assert ok.returncode == 0, ok.stdout + ok.stderr
-        assert "28/28 passed" in ok.stdout
-        # All 30 cases include the two "hard" wordings only a real model understands: the fake planner fails them,
+        assert "33/33 passed" in ok.stdout
+        # All 35 cases include the two "hard" wordings only a real model understands: the fake planner fails them,
         # and the runner says which and writes an issue ready to paste.
         report = tmp_path / "mismatches.md"
         bad = subprocess.run([sys.executable, str(script), "--url", url, "--markdown", str(report)],
                              capture_output=True, text=True, timeout=60)
-        assert bad.returncode == 1 and "28/30 passed" in bad.stdout
+        assert bad.returncode == 1 and "33/35 passed" in bad.stdout
         text = report.read_text()
-        assert "hard-1" in text and "hard-2" in text and "lilac corner" in text and "2 of 30 cases failed" in text
+        assert "hard-1" in text and "hard-2" in text and "lilac corner" in text and "2 of 35 cases failed" in text
     finally:
         server.should_exit = True
         thread.join(5)

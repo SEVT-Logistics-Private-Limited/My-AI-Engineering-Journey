@@ -95,9 +95,12 @@ def test_a_bad_plan_is_rejected_with_a_friendly_message_and_the_arm_never_moves(
     assert res.events == [] and (robot.sim.env.controller.ee_position() == ee).all()
 
 
-def test_a_zone_that_is_not_in_the_scene_is_rejected(robot):
-    res = robot.run_plan(parse_steps([F, P, {"action": "PLACE", "location": "RED_ZONE"}, END]))
-    assert res.failed_step == "PLAN" and "red zone" in res.message
+def test_a_zone_that_is_not_in_the_scene_is_rejected(cfg):
+    """A v1 name (PURPLE_ZONE) that this scene doesn't have; names outside v1 can't even be parsed."""
+    two_zones = cfg.replace(scene=dataclasses.replace(cfg.scene, zones=cfg.scene.zones[:2]))
+    with HeadlessRobot(two_zones, seed=1) as r:
+        res = r.run_plan(parse_steps([F, P, {"action": "PLACE", "location": "PURPLE_ZONE"}, END]))
+    assert res.failed_step == "PLAN" and "purple zone" in res.message
 
 
 def test_a_session_without_the_ai_skills_refuses_instructions_politely(cfg):

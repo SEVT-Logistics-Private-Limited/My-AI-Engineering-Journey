@@ -173,26 +173,47 @@ def test_the_fallback_planners_refusals_are_shown_in_plain_words(cfg, workers, t
         ws.__exit__(None, None, None)
 
 
-def test_a_plan_that_fails_the_checks_is_never_run_and_is_explained(cfg, workers):
-    bad = {**PLANNER_PLAN, "steps": [STEPS[1], STEPS[2], STEPS[3]]}                  # PICK without FIND
+def test_a_plan_that_breaks_the_spec_is_never_run_and_is_explained(cfg, workers):
+    bad = {**PLANNER_PLAN, "steps": [STEPS[1], STEPS[0], STEPS[2], STEPS[3]]}       # PICK before FIND
     planner = planner_with(lambda r: httpx.Response(200, json=bad))
     with serve(quick(cfg), workers, planner=planner) as client:
         ws = open_session(client)
-        instruct(ws, "make me tea")        # the fallback cannot plan this either, so the planner's problem stands
-        assert "without finding it" in next_json(ws, "plan_error")["message"]
+        instruct(ws, "make me tea")        # not a v1 plan, and the fallback refuses the words too
+        assert "coloured zone" in next_json(ws, "plan_error")["message"]
         sync(ws)
         assert plans_sent(workers.made[-1]) == []
         ws.__exit__(None, None, None)
 
 
-def test_an_unusable_planner_plan_is_replaced_by_the_fallbacks_when_it_can_plan_the_instruction(cfg, workers):
-    bad = {**PLANNER_PLAN, "steps": [STEPS[1], STEPS[2], STEPS[3]]}
-    planner = planner_with(lambda r: httpx.Response(200, json=bad))
+@pytest.mark.parametrize("steps", [
+    [STEPS[1], STEPS[0], STEPS[2], STEPS[3]],               # wrong order
+    [STEPS[0], STEPS[1], STEPS[3]],                         # no PLACE
+    [*STEPS[:3], GREEN, STEPS[3]],                          # five steps
+])
+def test_an_out_of_spec_planner_plan_is_replaced_by_the_fallbacks_when_it_can_plan_the_instruction(cfg, workers,
+                                                                                                    steps):
+    planner = planner_with(lambda r: httpx.Response(200, json={**PLANNER_PLAN, "steps": steps}))
     with serve(quick(cfg), workers, planner=planner) as client:
         ws = open_session(client)
         instruct(ws, "place the block in the green zone")
         plan = next_json(ws, "plan")
-        assert plan["source"] == "fallback" and plan["steps"] == STEPS and "could not run" in plan["detail"]
+        assert plan["source"] == "fallback" and plan["steps"] == STEPS
+        assert "FIND, PICK, PLACE, END" in plan["detail"] or "steps" in plan["detail"]
+        ws.__exit__(None, None, None)
+
+
+def test_a_destination_this_scene_lacks_is_never_run(cfg, workers):
+    """Schema-valid (PURPLE_ZONE is a v1 name) but not in this scene's lists: the scene checks catch it."""
+    two_zones = cfg.replace(scene=dataclasses.replace(cfg.scene, zones=cfg.scene.zones[:2]))
+    assert "PURPLE_ZONE" not in [z.name for z in two_zones.scene.zones]
+    purple = {**PLANNER_PLAN, "steps": [*STEPS[:2], {"action": "PLACE", "location": "PURPLE_ZONE"}, STEPS[3]]}
+    planner = planner_with(lambda r: httpx.Response(200, json=purple))
+    with serve(quick(two_zones), workers, planner=planner) as client:
+        ws = open_session(client)
+        instruct(ws, "put the block in the purple zone")   # the rules refuse too: no purple zone here
+        assert "purple" in next_json(ws, "plan_error")["message"].lower()
+        sync(ws)
+        assert plans_sent(workers.made[-1]) == []
         ws.__exit__(None, None, None)
 
 

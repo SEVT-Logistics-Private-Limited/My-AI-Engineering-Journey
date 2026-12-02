@@ -69,7 +69,7 @@ def build_instructions(n: int = 100, seed: int = 0) -> list[dict]:
 def check_refusals(client: PlannerClient, fixtures: Path) -> tuple[int, int]:
     """How many of the fixtures' unsupported / cannot_plan / bad_request cases the planner refuses as expected."""
     cases = [json.loads(line) for line in (fixtures / "plan_cases.jsonl").read_text().splitlines() if line.strip()]
-    cases = [c for c in cases if "error" in c["expect"] and c["tier"] != "bad_request"]
+    cases = [c for c in cases if "error" in c["expect"] and c["tier"] != "bad_request" and "request" in c]
     right = 0
     for case in cases:
         try:

@@ -9,6 +9,8 @@ person can read:
   already holding something (``already_holding``)
 * no ``END`` (``no_end``), steps after ``END`` (``steps_after_end``), too many steps (``too_many_steps``)
 * a plan that never picks anything up and puts it down (``nothing_to_do``)
+* anything but exactly ``FIND o, PICK o, PLACE l, END`` (``wrong_sequence``): spec v1's only plan shape;
+  the schema checks the order, this also checks that FIND and PICK name the same object
 """
 
 from __future__ import annotations
@@ -70,6 +72,10 @@ def validate_plan(steps: Sequence[Step], objects: Sequence[str], locations: Sequ
         raise PlanProblem("no_end", "The plan never ends: it has no END step.")
     if not placed:
         raise PlanProblem("nothing_to_do", "The plan never puts anything down.")
+    actions = [step.action for step in steps]
+    if actions != ["FIND", "PICK", "PLACE", "END"] or steps[0].object != steps[1].object:
+        raise PlanProblem("wrong_sequence", "A v1 plan is exactly: FIND the block, PICK the same block, "
+                                            f"PLACE it, END. This one is {', '.join(actions)}.")
 
 
 def _unknown(name: str, kind: str, known: Sequence[str]) -> str:

@@ -12,10 +12,12 @@ from pickplace.planning.spec import (
     LOCATIONS_V1, OBJECTS_V1, SPEC_VERSION, Health, PlanError, PlannerRejected, PlanRequest, PlanResponse,
     parse_steps, step_text,
 )
-from planning_fixtures import load_cases, load_schema
+from pickplace.planning.validate import PlanProblem, validate_plan
+from planning_fixtures import load_cases, load_response_cases, load_schema, request_body
 
 SCHEMA = load_schema()
 CASES = load_cases()
+RESPONSE_CASES = load_response_cases()
 STEPS = [{"action": "FIND", "object": "RED_BLOCK"}, {"action": "PICK", "object": "RED_BLOCK"},
          {"action": "PLACE", "location": "GREEN_ZONE"}, {"action": "END"}]
 
@@ -45,15 +47,21 @@ def both_accept(name: str, model, doc: dict) -> tuple[bool, bool]:
 
 
 # --------------------------------------------------------------- the shared fixtures
-def test_fixture_file_has_about_thirty_cases_with_unique_ids():
+def test_fixture_file_has_the_agreed_cases_with_unique_ids():
     ids = [c["id"] for c in CASES]
-    assert len(ids) == 30 and len(set(ids)) == 30
+    assert len(ids) == 35 and len(set(ids)) == 35               # the 30 reviewed, plus revision 2's five
     assert {c["tier"] for c in CASES} >= {"easy", "wording", "unsupported", "cannot_plan", "bad_request"}
+    hard2 = next(c for c in CASES if c["id"] == "hard-2")
+    assert "yeet" not in hard2["request"]["instruction"]        # revision 2: an unambiguous placement
 
 
 @pytest.mark.parametrize("case", CASES, ids=lambda c: c["id"])
 def test_fixture_requests_follow_the_schema_unless_they_are_bad_requests(case):
-    ok = validator("request").is_valid(case["request"])
+    try:
+        doc = json.loads(request_body(case))
+    except ValueError:
+        doc = None                                              # malformed JSON: no document at all
+    ok = doc is not None and validator("request").is_valid(doc)
     assert ok == (case["tier"] != "bad_request")
 
 
@@ -69,7 +77,7 @@ def test_fixture_expectations_follow_the_schema(case):
 
 def run_fake(case: dict) -> dict:
     try:
-        plan = FakePlanner().plan(PlanRequest.model_validate(case["request"]))
+        plan = FakePlanner().plan(PlanRequest.model_validate_json(request_body(case)))
     except ValidationError:
         return {"error": "bad_request"}
     except PlannerRejected as exc:
@@ -87,7 +95,7 @@ def test_fake_planner_service_passes_the_same_fixtures_over_http(case):
     from fastapi.testclient import TestClient
 
     with TestClient(create_fake_planner_app()) as client:
-        res = client.post("/plan", content=json.dumps(case["request"]))
+        res = client.post("/plan", content=request_body(case))
     if "steps" in case["expect"]:
         assert res.status_code == 200
         assert validator("response").is_valid(res.json())
@@ -96,6 +104,29 @@ def test_fake_planner_service_passes_the_same_fixtures_over_http(case):
         assert res.status_code == 422
         assert validator("error").is_valid(res.json())
         assert res.json()["error"] == case["expect"]["error"]
+
+
+def test_schema_entry_points_resolve_to_the_documents_they_name():
+    assert SCHEMA["x-entry-points"] == {k: f"#/$defs/{k}" for k in ("request", "response", "error", "health")}
+    for name in SCHEMA["x-entry-points"]:
+        Draft202012Validator.check_schema(SCHEMA["$defs"][name])
+
+
+@pytest.mark.parametrize("case", RESPONSE_CASES, ids=lambda c: c["id"])
+def test_model_outputs_are_judged_like_the_shared_cases(case):
+    """Planner answers: the schema and the pydantic mirror reject the same ones, and the sim's checks catch
+    the rest (a destination that exists in v1 but not in this scene)."""
+    schema_ok, model_ok = both_accept("response", PlanResponse, case["response"])
+    assert schema_ok == model_ok == (case["rejected_by"] != "schema")
+    if not model_ok:
+        return
+    req = case["request"]
+    try:
+        validate_plan(PlanResponse.model_validate(case["response"]).steps, req["objects"], req["locations"])
+        valid = True
+    except PlanProblem:
+        valid = False
+    assert valid == case["valid"]
 
 
 def test_health_endpoint_matches_the_schema():

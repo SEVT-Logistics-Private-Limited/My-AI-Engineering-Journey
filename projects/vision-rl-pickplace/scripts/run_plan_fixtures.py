@@ -35,7 +35,8 @@ def run_case(client: httpx.Client, url: str, case: dict, schema: dict) -> tuple[
     """(passed, what went wrong, seconds)."""
     t0 = time.perf_counter()
     try:
-        res = client.post(f"{url}/plan", content=json.dumps(case["request"]), headers={"content-type": "application/json"})
+        body = case["request_raw"] if "request_raw" in case else json.dumps(case["request"])   # malformed JSON: as is
+        res = client.post(f"{url}/plan", content=body, headers={"content-type": "application/json"})
     except httpx.HTTPError as exc:
         return False, f"no answer: {type(exc).__name__}: {exc}", time.perf_counter() - t0
     seconds = time.perf_counter() - t0
@@ -97,8 +98,10 @@ def main() -> None:
                  f"Planner: `{health.get('model')}`. Spec v1, `tests/fixtures/plan_spec_v1/plan_cases.jsonl` "
                  "(the same file in both repos).", ""]
         for case, why in failures:
-            lines += [f"### `{case['id']}` ({case['tier']})", "", f"> {case['request']['instruction']}", "",
-                      f"- request `objects`: {case['request']['objects']}, `locations`: {case['request']['locations']}",
+            request = case.get("request") or {}
+            lines += [f"### `{case['id']}` ({case['tier']})", "",
+                      f"> {request.get('instruction', case.get('request_raw', ''))}", "",
+                      f"- request `objects`: {request.get('objects')}, `locations`: {request.get('locations')}",
                       f"- expected: `{json.dumps(case['expect'])}`", f"- got: {why}", ""]
         args.markdown.write_text("\n".join(lines))
         print(f"mismatches written to {args.markdown}")

@@ -297,7 +297,7 @@ feature always works. The URL is read from the environment (`planning.url_env` i
 | Live | a second Container App, `planner`, **internal ingress only** | its internal address, e.g. `http://planner` |
 
 ```bash
-python scripts/run_plan_fixtures.py --url $PLANNER_URL --markdown mismatches.md   # the 30 shared cases against the planner
+python scripts/run_plan_fixtures.py --url $PLANNER_URL --markdown mismatches.md   # the 35 shared cases against the planner
 PLANNER_URL=$PLANNER_URL python scripts/serve_remote.py --task place               # the page, with that planner
 PLANNER_URL=$PLANNER_URL python scripts/evaluate_instructions.py --workers 4       # the 100-instruction evaluation
 ```

@@ -15,7 +15,7 @@
 
 *All acting on the camera. Left: fully learned (learned pick + learned place). Middle: learned pick + scripted place. Right: classical Vision + IK baseline. Real time, 24 fps.*
 
-**100%** pick-and-place success from the camera · **98%** fully learned · **4.4 mm** mean placement error · **99%** learned-pick success · **1.8 mm** 3D localisation error · **596** tests in CI
+**100%** pick-and-place success from the camera · **98%** fully learned · **4.4 mm** mean placement error · **99%** learned-pick success · **1.8 mm** 3D localisation error · **632** tests in CI
 
 **Try it now:** [open the live demo](https://teleop.yellowsea-1b2af215.centralindia.azurecontainerapps.io/): watch the trained AI pick and place, then take over with keyboard, touch or gamepad. Or [watch the 71-second video](assets/pick-and-place-demo.mp4).
 
@@ -36,7 +36,7 @@
 | **The approach** | Computer vision locates the cube from a depth camera, a state estimator keeps tracking it through occlusion, a reinforcement-learning policy picks it up, a slip-free motion (or a second learned policy) carries it and sets it down, and the camera confirms where it landed. |
 | **Why it matters** | Pick-and-place is a core step in warehouse and logistics automation. This prototype builds the software such systems need (perception, tracking, learned control, motion and testing) without any robot hardware. |
 | **Training cost** | The pick policy trains in 18 minutes and the place policy in 95 minutes on a standard 4-core CPU. No GPU. |
-| **Quality** | Every result is reproducible from its seed. 596 tests and CI gates on the trained policies, the full pipeline and the server image guard against regressions. |
+| **Quality** | Every result is reproducible from its seed. 632 tests and CI gates on the trained policies, the full pipeline and the server image guard against regressions. |
 
 ## Results
 
@@ -75,7 +75,7 @@ On your own computer: `python scripts/serve_remote.py --task place`, then open h
 
 Type *"place the block in the green zone"* and the arm does it: a planner turns the words into a plan (`FIND RED_BLOCK → PICK RED_BLOCK → PLACE GREEN_ZONE → END`), the page shows it, and the arm carries it out step by step with the two learned skills while each step ticks off. Three coloured zones lie on the floor. The plan is checked before anything moves (real names, sensible order), a failed step is retried once and then reported in words, any key press takes over, and if the planner is slow or down, built-in rules answer instead (the page says so).
 
-The planner is a separate service: **the only link is the plan format** ([spec v1](tests/fixtures/plan_spec_v1/PLAN_SPEC.md), with 30 shared test cases) and one setting, `PLANNER_URL`. Here the rules stand in for it. On 100 instructions with random cube positions, the block ended in the correct zone **99% and 100%** of the time on two independent sets (199/200; median 2.3 s from instruction to finished at the page's half speed). The one failure was a missed grasp. Details, the plan's flow, failure handling and limits: **[Instructions](docs/instructions.md)**.
+The planner is a separate service: **the only link is the plan format** ([spec v1](tests/fixtures/plan_spec_v1/PLAN_SPEC.md), with 35 shared test cases) and one setting, `PLANNER_URL`. Here the rules stand in for it. On 100 instructions with random cube positions, the block ended in the correct zone **99% and 100%** of the time on two independent sets (199/200; median 2.3 s from instruction to finished at the page's half speed). The one failure was a missed grasp. Details, the plan's flow, failure handling and limits: **[Instructions](docs/instructions.md)**.
 
 ## How it works
 
@@ -123,7 +123,7 @@ python scripts/run_baseline.py --task place --episodes 20                       
 python scripts/evaluate.py --task place --controller hybrid --obs-source perception   # learned pick + scripted place, from the camera
 python scripts/evaluate.py --task place --controller learned --obs-source perception  # learned pick + learned place, from the camera
 python scripts/serve_remote.py --task place                                           # drive it yourself: http://127.0.0.1:8000
-pytest -q                                                                             # 596 tests, ~2.5 min
+pytest -q                                                                             # 632 tests, ~2.5 min
 ```
 
 Every command, including retraining both policies: [Reproduce](docs/results.md#reproduce).
@@ -140,7 +140,7 @@ vision-rl-pickplace/
 ├── web/             the browser page (no build step)
 ├── deploy/          Dockerfile, Azure Container Apps deploy script and Bicep, runbook
 ├── docs/            the in-depth documentation
-├── tests/           596 tests
+├── tests/           632 tests
 └── assets/          GIFs, figures, training-curve data
 ```
 
@@ -148,7 +148,7 @@ File by file: [code map](docs/how-it-works.md#code-map).
 
 ## Testing and CI
 
-- **596 tests:** perception accuracy, the state estimator, inverse kinematics, both Gymnasium environments, determinism, the success rule (one test per outcome and per reward hack), the live demo's AI (its numpy policies against the trained ones, slow motion, taking over), the remote-control server (security, turn-taking, flow control, crash recovery), and instructions (the plan contract against the shared fixtures, the validator's rejections, grounding, the executor's step logic, every zone across 20 random cube positions with the learned skills, taking over mid-plan, and the page in a real browser).
+- **632 tests:** perception accuracy, the state estimator, inverse kinematics, both Gymnasium environments, determinism, the success rule (one test per outcome and per reward hack), the live demo's AI (its numpy policies against the trained ones, slow motion, taking over), the remote-control server (security, turn-taking, flow control, crash recovery), and instructions (the plan contract against the shared fixtures, the validator's rejections, grounding, the executor's step logic, every zone across 20 random cube positions with the learned skills, taking over mid-plan, and the page in a real browser).
 - **GitHub Actions on every change:** the full suite on Python 3.10 and 3.12; success-rate gates on the trained policies and the full pick-and-place pipeline, so a change that breaks a trained model fails CI; and a job that builds the server's Docker image, checks that the AI drives it (camera included), then drives the arm through it.
 
 Details: [Testing and CI](docs/how-it-works.md#testing-and-ci).

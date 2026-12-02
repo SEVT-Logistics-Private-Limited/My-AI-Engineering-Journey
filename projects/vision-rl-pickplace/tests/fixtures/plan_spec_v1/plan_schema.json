@@ -1,20 +1,27 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "plan_schema.json",
-  "title": "Plan spec v1",
+  "title": "Plan spec v1 (revision 2)",
+  "$comment": "Validate each document against its entry point, not against this file's root: requests against plan_schema.json#/$defs/request, 200 bodies against #/$defs/response, 422 bodies against #/$defs/error, GET /healthz against #/$defs/health. x-entry-points lists them. Two rules are application-level, not schema-level: FIND and PICK name the same object, and every name is in the request's own objects/locations lists.",
+  "x-entry-points": {
+    "request": "#/$defs/request",
+    "response": "#/$defs/response",
+    "error": "#/$defs/error",
+    "health": "#/$defs/health"
+  },
   "$defs": {
-    "name": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]{0,63}$"},
+    "object_name": {"enum": ["RED_BLOCK"]},
+    "location_name": {"enum": ["GREEN_ZONE", "BLUE_ZONE", "PURPLE_ZONE"]},
+    "find": {"type": "object", "additionalProperties": false, "required": ["action", "object"],
+             "properties": {"action": {"const": "FIND"}, "object": {"$ref": "#/$defs/object_name"}}},
+    "pick": {"type": "object", "additionalProperties": false, "required": ["action", "object"],
+             "properties": {"action": {"const": "PICK"}, "object": {"$ref": "#/$defs/object_name"}}},
+    "place": {"type": "object", "additionalProperties": false, "required": ["action", "location"],
+              "properties": {"action": {"const": "PLACE"}, "location": {"$ref": "#/$defs/location_name"}}},
+    "end": {"type": "object", "additionalProperties": false, "required": ["action"],
+            "properties": {"action": {"const": "END"}}},
     "step": {
-      "oneOf": [
-        {"type": "object", "additionalProperties": false, "required": ["action", "object"],
-         "properties": {"action": {"const": "FIND"}, "object": {"$ref": "#/$defs/name"}}},
-        {"type": "object", "additionalProperties": false, "required": ["action", "object"],
-         "properties": {"action": {"const": "PICK"}, "object": {"$ref": "#/$defs/name"}}},
-        {"type": "object", "additionalProperties": false, "required": ["action", "location"],
-         "properties": {"action": {"const": "PLACE"}, "location": {"$ref": "#/$defs/name"}}},
-        {"type": "object", "additionalProperties": false, "required": ["action"],
-         "properties": {"action": {"const": "END"}}}
-      ]
+      "oneOf": [{"$ref": "#/$defs/find"}, {"$ref": "#/$defs/pick"}, {"$ref": "#/$defs/place"}, {"$ref": "#/$defs/end"}]
     },
     "request": {
       "type": "object", "additionalProperties": false,
@@ -22,8 +29,8 @@
       "properties": {
         "spec_version": {"const": "1"},
         "instruction": {"type": "string", "minLength": 1, "maxLength": 200},
-        "objects": {"type": "array", "minItems": 1, "maxItems": 16, "uniqueItems": true, "items": {"$ref": "#/$defs/name"}},
-        "locations": {"type": "array", "minItems": 1, "maxItems": 16, "uniqueItems": true, "items": {"$ref": "#/$defs/name"}}
+        "objects": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/object_name"}},
+        "locations": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/location_name"}}
       }
     },
     "response": {
@@ -31,7 +38,11 @@
       "required": ["spec_version", "steps", "confidence", "model", "latency_ms"],
       "properties": {
         "spec_version": {"const": "1"},
-        "steps": {"type": "array", "minItems": 1, "maxItems": 16, "items": {"$ref": "#/$defs/step"}},
+        "steps": {
+          "type": "array", "minItems": 4, "maxItems": 4, "items": false,
+          "prefixItems": [{"$ref": "#/$defs/find"}, {"$ref": "#/$defs/pick"}, {"$ref": "#/$defs/place"},
+                          {"$ref": "#/$defs/end"}]
+        },
         "confidence": {"type": "number", "minimum": 0, "maximum": 1},
         "model": {"type": "string", "minLength": 1, "maxLength": 128},
         "latency_ms": {"type": "integer", "minimum": 0}

@@ -34,7 +34,7 @@ Names in v1: the object `RED_BLOCK` and the locations `GREEN_ZONE`, `BLUE_ZONE`,
 
 An instruction the robot cannot do ("make me tea") is an `unsupported` error, never a guessed plan. One that names something that is not in the scene ("the blue block", "the red zone") is `cannot_plan`.
 
-The contract is three files, written by the planner's repository and copied unchanged into [`tests/fixtures/plan_spec_v1/`](../tests/fixtures/plan_spec_v1): `PLAN_SPEC.md`, `plan_schema.json` and `plan_cases.jsonl` (30 requests with their expected plans, which both test suites run). A change needs both people's approval and bumps `spec_version`. [`planning/spec.py`](../src/pickplace/planning/spec.py) mirrors the schema in pydantic, and a test checks that the two accept and reject the same documents.
+The contract is three files, written by the planner's repository and copied unchanged into [`tests/fixtures/plan_spec_v1/`](../tests/fixtures/plan_spec_v1): `PLAN_SPEC.md`, `plan_schema.json`, `plan_cases.jsonl` (35 requests with their expected plans or errors) and `plan_response_cases.jsonl` (11 planner answers, valid or not), which both test suites run. Revision 2 answers the planner side's review: a plan is exactly FIND, PICK, PLACE, END (the schema enforces the order), names come from the v1 vocabulary, malformed requests are `bad_request`, and confidence is defined. A change needs both people's approval; once v1 is approved, a change bumps `spec_version`. [`planning/spec.py`](../src/pickplace/planning/spec.py) mirrors the schema in pydantic, and a test checks that the two accept and reject the same documents.
 
 ## What happens when you type
 
@@ -98,7 +98,7 @@ PLANNER_URL=http://localhost:8100 python scripts/serve_remote.py --task place   
 Without `PLANNER_URL` the built-in rules answer inside the server. With a real planner: a Colab notebook's tunnel (`PLANNER_URL=https://<random>.trycloudflare.com`), a service on a laptop (`http://localhost:8100`), or in Azure the planner app's internal address; see the [runbook](../deploy/RUNBOOK.md#5-instructions-plan-b).
 
 ```bash
-python scripts/run_plan_fixtures.py --url $PLANNER_URL --markdown mismatches.md   # the 30 shared cases, end to end; mismatches ready to file as an issue
+python scripts/run_plan_fixtures.py --url $PLANNER_URL --markdown mismatches.md   # the 35 shared cases, end to end; mismatches ready to file as an issue
 python scripts/remote_smoke.py --url ws://127.0.0.1:8000/ws --instruct "place the block in the green zone"
 node scripts/browser_player.js http://127.0.0.1:8000/ keyboard --instruct "place the block in the green zone"
 python scripts/evaluate_instructions.py --workers 4                              # the 100-instruction evaluation below

@@ -9,18 +9,25 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, field_validator
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, field_validator, model_validator
 
 SPEC_VERSION = "1"
 MAX_INSTRUCTION_CHARS = 200
 MAX_STEPS = 16
 NAME_PATTERN = r"^[A-Z][A-Z0-9_]{0,63}$"
 
+# The v1 vocabulary: every name the spec knows. A request's scene lists say which of these exist right
+# now (restricted decoding chooses among them); a name outside the vocabulary is a bad_request, and a
+# new object or location needs a new spec version, agreed by both sides.
 OBJECTS_V1 = ("RED_BLOCK",)
 LOCATIONS_V1 = ("GREEN_ZONE", "BLUE_ZONE", "PURPLE_ZONE")
+# A v1 plan is exactly these four actions, in this order (schema: prefixItems).
+SEQUENCE_V1 = ("FIND", "PICK", "PLACE", "END")
 
 ErrorCode = Literal["unsupported", "cannot_plan", "bad_request"]
 Name = Annotated[str, Field(pattern=NAME_PATTERN)]
+ObjectName = Literal["RED_BLOCK"]
+LocationName = Literal["GREEN_ZONE", "BLUE_ZONE", "PURPLE_ZONE"]
 
 
 class _Model(BaseModel):
@@ -29,17 +36,17 @@ class _Model(BaseModel):
 
 class FindStep(_Model):
     action: Literal["FIND"]
-    object: Name
+    object: ObjectName
 
 
 class PickStep(_Model):
     action: Literal["PICK"]
-    object: Name
+    object: ObjectName
 
 
 class PlaceStep(_Model):
     action: Literal["PLACE"]
-    location: Name
+    location: LocationName
 
 
 class EndStep(_Model):
@@ -66,8 +73,8 @@ def parse_steps(raw: list[dict[str, Any]]) -> list[Step]:
 class PlanRequest(_Model):
     spec_version: Literal["1"] = SPEC_VERSION
     instruction: str = Field(min_length=1, max_length=MAX_INSTRUCTION_CHARS)
-    objects: list[Name] = Field(min_length=1, max_length=MAX_STEPS)
-    locations: list[Name] = Field(min_length=1, max_length=MAX_STEPS)
+    objects: list[ObjectName] = Field(min_length=1)
+    locations: list[LocationName] = Field(min_length=1)
 
     @field_validator("objects", "locations")
     @classmethod
@@ -79,10 +86,19 @@ class PlanRequest(_Model):
 
 class PlanResponse(_Model):
     spec_version: Literal["1"] = SPEC_VERSION
-    steps: list[Step] = Field(min_length=1, max_length=MAX_STEPS)
+    steps: list[Step] = Field(min_length=len(SEQUENCE_V1), max_length=len(SEQUENCE_V1))
+    # The planner's estimate that this is the plan meant, in [0, 1]. Each planner documents how it gets
+    # it (PLAN_SPEC.md); the simulation shows it but never acts on it.
     confidence: float = Field(ge=0.0, le=1.0)
     model: str = Field(min_length=1, max_length=128)
     latency_ms: int = Field(ge=0)
+
+    @model_validator(mode="after")
+    def _exactly_find_pick_place_end(self) -> PlanResponse:
+        actions = tuple(st.action for st in self.steps)
+        if actions != SEQUENCE_V1:
+            raise ValueError(f"a v1 plan is exactly {', '.join(SEQUENCE_V1)}; got {', '.join(actions)}")
+        return self
 
 
 class PlanError(_Model):
@@ -106,6 +122,7 @@ class PlannerRejected(Exception):
 
 __all__ = [
     "EndStep", "ErrorCode", "FindStep", "Health", "LOCATIONS_V1", "MAX_INSTRUCTION_CHARS", "MAX_STEPS", "OBJECTS_V1",
-    "PickStep", "PlaceStep", "PlanError", "PlanRequest", "PlanResponse", "PlannerRejected", "SPEC_VERSION", "Step",
+    "PickStep", "PlaceStep", "PlanError", "PlanRequest", "PlanResponse", "PlannerRejected", "SEQUENCE_V1",
+    "SPEC_VERSION", "Step",
     "parse_steps", "step_text",
 ]

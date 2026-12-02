@@ -1,7 +1,10 @@
 """B2: the validator rejects bad plans with friendly messages; grounding returns the right coordinates."""
 
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
+from pydantic import ValidationError
 
 from pickplace.planning.ground import (
     GroundingError, Located, check_reachable, ground_location, ground_object, ground_plan,
@@ -17,7 +20,15 @@ END = {"action": "END"}
 
 
 def check(raw: list[dict]) -> None:
-    validate_plan(parse_steps(raw), OBJECTS, LOCATIONS)
+    """The validator on its own, as plain step objects: it must hold even for names and shapes the
+    spec's models refuse first (defence in depth: it reads only ``action``/``object``/``location``)."""
+    validate_plan([SimpleNamespace(**st) for st in raw], OBJECTS, LOCATIONS)
+
+
+def test_the_spec_models_refuse_names_outside_the_v1_vocabulary():
+    for raw in ([{"action": "FIND", "object": "BLUE_BLOCK"}], [{"action": "PLACE", "location": "RED_ZONE"}]):
+        with pytest.raises(ValidationError):
+            parse_steps(raw)
 
 
 def problem(raw: list[dict]) -> PlanProblem:
@@ -26,9 +37,9 @@ def problem(raw: list[dict]) -> PlanProblem:
     return exc.value
 
 
-def test_the_normal_plan_is_accepted():
+def test_the_normal_plan_is_accepted_and_nothing_else():
     check([F, P, L, END])
-    check([F, F, P, L, END])                       # looking twice is harmless
+    assert problem([F, F, P, L, END]).code == "wrong_sequence"     # spec v1 revision 2: exactly four steps
 
 
 @pytest.mark.parametrize("raw, code, step, words", [
