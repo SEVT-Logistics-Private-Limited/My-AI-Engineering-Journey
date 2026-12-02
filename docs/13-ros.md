@@ -102,7 +102,7 @@ Already ROS-ready:
 - Each part has one job and a small interface, so each can become one node.
 - The state estimator uses only signals every real arm reports (joint angles and gripper width), which ROS publishes on `/joint_states`.
 
-Next step: wrap each part as a ROS 2 node, then run the same pipeline on a real arm, after the domain-randomisation step in the project [roadmap](../projects/vision-rl-pickplace/README.md#limitations-and-roadmap).
+Next step: wrap each part as a ROS 2 node, then run the same pipeline on a real arm, after the domain-randomisation step on the [roadmap](../ROADMAP.md#planned).
 
 ### Telugu Voice AI Assistant
 
