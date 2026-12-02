@@ -1,6 +1,6 @@
 <div align="center">
 
-# Rishi Sasanala · AI Engineer
+# Rishi Sasanala
 
 **I build AI systems end to end: LLM applications in production and robot learning in simulation, from training and evaluation to secure, tested deployment.**
 
