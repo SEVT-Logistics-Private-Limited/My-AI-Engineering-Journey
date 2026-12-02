@@ -69,12 +69,12 @@ Robot picks up the bottle
 
 ### Vision-RL Pick-and-Place
 
-**Partly used: our robot has the Vision and Action parts, but not the Language part.** It finds a cube with a camera, picks it up and sets it down at a goal spot elsewhere on the floor, but its task ("put the red cube on the green spot") is built into the code, not given as an instruction. So it is a vision-to-action system, not a full VLA. [Project page →](../projects/vision-rl-pickplace/README.md)
+**Partly used: our robot has the Vision and Action parts, and a place for the Language part, but no trained language model yet.** It finds a cube with a camera, picks it up and sets it down. Its page now takes an instruction ("place the block in the green zone"): a separate planner turns the words into a plan of named steps, and the robot carries the plan out with its learned skills. Today simple rules stand in for that planner, so it is a vision-to-action system with a language interface, not a full VLA. [Project page →](../projects/vision-rl-pickplace/README.md) · [Instructions →](../projects/vision-rl-pickplace/docs/instructions.md)
 
 | VLA step | In our robot | Built? |
 |---|---|---|
 | **Sees** the object with a camera | An overhead depth camera. Computer vision (OpenCV) finds the red cube and works out its 3D position, to within 1.8 mm on average | Yes |
-| **Understands** the instruction | There is no instruction. The goal is fixed in code: the computer vision looks for red, the reward teaches the policy to pick it up, and the program sets the goal spot | No |
+| **Understands** the instruction | A planner turns the words into a plan (`FIND RED_BLOCK → PICK RED_BLOCK → PLACE GREEN_ZONE → END`) through a fixed interface; the robot checks the plan, finds the places it names and runs it. The planner here is a set of rules, not a language model; a trained model is being built to replace it behind the same interface | Interface yes, language model not yet |
 | **Determines** the required movement | A state estimator keeps track of the cube, even when the arm hides it; a policy trained with [reinforcement learning](21-reinforcement-learning.md#vision-rl-pick-and-place) chooses each hand move of the pick, and a planned carry takes the cube to the goal | Yes |
 | **Generates** the action | Each hand move is converted into commands for the arm's 7 joints (inverse kinematics), plus open or close for the gripper | Yes |
 
@@ -82,24 +82,24 @@ How it differs from a real VLA model, such as Google DeepMind's RT-2 or the open
 
 | | Real VLA model | Our robot |
 |---|---|---|
-| **Input** | Camera image + an instruction in words | Camera image (colour and depth) only |
+| **Input** | Camera image + an instruction in words | Camera image (colour and depth), and an instruction that a separate planner turns into steps |
 | **Design** | One large neural network: image and words in, actions out | Separate parts: computer vision → state estimator → small learned pick policy → planned carry and place → inverse kinematics |
 | **Training** | Large collections of robot demonstrations, on GPUs | 18 minutes of trial and error in simulation, on a standard CPU |
-| **New task** | Give a new instruction: "pick up the blue cup" | Change the code; a different kind of task also needs retraining |
+| **New task** | Give a new instruction: "pick up the blue cup" | A new instruction that fits the plan format works at once ("put the block in the blue zone"); a different kind of task needs new code and retraining |
 | **Finding faults** | Hard: one model does everything | Easier: each part is measured and tested on its own |
 
 ```text
 Real VLA:
 "Put the red cube on the green spot" + camera image → one large model → arm actions
 
-Our robot (the goal "put the red cube on the green spot" is built in):
-Camera image → computer vision → state estimator → learned pick policy → planned carry and place → inverse kinematics → arm actions
+Our robot ("place the block in the green zone" → planner → a plan of steps):
+Camera image → computer vision → state estimator → learned pick policy → learned place skill (goal = the zone's centre) → inverse kinematics → arm actions
 ```
 
 Why we built it this way: separate parts train in minutes on a CPU, and each one can be measured on its own (for example, the 1.8 mm vision error). A VLA model needs far more data and computing power.
 
 Next steps toward a full VLA:
-1. **Add language:** accept an instruction such as "put the blue cube by the wall", typed or spoken (through speech-to-text, as our voice assistant does), and turn it into a goal for the robot.
+1. **A trained language model for the planner:** the typed instruction and the plan interface are built and tested with a rule-based stand-in; a small model trained to produce plans replaces the rules, and spoken instructions (speech-to-text, as our voice assistant does) can feed the same box.
 2. **Give the goal to the policy:** train one goal-conditioned policy that follows many instructions, instead of one fixed task.
 3. **Learn vision too:** replace the colour detector with a learned image model (visual RL from pixels, on the [roadmap](../ROADMAP.md#planned)), then compare against an open VLA model fine-tuned on demonstrations from our simulator.
 

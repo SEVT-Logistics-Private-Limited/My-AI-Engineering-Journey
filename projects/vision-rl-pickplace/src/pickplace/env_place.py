@@ -52,9 +52,10 @@ from .env import PickLiftEnv
 from .pipeline import PickPipeline
 from .rewards import place_potential, place_step_reward
 from .task import (
-    TERMINAL_FAILURES, PlaceOutcome, PlacementState, ReleaseTracker, evaluate_placement,
+    MAX_GOAL_TRIES, TERMINAL_FAILURES, PlaceOutcome, PlacementState, ReleaseTracker, evaluate_placement,
     sample_place_goal, spawn_region,
 )
+from .zones import Zone
 
 OBS_DIM = 17
 
@@ -66,7 +67,7 @@ class PickPlaceEnv(PickLiftEnv):
     def __init__(self, cfg: Config | None = None, obs_source: str | None = None,
                  render_mode: str | None = None, gui: bool = False, start: str = "scratch",
                  edge_goals: bool = False, object_yaw_range: list[float] | None = None,
-                 drop_height: float | None = None, precision_bonus: float = 0.0):
+                 drop_height: float | None = None, precision_bonus: float = 0.0, zones: bool = False):
         """
         start             how episodes begin; everything but "scratch" uses the scripted
                           ``pick()`` and is for training on ground truth:
@@ -81,11 +82,14 @@ class PickPlaceEnv(PickLiftEnv):
         drop_height       releases above this end the episode as a failure; lower ones that are
                           still above ``place.max_release_height`` only fail the success rule.
                           Default: ``place.max_release_height`` (every high release ends it)
+        zones             draw the scene's named zones (``scene.zones``) on the floor, and accept
+                          ``reset(options={"target_zone": name})`` (instructions: "place the block
+                          in the green zone"); see ``target_zone``
         precision_bonus   added to the success bonus, scaled from 1 at the goal centre to 0 at
                           ``place.goal_tolerance``, so a centred placement pays more than one at
                           the edge of the tolerance (place-skill training)
         """
-        super().__init__(cfg, obs_source=obs_source, render_mode=render_mode, gui=gui)
+        super().__init__(cfg, obs_source=obs_source, render_mode=render_mode, gui=gui, zones=zones)
         if start not in self.STARTS:
             raise ValueError(f"unknown start {start!r}; use one of {self.STARTS}")
         if start != "scratch" and self.obs_source != "ground_truth":
@@ -115,6 +119,14 @@ class PickPlaceEnv(PickLiftEnv):
         self._lifted_obs = False      # what the policy sees (estimator-based under perception)
         self._phi = 0.0
         self._outcome = PlaceOutcome.NOT_LIFTED
+        self._zone: Zone | None = None
+
+    @property
+    def target_zone(self) -> Zone | None:
+        """The zone this episode must end in (set by ``reset(options={"target_zone": name})``), or None:
+        the random goal spot of the training task. In a zone episode the goal the policy sees is the
+        zone's centre, success means the cube's centre is inside the zone, and no goal disc is drawn."""
+        return self._zone
 
     def set_drop_height(self, drop_height: float | None) -> None:
         """Releases above this end the episode (see ``__init__``); ``None``: ``place.max_release_height``."""
@@ -131,13 +143,19 @@ class PickPlaceEnv(PickLiftEnv):
     # ------------------------------------------------------------- gym API
     def reset(self, *, seed: int | None = None, options: dict[str, Any] | None = None):
         gym.Env.reset(self, seed=seed)
+        self._zone = self._pick_zone((options or {}).get("target_zone"))
         self._reset_object(self.object_yaw_range)
+        if self._zone is not None:
+            self._respawn_away_from(self._zone)
         self._pick_xy = self.scene.object_state().position[:2].copy()
-        # Drawn right after the cube, from the same generator: every controller
-        # gets the same pick and place spots for a seed.
-        goal_xy = sample_place_goal(self.np_random, self._pick_xy, self.cfg, edge_goals=self.edge_goals)
+        if self._zone is not None:
+            goal_xy = self._zone.center.copy()          # the plan chose the target: no random goal, no disc
+        else:
+            # Drawn right after the cube, from the same generator: every controller
+            # gets the same pick and place spots for a seed.
+            goal_xy = sample_place_goal(self.np_random, self._pick_xy, self.cfg, edge_goals=self.edge_goals)
+            self.scene.add_goal_marker(goal_xy)
         self._goal = np.r_[goal_xy, self.cfg.object.size / 2]
-        self.scene.add_goal_marker(goal_xy)
 
         self._release.reset()
         self._lifted = self._lifted_obs = False
@@ -187,6 +205,28 @@ class PickPlaceEnv(PickLiftEnv):
         return obs, float(reward), terminated, truncated, self._place_info()
 
     # ------------------------------------------------------------- helpers
+    def _pick_zone(self, name: str | None) -> Zone | None:
+        if name is None:
+            return None
+        if name not in self.scene.zones:
+            raise ValueError(f"unknown zone {name!r}; this scene has {sorted(self.scene.zones) or 'none (zones=False)'}")
+        if self.start != "scratch":
+            raise ValueError("a target zone is for episodes that start from scratch")
+        return self.scene.zones[name]
+
+    def _respawn_away_from(self, zone: Zone) -> None:
+        """Draw the cube again until it is at least ``min_distance + goal_tolerance`` from the zone's
+        centre: the same spacing the random goals keep, which the place skill was trained on."""
+        pl = self.cfg.place
+        for _ in range(MAX_GOAL_TRIES):
+            if zone.distance(self.scene.object_state().position[:2]) >= pl.min_distance + pl.goal_tolerance:
+                return
+            self.scene.randomize_object(self.np_random, yaw_range=self.object_yaw_range
+                                        if self.object_yaw_range is not None else self.cfg.rl.object_yaw_range)
+            self.scene.step(10)
+            self._object_z0 = float(self.scene.object_state().position[2])
+        raise RuntimeError(f"no cube position >= {pl.min_distance + pl.goal_tolerance:.2f} m from {zone.name}")
+
     def _reset_grasped(self, above_goal: bool = False, height_range: list[float] | None = None) -> None:
         """Training start: the scripted baseline picks the cube and holds it at lift height.
 
@@ -224,7 +264,7 @@ class PickPlaceEnv(PickLiftEnv):
         if self.obs_source == "ground_truth":
             self._lifted_obs = self._lifted
         self._release.update(any(scene.finger_contacts()), scene.object_bottom_height())
-        self._outcome = evaluate_placement(self._placement_state(), self.cfg.place, self._region)
+        self._outcome = evaluate_placement(self._placement_state(), self.cfg.place, self._region, self._zone)
 
     def _placement_state(self) -> PlacementState:
         scene = self.scene
@@ -270,6 +310,7 @@ class PickPlaceEnv(PickLiftEnv):
             "grasped": self.scene.is_grasped(),
             "object_position": obj.copy(),
             "goal": self._goal.copy(),
+            "zone": None if self._zone is None else self._zone.name,
             "pick_xy": self._pick_xy.copy(),
             "distance_to_goal": float(np.linalg.norm(obj[:2] - self._goal[:2])),
             "distance_moved": float(np.linalg.norm(obj[:2] - self._pick_xy)),

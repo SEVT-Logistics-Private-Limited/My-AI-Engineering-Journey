@@ -59,6 +59,18 @@ All nine, with root causes: [Engineering challenges](docs/engineering-challenges
 
 The baseline shows the task is solvable; the learned controllers reach the same level while learning from rewards alone. Out-of-distribution tests, failure analysis and training curves: [Results](docs/results.md).
 
+## Give it an instruction
+
+<img src="assets/instruction_demo.gif" width="560" alt="Animation of the page: the instruction put the red block in the blue zone is sent; a plan appears (Find the red block, Pick up the red block, Place it in the blue zone, Done) and each step shows a spinner while the arm works and a tick when it is done; the red block ends inside the blue square on the floor">
+
+Type *"put the red block in the blue zone"* and a planner turns the words into a checked plan (`FIND → PICK → PLACE → END`); the arm carries it out with the same learned skills while each step ticks off. The planner is a separate service behind a fixed, tested format: a rule-based stand-in today, a trained language model next.
+
+| 199 / 200 | 2.3 s |
+|:---:|:---:|
+| instructions ending with the block in the right zone | median from instruction to done |
+
+Runs locally today; it reaches the live demo with the next deployment. Details: [Instructions](docs/instructions.md).
+
 ## How it works
 
 ```mermaid
@@ -83,7 +95,7 @@ pip install -r requirements.txt
 ```bash
 python scripts/serve_remote.py --task place                                           # the live demo locally: http://127.0.0.1:8000
 python scripts/evaluate.py --task place --controller learned --obs-source perception  # fully learned, from the camera
-pytest -q                                                                             # the test suite, about 60 s
+pytest -q                                                                             # the test suite, about 2.5 min
 ```
 
 Every command, including retraining both policies: [Reproduce](docs/results.md#reproduce). Docker and Azure: [Runbook](deploy/RUNBOOK.md).
@@ -103,6 +115,7 @@ Next: domain randomisation, learned detection for cluttered scenes, and a ROS 2 
 | [Results](docs/results.md) | Every number, failure analysis, training curves, the evaluation protocol, how to reproduce |
 | [How it works](docs/how-it-works.md) | Each stage in depth, design decisions, code map, tests and CI |
 | [Engineering challenges](docs/engineering-challenges.md) | Nine problems found during development, their root causes and measured fixes |
+| [Instructions](docs/instructions.md) | Words to arm: the plan format, the planner link, validation, the executor, the evaluation |
 | [Remote control](docs/remote-control.md) | The browser demo: controls, architecture, latency, safety |
 | [Runbook](deploy/RUNBOOK.md) | Run locally, Docker, deploy to Azure Container Apps |
 | [Concepts](docs/concepts.md) | The concept notes this project applies, and the libraries it uses |

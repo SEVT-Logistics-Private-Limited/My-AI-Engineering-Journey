@@ -28,6 +28,18 @@ All numbers come from **100 held-out test episodes** (seeds 30000–30099). In e
 - **In the live demo** the fully learned controller drives the browser page ("Watch the AI", [remote control](remote-control.md#watch-the-ai)) from numpy copies of the two actors, whose actions match the checkpoints to within 0.00001. Its camera frames there come from PyBullet's EGL renderer instead of TinyRenderer: on development seeds 20000–20099 it placed 96 of 100 with EGL and 94 with TinyRenderer (placement error 11.7 and 11.8 mm), so the live AI performs as evaluated.
 - The edge band was tightened from 5 cm to 2 cm after a first run showed that most 5 cm "edge" goals were ordinary goals (two thirds of the region qualified); the controllers did not change. The camera row of the learned pick + scripted place was re-run after the estimator fix in [engineering challenge 8](engineering-challenges.md) (before: 100%, 4.4 mm (14.1 mm)).
 
+## Instructions
+
+*Words to the arm* ([the page](instructions.md)): 100 instructions (8 verbs, 4 ways to say "the block", 9 ways to say "in the zone", politeness prefixes) × a random cube position each, through the planner (here the built-in rules), the plan's checks, grounding, the executor and the learned skills, from the camera. Success: the plan ends and the block's centre is inside the zone the instruction named.
+
+| | Cube positions A (seed 40000) | Cube positions B (seed 50000) |
+|---|---|---|
+| **Block ends in the correct zone** | **99%** (99/100) | **100%** (100/100) |
+| Failures: planner / grounding / pick / place | 0 / 0 / 1 / 0 | 0 / 0 / 0 / 0 |
+| Instruction to finished in the live page, half speed (median / p95) | 2.3 s / 2.9 s | 2.3 s / 3.0 s |
+
+Two things made the difference, each measured over 120 plans or 100 instructions: when the arm hides the block at the start (about 1 start in 4), `FIND` backs the hand out of the way (without it, 28% of 120 plans failed at `FIND`), and a retry that must pick first looks at the block again (set A: 2 failures before, 1 after). The rule-based planner's own accuracy is part of the "planner" row (0 failures here); a trained planner is measured with the same script. Reproduce: `python scripts/evaluate_instructions.py --workers 4` (and `--seed 50000`).
+
 ## The learned place
 
 A second SAC policy learns the place step: carry the held cube to the goal, lower it and let go. It acts on the same 17-value observation as the [end-to-end experiment](engineering-challenges.md#end-to-end-rl-not-solved-yet) and takes over when the learned pick has lifted the cube (`evaluate.py --task place --controller learned`).
@@ -123,7 +135,7 @@ python scripts/plot_training.py --run runs/<name>                               
 python scripts/plot_perception.py                                                     # perception figure → assets/
 python scripts/serve_remote.py --task place                                           # drive it yourself: http://127.0.0.1:8000
 python scripts/export_policy.py                                                       # numpy copies of both policies for the live demo
-pytest -q                                                                             # 281 tests, ~60 s
+pytest -q                                                                             # 632 tests, ~2.5 min
 ```
 
 Without `--task place`, the scripts run the pick stage on its own (grasp and lift), which is how the pick policy is trained and benchmarked. Useful flags: `--gui` on `run_baseline.py` opens the PyBullet viewer; `--video out.gif` or `--video out.mp4` on `evaluate.py` records the episodes; `--min-success 0.9` makes `evaluate.py` fail below a success rate.

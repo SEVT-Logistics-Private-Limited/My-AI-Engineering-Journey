@@ -14,6 +14,7 @@ import pybullet_data
 
 from .config import Config
 from .task import GOAL_RGBA, cube_bottom_height, cube_tilt
+from .zones import ZONE_THICKNESS, zones_from_config
 
 # Panda link/joint indices in pybullet_data's franka_panda/panda.urdf.
 ARM_JOINTS = tuple(range(7))
@@ -29,9 +30,11 @@ class ObjectState:
 
 
 class Scene:
-    def __init__(self, cfg: Config, gui: bool = False, coupled_fingers: bool = False):
+    def __init__(self, cfg: Config, gui: bool = False, coupled_fingers: bool = False, zones: bool = False):
         self.cfg = cfg
         self.gui = gui
+        # Named zones (``scene.zones``): flat, visual-only patches. Off for training and the benchmarks.
+        self.zones = zones_from_config(cfg) if zones else {}
         # The real Franka Hand drives both fingers through one mechanism, but the
         # URDF's finger joints are independent: a held cube can then drift between
         # them by centimetres. Pick-and-place couples them; pick-and-lift keeps the
@@ -78,8 +81,27 @@ class Scene:
         self._configure_contacts()
         if self.coupled_fingers:
             self._couple_fingers()
+        self._add_zones()
         if self.gui:
             p.configureDebugVisualizer(p.COV_ENABLE_RENDERING, 1, physicsClientId=self.client)
+
+    def _add_zones(self) -> None:
+        """One thin box per zone, drawn only: no collision shape and no mass, so the robot and the cube pass through.
+
+        Created after the plane, robot and cube, so their body ids do not change. Never red (config
+        validation), so the colour detector ignores them.
+        """
+        for zone in self.zones.values():
+            vis = p.createVisualShape(
+                p.GEOM_BOX, halfExtents=[zone.size[0] / 2, zone.size[1] / 2, ZONE_THICKNESS / 2],
+                rgbaColor=list(zone.rgba), physicsClientId=self.client,
+            )
+            p.createMultiBody(
+                baseMass=0, baseCollisionShapeIndex=-1, baseVisualShapeIndex=vis,
+                basePosition=[float(zone.center[0]), float(zone.center[1]), ZONE_THICKNESS / 2],
+                physicsClientId=self.client,
+            )
+
     def _create_cube(self) -> int:
         half = self.cfg.object.size / 2
         col = p.createCollisionShape(p.GEOM_BOX, halfExtents=[half] * 3, physicsClientId=self.client)

@@ -73,6 +73,22 @@
       </p>
     </section>
 
+    <!-- Instructions (Plan B): type what the robot should do; its plan shows here, step by step. -->
+    <section class="instruct" id="instruct" aria-label="Give the robot an instruction" hidden>
+      <form class="instruct-form" id="instruct-form" autocomplete="off">
+        <input id="instruct-text" name="instruction" type="text" maxlength="200" enterkeyhint="send"
+               autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Instruction"
+               placeholder="Tell the robot what to do…">
+        <button class="go" id="instruct-send" type="submit">Go</button>
+      </form>
+      <div class="examples" id="examples" role="group" aria-label="Examples"></div>
+      <div class="plan" id="plan" hidden>
+        <div class="plan-head"><span>Plan</span><span class="tag" id="plan-tag" hidden>fallback planner used</span></div>
+        <ol class="plan-steps" id="plan-steps" aria-label="Plan steps"></ol>
+      </div>
+      <p class="plan-note" id="plan-note" role="status" aria-live="polite" hidden></p>
+    </section>
+
     <section class="pad pad-move" aria-label="Move">
       <div class="stick" id="stick" role="application" aria-label="Move: drag towards where the gripper should go">
         <div class="stick-ring" aria-hidden="true"></div>
@@ -115,6 +131,7 @@
           </tbody>
         </table>
         <p class="help-note"><strong>Watch the AI:</strong> the trained policies drive, in slow motion: a learned pick, then a learned place, finding the cube with the overhead camera. The outline in the 3D view is where the AI believes the cube is; the inset is what its camera sees, with the cube it detected outlined. When the arm hides the cube, the AI keeps its last estimate; once the cube is held, the estimate moves with the hand. Move or grip to take over at any time.</p>
+        <p class="help-note"><strong>Instructions:</strong> type what the robot should do, such as <em>place the block in the green zone</em> (or tap an example), and it shows its plan and carries it out step by step with the same learned skills. A fresh scene starts for each instruction. Move or grip at any time to stop it and take over. Only the person driving can give instructions.</p>
         <p class="help-note">Let go and the arm stops; the gripper keeps its grip. If the connection drops, the arm stops within 0.3 s. One person controls at a time; others watch and take over in turn.</p>
       </div>
     </aside>

@@ -6,10 +6,12 @@ instead of silently falling back to a default.
 
 from __future__ import annotations
 
+import colorsys
 import dataclasses
+import re
 from dataclasses import dataclass, fields, is_dataclass
 from pathlib import Path
-from typing import Any, get_type_hints
+from typing import Any, get_args, get_origin, get_type_hints
 
 import numpy as np
 import yaml
@@ -237,6 +239,45 @@ class AutopilotConfig:
 
 
 @dataclass(frozen=True)
+class ZoneConfig:
+    """A named, coloured square patch on the floor: where an instruction can ask for the block."""
+
+    name: str
+    center: list[float]       # x, y in the robot base frame
+    size: list[float]         # edge lengths along x and y
+    color: list[float]        # rgba
+
+
+@dataclass(frozen=True)
+class SceneConfig:
+    objects: list[str]        # names the planner may use for things the camera can find
+    zones: list[ZoneConfig]
+
+
+@dataclass(frozen=True)
+class ExecutorConfig:
+    """How a plan's steps run (planning/executor.py). Limits are in control steps (24 per second)."""
+
+    find_frames: int          # FIND: the cube must be seen in this many consecutive frames
+    find_timeout_s: float
+    pick_steps: int           # PICK: grasped and lifted within this many steps
+    place_steps: int          # PLACE: inside the zone, released and at rest within this many steps
+    retries: int              # a failed step is retried this many times, then the plan stops
+    unstick_steps: int = 6    # PLACE: gripper open but still touching the cube this long: lift the hand off it
+
+
+@dataclass(frozen=True)
+class PlanningConfig:
+    url_env: str              # name of the environment variable that holds the planner's URL (never in YAML)
+    timeout_s: float          # the planner gets this long, then the fake planner answers
+    slow_after_s: float       # "planner waking up..." appears after this long without an answer
+    min_interval_s: float     # at most one instruction per this long per person
+    max_instruction_chars: int  # longer instructions are refused (the planner's spec limit is 200)
+    grounding: str            # where object positions come from: camera | truth (debugging)
+    executor: ExecutorConfig
+
+
+@dataclass(frozen=True)
 class Config:
     sim: SimConfig
     robot: RobotConfig
@@ -251,6 +292,8 @@ class Config:
     teleop: TeleopConfig
     remote: RemoteConfig
     autopilot: AutopilotConfig
+    scene: SceneConfig
+    planning: PlanningConfig
 
     def replace(self, **sections: Any) -> "Config":
         """Return a copy with whole sections swapped (configs are immutable)."""
@@ -276,7 +319,14 @@ def _build(cls: type, data: Any, path: str) -> Any:
     for name in names:
         hint = hints[name]
         value = data[name]
-        kwargs[name] = _build(hint, value, f"{path}.{name}") if is_dataclass(hint) else value
+        if is_dataclass(hint):
+            kwargs[name] = _build(hint, value, f"{path}.{name}")
+        elif get_origin(hint) is list and get_args(hint) and is_dataclass(get_args(hint)[0]):
+            if not isinstance(value, list):
+                raise ConfigError(f"{path}.{name}: expected a list, got {type(value).__name__}")
+            kwargs[name] = [_build(get_args(hint)[0], item, f"{path}.{name}[{i}]") for i, item in enumerate(value)]
+        else:
+            kwargs[name] = value
     return cls(**kwargs)
 
 
@@ -312,6 +362,7 @@ def _validate(cfg: Config) -> None:
     )
     _validate_place(cfg, check)
     _validate_remote(cfg, check)
+    _validate_scene(cfg, check)
 
 
 def _validate_remote(cfg: Config, check) -> None:
@@ -350,6 +401,58 @@ def _validate_remote(cfg: Config, check) -> None:
           "with 10 substeps): each control step is drawn over n ticks of equal length")
     check(0 < a.camera_fps <= control_hz + 1e-6, f"autopilot.camera_fps must be in (0, {control_hz:.0f}]")
     check(a.resume_after_s >= 0, "autopilot.resume_after_s must be non-negative (0: never)")
+
+
+ZONE_NAME = re.compile(r"[A-Z][A-Z0-9_]{0,63}")
+RED_HUE_MARGIN = 0.1           # zone colours must stay this far (a tenth of the colour wheel) from red
+
+
+def _validate_scene(cfg: Config, check) -> None:
+    sc, ws, pl = cfg.scene, cfg.workspace, cfg.place
+    check(len(sc.objects) >= 1 and len(set(sc.objects)) == len(sc.objects)
+          and all(ZONE_NAME.fullmatch(n) for n in sc.objects),
+          "scene.objects must be unique UPPER_CASE names")
+    names = [z.name for z in sc.zones]
+    check(len(set(names)) == len(names), "scene.zones: names must be unique")
+    # The place skill was trained on goals inside the spawn region shrunk by the goal tolerance.
+    low = np.array([ws.object_x[0], ws.object_y[0]]) + pl.goal_tolerance
+    high = np.array([ws.object_x[1], ws.object_y[1]]) - pl.goal_tolerance
+    boxes = []
+    for z in sc.zones:
+        where = f"scene.zones[{z.name}]"
+        check(bool(ZONE_NAME.fullmatch(z.name)) and z.name not in sc.objects,
+              f"{where}: the name must be UPPER_CASE and differ from every object name")
+        check(len(z.center) == 2 and len(z.size) == 2 and len(z.color) == 4,
+              f"{where}: center is [x, y], size is [x, y] and color is [r, g, b, a]")
+        check(all(0 <= c <= 1 for c in z.color), f"{where}: color values must be in [0, 1]")
+        check(all(s / 2 >= pl.goal_tolerance for s in z.size),
+              f"{where}: a zone must be at least twice place.goal_tolerance wide, or a placement within "
+              "tolerance of its centre could still miss it")
+        centre = np.array(z.center)
+        check(bool(np.all(centre >= low) and np.all(centre <= high)),
+              f"{where}: the centre must lie inside the region the place skill was trained on "
+              f"(x {low[0]:.2f}..{high[0]:.2f}, y {low[1]:.2f}..{high[1]:.2f})")
+        half = np.array(z.size) / 2
+        check(bool(np.all(centre - half >= [ws.object_x[0], ws.object_y[0]])
+                   and np.all(centre + half <= [ws.object_x[1], ws.object_y[1]])),
+              f"{where}: the whole zone must lie inside the workspace's spawn region")
+        hue, sat, val = colorsys.rgb_to_hsv(*z.color[:3])
+        away_from_red = min(hue, 1 - hue)
+        check(sat < 0.2 or val < 0.15 or away_from_red > RED_HUE_MARGIN,
+              f"{where}: a zone must not be red-ish, or the camera would mistake it for the block")
+        boxes.append((z.name, centre - half, centre + half))
+    for i, (a, alo, ahi) in enumerate(boxes):
+        for b, blo, bhi in boxes[i + 1:]:
+            check(not (np.all(alo < bhi) and np.all(blo < ahi)), f"scene.zones: {a} and {b} overlap")
+    p = cfg.planning
+    check(p.url_env.isidentifier(), "planning.url_env must be an environment variable name")
+    check(0 < p.slow_after_s < p.timeout_s, "planning: need 0 < slow_after_s < timeout_s")
+    check(p.min_interval_s >= 0, "planning.min_interval_s must be non-negative")
+    check(1 <= p.max_instruction_chars <= 200, "planning.max_instruction_chars must be in [1, 200] (spec v1)")
+    check(p.grounding in ("camera", "truth"), "planning.grounding must be camera or truth")
+    e = p.executor
+    check(min(e.find_frames, e.pick_steps, e.place_steps, e.unstick_steps) >= 1 and e.find_timeout_s > 0 and e.retries >= 0,
+          "planning.executor: counts must be positive (retries may be 0)")
 
 
 def _validate_place(cfg: Config, check) -> None:
@@ -431,5 +534,6 @@ def load_config(path: str | Path | None = None) -> Config:
     return cfg
 
 
-__all__ = ["AutopilotConfig", "Config", "ConfigError", "PlaceConfig", "RemoteConfig", "TeleopConfig", "load_config",
+__all__ = ["AutopilotConfig", "Config", "ConfigError", "ExecutorConfig", "PlaceConfig", "PlanningConfig", "RemoteConfig",
+           "SceneConfig", "TeleopConfig", "ZoneConfig", "load_config",
            "DEFAULT_CONFIG_PATH", "PROJECT_ROOT", "project_path"]

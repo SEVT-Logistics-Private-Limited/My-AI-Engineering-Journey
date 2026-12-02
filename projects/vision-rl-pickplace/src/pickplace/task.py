@@ -23,6 +23,7 @@ from enum import Enum
 import numpy as np
 
 from .config import Config, PlaceConfig
+from .zones import Zone
 
 MAX_GOAL_TRIES = 100
 GOAL_RGBA = (0.1, 0.75, 0.25, 1.0)     # the goal disc: sim.Scene draws it, and so does the browser's 3D view
@@ -162,8 +163,14 @@ class PlacementState:
     goal_xy: np.ndarray
 
 
-def evaluate_placement(state: PlacementState, place: PlaceConfig, region: GoalRegion) -> PlaceOutcome:
-    """Apply the success rule; the first unmet condition is the reported outcome."""
+def evaluate_placement(state: PlacementState, place: PlaceConfig, region: GoalRegion,
+                       zone: Zone | None = None) -> PlaceOutcome:
+    """Apply the success rule; the first unmet condition is the reported outcome.
+
+    With a ``zone`` (an instruction like "place the block in the green zone"), condition 6 (moved
+    at least ``min_distance``) is dropped, since the person chose the target, and condition 7 asks
+    for the cube's centre to be inside the zone instead of within ``goal_tolerance`` of a point.
+    """
     if not state.was_lifted:
         return PlaceOutcome.NOT_LIFTED
     if state.release_height is None or state.steps_without_contact < place.release_steps:
@@ -177,6 +184,8 @@ def evaluate_placement(state: PlacementState, place: PlaceConfig, region: GoalRe
     xy = np.asarray(state.object_position, float)[:2]
     if not region.contains(xy):
         return PlaceOutcome.LEFT_WORKSPACE
+    if zone is not None:
+        return PlaceOutcome.SUCCESS if zone.contains(xy) else PlaceOutcome.MISSED_GOAL
     if np.linalg.norm(xy - np.asarray(state.pick_xy, float)[:2]) < place.min_distance:
         return PlaceOutcome.TOO_CLOSE
     if place.goal_mode == "target" and np.linalg.norm(xy - np.asarray(state.goal_xy, float)[:2]) > place.goal_tolerance:
@@ -185,6 +194,6 @@ def evaluate_placement(state: PlacementState, place: PlaceConfig, region: GoalRe
 
 
 __all__ = [
-    "GoalRegion", "PlaceOutcome", "PlacementState", "ReleaseTracker", "TERMINAL_FAILURES",
+    "GoalRegion", "MAX_GOAL_TRIES", "PlaceOutcome", "PlacementState", "ReleaseTracker", "TERMINAL_FAILURES",
     "cube_bottom_height", "cube_tilt", "evaluate_placement", "goal_region", "sample_place_goal", "spawn_region",
 ]
