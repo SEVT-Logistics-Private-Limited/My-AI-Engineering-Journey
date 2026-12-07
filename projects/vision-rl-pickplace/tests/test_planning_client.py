@@ -110,6 +110,24 @@ def test_health_check():
     assert not run(PlannerClient(None).healthy())
 
 
+def test_wake_waits_as_long_as_a_cold_start_and_never_raises():
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["path"], seen["timeout"] = request.url.path, request.extensions["timeout"]["read"]
+        return httpx.Response(200, json={"ok": True, "model": "m", "loaded": True})
+
+    assert run(client_for(handler, timeout_s=5.0).wake())
+    assert seen == {"path": "/healthz", "timeout": 180.0}       # not the 5 s a plan gets: a cold start takes minutes
+    assert not run(client_for(lambda r: httpx.Response(503)).wake())
+
+    def down(request):
+        raise httpx.ConnectError("refused")
+
+    assert not run(client_for(down).wake())
+    assert not run(PlannerClient(None).wake())
+
+
 def test_timeout_must_be_positive():
     with pytest.raises(ValueError):
         PlannerClient("http://x", timeout_s=0)

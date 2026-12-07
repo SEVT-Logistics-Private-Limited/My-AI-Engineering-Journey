@@ -28,6 +28,7 @@ log = logging.getLogger("pickplace.planning")
 
 DEFAULT_TIMEOUT_S = 5.0
 DEFAULT_SLOW_AFTER_S = 1.5
+WAKE_TIMEOUT_S = 180.0        # a planner scaled to zero: pulling its image and loading the model
 
 
 @dataclass(frozen=True)
@@ -93,5 +94,16 @@ class PlannerClient:
             return bool(res.status_code == 200 and body.get("ok") and body.get("loaded"))
         return False
 
+    async def wake(self, timeout_s: float = WAKE_TIMEOUT_S) -> bool:
+        """Ask ``GET /healthz`` and wait for as long as a cold start takes: the request itself makes a
+        planner that scaled to zero start. Whether it answered loaded; never raises."""
+        if self._http is None:
+            return False
+        with contextlib.suppress(httpx.HTTPError, ValueError):
+            res = await self._http.get(f"{self.url}/healthz", timeout=timeout_s)
+            body = res.json()
+            return bool(res.status_code == 200 and body.get("ok") and body.get("loaded"))
+        return False
 
-__all__ = ["DEFAULT_SLOW_AFTER_S", "DEFAULT_TIMEOUT_S", "PlanResult", "PlannerClient"]
+
+__all__ = ["DEFAULT_SLOW_AFTER_S", "DEFAULT_TIMEOUT_S", "WAKE_TIMEOUT_S", "PlanResult", "PlannerClient"]

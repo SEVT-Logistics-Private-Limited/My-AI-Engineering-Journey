@@ -8,7 +8,7 @@ This project applies topics explained in the repository's [concept notes](../../
 
 | # | Topic | Used | How it is used here |
 |---|---|---|---|
-| 11 | [VLA](../../../docs/11-vla.md#vision-rl-pick-and-place) | Partly | Vision and action are built: camera → learned policy → arm. The language part is a planner behind a fixed [plan format](instructions.md): instructions become `FIND`/`PICK`/`PLACE` plans that the learned skills carry out. Here the planner is a rule-based stand-in; a trained language model attaches through the same API |
+| 11 | [VLA](../../../docs/11-vla.md#vision-rl-pick-and-place) | Partly | Vision and action are built: camera → learned policy → arm. The language part is a planner behind a fixed [plan format](instructions.md): instructions become `FIND`/`PICK`/`PLACE` plans that the learned skills carry out. Live, the planner is a trained [551M-parameter Transformer](https://github.com/SEVT-Logistics-Private-Limited/Robot_Planner_v2-500M-Parameter-Version) (a rule-based stand-in answers if it is down), attached through the same API |
 | 13 | [ROS](../../../docs/13-ros.md#vision-rl-pick-and-place) | Not yet | Runs as one Python program in simulation; each part maps to a ROS 2 node, the planned step toward a real robot |
 | 21 | [Reinforcement Learning](../../../docs/21-reinforcement-learning.md#vision-rl-pick-and-place) | Yes | The core of the pick: a SAC policy learns to reach, grasp and lift the cube by trial and error, guided by rewards and penalties |
 

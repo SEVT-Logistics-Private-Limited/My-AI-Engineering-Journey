@@ -227,6 +227,8 @@ planning:
   timeout_s: 5.0                  # the planner gets this long, then the fake planner answers
   slow_after_s: 1.5               # "planner waking up..." shows after this long without an answer
   min_interval_s: 3.0             # at most one instruction per this long per person
+  keep_warm_s: 120.0              # while anyone has the page open, wake the planner this often (0: never), so a
+                                  # planner that scales to zero is up by the first instruction (Azure: 5 min idle)
   max_instruction_chars: 200      # the plan spec's limit; longer ones are refused with a message
   grounding: camera               # where the block's position comes from: camera | truth (ground truth: for debugging)
   executor:

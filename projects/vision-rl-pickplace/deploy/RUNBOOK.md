@@ -111,10 +111,12 @@ never go into chat or into the repository: the script uses your own login.
 | | |
 |---|---|
 | Names | resource group `rg-robot-teleop` (Central India), environment `cae-teleop`, app `teleop` |
-| Image | registry `teleop1172532610`, image `teleop:v4`, active revision `teleop--0000005` |
+| Image | registry `teleop1172532610`, image `teleop:v5` (the instruction box), active revision `teleop--0000007`, `PLANNER_URL=http://planner` |
+| Planner | app `planner` in the same environment: image `planner:v1` (the trained 551M model from the planner's repository), 4 vCPU / 8 GiB, **internal ingress only** with plain HTTP allowed inside the environment, 0-1 replicas (scales to zero; see [section 5](#5-instructions-plan-b) for the first instruction after idle) |
 | Size | 2 vCPU / 4 GiB, 0-1 replicas (scales to zero), sticky sessions, monthly budget alert |
 | Build | `teleop:v4`: `az acr build` 1 min 34 s, prebuilt wheels on Python 3.11 (`v1`: 6 min 46 s, about 5 of them compiling PyBullet); `deploy_aca.sh update` 2 min 57 s in all |
-| Checked | `teleop:v4`: `remote_smoke.py --view 3d --ai --hold 60`: the AI driving (0.5×) on arrival, its camera's 320 × 240 frames (5.7 KB), handed back, the gripper responds, 21.4 states/s for 60 s without a drop (the AI drives again 30 s into the hold); `--view 3d --hold 60`: 21.0 states/s. In a browser on a laptop: the AI drives on open, the camera inset shows, a key press takes over, a pick-and-place by hand, the AI back after 30 s; on a phone on mobile data: the AI drives, a touch takes over. Scales to zero: no replica 15 min after the last tab closed. (`teleop:v3`: 23.7 states/s in 3D, 11.4 fps video; Chrome on a Windows laptop: delay 102 ms, 143 fps) |
+| Checked (v5) | `teleop:v5` with `planner:v1`, 7 December 2026: the 35 shared cases against the deployed planner 35/35, median 497 ms, slowest 627 ms. In Chrome on a Windows laptop: *"pick the red block and keep it in the green zone"*, *"drop the red cube in the purple area"* and the blue zone were planned by the model (no *fallback* label; planner log `200`) and carried out, 1.2-1.3 s of robot time each; *"make me tea"* → *"I can only move the block into a coloured zone."* and *"put the blue block in the green zone"* → *"That object or place is not in this scene."* (planner log `422` for both, the arm did not move). The planner loads its weights in 4 s once its container runs. |
+| Checked (v4) | `teleop:v4`: `remote_smoke.py --view 3d --ai --hold 60`: the AI driving (0.5×) on arrival, its camera's 320 × 240 frames (5.7 KB), handed back, the gripper responds, 21.4 states/s for 60 s without a drop (the AI drives again 30 s into the hold); `--view 3d --hold 60`: 21.0 states/s. In a browser on a laptop: the AI drives on open, the camera inset shows, a key press takes over, a pick-and-place by hand, the AI back after 30 s; on a phone on mobile data: the AI drives, a touch takes over. Scales to zero: no replica 15 min after the last tab closed. (`teleop:v3`: 23.7 states/s in 3D, 11.4 fps video; Chrome on a Windows laptop: delay 102 ms, 143 fps) |
 
 **Deploy** (the quick path, with the Azure CLI):
 
@@ -305,25 +307,43 @@ PLANNER_URL=$PLANNER_URL python scripts/evaluate_instructions.py --workers 4    
 File any mismatch as an issue on the planner's repository (`--markdown` writes it ready to paste): the contract is the
 two repositories' shared fixtures, and a planner problem is fixed there.
 
-**Deploy (with the planner's team).** The planner app is theirs (its image, an internal-only ingress, scale to zero); the
-teleop app only needs to know where it is:
+**Deploy (with the planner's team).** The planner app is theirs (its image and its size); the teleop app only needs
+to know where it is. This is how the live one was deployed:
 
-1. Deploy the `planner` app in the same environment (`cae-teleop`) with `ingress: internal`. Find its address:
-   `az containerapp show -n planner -g rg-robot-teleop --query properties.configuration.ingress.fqdn -o tsv`
-   (inside the environment `http://planner` also works).
-2. `PLANNER_URL=http://planner ACR_NAME=<registry> deploy/deploy_aca.sh planner-url` sets it on the teleop app (a new
+1. Build the planner's image in the same registry, from the planner's repository with its weights downloaded
+   (`scripts/fetch_weights.sh` there): `az acr build -r <registry> -t planner:v1 .`
+2. Create the `planner` app in the same environment (`cae-teleop`), internal-only, with plain HTTP allowed inside the
+   environment:
+   ```bash
+   az containerapp create -n planner -g rg-robot-teleop --environment cae-teleop \
+     --image <registry>.azurecr.io/planner:v1 --registry-server <registry>.azurecr.io --registry-identity system \
+     --ingress internal --target-port 8000 --cpu 4 --memory 8Gi --min-replicas 0 --max-replicas 1
+   az containerapp ingress update -n planner -g rg-robot-teleop --type internal --allow-insecure true
+   ```
+   **`--allow-insecure` is required:** without it the environment answers `http://planner` with a redirect to HTTPS,
+   the teleop server's planner client does not follow redirects, and every instruction falls back to the rules. The
+   traffic never leaves the environment, and nothing outside it can reach the planner.
+   To run the 35 shared cases against it from outside first, create it with `--ingress external`, run
+   `scripts/run_plan_fixtures.py --url https://<its fqdn>`, then switch to internal as above.
+3. `PLANNER_URL=http://planner ACR_NAME=<registry> deploy/deploy_aca.sh planner-url` sets it on the teleop app (a new
    revision starts). Empty `PLANNER_URL=` removes it again: back to the built-in rules. For a first deploy, set
    `PLANNER_URL` when running `deploy_aca.sh deploy` or `bicep` (the Bicep parameter is `plannerUrl`).
-3. Build and roll out the image that has the instruction code: `TAG=v5 deploy/deploy_aca.sh update`
+4. Build and roll out the image that has the instruction code: `TAG=v5 deploy/deploy_aca.sh update`
    (the image now also installs `httpx`, the planner client).
-4. Check it end to end, on the live link: `python scripts/remote_smoke.py --url wss://<teleop-app>/ws --instruct "place the block in the green zone" --timeout 120`.
+5. Check it end to end, on the live link: `python scripts/remote_smoke.py --url wss://<teleop-app>/ws --instruct "place the block in the green zone" --timeout 120`.
    It passes only if a plan arrives, every step reports running then done and the episode ends in success.
-5. **Both apps scale to zero when idle.** Check it the way the [live deployment's](#3-azure-container-apps-plan-2b) was
-   checked: close every tab, wait 15 minutes, then `az containerapp replica list -n teleop -g rg-robot-teleop` and the same
-   for `planner` must be empty. The first instruction after that waits for two cold starts; the page shows
-   *"Planner waking up…"* while the planner starts, and after 5 s the built-in rules answer instead (so a cold planner
-   costs a label, not a failure).
+   Then `az containerapp logs show -n planner -g rg-robot-teleop --tail 10 --format text` must show one
+   `POST /plan ... 200` per instruction: the rules give the same plans for simple wording, so this is what proves the
+   model answered.
+6. **Choose how the planner idles.** Its image is 3.4 GB, so a cold start takes longer than the 5 s the server waits:
+   - *Always on* (`--min-replicas 1`): every instruction gets the model, billed all the time (about 4× the size of the
+     teleop app, around the clock).
+   - *Scale to zero* (`--min-replicas 0`, the live setting): almost free when idle. The teleop server wakes the
+     planner as soon as someone opens the page (a `GET /healthz`), and again every `planning.keep_warm_s` (2 min) while
+     anyone stays, so the planner is usually up by the first instruction and scales to zero about 5 minutes after the
+     last visitor leaves. The log shows each wake-up as `planner_wake` (`ready`, `ms`). An instruction sent before the
+     planner is up gets *"Planner waking up…"*, then the built-in rules after 5 s (a label, not a failure).
 
 Done when an instruction typed on a phone, using the live link, ends with the block in the right zone.
-*Status: these files and commands are prepared and tested locally (the smoke test above against a local server and a
-local planner service); they have not been run against Azure.*
+*Status: live since 7 December 2026 with the trained 551M planner (`planner:v1`); the results are in the
+[live deployment](#3-azure-container-apps-plan-2b) table.*

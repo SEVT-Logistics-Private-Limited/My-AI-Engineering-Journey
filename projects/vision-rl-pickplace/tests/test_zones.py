@@ -45,6 +45,7 @@ def test_default_scene_has_three_named_zones(cfg):
     (lambda d: d["scene"]["zones"][1].update(center=[0.47, -0.05]), "overlap"),
     (lambda d: d["scene"]["zones"][0].update(color=[1.0, 0.5]), "color is"),
     (lambda d: d["planning"].update(slow_after_s=9.0), "slow_after_s"),
+    (lambda d: d["planning"].update(keep_warm_s=-1.0), "keep_warm_s"),
 ])
 def test_bad_zone_configs_are_rejected(tmp_path, mutate, message):
     with pytest.raises(ConfigError, match=message):

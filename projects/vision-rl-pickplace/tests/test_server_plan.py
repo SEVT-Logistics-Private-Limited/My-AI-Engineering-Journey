@@ -378,3 +378,49 @@ def test_a_refused_instruction_leaves_nothing_to_replay(cfg, workers):
         next_json(a, "plan_error")
         assert client.app.state.server.rooms["main"].plan_log == []
         a.__exit__(None, None, None)
+
+
+# ------------------------------------------------------ waking a planner that scales to zero
+def counting_planner():
+    hits = []
+
+    def handler(request):
+        hits.append(request.url.path)
+        return httpx.Response(200, json={"ok": True, "model": "m", "loaded": True})
+
+    return planner_with(handler), hits
+
+
+def test_opening_the_page_wakes_the_planner_once_per_keep_warm_period(cfg, workers):
+    planner, hits = counting_planner()
+    with serve(quick(cfg, keep_warm_s=60.0), workers, planner=planner) as client:
+        ws = open_session(client)
+        wait_until(lambda: hits == ["/healthz"])
+        second = client.websocket_connect("/ws")          # a second page within the period: no second wake-up
+        second.__enter__()
+        hello(second)
+        time.sleep(0.2)                                    # several housekeeping sweeps
+        assert hits == ["/healthz"]
+        second.__exit__(None, None, None)
+        ws.__exit__(None, None, None)
+
+
+def test_the_planner_is_woken_again_while_someone_stays_on_the_page(cfg, workers):
+    planner, hits = counting_planner()
+    with serve(quick(cfg, keep_warm_s=0.1), workers, planner=planner) as client:
+        ws = open_session(client)
+        wait_until(lambda: len(hits) >= 3)
+        ws.__exit__(None, None, None)
+        time.sleep(0.3)
+        settled = len(hits)
+        time.sleep(0.4)
+        assert len(hits) == settled                        # nobody on the page: the planner may scale to zero
+
+
+def test_keep_warm_zero_never_wakes_the_planner(cfg, workers):
+    planner, hits = counting_planner()
+    with serve(quick(cfg, keep_warm_s=0.0), workers, planner=planner) as client:
+        ws = open_session(client)
+        time.sleep(0.3)
+        assert hits == []
+        ws.__exit__(None, None, None)
