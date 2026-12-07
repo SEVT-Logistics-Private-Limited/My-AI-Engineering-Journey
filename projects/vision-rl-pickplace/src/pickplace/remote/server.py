@@ -38,6 +38,7 @@ import hmac
 import ipaddress
 import itertools
 import logging
+import math
 import os
 import queue
 import re
@@ -313,6 +314,8 @@ class RemoteServer:
                                                 slow_after_s=pc.slow_after_s)
         self.zones: dict[str, Zone] = zones_from_config(cfg) if task == "place" else {}
         self._plans: set[asyncio.Task] = set()
+        self._waking: asyncio.Task | None = None              # a planner wake-up in flight
+        self._woke_at = -math.inf
 
     # ------------------------------------------------------------- lifecycle
     async def startup(self) -> None:
@@ -335,6 +338,10 @@ class RemoteServer:
             self._retire(room, "shutdown")
         for task in list(self._plans):
             task.cancel()
+        if self._waking is not None:
+            self._waking.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await self._waking
         if self._stopping or self._plans:
             await asyncio.gather(*list(self._stopping), *list(self._plans), return_exceptions=True)
         await self.planner.aclose()
@@ -537,6 +544,7 @@ class RemoteServer:
             raise Full("room_full") from None
         room.clients[client.id] = client
         self._apply_roles(room, changes)
+        self._keep_planner_warm()
         return room
 
     def _leave(self, room: LiveRoom, client: Client) -> None:
@@ -606,6 +614,25 @@ class RemoteServer:
                   outcomes=room.outcomes)
 
     # ----------------------------------------------------------- instructions
+    def _keep_planner_warm(self) -> None:
+        """Someone has the page open: wake the planner now (at most every ``keep_warm_s``), so one that
+        scales to zero is up by the first instruction instead of the fallback answering it."""
+        pc = self.cfg.planning
+        if not (self.planner.url and self.zones and pc.keep_warm_s > 0):
+            return
+        if self._waking is not None and not self._waking.done():
+            return
+        now = time.monotonic()
+        if now - self._woke_at < pc.keep_warm_s:
+            return
+        self._woke_at = now
+        self._waking = asyncio.get_running_loop().create_task(self._wake_planner())
+
+    async def _wake_planner(self) -> None:
+        t0 = time.monotonic()
+        ready = await self.planner.wake()
+        log_event("planner_wake", ready=ready, ms=round(1000 * (time.monotonic() - t0)))
+
     def _refuse_instruction(self, client: Client, message: str) -> None:
         """Said to the one who asked (a spectator, too fast, empty, too long): nothing else changes."""
         client.push(plan_error_msg(message))
@@ -799,6 +826,8 @@ class RemoteServer:
 
     def _sweep(self) -> None:
         now = time.monotonic()
+        if any(room.clients for room in self.rooms.values()):
+            self._keep_planner_warm()      # people are on the page: keep a scaled-to-zero planner up
         for room in list(self.rooms.values()):
             if room.worker is not None and not room.worker.alive:
                 exitcode = getattr(getattr(room.worker, "process", None), "exitcode", None)

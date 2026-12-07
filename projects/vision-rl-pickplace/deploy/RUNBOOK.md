@@ -338,10 +338,11 @@ to know where it is. This is how the live one was deployed:
 6. **Choose how the planner idles.** Its image is 3.4 GB, so a cold start takes longer than the 5 s the server waits:
    - *Always on* (`--min-replicas 1`): every instruction gets the model, billed all the time (about 4× the size of the
      teleop app, around the clock).
-   - *Scale to zero* (`--min-replicas 0`, the live setting): almost free when idle; the first instruction after idle waits for two cold
-     starts, the page shows *"Planner waking up…"*, and after 5 s the built-in rules answer instead (a cold planner
-     costs a label, not a failure). Before a demo, `az containerapp update -n planner -g rg-robot-teleop --min-replicas 1`
-     a few minutes ahead, and back to 0 after.
+   - *Scale to zero* (`--min-replicas 0`, the live setting): almost free when idle. The teleop server wakes the
+     planner as soon as someone opens the page (a `GET /healthz`), and again every `planning.keep_warm_s` (2 min) while
+     anyone stays, so the planner is usually up by the first instruction and scales to zero about 5 minutes after the
+     last visitor leaves. The log shows each wake-up as `planner_wake` (`ready`, `ms`). An instruction sent before the
+     planner is up gets *"Planner waking up…"*, then the built-in rules after 5 s (a label, not a failure).
 
 Done when an instruction typed on a phone, using the live link, ends with the block in the right zone.
 *Status: live since 7 December 2026 with the trained 551M planner (`planner:v1`); the results are in the

@@ -272,6 +272,7 @@ class PlanningConfig:
     timeout_s: float          # the planner gets this long, then the fake planner answers
     slow_after_s: float       # "planner waking up..." appears after this long without an answer
     min_interval_s: float     # at most one instruction per this long per person
+    keep_warm_s: float        # while anyone has the page open, wake the planner at least this often (0: never)
     max_instruction_chars: int  # longer instructions are refused (the planner's spec limit is 200)
     grounding: str            # where object positions come from: camera | truth (debugging)
     executor: ExecutorConfig
@@ -448,6 +449,7 @@ def _validate_scene(cfg: Config, check) -> None:
     check(p.url_env.isidentifier(), "planning.url_env must be an environment variable name")
     check(0 < p.slow_after_s < p.timeout_s, "planning: need 0 < slow_after_s < timeout_s")
     check(p.min_interval_s >= 0, "planning.min_interval_s must be non-negative")
+    check(p.keep_warm_s >= 0, "planning.keep_warm_s must be non-negative (0 turns it off)")
     check(1 <= p.max_instruction_chars <= 200, "planning.max_instruction_chars must be in [1, 200] (spec v1)")
     check(p.grounding in ("camera", "truth"), "planning.grounding must be camera or truth")
     e = p.executor
