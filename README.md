@@ -24,7 +24,21 @@
 |:---:|:---:|:---:|
 | fully learned pick-and-place, from the camera | with a learned pick and a planned place | to train the pick policy, on a 4-core CPU |
 
-**[Try the live demo](https://teleop.yellowsea-1b2af215.centralindia.azurecontainerapps.io/)** · [Write-up](projects/vision-rl-pickplace/README.md) · [Results](projects/vision-rl-pickplace/docs/results.md) · [Code](projects/vision-rl-pickplace)
+**Give it an instruction.** Type *"put the red block in the blue zone"* and a separate planner service, a [551M-parameter Transformer](https://github.com/SEVT-Logistics-Private-Limited/Robot_Planner_v2-500M-Parameter-Version), turns the words into a plan. This project checks the plan, ties it to the scene and carries it out in the simulation, ticking off each step on the page.
+
+```mermaid
+flowchart LR
+    A["Typed<br/>instruction"] --> B["Planner service<br/>551M Transformer"] --> C["Plan<br/>FIND → PICK → PLACE → END"] --> D["Validate + ground<br/>camera finds the block,<br/>zone gives the goal"] --> E["Execute in the sim<br/>learned pick and place,<br/>each step checked"]
+```
+
+How the two are connected:
+
+- **One contract, no shared code:** the planner (the "brain") never moves the arm, and the simulation (the "body") never reads English. They exchange only the plan, defined by a versioned JSON schema and a shared set of test cases that both repositories' test suites run. The only link is one setting, `PLANNER_URL`.
+- **The model's output is never trusted blindly:** every plan is validated (real names, a sensible order) and grounded: the camera locates the block, and the named zone's centre becomes the place skill's goal. The steps then run on the same learned policies as the autonomous AI, each with a success check, a time limit and one retry.
+- **Deployed side by side on Azure:** the planner runs as an internal-only service next to the simulation; both scale to zero, and the planner is woken as soon as someone opens the page. If it is slow or down, a rule-based stand-in with the same API answers, so the arm never waits.
+- **Measured:** 199 of 200 instructions end with the block in the right zone; median 2.3 s from instruction to done.
+
+**[Try the live demo](https://teleop.yellowsea-1b2af215.centralindia.azurecontainerapps.io/)** · [Write-up](projects/vision-rl-pickplace/README.md) · [Results](projects/vision-rl-pickplace/docs/results.md) · [Instructions and the planner link](projects/vision-rl-pickplace/docs/instructions.md) · [Code](projects/vision-rl-pickplace)
 
 PyTorch · Stable-Baselines3 (SAC) · Gymnasium · PyBullet · OpenCV · FastAPI · WebSockets · three.js · Docker · Azure Container Apps
 
