@@ -10,13 +10,20 @@ import { GLTFLoader } from "./vendor/three/GLTFLoader.js";
 import { RoomEnvironment } from "./vendor/three/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "./vendor/three/RoundedBoxGeometry.js";
 
-const BACKGROUND = 0x11151b;
-const FLOOR = 0x1a1f26;
+const BACKGROUND = 0x0f1318;
+const FLOOR_CENTRE = "#1f2731";      // the floor: a soft pool of light under the work area, fading to the background
+const FLOOR_EDGE = "#0f1318";
 const ESTIMATE = 0x7cc4ff;          // where the AI believes the cube is (style.css --ai)
 const MAX_PIXEL_RATIO = 2;          // beyond 2x a phone looks the same and only gets hotter
+// A phone or tablet (touch first) draws at its screen's density; a desktop draws at 2x even on a 1x
+// screen and the browser scales it down (supersampling: smooth edges on a 1080p laptop). The quality
+// steps below take it back down if the device can't keep up.
+const TOUCH = Boolean(window.matchMedia?.("(pointer: coarse)").matches);
 const BUFFER = 12;                  // states kept for interpolation (half a second)
 const DELAY_TICKS = 1;              // drawn one tick behind the newest state: smooth, still prompt
-const SLOW_FRAME_MS = 20;           // a frame slower than this: wait as long again before the next one
+const SLOW_FRAME_MS = 20;
+// Shadows as sharp as the device can afford: a phone keeps 2048 (a 4096 map alone is 64 MB of GPU memory).
+const SHADOW_MAP = TOUCH ? 2048 : 4096;           // a frame slower than this: wait as long again before the next one
 // Quality steps, best first: a device that can't keep up steps down (2 s at < 40 fps), and back up
 // after 10 s at the display's rate. Shadows go last but one: they show the gripper's height.
 const PRESETS = [
@@ -26,6 +33,46 @@ const PRESETS = [
 ];
 
 const simToThree = ([x, y, z]) => new THREE.Vector3(x, z, -y);
+
+// A square texture with a radial gradient from `inner` (centre) to `outer`, alpha `a0` to `a1`: flat
+// `inner` out to `from` (a fraction of the radius), then fading until `to`, flat `outer` beyond.
+function radialTexture(inner, outer, a0 = 1, a1 = 1, from = 0, to = 1, size = 512) {
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  const g = c.getContext("2d");
+  const grad = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  const rgba = (hex, a) => {
+    const n = parseInt(hex.slice(1), 16);
+    return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+  };
+  grad.addColorStop(from, rgba(inner, a0));
+  grad.addColorStop(from + 0.35 * (to - from), rgba(inner, a0 * 0.8 + a1 * 0.2));
+  grad.addColorStop(to, rgba(outer, a1));
+  if (to < 1) grad.addColorStop(1, rgba(outer, a1));
+  g.fillStyle = grad;
+  g.fillRect(0, 0, size, size);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+// The robot's finish: its white shell as glossy lacquered plastic, the dark parts satin. The model's
+// own colours are kept; only how they take the light changes.
+const FINISH = {
+  white: { roughness: 0.26, clearcoat: 0.7, clearcoatRoughness: 0.18 },
+  grey: { roughness: 0.45, clearcoat: 0.2, clearcoatRoughness: 0.4 },
+  dark: { roughness: 0.5, clearcoat: 0.15, clearcoatRoughness: 0.45 },
+};
+const finishes = new Map();
+function finish(material) {
+  const f = FINISH[material.name];
+  if (!f) return material;
+  if (!finishes.has(material.name)) {
+    finishes.set(material.name, new THREE.MeshPhysicalMaterial({
+      name: material.name, color: material.color, metalness: 0, emissive: material.emissive, ...f }));
+  }
+  return finishes.get(material.name);
+}
 const srgb = (rgba) => new THREE.Color().setRGB(rgba[0], rgba[1], rgba[2], THREE.SRGBColorSpace);
 
 export class Viewer {
@@ -46,7 +93,8 @@ export class Viewer {
     this.links = [];
     this.disposed = false;
     this.frames = 0;
-    const best = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
+    const native = window.devicePixelRatio || 1;
+    const best = Math.min(TOUCH ? native : Math.max(native, 2), MAX_PIXEL_RATIO);
     this.presets = PRESETS.filter((p, i) => p.ratio <= best || i === PRESETS.length - 1);
     if (this.presets[0].ratio < best) this.presets.unshift({ ratio: best, shadows: true });
     this.mode = quality;
@@ -63,7 +111,7 @@ export class Viewer {
     renderer.setPixelRatio(this.presets[this.preset].ratio);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.NeutralToneMapping;   // keeps the cube red and the goal green (ACES washes them out)
-    renderer.toneMappingExposure = 1.0;
+    renderer.toneMappingExposure = 1.05;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.domElement.addEventListener("webglcontextlost", (e) => {
@@ -77,38 +125,52 @@ export class Viewer {
     three.fog = new THREE.Fog(BACKGROUND, 2.6, 6.5);
     const pmrem = new THREE.PMREMGenerator(renderer);
     three.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    three.environmentIntensity = 0.55;
+    three.environmentIntensity = 0.85;        // studio reflections: the robot's white shell reads as glossy plastic
     pmrem.dispose();
     this.three = three;
 
-    // Lights: soft sky fill, a key light that casts the shadows, a cool rim light from behind.
-    three.add(new THREE.HemisphereLight(0xe4ecff, 0x20252c, 0.55));
-    const key = new THREE.DirectionalLight(0xffffff, 2.4);
+    // Lights, a three-point studio: soft sky fill, a warm key light that casts the shadows, a cool rim
+    // light from behind that outlines the arm against the dark background.
+    three.add(new THREE.HemisphereLight(0xe4ecff, 0x1a1f26, 0.45));
+    const key = new THREE.DirectionalLight(0xfff3e6, 2.7);
     key.position.copy(simToThree([1.1, 0.7, 1.7]));
-    key.target.position.copy(simToThree([0.45, 0, 0]));
+    key.target.position.copy(simToThree([0.4, 0, 0]));
     key.castShadow = true;
-    key.shadow.mapSize.set(2048, 2048);
-    Object.assign(key.shadow.camera, { left: -0.9, right: 0.9, top: 0.9, bottom: -0.9, near: 0.2, far: 4.5 });
-    key.shadow.bias = -0.0003;
-    key.shadow.normalBias = 0.015;
+    key.shadow.mapSize.set(SHADOW_MAP, SHADOW_MAP);
+    Object.assign(key.shadow.camera, { left: -0.75, right: 0.75, top: 0.85, bottom: -0.75, near: 0.5, far: 3.6 });
+    key.shadow.bias = -0.0002;
+    key.shadow.normalBias = 0.01;
     key.castShadow = this.presets[this.preset].shadows;
     this.key = key;
     three.add(key, key.target);
-    const rim = new THREE.DirectionalLight(0xbcd2ff, 0.7);
+    const rim = new THREE.DirectionalLight(0xb8ccff, 1.1);
     rim.position.copy(simToThree([-1.2, -0.8, 1.0]));
     three.add(rim);
+    const fill = new THREE.DirectionalLight(0xdfe8ff, 0.35);        // lifts the shaded side of the arm
+    fill.position.copy(simToThree([0.9, -1.3, 0.6]));
+    three.add(fill);
 
-    // Floor with a 10 cm grid, faded into the background by the fog.
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 12),
-                                 new THREE.MeshStandardMaterial({ color: FLOOR, roughness: 0.95, metalness: 0 }));
+    // Floor: a pool of light under the robot and the work area, fading into the background, with a
+    // 10 cm grid that ends inside it and fades into the fog (no hard horizon line).
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(10, 10),
+                                 new THREE.MeshStandardMaterial({ map: radialTexture(FLOOR_CENTRE, FLOOR_EDGE, 1, 1, 0.03, 0.2),
+                                                                  roughness: 0.9, metalness: 0 }));
     floor.rotation.x = -Math.PI / 2;
+    floor.position.set(0.35, 0, 0);                    // centred between the robot's base and the work area
     floor.receiveShadow = true;
     three.add(floor);
-    const grid = new THREE.GridHelper(4, 40, 0x3a4350, 0x2a313b);
+    const grid = new THREE.GridHelper(2.2, 22, 0x3e4855, 0x2f3740);
     grid.material.transparent = true;
-    grid.material.opacity = 0.55;
-    grid.position.y = 0.0004;
+    grid.material.opacity = 0.5;
+    grid.position.set(0.35, 0.0004, 0);
     three.add(grid);
+    // A soft contact shadow under the robot's base, so it stands on the floor instead of floating.
+    const contact = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5),
+                                   new THREE.MeshBasicMaterial({ map: radialTexture("#000000", "#000000", 0.6, 0, 0, 1),
+                                                                 transparent: true, depthWrite: false }));
+    contact.rotation.x = -Math.PI / 2;
+    contact.position.y = 0.0006;
+    three.add(contact);
 
     const world = new THREE.Group();
     world.rotation.x = -Math.PI / 2;     // simulation coordinates from here on (z up)
@@ -118,24 +180,33 @@ export class Viewer {
     // Where the cube can start: a faint panel with an outline, so people know the play area.
     const [x0, x1] = s.workspace.x, [y0, y1] = s.workspace.y;
     const area = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, y1 - y0),
-                                new THREE.MeshStandardMaterial({ color: 0x232b35, roughness: 0.9, transparent: true,
-                                                                 opacity: 0.4 }));
+                                new THREE.MeshStandardMaterial({ color: 0x323b47, roughness: 0.85, transparent: true,
+                                                                 opacity: 0.45 }));
     area.position.set((x0 + x1) / 2, (y0 + y1) / 2, 0.0006);
     area.receiveShadow = true;
     world.add(area);
     const outline = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([
       new THREE.Vector3(x0, y0, 0.0008), new THREE.Vector3(x1, y0, 0.0008),
       new THREE.Vector3(x1, y1, 0.0008), new THREE.Vector3(x0, y1, 0.0008)]),
-      new THREE.LineBasicMaterial({ color: 0x4a5767 }));
+      new THREE.LineBasicMaterial({ color: 0x5d6b7d, transparent: true, opacity: 0.8 }));
     world.add(outline);
 
-    // Named zones (instructions): flat coloured squares on the floor, drawn from the scene message.
+    // Named zones (instructions): thin coloured tiles on the floor with a lit edge, from the scene message.
+    // The tile is 1.5 mm thick: a block resting in the zone sinks into it by that much, which is invisible.
     for (const z of s.zones ?? []) {
-      const patch = new THREE.Mesh(new THREE.PlaneGeometry(z.size[0], z.size[1]),
-                                   new THREE.MeshStandardMaterial({ color: srgb(z.rgba).multiplyScalar(0.85), roughness: 0.8 }));
-      patch.position.set(z.center[0], z.center[1], 0.001);
-      patch.receiveShadow = true;
-      world.add(patch);
+      const colour = srgb(z.rgba);
+      const tile = new THREE.Mesh(new RoundedBoxGeometry(z.size[0], z.size[1], 0.003, 2, 0.0015),
+                                  new THREE.MeshStandardMaterial({ color: colour.clone().multiplyScalar(0.8), roughness: 0.5,
+                                                                   emissive: colour, emissiveIntensity: 0.06 }));
+      tile.position.set(z.center[0], z.center[1], 0);
+      tile.receiveShadow = true;
+      world.add(tile);
+      const [hx, hy] = [z.size[0] / 2 - 0.002, z.size[1] / 2 - 0.002];
+      const edge = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(-hx, -hy, 0), new THREE.Vector3(hx, -hy, 0), new THREE.Vector3(hx, hy, 0), new THREE.Vector3(-hx, hy, 0)]),
+        new THREE.LineBasicMaterial({ color: colour.clone().lerp(new THREE.Color(0xffffff), 0.45), transparent: true, opacity: 0.9 }));
+      edge.position.set(z.center[0], z.center[1], 0.0016);
+      world.add(edge);
     }
 
     if (s.goal) {
@@ -149,8 +220,9 @@ export class Viewer {
     }
 
     const size = s.cube.size;
-    this.cube = new THREE.Mesh(new RoundedBoxGeometry(size, size, size, 3, size * 0.06),
-                               new THREE.MeshStandardMaterial({ color: srgb(s.cube.rgba), roughness: 0.42 }));
+    this.cube = new THREE.Mesh(new RoundedBoxGeometry(size, size, size, 4, size * 0.08),
+                               new THREE.MeshPhysicalMaterial({ color: srgb(s.cube.rgba), roughness: 0.35,
+                                                                clearcoat: 0.6, clearcoatRoughness: 0.25 }));
     this.cube.castShadow = this.cube.receiveShadow = true;
     world.add(this.cube);
 
@@ -176,7 +248,11 @@ export class Viewer {
     for (const name of s.links) {
       const link = gltf.scene.getObjectByName(name);
       if (!link) throw new Error(`the robot model has no link ${name}`);
-      link.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+      link.traverse((o) => {
+        if (!o.isMesh) return;
+        o.castShadow = o.receiveShadow = true;
+        o.material = finish(o.material);
+      });
       link.visible = false;                            // until its first pose arrives
       world.add(link);
       this.links.push(link);
