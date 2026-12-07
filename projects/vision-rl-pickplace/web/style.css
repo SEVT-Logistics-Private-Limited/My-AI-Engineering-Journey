@@ -14,7 +14,7 @@
   --ai: #7cc4ff;                 /* the AI: its bar, its button, its camera's marks, the estimate's outline */
   --radius: 14px;
   --topbar-h: 52px;
-  --instr-h: 0px;                /* room the instruction box takes under the view (set when it shows) */
+  --instr-h: 0px;                /* room held for the instruction box under the view (set when it shows) */
   --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
   color-scheme: dark;
@@ -54,7 +54,7 @@ kbd {
 /* ------------------------------------------------------------------ layout */
 .app {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: var(--topbar-h) 1fr auto;
   grid-template-areas: "top" "stage" "instr";
   height: 100vh;
@@ -67,28 +67,30 @@ kbd {
   grid-area: stage;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
   gap: 12px;
+  min-width: 0;
   min-height: 0;
   padding-bottom: 12px;
 }
 .pad { display: none; }
-.app[data-instruct="on"] { --instr-h: 150px; }
+/* The instruction box's full height (box, examples, a plan and its note), held from the start: the view
+   above never shrinks when a plan appears. */
+.app[data-instruct="on"] { --instr-h: 180px; }
 
-/* Video: as large as fits, always 4:3. */
+/* The view: the full width, and every bit of height the instruction box leaves (desktop). The 3D camera
+   keeps its framing at any shape, showing more of the room at the sides (viewer3d.js). */
 .video {
-  --chrome: calc(var(--topbar-h) + 64px + var(--instr-h));
   position: relative;
-  width: min(100%, calc((100dvh - var(--chrome)) * 4 / 3));
-  aspect-ratio: 4 / 3;
+  flex: 1 1 0;
+  min-height: 220px;
   border-radius: var(--radius);
   overflow: hidden;
   background: radial-gradient(120% 90% at 50% 40%, #1b2027 0%, #101317 70%);
   box-shadow: 0 0 0 1px var(--line), 0 24px 60px -24px rgba(0, 0, 0, .7);
 }
-canvas#video { display: block; width: 100%; height: 100%; }
-/* The 3D view (viewer3d.js) fills the same 4:3 box; the HUD and overlays stay on top. */
+/* The video stream (the fallback) is 4:3: shown whole, centred. */
+canvas#video { display: block; width: 100%; height: 100%; object-fit: contain; }
+/* The 3D view (viewer3d.js) fills the same box; the HUD and overlays stay on top. */
 .view3d { position: absolute; inset: 0; }
 .view3d canvas { display: block; width: 100%; height: 100%; }
 .app[data-view="3d"] canvas#video { display: none; }
@@ -377,75 +379,15 @@ canvas#video { display: block; width: 100%; height: 100%; }
 .app[data-link="closed"] .pad,
 .app[data-link="fatal"] .pad { opacity: .35; pointer-events: none; }
 
-/* Touch screens: show the pads. Portrait: video on top, pads under the thumbs. */
-@media (pointer: coarse) {
-  :root { --topbar-h: 48px; }
-  .hint, .brand-sub { display: none; }
-  .app {
-    grid-template-columns: 1fr 1fr;
-    grid-template-rows: var(--topbar-h) auto auto 1fr auto;
-    grid-template-areas: "top top" "stage stage" "instr instr" "move act" "row row";
-    row-gap: 8px;
-  }
-  .video { --chrome: 0px; width: 100%; border-radius: 12px; }
-  .instruct { width: 100%; padding: 0; gap: 6px; }
-  .instruct-form input, .go { height: 40px; }
-  .plan-steps li { font-size: 12.5px; padding: 3px 9px 3px 7px; }
-  .pad { display: flex; align-items: center; justify-content: center; gap: 16px; }
-  .pad-move { grid-area: move; align-self: end; }
-  .pad-act { grid-area: act; align-self: end; }
-  .pad-row { grid-area: row; gap: 8px; padding-bottom: 8px; }
-  /* A small picture: only what matters while driving. The Speed button shows the speed. */
-  .hud-top { inset: 8px 8px auto 8px; }
-  .chips { gap: 4px; }
-  .chip, .metrics { padding: 2px 8px; font-size: 11px; }
-  #hud-speed, #hud-lifted[data-on="false"], #m-ping { display: none; }
-  .metrics { gap: 6px; font-size: 10.5px; }
-  .ai-btn { display: none; }                 /* the session row has it, under the thumbs */
-  /* Two rows: what the AI is doing and the camera switch; then its numbers and the take-over hint. */
-  .ai-bar { left: 8px; right: 8px; bottom: 8px; max-width: none; padding: 4px 4px 4px 10px; gap: 2px 6px; font-size: 11px; }
-  .cam-toggle { order: 1; margin-left: auto; }
-  .ai-bar::after { content: ""; order: 2; flex-basis: 100%; }
-  .ai-meta { order: 3; }
-  .ai-take { order: 4; }
-  .robot-cam { top: 34px; right: 8px; width: 42%; border-radius: 10px; }
-  /* Equal columns at a fixed height: a label that changes ("Watch AI" / "Take over") never moves the pads. */
-  .pad-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
-  .pad-row .btn.small { min-height: 44px; padding: 6px 4px; font-size: 12.5px; line-height: 1.15; text-align: center; }
-}
-
-/* Touch, landscape: stick | video | buttons, session buttons under the stick. */
-@media (pointer: coarse) and (orientation: landscape) {
-  :root { --topbar-h: 40px; }
-  .app {
-    grid-template-columns: 1fr auto 1fr;
-    grid-template-rows: var(--topbar-h) 1fr auto;
-    grid-template-areas: "top top top" "move stage act" "row instr act";
-    column-gap: 12px;
-    row-gap: 4px;
-  }
-  .app[data-instruct="on"] { --instr-h: 76px; }
-  .stage { padding-bottom: 4px; }
-  .video { width: min(60vw, calc((100dvh - var(--topbar-h) - 12px - var(--instr-h)) * 4 / 3)); }
-  .instruct { width: min(60vw, 100%); gap: 4px; padding: 0 0 4px; }
-  .instruct-form input, .go { height: 34px; }
-  .examples { display: none; }
-  .plan-head { display: none; }
-  .pad-move { align-self: center; }
-  .pad-act { align-self: center; }
-  .pad-row { display: flex; flex-wrap: wrap; align-content: flex-end; padding-bottom: 8px; }
-  .stick { width: min(38vh, 150px); }
-  .btn.grip { width: 84px; height: 84px; }
-  .zpad .btn { width: 64px; height: 56px; }
-}
-
 /* ------------------------------------------------------------ instructions */
 .instruct {
   grid-area: instr;
   width: min(100%, 760px);
   justify-self: center;
   display: grid;
+  align-content: start;
   gap: 8px;
+  min-height: var(--instr-h);
   padding: 0 0 12px;
   min-width: 0;
 }
@@ -536,6 +478,66 @@ li[data-status="stopped"] .step-icon::before { content: "–"; color: var(--mute
 .plan-note[data-kind="ok"] { color: var(--ok); }
 .plan-note[data-kind="warn"] { color: var(--watch); }
 .plan-note[data-kind="bad"] { color: var(--bad); }
+
+/* ------------------------------------------------------------------- touch */
+/* Last in the file, so these win over every rule above at the same specificity. */
+/* Touch screens: show the pads. Portrait: video on top, pads under the thumbs. */
+@media (pointer: coarse) {
+  :root { --topbar-h: 48px; }
+  .hint, .brand-sub { display: none; }
+  .app {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: var(--topbar-h) auto auto 1fr auto;
+    grid-template-areas: "top top" "stage stage" "instr instr" "move act" "row row";
+    row-gap: 8px;
+  }
+  /* Phones and tablets keep a 4:3 view: the pads take the room below it or beside it. */
+  .stage { align-items: center; }
+  .video { flex: 0 1 auto; width: 100%; min-height: 0; aspect-ratio: 4 / 3; border-radius: 12px; }
+  .instruct { min-height: 0; }
+  .pad { display: flex; align-items: center; justify-content: center; gap: 16px; }
+  .pad-move { grid-area: move; align-self: end; }
+  .pad-act { grid-area: act; align-self: end; }
+  .pad-row { grid-area: row; gap: 8px; padding-bottom: 8px; }
+  /* A small picture: only what matters while driving. The Speed button shows the speed. */
+  .hud-top { inset: 8px 8px auto 8px; }
+  .chips { gap: 4px; }
+  .chip, .metrics { padding: 2px 8px; font-size: 11px; }
+  #hud-speed, #hud-lifted[data-on="false"], #m-ping { display: none; }
+  .metrics { gap: 6px; font-size: 10.5px; }
+  .ai-btn { display: none; }                 /* the session row has it, under the thumbs */
+  /* Two rows: what the AI is doing and the camera switch; then its numbers and the take-over hint. */
+  .ai-bar { left: 8px; right: 8px; bottom: 8px; max-width: none; padding: 4px 4px 4px 10px; gap: 2px 6px; font-size: 11px; }
+  .cam-toggle { order: 1; margin-left: auto; }
+  .ai-bar::after { content: ""; order: 2; flex-basis: 100%; }
+  .ai-meta { order: 3; }
+  .ai-take { order: 4; }
+  .robot-cam { top: 34px; right: 8px; width: 42%; border-radius: 10px; }
+  /* Equal columns at a fixed height: a label that changes ("Watch AI" / "Take over") never moves the pads. */
+  .pad-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .pad-row .btn.small { min-height: 44px; padding: 6px 4px; font-size: 12.5px; line-height: 1.15; text-align: center; }
+}
+
+/* Touch, landscape: stick | video | buttons, session buttons under the stick. */
+@media (pointer: coarse) and (orientation: landscape) {
+  :root { --topbar-h: 40px; }
+  .app {
+    grid-template-columns: 1fr auto 1fr;
+    grid-template-rows: var(--topbar-h) 1fr auto;
+    grid-template-areas: "top top top" "move stage act" "row instr act";
+    column-gap: 12px;
+    row-gap: 4px;
+  }
+  .app[data-instruct="on"] { --instr-h: 76px; }
+  .stage { padding-bottom: 4px; }
+  .video { width: min(60vw, calc((100dvh - var(--topbar-h) - 12px - var(--instr-h)) * 4 / 3)); }
+  .pad-move { align-self: center; }
+  .pad-act { align-self: center; }
+  .pad-row { display: flex; flex-wrap: wrap; align-content: flex-end; padding-bottom: 8px; }
+  .stick { width: min(38vh, 150px); }
+  .btn.grip { width: 84px; height: 84px; }
+  .zpad .btn { width: 64px; height: 56px; }
+}
 
 /* -------------------------------------------------------------------- help */
 .help {

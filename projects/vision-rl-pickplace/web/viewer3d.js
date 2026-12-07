@@ -15,6 +15,8 @@ const FLOOR_CENTRE = "#1f2731";      // the floor: a soft pool of light under th
 const FLOOR_EDGE = "#0f1318";
 const ESTIMATE = 0x7cc4ff;          // where the AI believes the cube is (style.css --ai)
 const MAX_PIXEL_RATIO = 2;          // beyond 2x a phone looks the same and only gets hotter
+const PIXEL_BUDGET = 3840 * 2160;   // at most a 4K picture: a big window on a 1x screen supersamples less
+const FRAME_ASPECT = 4 / 3;         // the shape the camera (teleop.view_*) was framed for; any box keeps all of it in view
 // A phone or tablet (touch first) draws at its screen's density; a desktop draws at 2x even on a 1x
 // screen and the browser scales it down (supersampling: smooth edges on a 1080p laptop). The quality
 // steps below take it back down if the device can't keep up.
@@ -77,7 +79,7 @@ const srgb = (rgba) => new THREE.Color().setRGB(rgba[0], rgba[1], rgba[2], THREE
 
 export class Viewer {
   /**
-   * @param {HTMLElement} container  filled by the canvas (it keeps the page's 4:3 box)
+   * @param {HTMLElement} container  filled by the canvas: the page's view box, of any shape
    * @param {object} scene           the server's "scene" message
    * @param {object} hooks           onFirstFrame(), onDisplay(state), onRender(), onFail(error)
    * @param {string} quality         "auto" (adapts to the device), "high" or "low" (fixed)
@@ -272,8 +274,15 @@ export class Viewer {
   resize() {
     const w = this.container.clientWidth, h = this.container.clientHeight;
     if (!w || !h) return;
+    const ratio = Math.min(this.presets[this.preset].ratio, Math.sqrt(PIXEL_BUDGET / (w * h)));
+    if (this.renderer.getPixelRatio() !== ratio) this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);
-    this.camera.aspect = w / h;
+    // The framing just holds the hand's whole reachable box from top to bottom, so it is never cropped:
+    // a wider box shows more of the room at the sides, a narrower one more above and below.
+    const aspect = w / h;
+    const halfHeight = Math.tan(THREE.MathUtils.degToRad(this.scene.camera.fov_deg) / 2) * Math.max(1, FRAME_ASPECT / aspect);
+    this.camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(halfHeight));
+    this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
   }
 
@@ -374,10 +383,8 @@ export class Viewer {
     if (next === this.preset) return;
     q.changed = now;
     this.preset = next;
-    const { ratio, shadows } = this.presets[next];
-    this.key.castShadow = shadows;
-    this.renderer.setPixelRatio(ratio);
-    this.resize();
+    this.key.castShadow = this.presets[next].shadows;
+    this.resize();                                     // takes the new pixel ratio
   }
 
   fail(error) {

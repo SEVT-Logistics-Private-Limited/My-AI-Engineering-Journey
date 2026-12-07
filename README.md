@@ -18,7 +18,7 @@
 
 **A robot arm that finds a cube with its camera, picks it up with a policy it learned by reinforcement learning, and sets it down on a goal. Watch it live in your browser, then take over from a laptop or phone.**
 
-<img src="projects/vision-rl-pickplace/assets/pick-and-place-demo.gif" width="640" alt="Screen recording of the live demo, playing in a loop: the trained AI picks up the red cube and sets it on the green goal several times, with an inset of what its camera sees and a banner reading AI placed on the goal; then a person takes over and drives the arm by hand">
+<img src="projects/vision-rl-pickplace/assets/pick-and-place-demo.gif" width="800" alt="The live page on a laptop, playing in a loop: the 3D view spans the full width above the instruction box. The trained AI picks up the red cube and sets it on the green goal twice, with an inset of what its camera sees and a banner reading AI placed on the goal; then the instruction put the red block in the blue zone is typed, a plan appears (Find the red block, Pick up the red block, Place it in the blue zone, Done) and each step is ticked off as the arm carries it out; then the arm is driven from the keyboard and sets the cube down on the goal">
 
 | 98% | 100% | 18 min |
 |:---:|:---:|:---:|
