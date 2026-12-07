@@ -9,9 +9,9 @@
 ![RL](https://img.shields.io/badge/RL-SAC%20%C2%B7%20Stable--Baselines3-7c3aed)
 ![Sim](https://img.shields.io/badge/sim-PyBullet-16a34a)
 
-<img src="assets/pick-and-place-demo.gif" width="640" alt="Screen recording of the live demo, playing in a loop: the trained AI picks up the red cube and sets it on the green goal several times, with an inset of what its camera sees and a banner reading AI placed on the goal; then a person takes over and drives the arm by hand">
+<img src="assets/pick-and-place-demo.gif" width="800" alt="The live page on a laptop, playing in a loop: the 3D view spans the full width above the instruction box. The trained AI picks up the red cube and sets it on the green goal twice, with an inset of what its camera sees and a banner reading AI placed on the goal; then the instruction put the red block in the blue zone is typed, a plan appears (Find the red block, Pick up the red block, Place it in the blue zone, Done) and each step is ticked off as the arm carries it out; then the arm is driven from the keyboard and sets the cube down on the goal">
 
-*The live demo: the trained AI picks and places at half speed, with an inset of what its camera sees; then a person takes over (3× speed). [Full 71-second video](assets/pick-and-place-demo.mp4).*
+*The live page, re-rendered frame by frame from logged sessions: the trained AI picks and places at half speed, with an inset of what its camera sees; a typed instruction becomes a plan the arm carries out step by step; then the arm is driven from the keyboard. [Full-resolution video](assets/pick-and-place-demo.mp4).*
 
 | 98% | 100% | 1.8 mm |
 |:---:|:---:|:---:|
@@ -69,7 +69,7 @@ Type *"put the red block in the blue zone"* and a planner turns the words into a
 |:---:|:---:|
 | instructions ending with the block in the right zone | median from instruction to done |
 
-Runs locally today; it reaches the live demo with the next deployment. Details: [Instructions](docs/instructions.md).
+Try it in the [live demo](https://teleop.yellowsea-1b2af215.centralindia.azurecontainerapps.io/): type below the 3D view. Details: [Instructions](docs/instructions.md).
 
 ## How it works
 

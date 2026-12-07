@@ -787,7 +787,9 @@ class TeleopSession:
                 "speed": self.state.speed + 1, "paused": self.state.paused,
                 "step": self.steps, "episode": self.episode, "ended": self.ended,
                 "lifted": st.get("lifted", False), "dist_to_goal": st.get("dist_to_goal"),
-                "limit_hit": st.get("limit_hit", False), "outcome": self._outcome,
+                # A warning for a person pushing at the workspace's edge. An ended episode has nothing to push: a
+                # finished place (planned, or the AI's) rests on the floor bound while the result is on screen.
+                "limit_hit": bool(st.get("limit_hit", False)) and not self.ended, "outcome": self._outcome,
                 "driver": "ai" if self.ai else "human", "ai": ai,
                 "plan_step": None if self.plan is None else self.plan.executor.index}
 

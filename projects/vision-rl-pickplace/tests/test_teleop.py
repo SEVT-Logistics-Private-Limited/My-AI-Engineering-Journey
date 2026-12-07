@@ -205,6 +205,16 @@ def test_episode_end_reports_outcome_then_auto_resets(cfg):
     assert not s.ended and s.episode == 2 and sim.resets == 2
 
 
+def test_workspace_limit_is_not_reported_once_the_episode_ends(cfg):
+    sim = FakeSim(end_after=3)
+    sim.status = lambda: {"lifted": False, "dist_to_goal": 0.0, "limit_hit": True}   # resting on the floor bound
+    s = _session(cfg, sim, lambda: Command())
+    live = [s.tick() for _ in range(2)]
+    assert all(r.state["limit_hit"] for r in live)
+    assert s.tick().episode_end and s.ended
+    assert not s.tick().state["limit_hit"]          # the result is on screen: no warning under it
+
+
 def test_reset_event_starts_a_new_episode(cfg):
     sim = FakeSim()
     s = _session(cfg, sim, [Command(held=frozenset({"up"})), Command(events=(Event("reset"),))])

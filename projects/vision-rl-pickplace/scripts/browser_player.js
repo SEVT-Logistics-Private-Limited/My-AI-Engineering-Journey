@@ -23,6 +23,11 @@
 // silent 3D watcher joins meanwhile, so the states carry every link's pose even when the page
 // itself uses the (faster) video view: node scripts/browser_player.js <url>?view=video touch --log ep.json
 //
+// ai: watch the AI instead of driving. It drives a new page on arrival; the player records (--log) until
+// it has ended --episodes episodes (default 3; the first may have begun before the page arrived), the
+// frames of its camera inset included, and exits 0 when they all succeeded:
+//   node scripts/browser_player.js "http://127.0.0.1:8000/?view=video" ai --log ai.json
+//
 // --instruct "<text>" gives an instruction through the page's own box instead (keyboard or touch), and
 // checks the whole flow: the letters typed do not drive the arm, the plan appears (and says whose it is),
 // each step ticks through running -> done, and the block ends up inside the named zone (from the scene
@@ -45,6 +50,8 @@ const instrAt = process.argv.indexOf("--instruct");
 const INSTRUCT = instrAt > 0 ? process.argv[instrAt + 1] : null;
 const logAt = process.argv.indexOf("--log");
 const LOG = logAt > 0 ? process.argv[logAt + 1] : null;
+const episodesAt = process.argv.indexOf("--episodes");
+const AI_EPISODES = episodesAt > 0 ? Number(process.argv[episodesAt + 1]) : 3;
 // The operator camera's heading, from teleop.view_eye -> view_target in config/default.yaml.
 const YAW = Math.atan2(0.0 - 0.25, 0.48 - 1.25);
 const KEYS = { forward: "KeyW", back: "KeyS", left: "KeyA", right: "KeyD", up: "KeyE", down: "KeyQ" };
@@ -66,8 +73,8 @@ function controlsFor(err, thr = 0.005) {               // controls follow the ca
 }
 
 (async () => {
-  if (!URL_ || !["keyboard", "touch"].includes(MODE)) {
-    console.error("usage: node browser_player.js <url> keyboard|touch [--portrait] [--record <dir>] [--screenshot <file.png>] [--log <file.json>]");
+  if (!URL_ || !["keyboard", "touch", "ai"].includes(MODE) || !(AI_EPISODES >= 1)) {
+    console.error("usage: node browser_player.js <url> keyboard|touch|ai [--portrait] [--record <dir>] [--screenshot <file.png>] [--log <file.json>] [--episodes <n>]");
     process.exit(2);
   }
   const browser = await chromium.launch();
@@ -80,12 +87,17 @@ function controlsFor(err, thr = 0.005) {               // controls follow the ca
   const page = await ctx.newPage();
   const videoStart = Date.now();
   let state = null, ended = null, scene = null, plan = null, planEnd = null;
+  const aiEnds = [];                                    // the AI's own episode ends (ai mode)
   const log = [];
   const messages = [];                                  // every JSON message the page received (--instruct)
   const sent = [];                                      // the controls, events and instructions the page sent
   page.on("websocket", (ws) => {
     ws.on("framereceived", (f) => {
-      if (typeof f.payload !== "string") return;
+      if (typeof f.payload !== "string") {
+        // The AI's camera (0x02) is kept for render_replay.js, which shows it in the inset; video frames are not.
+        if (LOG && f.payload[0] === 0x02) log.push({ t: Date.now() - videoStart, bin: f.payload.toString("base64") });
+        return;
+      }
       const m = JSON.parse(f.payload);
       if (m.type === "scene") scene = m;
       if (m.type === "plan") plan = m;
@@ -93,6 +105,7 @@ function controlsFor(err, thr = 0.005) {               // controls follow the ca
       if (m.type !== "state") messages.push(m);
       if (m.type === "state") state = m;
       if (m.type === "episode_end" && m.driver !== "ai") ended = m;   // the AI's own episodes are not ours
+      if (m.type === "episode_end" && m.driver === "ai") aiEnds.push(m);
       if (LOG) log.push({ t: Date.now() - videoStart, in: m });
     });
     ws.on("framesent", (f) => {
@@ -107,16 +120,33 @@ function controlsFor(err, thr = 0.005) {               // controls follow the ca
   const roleOk = await page.evaluate(() => document.getElementById("app").dataset.role === "controller");
   if (!roleOk) throw new Error("someone else is in control");
   const watcher = LOG ? watch3d(URL_) : null;
-  if (INSTRUCT) {
-    const ok = await runInstruction();
+  // Saves the log (for render_replay.js) and the recording, and ends the run: exit code 0 when ok.
+  async function finish(ok, name) {
     const video = OUT ? page.video() : null;
-    // For render_replay.js (--from-instruction --page): the recorded episode is the instruction's.
+    // watchers: the silent 3D viewer counts as a watcher in the server's role messages; replays leave it out.
     if (LOG) fs.writeFileSync(LOG, JSON.stringify({ version: 1, mode: MODE, portrait: PORTRAIT, watchers: watcher ? 1 : 0, log }));
     watcher?.close();
     await ctx.close();
-    if (video) fs.renameSync(await video.path(), `${OUT}/browser_player_instruct_${MODE}${PORTRAIT ? "_portrait" : ""}.webm`);
+    if (video) fs.renameSync(await video.path(), `${OUT}/${name}${PORTRAIT ? "_portrait" : ""}.webm`);
     await browser.close();
     process.exit(ok ? 0 : 1);
+  }
+  if (MODE === "ai") return finish(await watchAi(), "browser_player_ai");
+  if (INSTRUCT) return finish(await runInstruction(), `browser_player_instruct_${MODE}`);
+
+  // Watch the AI (ai mode): it drives a new page on arrival. Waits until it has ended --episodes episodes
+  // and reports each; true when it drove throughout and every one succeeded.
+  async function watchAi() {
+    const t0 = Date.now();
+    while (state.driver !== "ai" && Date.now() - t0 < 30000) await sleep(50);
+    if (state.driver !== "ai") { console.log("the AI is not driving"); return false; }
+    aiEnds.length = 0;
+    while (aiEnds.length < AI_EPISODES && state.driver === "ai" && Date.now() - t0 < 60000 * AI_EPISODES) await sleep(50);
+    await sleep(2500);                                  // keep the last result banner in the log
+    for (const e of aiEnds) console.log(`AI episode ${e.episode}: ${e.outcome} in ${e.seconds} s of robot time`);
+    const ok = aiEnds.length === AI_EPISODES && aiEnds.every((e) => e.outcome === "SUCCESS");
+    console.log(`ai: ${ok ? "ALL EPISODES SUCCEEDED" : "not every episode succeeded"} (${aiEnds.length}/${AI_EPISODES} recorded)`);
+    return ok;
   }
 
   // One instruction, through the page's box (see the header). Returns true when everything checked out.
@@ -318,14 +348,7 @@ function controlsFor(err, thr = 0.005) {               // controls follow the ca
   const ok = ended?.outcome === "SUCCESS";
   console.log(`${MODE}: ${ok ? `SUCCESS in ${ended.seconds} s of episode time` : "no success"}, attempts ${attempts}`);
   await sleep(ok ? 2500 : 500);                         // keep the result banner in the recording
-  const video = OUT ? page.video() : null;
-  // watchers: the silent 3D viewer counts as a watcher in the server's role messages; replays leave it out.
-  if (LOG) fs.writeFileSync(LOG, JSON.stringify({ version: 1, mode: MODE, portrait: PORTRAIT, watchers: watcher ? 1 : 0, log }));
-  watcher?.close();
-  await ctx.close();
-  if (video) fs.renameSync(await video.path(), `${OUT}/browser_player_${MODE}${PORTRAIT ? "_portrait" : ""}.webm`);
-  await browser.close();
-  process.exit(ok ? 0 : 1);
+  await finish(ok, `browser_player_${MODE}`);
 })().catch((e) => { console.error(e.message || e); process.exit(2); });
 
 // A silent 3D viewer next to the page (Node's own WebSocket): while one is connected, the server puts
