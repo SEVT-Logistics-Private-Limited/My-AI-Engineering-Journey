@@ -145,11 +145,11 @@ const STAGE = () => {
   }
 
   // The lead opens on the scene the replay starts from, never on a loading screen (the recording began with it)
-  // or on the last episode's end (a reset is coming): without poses of that episode in the history, the history's
-  // states are left out and its first one is held from the first frame, its tick moved back by the lead so the
+  // or on the last episode's end (a reset is coming): without poses of that episode in the history, the states
+  // before its first one are left out and that one is held from the first frame, its tick moved back by the lead so the
   // view's clock still matches the states that follow; under the AI, with its camera's first picture.
   const isPose = (i) => i.in?.type === "state" && i.in.links && i.in.tick != null;
-  const opening = items.find((i) => i.t >= t0 && isPose(i));
+  const opening = FROM_INSTRUCTION ? items.find((i) => i.t >= t0 && isPose(i)) : first;
   const hold = opening && !items.some((i) => i.t >= t0 - 2000 && i.t < t0 && isPose(i) && i.in.episode === opening.in.episode);
   let primed = [];
   if (hold) {
@@ -168,7 +168,7 @@ const STAGE = () => {
     const batch = t >= t0 ? primed.splice(0) : [];
     while (next < items.length && items[next].t <= t) {
       const it = items[next++];
-      if (hold && it.t < t0 && ["state", "episode_end"].includes(it.in?.type)) continue;
+      if (hold && it.t < opening.t && ["state", "episode_end"].includes(it.in?.type)) continue;
       if (it.in && it.in.type !== "scene") batch.push(["json", shown(it.in), virtual(it.t)]);
       if (it.bin) batch.push(["bin", it.bin, virtual(it.t)]);
       if (it.out?.type === "controls") held = it.out.held;
