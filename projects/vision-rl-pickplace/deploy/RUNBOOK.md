@@ -112,7 +112,7 @@ never go into chat or into the repository: the script uses your own login.
 |---|---|
 | Names | resource group `rg-robot-teleop` (Central India), environment `cae-teleop`, app `teleop` |
 | Image | registry `teleop1172532610`, image `teleop:v5` (the instruction box), active revision `teleop--0000007`, `PLANNER_URL=http://planner` |
-| Planner | app `planner` in the same environment: image `planner:v1` (the trained 551M model from the planner's repository), 4 vCPU / 8 GiB, **internal ingress only** with plain HTTP allowed inside the environment, 1-1 replicas (always on, see [section 5](#5-instructions-plan-b)) |
+| Planner | app `planner` in the same environment: image `planner:v1` (the trained 551M model from the planner's repository), 4 vCPU / 8 GiB, **internal ingress only** with plain HTTP allowed inside the environment, 0-1 replicas (scales to zero; see [section 5](#5-instructions-plan-b) for the first instruction after idle) |
 | Size | 2 vCPU / 4 GiB, 0-1 replicas (scales to zero), sticky sessions, monthly budget alert |
 | Build | `teleop:v4`: `az acr build` 1 min 34 s, prebuilt wheels on Python 3.11 (`v1`: 6 min 46 s, about 5 of them compiling PyBullet); `deploy_aca.sh update` 2 min 57 s in all |
 | Checked (v5) | `teleop:v5` with `planner:v1`, 7 December 2026: the 35 shared cases against the deployed planner 35/35, median 497 ms, slowest 627 ms. In Chrome on a Windows laptop: *"pick the red block and keep it in the green zone"*, *"drop the red cube in the purple area"* and the blue zone were planned by the model (no *fallback* label; planner log `200`) and carried out, 1.2-1.3 s of robot time each; *"make me tea"* → *"I can only move the block into a coloured zone."* and *"put the blue block in the green zone"* → *"That object or place is not in this scene."* (planner log `422` for both, the arm did not move). The planner loads its weights in 4 s once its container runs. |
@@ -336,8 +336,9 @@ to know where it is. This is how the live one was deployed:
    `POST /plan ... 200` per instruction: the rules give the same plans for simple wording, so this is what proves the
    model answered.
 6. **Choose how the planner idles.** Its image is 3.4 GB, so a cold start takes longer than the 5 s the server waits:
-   - *Always on* (`--min-replicas 1`, the live setting): every instruction gets the model, billed all the time.
-   - *Scale to zero* (`--min-replicas 0`): almost free when idle; the first instruction after idle waits for two cold
+   - *Always on* (`--min-replicas 1`): every instruction gets the model, billed all the time (about 4× the size of the
+     teleop app, around the clock).
+   - *Scale to zero* (`--min-replicas 0`, the live setting): almost free when idle; the first instruction after idle waits for two cold
      starts, the page shows *"Planner waking up…"*, and after 5 s the built-in rules answer instead (a cold planner
      costs a label, not a failure). Before a demo, `az containerapp update -n planner -g rg-robot-teleop --min-replicas 1`
      a few minutes ahead, and back to 0 after.
