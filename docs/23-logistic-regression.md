@@ -35,20 +35,13 @@ This is where Logistic Regression helps.
 4. For a new email, it combines the features and their weights into a **probability** between 0 and 1.
 5. The probability is turned into a decision, usually: above 0.5 → spam, otherwise not spam.
 
-![An S-shaped curve turning the number of suspicious words into a probability of spam, with a decision threshold at 0.5](../assets/images/logistic-regression.png)
+![An S-shaped curve turning the number of suspicious words into a probability of spam, with a decision threshold at 0.5](images/logistic-regression.png)
 
 ## Flow diagram
 
-```text
-New email
-        ↓
-Features (suspicious words, links, sender info)
-        ↓
-Learned weights
-        ↓
-Probability of spam (e.g. 0.92)
-        ↓
-Decision: Spam / Not spam
+```mermaid
+flowchart LR
+    A["New email"] --> B["Features<br/>(suspicious words, links,<br/>sender info)"] --> C["Learned weights"] --> D["Probability of spam<br/>(e.g. 0.92)"] --> E{"Spam / Not spam"}
 ```
 
 ## Real-world use cases

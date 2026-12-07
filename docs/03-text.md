@@ -56,7 +56,7 @@ So the same number of characters can take a different amount of memory, dependin
 
 ### Example: the word "AI"
 
-![The characters A and I become the numbers 65 and 73, then the binary patterns 01000001 and 01001001](../assets/images/text-to-numbers.png)
+![The characters A and I become the numbers 65 and 73, then the binary patterns 01000001 and 01001001](images/text-to-numbers.png)
 
 ### How does a computer process text?
 
@@ -77,8 +77,9 @@ So the same number of characters can take a different amount of memory, dependin
 
 ## Flow diagram
 
-```text
-Text ("AI") → Characters (A, I) → Numbers (65, 73) → Binary (01000001 01001001)
+```mermaid
+flowchart LR
+    A["Text (“AI”)"] --> B["Characters<br/>A, I"] --> C["Numbers<br/>65, 73"] --> D["Binary<br/>01000001 01001001"]
 ```
 
 ## Real-world use cases

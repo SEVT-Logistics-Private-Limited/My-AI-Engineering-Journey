@@ -4,11 +4,17 @@
 
 **I build AI systems end to end: LLM applications in production and robot learning in simulation, from training and evaluation to secure, tested deployment.**
 
-[Projects](#projects) · [Skills](#skills) · [Concept notes](docs/README.md) · [Contact](#contact)
+[Projects](#projects) · [Start here](#start-here) · [Repository map](#repository-map) · [Concept notes](docs/README.md) · [Skills](#skills) · [Contact](#contact)
 
 </div>
 
 ---
+
+| Project | What it does | Status | Try it |
+|---|---|---|---|
+| **[Vision-RL Pick-and-Place](#vision-rl-pick-and-place)** | A robot arm that sees a cube, picks it up with a policy learned by reinforcement learning, and follows typed instructions planned by a 551M-parameter Transformer | Live simulation on Azure | [Live demo](https://teleop.yellowsea-1b2af215.centralindia.azurecontainerapps.io/), no sign-in |
+| **[Yodha](#yodha-telugu-voice-ai-assistant)** | A Telugu voice assistant that answers vehicle questions out loud | In production on Azure | [Open](https://telugu-voice-app.gentletree-f4002f64.southindia.azurecontainerapps.io/assistant), sign-in required |
+| **[Engineering notes](docs/README.md)** | 34 short pages from CPUs to Transformers, each with a diagram and a link to where the idea runs in these projects | 34 of 34 written | [Start reading](docs/01-cpu.md) |
 
 ## Projects
 
@@ -66,6 +72,38 @@ Python · FastAPI · Gemini API · ChromaDB · multilingual-e5 · RAG · Server-
 
 *Status: the live deployment currently runs with manual retrieval switched off; answers come from the model alone until it is turned back on.*
 
+## Start here
+
+| If you are… | Read this first | Then |
+|---|---|---|
+| **Learning AI from the basics** | [Engineering notes](docs/README.md), in order from [CPU](docs/01-cpu.md) | Each note's *In our project* section shows the idea in real code |
+| **An engineer looking at the robot** | [Vision-RL write-up](projects/vision-rl-pickplace/README.md) → [How it works](projects/vision-rl-pickplace/docs/how-it-works.md) | [Engineering challenges](projects/vision-rl-pickplace/docs/engineering-challenges.md): nine problems, their root causes and measured fixes |
+| **Interested in the language-to-robot link** | [Instructions and the planner link](projects/vision-rl-pickplace/docs/instructions.md) | The [plan spec](projects/vision-rl-pickplace/tests/fixtures/plan_spec_v1/PLAN_SPEC.md) shared by both repositories |
+| **An engineer looking at LLM apps** | [Yodha write-up](projects/telugu-voice-assistant/README.md) → [How it works](projects/telugu-voice-assistant/docs/how-it-works.md) | [Security](projects/telugu-voice-assistant/docs/security.md) and the [Telugu language model](projects/telugu-voice-assistant/docs/telugu-model.md) |
+| **Short on time** | The demo above, then the [robot results](projects/vision-rl-pickplace/docs/results.md) | The [roadmap](ROADMAP.md) |
+
+## Repository map
+
+```text
+My-AI-Engineering-Journey/
+├── README.md                      you are here
+├── ROADMAP.md                     done, in progress, planned
+├── docs/                          34 engineering notes, one concept per page
+│   ├── README.md                  index, learning path, where each note is applied
+│   └── images/                    figures used by the notes
+├── projects/
+│   ├── vision-rl-pickplace/       the robot: full code, tests, trained models, deployment
+│   │   ├── src/pickplace/         environment, perception, policies, planning, remote control
+│   │   ├── scripts/               train, evaluate, serve the live demo, render the demo video
+│   │   ├── models/                the trained pick and place policies
+│   │   ├── web/                   the live page (three.js)
+│   │   ├── tests/                 the test suite, run in CI
+│   │   ├── deploy/                Docker and Azure Container Apps, with a runbook
+│   │   └── docs/                  results, how it works, challenges, instructions, remote control
+│   └── telugu-voice-assistant/    Yodha: write-up and docs (code in its own repository)
+└── .github/                       CI: robot tests, link checks, Mermaid diagram rendering
+```
+
 ## Skills
 
 | Area | Skills |
@@ -77,8 +115,9 @@ Python · FastAPI · Gemini API · ChromaDB · multilingual-e5 · RAG · Server-
 
 ## Also in this repository
 
-- **[34 concept notes](docs/README.md)**, from GPUs to RAG, each ending with where the concept appears in these projects.
+- **[34 engineering notes](docs/README.md)**, from CPUs to Transformers. Each one explains a concept in plain words, draws it as a diagram, and ends with where it runs in these projects: 21 of the 34 are applied, 16 in the robot and 14 in Yodha.
 - **[Roadmap](ROADMAP.md)**: what is done, in progress and next.
+- **Checked on every change:** the robot's tests, every internal link and image, and every Mermaid diagram (rendered in a headless browser).
 
 ## Contact
 

@@ -34,30 +34,20 @@ Many real-world questions are visual: "What's in this photo?" or "Is this road c
 5. **Image embeddings:** convert the visual information into numbers the model understands
 6. **Language model:** uses the image embeddings to answer the question
 
-![A 224x224 image divided into 196 patches](../assets/images/image-patches.png)
+![A 224x224 image divided into 196 patches](images/image-patches.png)
 
 ## Flow diagram
 
-```text
-Image input
-    ↓
-Image processing (resize, normalise, prepare)
-    ↓
-Divide into patches
-    ↓
-Vision encoder
-    ↓
-Image embeddings
-    ↓
-Language model
-    ↓
-Answer
+```mermaid
+flowchart TD
+    A["Image input"] --> B["Image processing<br/>(resize, normalise, prepare)"] --> C["Divide into patches"] --> D["Vision encoder"] --> E["Image embeddings"] --> F["Language model"] --> G["Answer"]
 ```
 
 Short version:
 
-```text
-Image → Vision encoder → Projector / connector → Multimodal LLM → Answer
+```mermaid
+flowchart LR
+    A["Image"] --> B["Vision encoder"] --> C["Projector / connector"] --> D["Multimodal LLM"] --> E["Answer"]
 ```
 
 ## Real-world use cases
@@ -68,9 +58,15 @@ Image → Vision encoder → Projector / connector → Multimodal LLM → Answer
 
 ## In our project
 
+### Telugu Voice AI Assistant
+
 **Not used yet.** Our project works with voice and text only, so it doesn't process images yet.
 
 The LLM we use (Gemini) can also accept images, so adding photo questions later would mean sending the image along with the question.
+
+### Vision-RL Pick-and-Place
+
+**Not used.** The robot finds the cube with a colour rule (OpenCV), not a learned vision model: one uniquely red cube under fixed lighting doesn't need one. Learned detection for cluttered scenes is on the [roadmap](../ROADMAP.md#planned). See [Image](04-image.md#vision-rl-pick-and-place).
 
 ---
 

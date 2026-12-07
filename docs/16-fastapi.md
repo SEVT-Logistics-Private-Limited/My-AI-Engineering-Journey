@@ -25,18 +25,9 @@ Once you understand what an [API](15-api.md) is, the next question is how to bui
 
 ## Flow diagram
 
-```text
-Client sends request (e.g. POST /tts)
-            ↓
-         FastAPI
-            ↓
-   Checks the request data
-            ↓
-   Runs your Python function
-            ↓
-  Sends the response (JSON)
-            ↓
-     Client gets the answer
+```mermaid
+flowchart LR
+    A["Client sends a request<br/>(e.g. POST /tts)"] --> B["FastAPI"] --> C["Checks the<br/>request data"] --> D["Runs your<br/>Python function"] --> E["Sends the<br/>response (JSON)"] --> F["Client gets<br/>the answer"]
 ```
 
 ## Real-world use cases
@@ -46,6 +37,8 @@ Client sends request (e.g. POST /tts)
 - Microservices
 
 ## In our project
+
+### Telugu Voice AI Assistant
 
 **Used. Our voice assistant's server is a FastAPI app.**
 
@@ -80,6 +73,26 @@ It runs with **uvicorn** inside a **Docker** container on **Azure Container Apps
 ![FastAPI docs page of the voice assistant](../projects/telugu-voice-assistant/images/api-docs.png)
 
 Live docs: [`/docs`](https://telugu-voice-app.gentletree-f4002f64.southindia.azurecontainerapps.io/docs) · Code: [`voice-assistant/api.py`](https://github.com/SEVT-Logistics-Private-Limited/tiny-llm-jetson/blob/main/voice-assistant/api.py)
+
+### Vision-RL Pick-and-Place
+
+**Used. The live demo's server is a FastAPI app**, run by uvicorn in a Docker container on Azure.
+
+| FastAPI feature | How we use it |
+|---|---|
+| `@app.websocket("/ws")` | One WebSocket per browser: controls in, states out |
+| `@app.get("/healthz")` | Health check: is the server up, and how many people are connected |
+| `StaticFiles` | Serves the page, three.js and the robot's 3D model |
+| **async** | The planner is called with `httpx.AsyncClient`, so a slow planner never freezes anyone's view |
+| **Pydantic** | Every planner answer is parsed into typed models ([`planning/spec.py`](../projects/vision-rl-pickplace/src/pickplace/planning/spec.py)) before it is trusted |
+
+The physics runs in a separate process, not inside FastAPI: the web server only passes messages, so a slow client can never slow the simulation down.
+
+```text
+Browser → /ws → FastAPI (messages, sessions, limits) ⇄ simulation process (physics, policies, camera)
+```
+
+Code: [`remote/server.py`](../projects/vision-rl-pickplace/src/pickplace/remote/server.py), [`remote/worker.py`](../projects/vision-rl-pickplace/src/pickplace/remote/worker.py)
 
 ---
 

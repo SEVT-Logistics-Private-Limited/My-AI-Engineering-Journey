@@ -37,7 +37,7 @@ Every pixel has **3 numerical values**, one each for red, green and blue. Each v
 | Yellow | (255, 255, 0) |
 | Magenta | (255, 0, 255) |
 
-![An image split into its red, green and blue channels](../assets/images/rgb-channels.png)
+![An image split into its red, green and blue channels](images/rgb-channels.png)
 
 ### How does a computer process an image?
 
@@ -50,10 +50,9 @@ Every pixel has **3 numerical values**, one each for red, green and blue. Each v
 
 ## Flow diagram
 
-```text
-Image input → Image decoding → Pixel representation
-                                        ↓
-Processed image ← Image processing ← Image as an array
+```mermaid
+flowchart LR
+    A["Image input"] --> B["Image decoding"] --> C["Pixel representation"] --> D["Image as an array"] --> E["Image processing"] --> F["Processed image"]
 ```
 
 ## Real-world use cases
@@ -64,6 +63,29 @@ Processed image ← Image processing ← Image as an array
 - Input for AI models that understand images ([VLM](10-vlm.md))
 
 ## In our project
+
+### Vision-RL Pick-and-Place
+
+**Used. The camera is how the robot finds the cube.** An overhead camera above the table gives two images every control step, and computer vision (OpenCV) turns them into the cube's 3D position.
+
+| Image | In our robot |
+|---|---|
+| **Colour (RGB) image** | 320 × 240 pixels, 3 channels: what the camera sees |
+| **Depth image** | Same size, one number per pixel: how far away that surface is |
+| **Finding the cube** | Convert RGB to HSV, keep the red pixels (`cv2.inRange`), clean the mask, take the largest blob |
+| **Pixel → 3D** | The blob's centre pixel + its depth + the camera's settings (intrinsics) give a 3D point, accurate to **1.8 mm** on average |
+
+![Three views of one camera frame: the camera image with the detected top face outlined and the estimate (0.618, 0.120, 0.040) m with 1.8 mm error; the segmentation, with the top face used and the side faces rejected; and the height map from depth, with the cube 4 cm above the floor](../projects/vision-rl-pickplace/assets/perception.png)
+
+Depth does a second job: only pixels about 4 cm above the floor count as the cube's top face, so its sides, seen at an angle, don't pull the estimate off centre.
+
+```text
+Camera → RGB + depth images → red mask (HSV) → largest blob → centre pixel + depth → 3D position → policy
+```
+
+Code: [`perception.py`](../projects/vision-rl-pickplace/src/pickplace/perception.py) (`segment`, `detect`, `pixel_to_world`), [`camera.py`](../projects/vision-rl-pickplace/src/pickplace/camera.py)
+
+### Telugu Voice AI Assistant
 
 **Not used yet.** Our project works with voice and text only, so it doesn't process images yet.
 

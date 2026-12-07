@@ -20,7 +20,7 @@ Imagine you want to play a game and have to decide whether to play outside or st
 
 Based on the answers, you make the decision. That is exactly the idea behind a Decision Tree.
 
-![A decision tree that asks whether it is raining and whether it is too cold, ending in stay inside or play outside](../assets/images/decision-tree.png)
+![A decision tree that asks whether it is raining and whether it is too cold, ending in stay inside or play outside](images/decision-tree.png)
 
 ## Why is it needed?
 
@@ -37,16 +37,12 @@ Based on the answers, you make the decision. That is exactly the idea behind a D
 
 ## Flow diagram
 
-```text
-              Is it raining?
-              /            \
-           Yes              No
-            ↓                ↓
-       Stay inside     Is it too cold?
-                        /          \
-                     Yes            No
-                      ↓              ↓
-                 Stay inside    Play outside
+```mermaid
+flowchart TD
+    A{"Is it raining?"} -- Yes --> B["Stay inside"]
+    A -- No --> C{"Is it too cold?"}
+    C -- Yes --> D["Stay inside"]
+    C -- No --> E["Play outside"]
 ```
 
 ## Real-world use cases

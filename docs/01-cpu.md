@@ -74,19 +74,16 @@ Two things limit LLM training on a CPU:
 
 ## Flow diagram
 
-```text
-Instruction 1  →  Instruction 2  →  Instruction 3  →  Instruction 4
-                (one after another, step by step)
+```mermaid
+flowchart LR
+    I1["Instruction 1"] --> I2["Instruction 2"] --> I3["Instruction 3"] --> I4["Instruction 4"]
+```
 
-Image / Sentence / Audio
-          ↓
-   Converted to numbers
-          ↓
-  Binary (0s and 1s)
-          ↓
-         CPU
-          ↓
- Executes instructions → Result
+*One after another, step by step.*
+
+```mermaid
+flowchart LR
+    A["Image / Sentence / Audio"] --> B["Converted to numbers"] --> C["Binary<br/>(0s and 1s)"] --> D["CPU"] --> E["Executes instructions"] --> F["Result"]
 ```
 
 ```text
@@ -103,6 +100,8 @@ Image / Sentence / Audio
 
 ## In our project
 
+### Telugu Voice AI Assistant
+
 **Used.** The live voice assistant runs on **CPU-based cloud servers**. No GPU is needed in production.
 
 | Where | How the CPU is used |
@@ -117,7 +116,7 @@ Image / Sentence / Audio
 User request → Azure server (CPU) → calls Gemini (Google's GPUs) → CPU cleans the answer → response
 ```
 
-### Binary in our project
+#### Binary in our project
 
 Audio is binary data (bytes), but our API sends JSON, which is text. So audio bytes are converted to **base64** text and back again. This happens when the browser can't do speech recognition itself and uploads the recording, and for every spoken answer sent back to the browser.
 
@@ -125,7 +124,7 @@ Audio is binary data (bytes), but our API sends JSON, which is text. So audio by
 Audio (binary bytes) → base64 text → sent in JSON → decoded back to bytes → played / transcribed
 ```
 
-### How far can our models train on a CPU? (measured)
+#### How far can our models train on a CPU? (measured)
 
 We trained our own GPT-style models on GPUs: a scaling study from 984 parameters to 3 billion, on a tiny one-sentence corpus (see [GPU](02-gpu.md#in-our-project)), and the 25M Telugu model. To compare, we timed the **exact same model settings** on a **4-core cloud CPU** (Intel Xeon, 16 GB RAM):
 
@@ -140,6 +139,25 @@ We trained our own GPT-style models on GPUs: a scaling study from 984 parameters
 **Answer: on a typical CPU you can practically train models up to about 100–150 million parameters**, and each run takes hours. Above about 1 billion parameters, an ordinary computer runs out of memory. That's why all our real training happened on GPUs.
 
 Code: [`voice-assistant/api.py`](https://github.com/SEVT-Logistics-Private-Limited/tiny-llm-jetson/blob/main/voice-assistant/api.py) · Model settings: [`tiny_llm_1m.py`](https://github.com/SEVT-Logistics-Private-Limited/tiny-llm-jetson/blob/main/research/scaling/tiny_llm_1m.py), [`tiny_llm_telugu.py`](https://github.com/SEVT-Logistics-Private-Limited/tiny-llm-jetson/blob/main/research/telugu/tiny_llm_telugu.py), [`tiny_llm_150m.py`](https://github.com/SEVT-Logistics-Private-Limited/tiny-llm-jetson/blob/main/research/scaling/tiny_llm_150m.py)
+
+### Vision-RL Pick-and-Place
+
+**Used: the whole robot project runs on CPUs, from training to the live demo.** No GPU is involved anywhere.
+
+| Where | How the CPU is used |
+|---|---|
+| Training | The pick policy trains in about **18 minutes** (60,000 steps) and the place skill in 95 minutes, on a standard 4-core CPU |
+| Physics and the camera | PyBullet simulates the arm 240 times a second and draws the camera image in software |
+| The live demo | Azure Container Apps, CPU only: one simulation at 24 ticks a second uses about half of one core (45–76%) |
+| Running the policies | The trained networks are exported to plain numpy ([`agent.py`](../projects/vision-rl-pickplace/src/pickplace/agent.py)), so the server runs them as a few matrix multiplications, without PyTorch |
+
+**Why a CPU is enough here:** the policies are small (two layers of 256 neurons, about 70,000 parameters for the pick), and SAC reuses every simulated step many times from its replay buffer, so it needs few of them. The CPU's limit is rendering: drawing a 480 × 360 frame takes 54 ms, longer than one 41.7 ms tick, which is why the browser draws the robot itself (see [Video](06-video.md#vision-rl-pick-and-place)).
+
+```text
+Train (CPU, 18 min) → export to numpy → live server (CPU) → policy step + physics, 24 times a second → browser
+```
+
+Code: [`train_rl.py`](../projects/vision-rl-pickplace/scripts/train_rl.py), [`export_policy.py`](../projects/vision-rl-pickplace/scripts/export_policy.py), measurements in [Remote control](../projects/vision-rl-pickplace/docs/remote-control.md)
 
 ---
 

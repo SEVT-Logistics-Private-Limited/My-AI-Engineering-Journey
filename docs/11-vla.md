@@ -45,18 +45,9 @@ The VLA:
 
 ## Flow diagram
 
-```text
-Instruction: "Pick up the red bottle"
-              ↓
-Sees the bottle (camera)
-              ↓
-Understands the instruction
-              ↓
-Determines the required movement
-              ↓
-Generates the action
-              ↓
-Robot picks up the bottle
+```mermaid
+flowchart LR
+    A["Instruction:<br/>“Pick up the red bottle”"] --> B["Sees the bottle<br/>(camera)"] --> C["Understands<br/>the instruction"] --> D["Determines the<br/>required movement"] --> E["Generates<br/>the action"] --> F["Robot picks up<br/>the bottle"]
 ```
 
 ## Real-world use cases
@@ -69,12 +60,12 @@ Robot picks up the bottle
 
 ### Vision-RL Pick-and-Place
 
-**Partly used: our robot has the Vision and Action parts, and a place for the Language part, but no trained language model yet.** It finds a cube with a camera, picks it up and sets it down. Its page now takes an instruction ("place the block in the green zone"): a separate planner turns the words into a plan of named steps, and the robot carries the plan out with its learned skills. Today simple rules stand in for that planner, so it is a vision-to-action system with a language interface, not a full VLA. [Project page →](../projects/vision-rl-pickplace/README.md) · [Instructions →](../projects/vision-rl-pickplace/docs/instructions.md)
+**Partly used: our robot has all three parts, Vision, Language and Action, but as separate parts rather than one model.** It finds a cube with a camera, picks it up and sets it down. Its page takes an instruction ("place the block in the green zone"): a separate planner, a trained 551M-parameter [Transformer](31-transformers.md#vision-rl-pick-and-place), turns the words into a plan of named steps, and the robot carries the plan out with its learned skills. So it is a modular vision-language-action system, not a single VLA model. [Project page →](../projects/vision-rl-pickplace/README.md) · [Instructions →](../projects/vision-rl-pickplace/docs/instructions.md)
 
 | VLA step | In our robot | Built? |
 |---|---|---|
 | **Sees** the object with a camera | An overhead depth camera. Computer vision (OpenCV) finds the red cube and works out its 3D position, to within 1.8 mm on average | Yes |
-| **Understands** the instruction | A planner turns the words into a plan (`FIND RED_BLOCK → PICK RED_BLOCK → PLACE GREEN_ZONE → END`) through a fixed interface; the robot checks the plan, finds the places it names and runs it. The planner here is a set of rules, not a language model; a trained model is being built to replace it behind the same interface | Interface yes, language model not yet |
+| **Understands** the instruction | A planner turns the words into a plan (`FIND RED_BLOCK → PICK RED_BLOCK → PLACE GREEN_ZONE → END`) through a fixed interface; the robot checks the plan, finds the places it names and runs it. Live, the planner is a trained 551M-parameter Transformer running as its own service; a rule-based stand-in answers if it is down | Yes |
 | **Determines** the required movement | A state estimator keeps track of the cube, even when the arm hides it; a policy trained with [reinforcement learning](21-reinforcement-learning.md#vision-rl-pick-and-place) chooses each hand move of the pick, and a planned carry takes the cube to the goal | Yes |
 | **Generates** the action | Each hand move is converted into commands for the arm's 7 joints (inverse kinematics), plus open or close for the gripper | Yes |
 
@@ -99,13 +90,12 @@ Camera image → computer vision → state estimator → learned pick policy →
 Why we built it this way: separate parts train in minutes on a CPU, and each one can be measured on its own (for example, the 1.8 mm vision error). A VLA model needs far more data and computing power.
 
 Next steps toward a full VLA:
-1. **A trained language model for the planner:** the typed instruction and the plan interface are built and tested with a rule-based stand-in; a small model trained to produce plans replaces the rules, and spoken instructions (speech-to-text, as our voice assistant does) can feed the same box.
-2. **Give the goal to the policy:** train one goal-conditioned policy that follows many instructions, instead of one fixed task.
-3. **Learn vision too:** replace the colour detector with a learned image model (visual RL from pixels, on the [roadmap](../ROADMAP.md#planned)), then compare against an open VLA model fine-tuned on demonstrations from our simulator.
+1. **Give the goal to the policy:** train one goal-conditioned policy that follows many instructions, instead of one fixed task.
+2. **Learn vision too:** replace the colour detector with a learned image model (visual RL from pixels, on the [roadmap](../ROADMAP.md#planned)), then compare against an open VLA model fine-tuned on demonstrations from our simulator.
 
 ### Telugu Voice AI Assistant
 
-**Not used yet.** The voice assistant is not a robot: it answers questions but doesn't perform physical actions. It does have a language part (Telugu speech and text), which is the part our robot is missing. Together, the two projects cover vision, language and action, but not yet in one system.
+**Not used yet.** The voice assistant is not a robot: it answers questions but doesn't perform physical actions. It does have a speech part (Telugu speech to text and back) that the robot lacks: spoken instructions to the robot, through the same planner, would join the two projects.
 
 ---
 

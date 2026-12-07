@@ -34,11 +34,14 @@ That's why video needs a [GPU](02-gpu.md).
 
 ## Flow diagram
 
-```text
-1 second of a 30 FPS video:
+One second of a 30 FPS video:
 
-Frame 1 → Frame 2 → Frame 3 → ... → Frame 30
-└──────────────── 1 second ────────────────┘
+```mermaid
+flowchart LR
+    subgraph SEC["1 second = 30 frames, one every 33 ms"]
+        direction LR
+        F1["Frame 1<br/>0 ms"] --> F2["Frame 2<br/>33 ms"] --> F3["Frame 3<br/>67 ms"] --> DOTS["…"] --> F30["Frame 30<br/>967 ms"]
+    end
 ```
 
 ## Real-world use cases
@@ -49,6 +52,29 @@ Frame 1 → Frame 2 → Frame 3 → ... → Frame 30
 - Slow-motion video (recorded at high FPS)
 
 ## In our project
+
+### Vision-RL Pick-and-Place
+
+**Used: the robot project runs at several rates, each chosen for its job.**
+
+| What | Rate | Why |
+|---|---|---|
+| Physics | 240 steps a second | Small steps keep contacts (fingers on the cube) stable |
+| Control: the policy decides, the browser gets a state | **24 a second** (every 41.7 ms) | 10 physics steps per decision |
+| Video view | 12 fps | Drawing a 480 × 360 frame takes 54 ms, more than one tick |
+| AI camera inset | Up to 6 fps (about 2.7 measured) | Only while someone watches; the page acknowledges each frame |
+| 3D view | The screen's own rate (for example 60 fps) | The browser smoothly interpolates between the 24 states a second |
+| README demo | 24 fps (MP4), 15 fps (GIF) | A smaller GIF |
+
+On a slow connection the rate drops instead of the delay growing: the server only sends the newest state or frame, and only a few ahead of what the page has acknowledged.
+
+```text
+240 Hz physics → 24 Hz control and states → browser draws at 60 fps (interpolated)
+```
+
+Code: [`default.yaml`](../projects/vision-rl-pickplace/config/default.yaml) (`sim:`, `remote.stream_fps`, `autopilot.camera_fps`), measurements in [Remote control](../projects/vision-rl-pickplace/docs/remote-control.md)
+
+### Telugu Voice AI Assistant
 
 **Not used yet.** Our project works with voice and text only, so it doesn't process video yet.
 

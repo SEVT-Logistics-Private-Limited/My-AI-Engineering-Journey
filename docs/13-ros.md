@@ -36,16 +36,18 @@ ROS acts like the robot's nervous system. Each part (camera, sensor, arm) sends 
 
 ## Flow diagram
 
-```text
-Camera  ─┐
-Sensors ─┤
-Arms    ─┼──→  ROS  ←──→  AI brain (VLA)
-Mic     ─┘
-        (connects, communicates, coordinates)
+```mermaid
+flowchart LR
+    Camera --> ROS
+    Sensors --> ROS
+    Arms <--> ROS
+    Mic --> ROS
+    ROS["ROS<br/>connects, communicates,<br/>coordinates"] <--> AI["AI brain (VLA)"]
 ```
 
-```text
-Camera sees the bottle → ROS → VLA decides "pick it up" → ROS → Arm moves
+```mermaid
+flowchart LR
+    A["Camera sees the bottle"] --> B["ROS"] --> C["VLA decides<br/>“pick it up”"] --> D["ROS"] --> E["Arm moves"]
 ```
 
 ## Real-world use cases

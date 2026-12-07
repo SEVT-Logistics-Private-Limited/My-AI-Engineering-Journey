@@ -42,16 +42,9 @@ These numbers are then used to look up the **embeddings** (see [Transformers](31
 
 ## Flow diagram
 
-```text
-Text input: "I love AI"
-        ↓
-Tokenization: ["I", "love", "AI"]
-        ↓
-Token IDs: [40, 2031, 1589]
-        ↓
-Embeddings
-        ↓
-Transformer
+```mermaid
+flowchart LR
+    A["Text input:<br/>“I love AI”"] --> B["Tokenization:<br/>I · love · AI"] --> C["Token IDs:<br/>40, 2031, 1589"] --> D["Embeddings"] --> E["Transformer"]
 ```
 
 ## Real-world use cases

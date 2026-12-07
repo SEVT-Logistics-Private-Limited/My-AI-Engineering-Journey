@@ -38,10 +38,11 @@ Over many rounds, the agent learns the actions that earn the most reward.
 
 ## Flow diagram
 
-```text
-Agent → Takes action → Environment → Reward / Penalty
-  ↑                                        ↓
-Chooses a better action  ←────────────  Learns
+```mermaid
+flowchart LR
+    A["Agent"] -- takes action --> E["Environment"]
+    E -- reward / penalty --> L["Learns"]
+    L -- chooses a better action --> A
 ```
 
 ## Real-world use cases

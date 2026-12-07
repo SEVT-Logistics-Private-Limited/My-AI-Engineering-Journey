@@ -27,3 +27,18 @@ jobs:
       - name: External links
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: python3 .github/scripts/check_links.py --external
+
+  diagrams:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Mermaid and a headless browser
+        run: |
+          npm install --no-save mermaid@11 playwright@1
+          npx playwright install --with-deps chromium
+      - name: Every Mermaid diagram renders
+        run: node .github/scripts/check_mermaid.js

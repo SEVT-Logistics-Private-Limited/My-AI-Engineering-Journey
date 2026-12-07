@@ -30,7 +30,7 @@ You can observe a pattern: as the years of experience increase, the salary incre
 6 years of experience → 8 LPA
 ```
 
-![Five known salary points, the fitted straight line, and the predicted salary of 8 LPA at 6 years of experience](../assets/images/linear-regression.png)
+![Five known salary points, the fitted straight line, and the predicted salary of 8 LPA at 6 years of experience](images/linear-regression.png)
 
 ## Why is it needed?
 
@@ -55,14 +55,10 @@ Experience = 6  →  Salary = 1 × 6 + 2 = 8 LPA
 
 ## Flow diagram
 
-```text
-Training data: Experience → Salary
-        ↓
-Fit the best straight line through the points
-        ↓
-New input (6 years)
-        ↓
-Predicted number (8 LPA)
+```mermaid
+flowchart LR
+    A["Training data:<br/>Experience → Salary"] --> B["Fit the best straight<br/>line through the points"]
+    C["New input<br/>(6 years)"] --> B --> D["Predicted number<br/>(8 LPA)"]
 ```
 
 ## Real-world use cases

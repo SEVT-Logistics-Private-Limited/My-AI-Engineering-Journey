@@ -50,19 +50,24 @@ The limit is **GPU memory (VRAM)**. Training needs about **16 bytes per paramete
 
 ## Flow diagram
 
-```text
-CPU (step by step):
-Task 1 → Task 2 → Task 3 → Task 4
-
-GPU (in parallel):
-Task 1
-Task 2      → all at the same time → Result
-Task 3
-Task 4
+```mermaid
+flowchart TB
+    subgraph CPU["CPU: step by step"]
+        direction LR
+        C1["Task 1"] --> C2["Task 2"] --> C3["Task 3"] --> C4["Task 4"]
+    end
+    subgraph GPU["GPU: in parallel"]
+        direction LR
+        G1["Task 1"] & G2["Task 2"] & G3["Task 3"] & G4["Task 4"] --> R["Result<br/>(all at the same time)"]
+    end
+    CPU ~~~ GPU
 ```
 
-```text
-Model size (parameters) × 16 bytes  →  training memory needed  →  fits in GPU memory?  →  yes: train / no: use bf16, smaller batch, bigger GPU
+```mermaid
+flowchart LR
+    A["Model size (parameters)<br/>× 16 bytes"] --> B["Training memory needed"] --> C{"Fits in GPU memory?"}
+    C -- yes --> D["Train"]
+    C -- no --> E["Use bf16, a smaller batch,<br/>or a bigger GPU"]
 ```
 
 ## Real-world use cases
@@ -72,6 +77,8 @@ Model size (parameters) × 16 bytes  →  training memory needed  →  fits in G
 - Training and running AI models (LLMs, image models)
 
 ## In our project
+
+### Telugu Voice AI Assistant
 
 **Used, for training our own models from scratch.** Training means billions of calculations, so it needs a GPU.
 
@@ -93,7 +100,7 @@ Saving models in **bf16** also halved the file size: the 3B model's checkpoint i
 Training script (Python) → GPU (Jetson / A100) → trained model file (.pt) → saved to Hugging Face
 ```
 
-### How far did we train on each GPU?
+#### How far did we train on each GPU?
 
 Training memory per model (calculated from each model's size at 16 bytes per parameter; it doesn't include the extra per-batch memory):
 
@@ -109,7 +116,7 @@ Training memory per model (calculated from each model's size at 16 bytes per par
 | Rung 7 | 3B | ~48 GB | A100 (80 GB) | ~60% + batch memory |
 | Rung 8 | 3.07B | ~49 GB | A100 (80 GB) | ~61% + batch memory → **full**: the largest model that fit |
 
-### Are we using 100% of the GPU, or half of it?
+#### Are we using 100% of the GPU, or half of it?
 
 **It depends on the model:**
 
@@ -120,6 +127,10 @@ Training memory per model (calculated from each model's size at 16 bytes per par
 Note: "using the GPU" has two meanings. **Memory** (how much VRAM is filled) is what we calculated above. **Compute** (how busy the GPU cores are, in %) wasn't logged during training. It can be checked live with `nvidia-smi` on the A100 or `tegrastats` on the Jetson.
 
 Code: [`tiny_llm_400m.py`](https://github.com/SEVT-Logistics-Private-Limited/tiny-llm-jetson/blob/main/research/scaling/tiny_llm_400m.py) (bf16 + gradient checkpointing), [`tiny_llm_3b.py`](https://github.com/SEVT-Logistics-Private-Limited/tiny-llm-jetson/blob/main/research/scaling/tiny_llm_3b.py) (bf16 save), [`tiny_llm_5b.py`](https://github.com/SEVT-Logistics-Private-Limited/tiny-llm-jetson/blob/main/research/scaling/tiny_llm_5b.py) (3.07B, hardware maximum)
+
+### Vision-RL Pick-and-Place
+
+**Not needed.** The robot trains and runs on CPUs only: its policies are small, and SAC learns from few simulated steps, so the pick policy trains in 18 minutes on a 4-core CPU. See [CPU](01-cpu.md#vision-rl-pick-and-place).
 
 ---
 
