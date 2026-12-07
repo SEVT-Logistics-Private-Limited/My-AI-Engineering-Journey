@@ -63,7 +63,7 @@ The baseline shows the task is solvable; the learned controllers reach the same 
 
 <img src="assets/instruction_demo.gif" width="560" alt="Animation of the page: the instruction put the red block in the blue zone is sent; a plan appears (Find the red block, Pick up the red block, Place it in the blue zone, Done) and each step shows a spinner while the arm works and a tick when it is done; the red block ends inside the blue square on the floor">
 
-Type *"put the red block in the blue zone"* and a planner turns the words into a checked plan (`FIND → PICK → PLACE → END`); the arm carries it out with the same learned skills while each step ticks off. The planner is a separate service behind a fixed, tested format: a rule-based stand-in today, a trained language model next.
+Type *"put the red block in the blue zone"* and a planner turns the words into a checked plan (`FIND → PICK → PLACE → END`); the arm carries it out with the same learned skills while each step ticks off. The planner is a separate service behind a fixed, tested format: live, it is a trained [551M-parameter Transformer](https://github.com/SEVT-Logistics-Private-Limited/Robot_Planner_v2-500M-Parameter-Version) running next to the simulation on Azure; a rule-based stand-in answers if it is down.
 
 | 199 / 200 | 2.3 s |
 |:---:|:---:|

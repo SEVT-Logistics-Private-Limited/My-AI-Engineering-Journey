@@ -19,7 +19,7 @@ Type *"place the block in the green zone"* in the live page and watch the arm do
 | Output | `FIND RED_BLOCK → PICK RED_BLOCK → PLACE GREEN_ZONE → END` | The arm moving the block |
 | Knows about | words and the step vocabulary | where things are, how to grasp, whether a step worked |
 
-The planner never moves the arm and the body never reads English. **They only talk through one agreed message: the plan** ([spec v1](../tests/fixtures/plan_spec_v1/PLAN_SPEC.md)). No code is shared between the two repositories; the only link is one setting, `PLANNER_URL`. Until a real planner is attached, a built-in rule planner ([`fake_planner.py`](../src/pickplace/planning/fake_planner.py)) answers with the same API, so the body never waits for the brain.
+The planner never moves the arm and the body never reads English. **They only talk through one agreed message: the plan** ([spec v1](../tests/fixtures/plan_spec_v1/PLAN_SPEC.md)). No code is shared between the two repositories; the only link is one setting, `PLANNER_URL`. Live, the planner is a trained [551M-parameter Transformer](https://github.com/SEVT-Logistics-Private-Limited/Robot_Planner_v2-500M-Parameter-Version) that runs as its own internal service next to the simulation. When no planner is attached or it does not answer, a built-in rule planner ([`fake_planner.py`](../src/pickplace/planning/fake_planner.py)) answers with the same API, so the body never waits for the brain.
 
 ## The plan language
 
@@ -119,7 +119,7 @@ python scripts/evaluate_instructions.py --workers 4                             
 | Instruction to finished in the live page, at half speed (median / p95) | 2.3 s / 2.9 s | 2.3 s / 3.0 s |
 | Refusals as expected (the 8 `unsupported` and `cannot_plan` fixtures) | 8/8 | 8/8 |
 
-These runs use **the built-in rule planner**, so the "planner wrong" row measures the rules, not a trained model: all 200 plans came from the fallback, and a real planner's accuracy is measured with the same script (`--planner-url`). What the table does show is the body: given a right plan, the arm puts the block in the zone 199 times in 200. The one failure is the learned pick policy missing a block that its own first grasp had pushed against the hand.
+These runs use **the built-in rule planner**, so the "planner wrong" row measures the rules, not a trained model: all 200 plans came from the fallback, and a real planner's accuracy is measured with the same script (`--planner-url`). The trained 551M planner answers all 35 shared cases correctly, and in the live page its plans run the same way (the [runbook](../deploy/RUNBOOK.md#3-azure-container-apps-plan-2b) has the live checks). What the table does show is the body: given a right plan, the arm puts the block in the zone 199 times in 200. The one failure is the learned pick policy missing a block that its own first grasp had pushed against the hand.
 
 Other measurements:
 
@@ -131,10 +131,10 @@ Other measurements:
 ## Limits
 
 - **One block, one place:** a plan is `FIND, PICK, PLACE, END` for one block and one zone. Several coloured blocks (the detector only finds red), multi-step instructions ("put the red block in green and the yellow block in blue") and stacking (`PLACE ON_<object>`, which needs a new or scripted "place on top" skill) are the next version of the spec.
-- **The planner is a separate project.** This repository ships the plan format, a rule-based stand-in and everything that runs a plan; the language model that replaces the rules is built against the same spec and attached through `PLANNER_URL`.
+- **The planner is a separate project.** This repository ships the plan format, a rule-based stand-in and everything that runs a plan; the language model ([551M-parameter Transformer](https://github.com/SEVT-Logistics-Private-Limited/Robot_Planner_v2-500M-Parameter-Version)) is built in its own repository against the same spec and attached through `PLANNER_URL`.
 - **The learned skills are not perfect:** the pick policy misses about 1% of the time and the fully learned place 2–5%, as in the [results](results.md); a retry recovers most of them.
 - **A fresh scene for every instruction:** an instruction does not continue from where the arm was.
-- **No deployment from here:** the Azure parts (the planner as a second, internal-only container app, `PLANNER_URL` on the teleop app, scale-to-zero of both) are prepared in `deploy/` and described in the [runbook](../deploy/RUNBOOK.md#5-instructions-plan-b) but have not been run against Azure.
+- **Live on Azure since 7 December 2026:** the planner is a second, internal-only container app and `PLANNER_URL` points the teleop app at it; the steps and the choice between an always-on planner and scale-to-zero are in the [runbook](../deploy/RUNBOOK.md#5-instructions-plan-b).
 
 ## Code map
 

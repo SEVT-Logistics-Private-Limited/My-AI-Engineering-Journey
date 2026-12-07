@@ -137,8 +137,13 @@ export class Instructions {
 
   onError(msg) {
     this.setPending(false);
-    this.running = false;
-    for (const item of this.items) if (item.status === "running" || item.status === "waiting") item.status = "stopped";
+    if (this.running) {                 // the plan on screen was cut short: show where it stopped
+      this.running = false;
+      for (const item of this.items) if (item.status === "running" || item.status === "waiting") item.status = "stopped";
+    } else {                            // an answer to a new instruction: an earlier, finished plan is not it
+      this.items = [];
+      this.el.tag.hidden = true;
+    }
     this.drawSteps();
     this.note(String(msg.message ?? "Something went wrong."), "bad");
     return true;
