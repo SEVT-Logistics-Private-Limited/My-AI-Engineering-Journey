@@ -1,5 +1,7 @@
 # Remote control runbook
 
+[← Project README](../README.md) · [Remote control](../docs/remote-control.md) · [Instructions](../docs/instructions.md)
+
 How to run, share, deploy and operate the browser remote control. Commands run from
 `projects/vision-rl-pickplace`.
 

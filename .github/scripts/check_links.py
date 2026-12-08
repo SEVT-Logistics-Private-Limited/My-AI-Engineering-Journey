@@ -4,6 +4,7 @@ Default (offline, runs on every pull request):
   - relative links and images point to files that exist
   - #anchors exist in the target page (GitHub heading slugs)
   - every image has alt text
+  - every figure in a documentation media folder is used somewhere (no orphaned files)
 
 --external (weekly): also requests every http(s) link and fails on 404/410,
 which catches pages moved in other repositories. Other HTTP errors and timeouts
@@ -28,6 +29,9 @@ EMPTY_ALT_RE = re.compile(r"!\[\s*\]\(")
 HTML_SRC_RE = re.compile(r"<(?:img|source)\b[^>]*?\b(?:src|srcset)=\"([^\"]+)\"", re.I)
 IMG_TAG_RE = re.compile(r"<img\b[^>]*>", re.I)
 HEADING_RE = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
+MEDIA_DIRS = ("docs/images", "projects/*/assets", "projects/*/images")  # documentation figures, not app assets
+MEDIA_EXT = {".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".mp4"}
+REFERRER_EXT = {".md", ".html", ".js", ".py", ".yml", ".yaml"}
 
 
 def markdown_files():
@@ -101,6 +105,14 @@ def check_internal():
     return errors, external
 
 
+def check_orphans():
+    """Figures that no page, script or workflow mentions by file name: clutter, or a lost link."""
+    media = [f for pattern in MEDIA_DIRS for d in ROOT.glob(pattern) for f in d.iterdir() if f.suffix.lower() in MEDIA_EXT]
+    text = "\n".join(f.read_text(encoding="utf-8", errors="ignore") for f in ROOT.rglob("*")
+                     if f.suffix in REFERRER_EXT and f.is_file() and not SKIP_DIRS.intersection(f.relative_to(ROOT).parts))
+    return [(f"{f.relative_to(ROOT)}:1", "orphaned file: nothing links to it") for f in sorted(media) if f.name not in text]
+
+
 def check_external(urls):
     errors, warnings = [], []
     headers = {"User-Agent": "Mozilla/5.0 (compatible; repo-link-check)"}
@@ -131,6 +143,7 @@ def main():
     args = parser.parse_args()
 
     errors, external = check_internal()
+    errors += check_orphans()
     warnings = []
     if args.external:
         ext_errors, warnings = check_external(external)

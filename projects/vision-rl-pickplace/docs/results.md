@@ -8,6 +8,10 @@ All numbers come from **100 held-out test episodes** (seeds 30000–30099). In e
 
 ## Pick and place
 
+<img src="../assets/learned_place.gif" width="280" alt="Fully learned: a SAC pick policy and a SAC place policy, acting on camera estimates, move the cube onto the green goal disc"> <img src="../assets/hybrid_place.gif" width="280" alt="Learned SAC pick, acting on camera estimates, followed by a scripted carry and place onto the green goal disc"> <img src="../assets/baseline_place.gif" width="280" alt="Classical Vision + IK baseline picking up the cube, carrying it to the green goal disc and setting it down">
+
+*The three controllers in the table below, all acting on the camera. Left: fully learned (learned pick + learned place). Middle: learned pick + scripted place. Right: classical Vision + IK baseline. Real time, 24 fps.*
+
 | Controller | Object position from | Success | Placement error, mean (max) |
 |---|---|---|---|
 | Learned pick + scripted place | **Camera + state estimator** | **100%** (100/100) | 4.4 mm (14.2 mm) |
