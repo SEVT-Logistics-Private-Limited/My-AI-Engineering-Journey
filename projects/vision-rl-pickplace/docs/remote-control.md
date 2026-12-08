@@ -6,7 +6,7 @@
 
 Watch the trained AI pick and place, then drive the arm yourself from a laptop or a phone. The simulation runs on a server; the page draws it in 3D at the screen's own resolution and sends keyboard, touch or gamepad input back. To run it yourself, share it from your computer or deploy your own copy, see the [runbook](../deploy/RUNBOOK.md).
 
-**On this page:** [Watch the AI](#watch-the-ai) · [Give it an instruction](#give-it-an-instruction) · [Taking turns](#taking-turns) · [Where to run it](#where-to-run-it) · [Controls](#controls) · [The 3D view](#the-3d-view) · [Architecture](#architecture) · [Measured](#measured) · [How it stays responsive and safe](#how-it-stays-responsive-and-safe)
+**On this page:** [Watch the AI](#watch-the-ai) · [Give it an instruction](#give-it-an-instruction) · [Taking turns](#taking-turns) · [Where to run it](#where-to-run-it) · [Controls](#controls) · [The 3D view](#the-3d-view) · [Architecture](#architecture) · [Measured](#measured) · [How it stays responsive and safe](#how-it-stays-responsive-and-safe) · [Threat model](#threat-model)
 
 <img src="../assets/remote_laptop.gif" width="560" alt="Animation of the 3D view on a laptop, driven with the keyboard: the arm reaches the red cube, grips and lifts it, carries it to the green goal, lowers it until the height chip turns green with let go, releases it, and a banner reads Placed on the goal"> <img src="../assets/remote_phone.gif" width="206" alt="Animation of the same 3D view on a phone held upright, driven by touch: the stick, the up and down buttons and the grip button light up as the arm picks up the cube, carries it to the green goal and sets it down">
 
@@ -111,3 +111,34 @@ The browser draws the scene itself ([`viewer3d.js`](../web/viewer3d.js), with [t
 - **Newest only, end to end.** The simulation keeps only its latest frame and state, the server sends a 3D view at most six states it hasn't acknowledged (a video view: three frames), and the page draws only the newest. On a slow link the update rate drops instead of the delay growing; without the acknowledgements, the 0.4 Mbit/s link's delay grew past 20 seconds within a minute.
 - **Each simulation in its own process.** PyBullet's renderer would freeze the web server's event loop; a process keeps it responsive, contains crashes (the page reconnects to a new one), and frames shrink automatically when a slow CPU can't render them in time.
 - **Locked down by default.** The server listens on localhost only; on a network it requires a token, and it refuses connections arriving through a tunnel without one. Cross-site pages can't connect, each client is rate-limited, one address can open at most 8 pages, and the protocol carries control names only, with no path to files or the shell. Behind the ingress the server counts the address the ingress saw, not one a visitor writes into a header. The page is served with a strict Content-Security-Policy, HSTS, and cross-origin isolation headers, and with camera, microphone and location switched off (game controllers stay allowed). A planner's reply is read up to 64 KB at most; anything larger, slower or malformed falls back to the built-in rules.
+
+## Threat model
+
+What the live demo protects, from whom, and what is left. It covers the remote-control server and its planner; the repository's CI and supply chain are in [SECURITY.md](../../../SECURITY.md).
+
+**What matters:** the demo staying up and fair to share (one simulation, one driver at a time), the server and its container not being taken over, and, in private mode, the token. There are no accounts, no personal data and no stored files: the server keeps sessions in memory only, and its logs hold event names, counters and the visitor's address, never the token.
+
+**Who it defends against:** anyone on the internet who opens the page (public mode lets anyone drive, on purpose), a script that talks to the WebSocket directly, another website trying to use a visitor's browser, and a misbehaving or compromised planner.
+
+| Threat | Defence | In code |
+|---|---|---|
+| A stranger drives a private server | A token of 16+ characters, compared in constant time; without one the server binds to localhost only, and refuses connections that arrive through a tunnel | `check_exposure`, `_handshake`, `proxied` |
+| Another website opens a socket from a visitor's browser | The WebSocket's `Origin` must match the page's own host, checked before the connection is accepted | `origin_allowed` |
+| The page is framed, injected into or leaks the token | CSP with `script-src 'self'` and `frame-ancestors 'none'`, `nosniff`, `Referrer-Policy: no-referrer`, COOP and CORP `same-origin`, HSTS, and camera, microphone and location off | `_security_headers` |
+| Flooding: many messages, big messages, idle sockets | 50 messages/s per client (cut off past that), 4 KB per message (64 KB per frame at the WebSocket layer), a hello within 3 s, closed after 15 s of silence | `TokenBucket`, `parse_client_message`, `--ws-max-size` |
+| One visitor holds every slot (many tabs, a script) | At most 8 open connections per address, counted by the address the ingress saw (a forged `X-Forwarded-For` is ignored); 1 simulation, 20 viewers, and a 3-minute turn in public mode | `address_for_limits`, `max_conns_per_ip`, `Room` |
+| Commands that reach beyond the robot | The protocol carries control names (`up`, `grip`) and instructions only, validated by a schema; there is no path to files, the shell or the simulation's internals | `protocol.py` |
+| Instructions used to abuse the planner | Driver only, 200 characters, one at a time, one every 3 s per person | `_instruct` |
+| A bad planner answer moves the arm wrongly | The answer must be valid JSON of at most 64 KB within 5 s, use only the scene's object and zone names, in a legal order, and at most 8 steps, and the zone must be reachable; anything else is refused or replaced by the built-in rules before the arm moves | `PlannerClient`, `validate_plan`, `ground_plan` |
+| The planner is reached from outside | It has internal ingress only: reachable from the server inside the Azure environment, not from the internet | `deploy_aca.sh`, [RUNBOOK](../deploy/RUNBOOK.md) |
+| A bug in the simulation takes the server down | Each simulation runs in its own process; a crash ends that session and the page reconnects to a new one | `worker.py` |
+| The server process is taken over | Runs as a non-root user; its code is root-owned and read-only to it; a slim image without compilers or build tools; the image is scanned for known vulnerabilities on every change and weekly | `Dockerfile`, CI |
+| A tampered dependency | Every Python package is installed against a hash lock, the base image by digest, GitHub Actions by commit SHA | [SECURITY.md](../../../SECURITY.md) |
+
+**What is left, on purpose or by limit:**
+
+- **Public mode is public.** Anyone can drive for 3 minutes and watch; that is the demo. Switch to private mode with `deploy_aca.sh private` to require a token.
+- **Many addresses at once.** Someone with many IP addresses can still fill the waiting line and the 20 viewer slots. The per-address cap stops one visitor or one script, not a distributed attack; beyond that the server relies on Azure's own network protection, and scaling to zero keeps the cost of an attack bounded by the monthly budget alert.
+- **One shared network counts as one address.** A classroom behind one router shares the limit of 8 pages; raise `remote.max_conns_per_ip` if that matters.
+- **The token is in the link.** In private mode the link carries it after `#`, which browsers never send to the server or in a `Referer`, but it stays in browser history: share links privately and rotate with `deploy_aca.sh rotate-token`.
+- **HSTS starts with the first visit.** It is not on browsers' preload list, so a very first visit by `http://` could be intercepted before the redirect; Azure's ingress redirects HTTP to HTTPS.

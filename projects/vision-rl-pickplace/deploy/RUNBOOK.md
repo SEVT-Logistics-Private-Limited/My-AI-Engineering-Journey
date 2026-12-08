@@ -132,10 +132,11 @@ once; roll out again with `deploy_aca.sh update` to set it.
 | | |
 |---|---|
 | Names | resource group `rg-robot-teleop` (Central India), environment `cae-teleop`, app `teleop` |
-| Image | registry `teleop1172532610`, image `teleop:v7` (full-width 3D view with the instruction box below it; v6 added the instruction box, planner wake-up and studio 3D view), active revision `teleop--0000009` at 100% of traffic, `PLANNER_URL=http://planner` |
+| Image | registry `teleop1172532610`, image `teleop:v8` (security hardening: hash-locked dependencies on a digest-pinned base, per-address connection cap, proxy trust, security headers; v7 added the full-width 3D view, v6 the instruction box, planner wake-up and studio 3D view), active revision `teleop--0000010` at 100% of traffic, `PLANNER_URL=http://planner`, `FORWARDED_ALLOW_IPS` set to the private ranges |
 | Planner | app `planner` in the same environment: image `planner:v1` (the trained 551M model from the planner's repository), 4 vCPU / 8 GiB, **internal ingress only** with plain HTTP allowed inside the environment, 0-1 replicas (scales to zero; see [section 5](#5-instructions-plan-b) for the first instruction after idle) |
 | Size | 2 vCPU / 4 GiB, 0-1 replicas (scales to zero), sticky sessions, monthly budget alert |
-| Build | `teleop:v4`: `az acr build` 1 min 34 s, prebuilt wheels on Python 3.11 (`v1`: 6 min 46 s, about 5 of them compiling PyBullet); `deploy_aca.sh update` 2 min 57 s in all |
+| Build | `teleop:v8`: `az acr build` 1 min 52 s with every package checked against the lock's hashes; `teleop:v4`: 1 min 34 s, prebuilt wheels on Python 3.11 (`v1`: 6 min 46 s, about 5 of them compiling PyBullet); `deploy_aca.sh update` 2 min 57 s in all |
+| Checked (v8) | `teleop:v8`, 8 December 2026: `az containerapp revision list` shows only `teleop--0000010` active, at 100% of traffic. The page carries HSTS, Permissions-Policy, COOP and CORP (HSTS shows the ingress is trusted). `connect` events show each visitor's public address and there is no `proxy_untrusted` warning. `remote_smoke.py --view 3d --ai`: the AI driving, handed back, its camera sees the cube; `--instruct "place the block in the green zone"`: planned by the model in 0.8 s and carried out in 1.4 s of robot time. |
 | Checked (v7) | `teleop:v7`, 7 December 2026: `az containerapp revision list` shows only `teleop--0000009` active, at 100% of traffic. In a browser on a laptop: the 3D view fills the page's width with the instruction box below it. |
 | Checked (v6) | `teleop:v6`, 7 December 2026: opening the page woke the planner from zero, `planner_wake` `ready: true` after 38.6 s; 2 minutes later the keep-warm wake answered in 13 ms. On a phone: an instruction planned and carried out. |
 | Checked (v5) | `teleop:v5` with `planner:v1`, 7 December 2026: the 35 shared cases against the deployed planner 35/35, median 497 ms, slowest 627 ms. In Chrome on a Windows laptop: *"pick the red block and keep it in the green zone"*, *"drop the red cube in the purple area"* and the blue zone were planned by the model (no *fallback* label; planner log `200`) and carried out, 1.2-1.3 s of robot time each; *"make me tea"* → *"I can only move the block into a coloured zone."* and *"put the blue block in the green zone"* → *"That object or place is not in this scene."* (planner log `422` for both, the arm did not move). The planner loads its weights in 4 s once its container runs. |
@@ -252,7 +253,8 @@ ContainerAppConsoleLogs_CL
 | `connect` / `disconnect` | a page (`peer`, `role`) leaves with `reason`, `frames_sent`, `frames_skipped`, `dropped`, `bad_messages` |
 | `controller` / `turn_over` | control changes hands (including a dropped driver's tab taking its seat back) / a public-mode turn ended |
 | `episode_end` | `outcome` (SUCCESS, TOPPLED, ...), `seconds`, `episode` |
-| `refused` | `reason`: origin, bad_token, token_required, hello_timeout, server_full, room_full, bad_room, version_mismatch |
+| `refused` | `reason`: origin, bad_token, token_required, hello_timeout, server_full, room_full, too_many_connections, bad_room, version_mismatch |
+| `proxy_untrusted` (warning, once) | connections come through a proxy the server does not trust (`FORWARDED_ALLOW_IPS` unset), so the per-address cap is off; roll out again with `deploy_aca.sh update` |
 | `bad_message` | a rejected message (first 5 per connection); the connection stays open |
 | `frame_size` (warning) | rendering exceeded its budget, so frames got smaller |
 | `metrics` (every 10 s per simulation) | see below |
@@ -290,6 +292,7 @@ and `client_fps`.
 | "Wrong or missing token" | open the full link including `#token=...`; after a rotation, use the new one |
 | "This server has no token, so it refuses connections through a tunnel" | restart the local server with `TELEOP_TOKEN` set |
 | "All simulations are busy" | `max_sessions` reached; the page retries by itself |
+| "Too many pages open from your network" | one address has `remote.max_conns_per_ip` (8) pages open, e.g. a classroom behind one router: close some; the page retries by itself. Raise the limit in the config if a shared network needs more |
 | Watching only | someone else is driving; you take over when they leave (or when their turn ends in public mode) |
 | The first visit takes long | a cold start after scale to zero, about 23 s: keep one replica warm while demoing |
 | The connection drops | a reload or a network switch (Azure's ingress held a 330 s session); the page reconnects by itself and the driver keeps the seat for 5 s |

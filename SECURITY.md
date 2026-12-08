@@ -35,4 +35,4 @@ Everything the build and CI download is pinned and verified:
 | GitHub Actions and the Trivy scanner | Commit SHA / image digest |
 | The diagram check's Mermaid and Playwright | `package-lock.json` integrity hashes, installed with `npm ci` |
 
-The server's own controls (token, Origin check, rate and size limits, security headers, non-root container) are described in [Remote control: how it stays responsive and safe](projects/vision-rl-pickplace/docs/remote-control.md#how-it-stays-responsive-and-safe).
+The server's own controls (token, Origin check, rate, size and per-address limits, security headers, non-root container) are described in [Remote control: how it stays responsive and safe](projects/vision-rl-pickplace/docs/remote-control.md#how-it-stays-responsive-and-safe), and what they defend against, and what is left, in its [threat model](projects/vision-rl-pickplace/docs/remote-control.md#threat-model).
