@@ -21,7 +21,9 @@ from pickplace.remote.protocol import (
     CLOSE_BAD_REQUEST, CLOSE_BAD_TOKEN, CLOSE_FORBIDDEN, CLOSE_FULL, CLOSE_RATE_LIMITED, CLOSE_REPLACED,
     CLOSE_TIMEOUT, CLOSE_WORKER_CRASHED, unpack_frame,
 )
-from pickplace.remote.server import MAX_STATES_IN_FLIGHT, check_exposure, create_app, is_loopback, origin_allowed
+from pickplace.remote.server import (
+    MAX_STATES_IN_FLIGHT, address_for_limits, check_exposure, create_app, is_loopback, origin_allowed,
+)
 from pickplace.remote.worker import WorkerHandle, put_latest
 
 TOKEN = "test-token-0123456789"
@@ -187,6 +189,20 @@ def test_health_page_and_security_headers(cfg, workers):
         for asset in ("/app.js", "/style.css"):
             assert client.get(asset).status_code == 200
         assert client.get("/docs").status_code == 404           # no API explorer on a public server
+
+
+def test_hardening_headers_and_hsts_only_over_https(cfg, workers):
+    with serve(cfg, workers) as client:
+        page = client.get("/")
+        assert page.headers["cross-origin-opener-policy"] == "same-origin"
+        assert page.headers["cross-origin-resource-policy"] == "same-origin"
+        policy = page.headers["permissions-policy"]
+        assert "camera=()" in policy and "microphone=()" in policy and "geolocation=()" in policy
+        assert "gamepad" not in policy                          # the page reads game controllers
+        assert "strict-transport-security" not in page.headers  # plain HTTP (local): browsers ignore it anyway
+        secure = client.get("https://testserver/")              # what the app sees behind the HTTPS ingress
+        assert secure.headers["strict-transport-security"] == "max-age=31536000"
+        assert client.get("https://testserver/healthz").headers["strict-transport-security"]
 
 
 def test_controller_gets_frames_and_state_and_a_second_client_watches(cfg, workers):
@@ -427,7 +443,7 @@ def test_a_silent_connection_is_closed(cfg, workers):
 
 
 def test_a_server_without_a_token_refuses_tunnelled_connections(cfg, workers):
-    tunnel = {"x-forwarded-for": "203.0.113.7"}                    # what cloudflared, ngrok or Caddy add
+    tunnel = {"x-forwarded-for": "8.8.4.4"}                    # what cloudflared, ngrok or Caddy add
     with serve(cfg, workers) as client, client.websocket_connect("/ws", headers=tunnel) as ws:
         assert closed_with(ws) == (CLOSE_BAD_TOKEN, "token_required")
     with serve(cfg, workers, token=TOKEN) as client, client.websocket_connect("/ws", headers=tunnel) as ws:
@@ -512,6 +528,43 @@ def test_viewer_cap(cfg, workers):
             next_json(ws, "role")
         hello(c)
         assert closed_with(c) == (CLOSE_FULL, "room_full")
+
+
+def test_one_address_can_hold_only_a_few_connections(cfg, workers):
+    with serve(remote(cfg, max_conns_per_ip=2), workers) as client:
+        with client.websocket_connect("/ws") as a, client.websocket_connect("/ws") as b:
+            for ws in (a, b):
+                hello(ws)
+                next_json(ws, "role")
+            with client.websocket_connect("/ws") as c:          # refused before its hello: retries later
+                assert closed_with(c) == (CLOSE_FULL, "too_many_connections")
+        server = client.app.state.server
+        wait_until(lambda: not server._conns_by_peer)           # every way out gives the slot back
+        with client.websocket_connect("/ws") as d:
+            hello(d)
+            assert next_json(d, "role")["role"] == "controller"
+
+
+@pytest.mark.parametrize("peer,headers,key", [
+    ("8.8.4.4", {}, "8.8.4.4"),                              # direct, public
+    ("172.17.0.1", {}, "172.17.0.1"),                                # direct, private (docker run -p, a LAN)
+    ("8.8.4.4", {"x-forwarded-for": "8.8.4.4"}, "8.8.4.4"),   # trusted proxy: uvicorn resolved it
+    ("100.100.0.4", {"x-forwarded-for": "8.8.4.4"}, None),       # untrusted proxy: its own address, so no cap
+    ("?", {"x-forwarded-for": "8.8.4.4"}, None),
+])
+def test_the_per_address_cap_counts_the_client_never_the_proxy(peer, headers, key):
+    assert address_for_limits(peer, headers) == key
+
+
+def test_an_untrusted_proxy_turns_the_cap_off_instead_of_sharing_it(cfg, workers):
+    via_proxy = {"x-forwarded-for": "8.8.4.4"}                   # TestClient's peer is not an address
+    with serve(remote(cfg, max_conns_per_ip=1), workers, token=TOKEN) as client, \
+            client.websocket_connect("/ws", headers=via_proxy) as a, \
+            client.websocket_connect("/ws", headers=via_proxy) as b:
+        for ws in (a, b):
+            hello(ws, token=TOKEN)
+            next_json(ws, "role")
+        assert client.app.state.server._warned_untrusted_proxy
 
 
 def test_logs_are_json_lines_without_the_token(cfg, workers):

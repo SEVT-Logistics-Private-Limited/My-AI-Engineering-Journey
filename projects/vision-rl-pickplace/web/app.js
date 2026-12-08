@@ -47,6 +47,7 @@ const ERRORS = {
   hello_required: "The server did not understand this page. Reload it.",
   server_full: "All simulations are busy.",
   room_full: "This room is full.",
+  too_many_connections: "Too many pages open from your network. Close one and this page reconnects.",
   worker_crashed: "The simulation stopped.",
   rate_limited: "Too many messages.",
   too_slow: "The connection is too slow.",

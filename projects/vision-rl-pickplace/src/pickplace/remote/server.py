@@ -44,7 +44,7 @@ import queue
 import re
 import threading
 import time
-from collections import deque
+from collections import Counter, deque
 from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 from typing import Any, Protocol
@@ -78,6 +78,8 @@ ROOM_NAME = re.compile(r"[a-z0-9-]{1,32}")
 MIN_TOKEN_CHARS = 16
 HOUSEKEEPING_S = 0.25      # turn rotation, crash and idle checks
 SILENCE_S = 15.0           # the page pings every 2 s; this much silence means a dead connection
+# Browser features the page never uses, switched off. The gamepad stays allowed: the page reads controllers.
+PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
 BRIDGE_WAIT_S = 0.005      # states and events wait at most this long (a 3D-only room has no frames to wake it)
 MAX_OUTBOX = 64            # queued JSON messages before a client counts as too slow
 # Frames sent but not yet acknowledged, per client (with "acks"). Three covers a 250 ms round trip at
@@ -155,6 +157,22 @@ PROXY_HEADERS = ("forwarded", "x-forwarded-for", "x-forwarded-host", "x-real-ip"
 def proxied(headers: Any) -> bool:
     """The request came through a proxy or tunnel (Azure ingress, Cloudflare Tunnel, ngrok, Tailscale...)."""
     return any(h in headers for h in PROXY_HEADERS)
+
+
+def address_for_limits(peer: str, headers: Any) -> str | None:
+    """The address the per-address cap counts, or None when the real client's address is unknown.
+
+    Behind a trusted proxy uvicorn has already put the client's public address in ``peer``. A
+    private ``peer`` on a proxied request means the proxy was not trusted (FORWARDED_ALLOW_IPS
+    not set for it): every visitor would share the proxy's address, so the cap is skipped rather
+    than shared. A direct connection (no proxy headers) is always counted by its own address.
+    """
+    if not proxied(headers):
+        return peer
+    try:
+        return peer if ipaddress.ip_address(peer).is_global else None
+    except ValueError:
+        return None
 
 
 def _payload(message: dict[str, Any]) -> str | bytes:
@@ -306,6 +324,8 @@ class RemoteServer:
         self.rooms: dict[str, LiveRoom] = {}
         self.scene_text = scene_msg(scene_description(cfg, task))   # static: sent first to every connection
         self._ids = itertools.count(1)
+        self._conns_by_peer: Counter[str] = Counter()     # open connections per address
+        self._warned_untrusted_proxy = False
         self._stopping: set[asyncio.Task] = set()
         self._housekeeper: asyncio.Task | None = None
         # Instructions: the planner is another service (its URL is in the environment, never in the config).
@@ -361,6 +381,29 @@ class RemoteServer:
             await ws.close(code=CLOSE_FORBIDDEN)          # before accepting: the browser gets a plain 403
             return
         await ws.accept()
+        # One address cannot hold every slot (the waiting line, viewers, a session) by opening many pages.
+        # Counted before the handshake, so connections that never say hello count too.
+        key = address_for_limits(peer, ws.headers)
+        if key is None and not self._warned_untrusted_proxy:
+            self._warned_untrusted_proxy = True
+            log_event("proxy_untrusted", level=logging.WARNING, peer=peer,
+                      detail="proxied connections arrive from a private address: set FORWARDED_ALLOW_IPS to the "
+                             "proxy's addresses; until then the per-address cap is off")
+        if key is not None and self._conns_by_peer[key] >= self.rcfg.max_conns_per_ip:
+            await self._refuse(ws, peer, CLOSE_FULL, "too_many_connections",
+                               f"at most {self.rcfg.max_conns_per_ip} open pages from one address")
+            return
+        if key is not None:
+            self._conns_by_peer[key] += 1
+        try:
+            await self._serve(ws, peer)
+        finally:
+            if key is not None:
+                self._conns_by_peer[key] -= 1
+                if self._conns_by_peer[key] <= 0:
+                    del self._conns_by_peer[key]
+
+    async def _serve(self, ws: WebSocket, peer: str) -> None:
         if self._token is None and not self.public and proxied(ws.headers):
             # Bound to localhost without a token, but a tunnel is making it public: refuse, don't expose.
             await self._refuse(ws, peer, CLOSE_BAD_TOKEN, "token_required",
@@ -852,14 +895,20 @@ class RemoteServer:
 def _security_headers(request: Request) -> dict[str, str]:
     host = request.headers.get("host", "")
     ws_hosts = f" ws://{host} wss://{host}" if re.fullmatch(r"[A-Za-z0-9.\-:\[\]]{1,255}", host) else ""
-    return {
+    headers = {
         "Content-Security-Policy": ("default-src 'self'; script-src 'self'; style-src 'self'; "
                                     f"img-src 'self' data: blob:; connect-src 'self'{ws_hosts}; "
                                     "frame-ancestors 'none'; base-uri 'none'; form-action 'none'"),
         "X-Content-Type-Options": "nosniff",
         "Referrer-Policy": "no-referrer",          # a ?token= in the page URL never leaves in a Referer
         "Cache-Control": "no-cache",               # tiny files: always revalidate, so a deploy shows at once
+        "Permissions-Policy": PERMISSIONS_POLICY,
+        "Cross-Origin-Opener-Policy": "same-origin",       # no other site's window can script this one
+        "Cross-Origin-Resource-Policy": "same-origin",     # no other site can embed these files
     }
+    if request.url.scheme == "https":              # behind the ingress (proxy headers); plain HTTP locally
+        headers["Strict-Transport-Security"] = "max-age=31536000"
+    return headers
 
 
 def create_app(cfg: Config | None = None, task: str = "place", token: str | None = None,
