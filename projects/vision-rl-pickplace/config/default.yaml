@@ -191,6 +191,7 @@ remote:
   max_viewers: 20                 # spectators per simulation (video costs ~1 Mbit/s each)
   max_msgs_per_s: 50              # per client
   max_msg_bytes: 4096
+  max_conns_per_ip: 8             # open pages from one address (behind the ingress: the client's address)
   token_env: TELEOP_TOKEN         # name of the environment variable; never put the token in YAML
 
 autopilot:

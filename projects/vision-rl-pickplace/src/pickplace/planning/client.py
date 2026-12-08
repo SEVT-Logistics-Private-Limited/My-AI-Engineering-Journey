@@ -13,10 +13,11 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import json
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal
 
 import httpx
 from pydantic import ValidationError
@@ -29,6 +30,22 @@ log = logging.getLogger("pickplace.planning")
 DEFAULT_TIMEOUT_S = 5.0
 DEFAULT_SLOW_AFTER_S = 1.5
 WAKE_TIMEOUT_S = 180.0        # a planner scaled to zero: pulling its image and loading the model
+MAX_REPLY_BYTES = 65_536      # a plan is a few hundred bytes; anything bigger is not read into memory
+
+
+async def _read_json(res: httpx.Response) -> Any:
+    """The body of a streamed response as JSON, reading at most MAX_REPLY_BYTES (after decompression).
+
+    ValueError for a bigger or malformed body: the callers treat it like any bad answer."""
+    declared = res.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > MAX_REPLY_BYTES:
+        raise ValueError(f"the reply is {declared} bytes, more than {MAX_REPLY_BYTES}")
+    body = bytearray()
+    async for chunk in res.aiter_bytes():
+        body += chunk
+        if len(body) > MAX_REPLY_BYTES:
+            raise ValueError(f"the reply is more than {MAX_REPLY_BYTES} bytes")
+    return json.loads(body)
 
 
 @dataclass(frozen=True)
@@ -74,36 +91,36 @@ class PlannerClient:
 
     async def _ask(self, request: PlanRequest) -> PlanResponse:
         assert self._http is not None
-        res = await self._http.post(f"{self.url}/plan", json=request.model_dump(mode="json"))
-        if res.status_code == 422:
-            try:
-                err = PlanError.model_validate(res.json())
-            except (ValueError, ValidationError):
-                raise ValueError("the planner's refusal is not a valid error body") from None
-            raise PlannerRejected(err.error, err.message)
-        res.raise_for_status()
-        return PlanResponse.model_validate(res.json())
+        async with self._http.stream("POST", f"{self.url}/plan", json=request.model_dump(mode="json")) as res:
+            if res.status_code == 422:
+                try:
+                    err = PlanError.model_validate(await _read_json(res))
+                except (ValueError, ValidationError):
+                    raise ValueError("the planner's refusal is not a valid error body") from None
+                raise PlannerRejected(err.error, err.message)
+            res.raise_for_status()
+            return PlanResponse.model_validate(await _read_json(res))
 
     async def healthy(self) -> bool:
         """Whether ``GET /healthz`` says the model is loaded (False for no planner, down or loading)."""
-        if self._http is None:
-            return False
-        with contextlib.suppress(httpx.HTTPError, ValueError):
-            res = await self._http.get(f"{self.url}/healthz")
-            body = res.json()
-            return bool(res.status_code == 200 and body.get("ok") and body.get("loaded"))
-        return False
+        return await self._loaded()
 
     async def wake(self, timeout_s: float = WAKE_TIMEOUT_S) -> bool:
         """Ask ``GET /healthz`` and wait for as long as a cold start takes: the request itself makes a
         planner that scaled to zero start. Whether it answered loaded; never raises."""
+        return await self._loaded(timeout_s)
+
+    async def _loaded(self, timeout_s: float | None = None) -> bool:
         if self._http is None:
             return False
+        kwargs = {} if timeout_s is None else {"timeout": timeout_s}
         with contextlib.suppress(httpx.HTTPError, ValueError):
-            res = await self._http.get(f"{self.url}/healthz", timeout=timeout_s)
-            body = res.json()
-            return bool(res.status_code == 200 and body.get("ok") and body.get("loaded"))
+            async with self._http.stream("GET", f"{self.url}/healthz", **kwargs) as res:
+                body = await _read_json(res)
+                return bool(res.status_code == 200 and isinstance(body, dict)
+                            and body.get("ok") and body.get("loaded"))
         return False
 
 
-__all__ = ["DEFAULT_SLOW_AFTER_S", "DEFAULT_TIMEOUT_S", "WAKE_TIMEOUT_S", "PlanResult", "PlannerClient"]
+__all__ = ["DEFAULT_SLOW_AFTER_S", "DEFAULT_TIMEOUT_S", "MAX_REPLY_BYTES", "WAKE_TIMEOUT_S", "PlanResult",
+           "PlannerClient"]

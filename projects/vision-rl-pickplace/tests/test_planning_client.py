@@ -1,11 +1,12 @@
 """The planner client: asks the planner, and never leaves the page without a plan."""
 
 import asyncio
+import gzip
 
 import httpx
 import pytest
 
-from pickplace.planning.client import PlannerClient
+from pickplace.planning.client import MAX_REPLY_BYTES, PlannerClient
 from pickplace.planning.fake_server import create_fake_planner_app
 from pickplace.planning.spec import LOCATIONS_V1, OBJECTS_V1, PlannerRejected, PlanRequest
 
@@ -126,6 +127,32 @@ def test_wake_waits_as_long_as_a_cold_start_and_never_raises():
 
     assert not run(client_for(down).wake())
     assert not run(PlannerClient(None).wake())
+
+
+def _streamed(body: bytes, chunk: int = 4096, **headers) -> httpx.Response:
+    """A response with no Content-Length, delivered in chunks (what a misbehaving server can send)."""
+    class Chunks(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            for i in range(0, len(body), chunk):
+                yield body[i:i + chunk]
+
+    return httpx.Response(200, headers=headers, stream=Chunks())
+
+
+@pytest.mark.parametrize("handler", [
+    lambda r: httpx.Response(200, json={**GOOD, "pad": "x" * MAX_REPLY_BYTES}),      # declares its size
+    lambda r: _streamed(b'{"pad": "' + b"x" * (4 * MAX_REPLY_BYTES) + b'"}'),       # no size: cut off while reading
+    lambda r: _streamed(gzip.compress(b'{"pad": "' + b"x" * (64 * MAX_REPLY_BYTES) + b'"}'),
+                        **{"content-encoding": "gzip"}),                               # 4 MB that arrives as ~4 KB
+], ids=["content-length", "streamed", "compressed"])
+def test_an_oversized_reply_is_not_read_and_falls_back(handler):
+    result = run(client_for(handler).plan(REQ))
+    assert result.source == "fallback" and "more than" in result.detail
+    assert not run(client_for(handler).healthy())
+
+
+def test_a_health_answer_that_is_not_an_object_means_not_loaded():
+    assert not run(client_for(lambda r: httpx.Response(200, json=["ok"])).healthy())
 
 
 def test_timeout_must_be_positive():

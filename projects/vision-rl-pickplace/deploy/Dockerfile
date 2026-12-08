@@ -63,6 +63,9 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
     CMD ["python", "-c", "import sys, urllib.request; sys.exit(urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=4).status != 200)"]
 # Listens on 0.0.0.0, so the server requires TELEOP_TOKEN (or TELEOP_PUBLIC=1). One uvicorn
 # worker: every simulation is already its own process. --proxy-headers: behind the platform's
-# ingress the app sees the client's address and the https scheme.
+# ingress the app sees the client's address and the https scheme (per-address limits, HSTS).
+# uvicorn trusts those headers only from the addresses in FORWARDED_ALLOW_IPS: localhost by
+# default, so a client reaching the container directly cannot fake its address. Behind an ingress,
+# set it to the ingress's addresses (deploy/deploy_aca.sh and aca.bicep set the private ranges).
 CMD ["uvicorn", "pickplace.remote.server:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", \
-     "--ws-max-size", "65536", "--no-access-log", "--proxy-headers", "--forwarded-allow-ips", "*"]
+     "--ws-max-size", "65536", "--no-access-log", "--proxy-headers"]

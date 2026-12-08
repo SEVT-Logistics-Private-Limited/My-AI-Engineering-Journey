@@ -131,6 +131,9 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
           env: concat(empty(teleopToken) ? [] : [ { name: 'TELEOP_TOKEN', secretRef: 'teleop-token' } ],
                       empty(plannerUrl) ? [] : [ { name: 'PLANNER_URL', value: plannerUrl } ], [
             { name: 'TELEOP_PUBLIC', value: publicMode ? '1' : '0' }
+            // Trust X-Forwarded-For from the ingress's private addresses (the image trusts only localhost);
+            // not '*', so the client address is the one the ingress appended, not one a visitor wrote.
+            { name: 'FORWARDED_ALLOW_IPS', value: '127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10' }
           ])
           probes: [
             { type: 'Startup', httpGet: probe, periodSeconds: 3, failureThreshold: 20 }

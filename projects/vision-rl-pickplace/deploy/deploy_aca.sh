@@ -46,6 +46,10 @@ preflight() {
 }
 
 image() { echo "${ACR_NAME}.azurecr.io/${REPO}:${TAG}"; }
+# Trust X-Forwarded-For from the Container Apps ingress, which reaches the app from a private
+# address (the image trusts only localhost by default). Private ranges, not "*": uvicorn then takes
+# the address the ingress appended, not one a visitor wrote into the header. Set with every rollout.
+PROXY_ENV="FORWARDED_ALLOW_IPS=127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10"
 fqdn() { az containerapp show -n "$APP" -g "$RG" --query properties.configuration.ingress.fqdn -o tsv; }
 exists() { az "$@" -o none 2>/dev/null; }
 
@@ -92,7 +96,7 @@ cmd_deploy() {
     say "Container Apps environment $ENV_NAME (Consumption, logs to a new Log Analytics workspace)"
     az containerapp env create -n "$ENV_NAME" -g "$RG" -l "$LOCATION" -o none
   fi
-  local secrets=() envs=("TELEOP_PUBLIC=$PUBLIC")
+  local secrets=() envs=("TELEOP_PUBLIC=$PUBLIC" "$PROXY_ENV")
   [[ -z "${PLANNER_URL:-}" ]] || envs+=("PLANNER_URL=$PLANNER_URL")
   if [[ -n "$TOKEN" ]]; then
     secrets=(--secrets "teleop-token=$TOKEN")
@@ -101,7 +105,7 @@ cmd_deploy() {
   if exists containerapp show -n "$APP" -g "$RG"; then
     say "app $APP exists: rolling out $(image); its token is unchanged (rotate-token changes it)"
     TOKEN=""
-    az containerapp update -n "$APP" -g "$RG" --image "$(image)" -o none
+    az containerapp update -n "$APP" -g "$RG" --image "$(image)" --set-env-vars "$PROXY_ENV" -o none
   else
     say "container app $APP: 2 vCPU / 4 GiB, HTTPS ingress to port 8000, replicas $MIN_REPLICAS-1"
     az containerapp create -n "$APP" -g "$RG" --environment "$ENV_NAME" \
@@ -121,7 +125,7 @@ cmd_update() {
   preflight
   build
   say "rolling out $(image)"
-  az containerapp update -n "$APP" -g "$RG" --image "$(image)" -o none
+  az containerapp update -n "$APP" -g "$RG" --image "$(image)" --set-env-vars "$PROXY_ENV" -o none
   cmd_status
 }
 
@@ -130,7 +134,7 @@ cmd_rollback() {
   az acr repository show-tags -n "$ACR_NAME" --repository "$REPO" -o tsv | grep -qx "$TAG" \
     || die "no image tag '$TAG' in $ACR_NAME (tags: $(az acr repository show-tags -n "$ACR_NAME" --repository "$REPO" -o tsv | tr '\n' ' '))"
   say "rolling back to $(image)"
-  az containerapp update -n "$APP" -g "$RG" --image "$(image)" -o none
+  az containerapp update -n "$APP" -g "$RG" --image "$(image)" --set-env-vars "$PROXY_ENV" -o none
   cmd_status
 }
 

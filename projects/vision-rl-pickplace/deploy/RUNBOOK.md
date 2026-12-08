@@ -117,7 +117,15 @@ never go into chat or into the repository: the script uses your own login.
 | Scaling | 0 to 1 replicas: scales to zero when idle; never more than one, because sessions live in the container's memory |
 | Session affinity | sticky |
 | Secret | `teleop-token`, passed in as `TELEOP_TOKEN` |
+| Proxy trust | `FORWARDED_ALLOW_IPS` = the private ranges the ingress connects from, set by every `deploy`, `update` and `rollback` (and `aca.bicep`) |
 | Budget | monthly, e-mail at 80% spent and at 100% forecast (optional) |
+
+**Client addresses.** The server limits each address to 8 open pages, and behind the ingress it
+must see the visitor's address, not the ingress's. uvicorn takes it from `X-Forwarded-For`, but only
+from the proxies in `FORWARDED_ALLOW_IPS` (the image trusts only localhost), and then it uses the entry
+the ingress appended, not one the visitor wrote. If a deploy ever runs without it, the logs show one
+`proxy_untrusted` warning and the per-address limit switches off rather than applying to everyone at
+once; roll out again with `deploy_aca.sh update` to set it.
 
 **The live deployment** (public mode: no token, anyone can drive): https://teleop.yellowsea-1b2af215.centralindia.azurecontainerapps.io/
 
