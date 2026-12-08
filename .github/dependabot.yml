@@ -3,7 +3,8 @@
 # vulnerable update shows up as a red check, not in the live demo.
 version: 2
 updates:
-  # The live server's pinned runtime dependencies (deploy/requirements.txt, built into the image).
+  # The live server's runtime dependencies: direct pins in deploy/requirements.in, hash-locked in
+  # deploy/requirements.txt (pip-compile format; Dependabot updates both).
   - package-ecosystem: pip
     directory: /projects/vision-rl-pickplace/deploy
     schedule:
@@ -16,7 +17,30 @@ updates:
       - dependency-name: numpy
         versions: [">=2.5"]
 
-  # The actions used by every workflow.
+  # The server image's base (pinned by digest in the Dockerfile).
+  - package-ecosystem: docker
+    directory: /projects/vision-rl-pickplace/deploy
+    schedule:
+      interval: weekly
+    ignore:
+      # Python 3.11 is the newest Python PyBullet 3.2.7 publishes Linux wheels for.
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
+  # The diagram check's Mermaid and Playwright (package.json + package-lock.json).
+  - package-ecosystem: npm
+    directory: /.github/scripts
+    schedule:
+      interval: weekly
+    groups:
+      doc-checks:
+        patterns: ["*"]
+    ignore:
+      # Mermaid 11 is what the diagrams are validated against; a new major gets its own review.
+      - dependency-name: mermaid
+        update-types: ["version-update:semver-major"]
+
+  # The actions used by every workflow (pinned to commit SHAs, with the version in a comment).
   - package-ecosystem: github-actions
     directory: /
     schedule:

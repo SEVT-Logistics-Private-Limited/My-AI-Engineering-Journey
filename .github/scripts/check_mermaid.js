@@ -2,8 +2,9 @@
 // Each ```mermaid block is rendered to SVG with Mermaid 11 (the library GitHub uses) in headless Chromium,
 // so syntax errors and unknown shapes are caught before they reach a reader as a red error box.
 //
-//   npm install --no-save mermaid@11 playwright && npx playwright install chromium
+//   (cd .github/scripts && npm ci && npx playwright install chromium-headless-shell)
 //   node .github/scripts/check_mermaid.js
+// Versions are pinned in package.json and verified against package-lock.json by `npm ci`.
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
