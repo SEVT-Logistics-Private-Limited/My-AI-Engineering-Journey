@@ -1,7 +1,0 @@
-![a](https://img.shields.io/badge/status-in%20production%20on%20Azure-16a34a)
-![b](https://img.shields.io/badge/status-in_production_on_Azure-16a34a)
-![c](https://img.shields.io/badge/status-live-16a34a)
-![d](https://img.shields.io/badge/sim-PyBullet-16a34a)
-![e](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Ftelugu-voice-app.gentletree-f4002f64.southindia.azurecontainerapps.io%2F&query=%24.status&label=service&color=16a34a)
-![f](https://img.shields.io/badge/Azure-in%20production-16a34a)
-![g](https://img.shields.io/badge/status-in%20production-16a34a)
