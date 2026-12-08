@@ -36,18 +36,13 @@ A **1920 × 1080** image has 1920 pixels across (width) and 1080 pixels down (he
 - 1920 × 1080 = 2,073,600 pixels ≈ **2 MP**
 - Each pixel has 3 numbers (RGB), so one 1920 × 1080 image ≈ **6.2 million numbers**
 
-![The same scene at three resolutions](../assets/images/resolution.png)
+![The same scene at three resolutions](images/resolution.png)
 
 ## Flow diagram
 
-```text
-Width (pixels) × Height (pixels)
-              ↓
-     Total number of pixels
-              ↓
-        × 3 (R, G, B)
-              ↓
-  Total numbers the computer stores
+```mermaid
+flowchart LR
+    A["Width (pixels)<br/>× Height (pixels)"] --> B["Total number<br/>of pixels"] --> C["× 3<br/>(R, G, B)"] --> D["Total numbers<br/>the computer stores"]
 ```
 
 ## Real-world use cases
@@ -57,6 +52,26 @@ Width (pixels) × Height (pixels)
 - AI models resize images to a fixed resolution before processing
 
 ## In our project
+
+### Vision-RL Pick-and-Place
+
+**Used: every resolution in the robot project is a choice between detail and speed.**
+
+| Image | Resolution | Why |
+|---|---|---|
+| **Robot camera** | 320 × 240 (0.08 MP) | Each pixel covers about 2.3 mm of the table, so the 4 cm cube is about 17 pixels wide: enough to locate it to 1.8 mm, and fast to draw on a CPU |
+| **Video stream** (fallback view) | 480 × 360 JPEG | Drawing it takes 54 ms (33 ms at 320 × 240): longer than one 41.7 ms tick, so it streams at 12 fps |
+| **3D view** (default) | The viewer's screen, capped at a 4K picture (3840 × 2160) | The browser draws the robot itself from its poses, so a sharper picture costs the viewer's GPU, not the server |
+| **README demo** | Rendered at 2560 × 1600; published at 1920 × 1200 (MP4) and 960 × 600 (GIF) | Rendered frame by frame from logged sessions, then scaled down for size |
+
+```text
+More pixels → more detail, but more work per frame
+Robot camera: 320 × 240 is enough detail for 1.8 mm, and keeps 24 ticks a second on a CPU
+```
+
+Code: [`default.yaml`](../projects/vision-rl-pickplace/config/default.yaml) (`camera:`, `remote.frame_size`), [`viewer3d.js`](../projects/vision-rl-pickplace/web/viewer3d.js) (the 4K cap)
+
+### Telugu Voice AI Assistant
 
 **Not used yet.** Our project works with voice and text only, so it doesn't process images yet.
 

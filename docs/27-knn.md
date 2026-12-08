@@ -34,7 +34,7 @@ KNN says: look at the movies that are similar to the new movie.
 
 That is the basic idea of KNN: it looks at the nearest examples and makes a prediction based on their results.
 
-![Movies plotted by type, with the new movie F surrounded by its three nearest neighbours A, C and E, all liked](../assets/images/knn.png)
+![Movies plotted by type, with the new movie F surrounded by its three nearest neighbours A, C and E, all liked](images/knn.png)
 
 ## Why is it needed?
 
@@ -51,14 +51,9 @@ That is the basic idea of KNN: it looks at the nearest examples and makes a pred
 
 ## Flow diagram
 
-```text
-New item (movie F: Action)
-        ↓
-Find the K most similar existing examples (A, C, E)
-        ↓
-Look at their results (Liked, Liked, Liked)
-        ↓
-Prediction: Liked
+```mermaid
+flowchart LR
+    A["New item<br/>(movie F: Action)"] --> B["Find the K most similar<br/>existing examples (A, C, E)"] --> C["Look at their results<br/>(Liked, Liked, Liked)"] --> D["Prediction: Liked"]
 ```
 
 ## Real-world use cases

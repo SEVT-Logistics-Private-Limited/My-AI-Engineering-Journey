@@ -34,7 +34,7 @@ For an email, Naive Bayes:
 3. Calculates the probability of each category.
 4. Chooses the category with the highest probability.
 
-![How often the words free, offer and meeting appear in spam and not-spam emails](../assets/images/naive-bayes.png)
+![How often the words free, offer and meeting appear in spam and not-spam emails](images/naive-bayes.png)
 
 ### Naive Bayes vs Logistic Regression
 
@@ -53,16 +53,9 @@ Logistic Regression:  Information → Learned weights → Probability → Predic
 
 ## Flow diagram
 
-```text
-New email
-        ↓
-Words in the email
-        ↓
-How often do these words appear in spam / not-spam emails?
-        ↓
-Probability of each category
-        ↓
-Choose the category with the highest probability
+```mermaid
+flowchart LR
+    A["New email"] --> B["Words in the email"] --> C["How often do these words appear<br/>in spam / not-spam emails?"] --> D["Probability of<br/>each category"] --> E["Choose the category with<br/>the highest probability"]
 ```
 
 ## Real-world use cases

@@ -64,20 +64,18 @@ Each of these is a concrete algorithm with its own page:
 
 ## Flow diagram
 
-```text
-Training data: Input + Known target output
-        ↓
-Model predicts → compare with known output → adjust
-        ↓
-Trained model
-        ↓
-New input → Prediction
+```mermaid
+flowchart LR
+    A["Training data:<br/>input + known target output"] --> B["Model predicts"] --> C["Compare with<br/>known output"] --> D["Adjust"]
+    D -- repeat --> B
+    D --> E["Trained model"]
+    N["New input"] --> E --> P["Prediction"]
 ```
 
-```text
-Supervised Learning
- ├── Classification   (predicts a category: spam / not spam)
- └── Regression       (predicts a number: house price)
+```mermaid
+flowchart TD
+    S["Supervised Learning"] --> C["Classification<br/>predicts a category: spam / not spam"]
+    S --> R["Regression<br/>predicts a number: house price"]
 ```
 
 ## Real-world use cases

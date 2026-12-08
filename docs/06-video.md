@@ -27,18 +27,13 @@ Understanding how video is stored explains why videos are so large, and why vide
 
 A video is broken down into frames, each frame into pixels, and each pixel into RGB values. So in the end, a video is just numbers.
 
-![Six frames from a one-second video](../assets/images/video-frames.png)
+![Six frames from a one-second video](images/video-frames.png)
 
 ## Flow diagram
 
-```text
-Video
-  ↓
-Frames
-  ↓
-Pixels
-  ↓
-RGB values
+```mermaid
+flowchart LR
+    A["Video"] --> B["Frames"] --> C["Pixels"] --> D["RGB values"]
 ```
 
 ## Real-world use cases
@@ -49,6 +44,30 @@ RGB values
 - Self-driving cars (cameras record video all the time)
 
 ## In our project
+
+### Vision-RL Pick-and-Place
+
+**Used: the live demo shows the simulation in your browser, in one of two ways.**
+
+| | Video view (fallback) | 3D view (default) |
+|---|---|---|
+| What the server sends | Pictures: 480 × 360 JPEG frames, 12 a second | What moved: the pose of every robot link and of the cube, 24 times a second |
+| Data per viewer | About 119 KB/s (1 Mbit/s) | About 21 KB/s (0.17 Mbit/s) |
+| Who draws the picture | The server's CPU | The browser, with three.js |
+| Sharpness | Fixed at 480 × 360 | The viewer's own screen |
+
+Sending *what moved* instead of *what it looks like* cut the data about six times and made the picture as sharp as the screen. The video view remains for browsers without WebGL.
+
+The README's demo is a video too, made without a screen recorder: logged sessions are played back through the real page on a virtual clock, one frame at a time ([`render_replay.js`](../projects/vision-rl-pickplace/scripts/render_replay.js)).
+
+```text
+Video view: simulation → render a frame → JPEG → WebSocket → browser shows the picture
+3D view:    simulation → link poses → WebSocket → browser draws the robot (three.js)
+```
+
+Details: [Remote control](../projects/vision-rl-pickplace/docs/remote-control.md)
+
+### Telugu Voice AI Assistant
 
 **Not used yet.** Our project works with voice and text only, so it doesn't process video yet.
 

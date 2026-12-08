@@ -119,10 +119,15 @@ async def follow_plan(ws: websockets.ClientConnection, text: str, view: str, tim
             if plan is None:
                 raise RuntimeError("the plan ended without a plan message")
             expected = [(i, s) for i in range(len(plan["steps"])) for s in ("running", "done")]
-            if not msg["success"] or steps != expected:
+            # A step that fails its check gets one retry, announced as a second "running" (detail "trying
+            # again"); the plan is still clean if every step then ends "done".
+            folded = [e for k, e in enumerate(steps) if not (k and e == steps[k - 1] and e[1] == "running")]
+            retries = len(steps) - len(folded)
+            if not msg["success"] or folded != expected:
                 raise RuntimeError(f"the plan did not run cleanly: success={msg['success']}, steps={steps}")
             names = " ".join(s["action"] for s in plan["steps"])
             return (f"instruction ok: {names} -> {plan['zone']} by the {plan['source']}"
+                    f"{f' ({retries} step retried)' if retries == 1 else f' ({retries} steps retried)' if retries else ''}"
                     f"{' (after a cold-start notice)' if waking else ''}, plan after "
                     f"{plan.get('_t', 0):.1f} s, finished in {msg['seconds']:g} s of robot time "
                     f"({time.monotonic() - started:.1f} s on the clock)")

@@ -26,19 +26,12 @@ NLP helps the computer understand:
 
 ## Flow diagram
 
-```text
-Human language ("Book a ticket to Hyderabad")
-              ↓
-             NLP
-              ↓
-   Understand → Process → Work with it
-              ↓
-   Action: book the ticket
+```mermaid
+flowchart LR
+    A["Human language<br/>“Book a ticket to Hyderabad”"] --> B["NLP"] --> C["Understand"] --> D["Process"] --> E["Work with it"] --> F["Action:<br/>book the ticket"]
 ```
 
-```text
-NLP  →  helps the computer  →  understand  →  process  →  work with human language
-```
+*NLP helps the computer understand, process and work with human language.*
 
 ## Real-world use cases
 
@@ -48,6 +41,8 @@ NLP  →  helps the computer  →  understand  →  process  →  work with huma
 - Spam detection
 
 ## In our project
+
+### Telugu Voice AI Assistant
 
 **Used. The whole assistant is an NLP system:** it understands Telugu requests and replies in Telugu.
 
@@ -66,6 +61,23 @@ NLP  →  helps the computer  →  understand  →  process  →  work with huma
 ```
 
 Code: [`voice-assistant/api.py`](https://github.com/SEVT-Logistics-Private-Limited/tiny-llm-jetson/blob/main/voice-assistant/api.py) (functions `check_instant`, `gemini_translate`, `clean_for_tts`)
+
+### Vision-RL Pick-and-Place
+
+**Used, for instructions.** Type *"put the red block in the blue zone"* on the live page and the arm does it. The language part is a separate planner service, which turns the words into a plan in a tiny fixed language:
+
+| NLP task | How it is done |
+|---|---|
+| **Understand the request** | The planner (a trained 551M-parameter [Transformer](31-transformers.md#vision-rl-pick-and-place)) turns the sentence into steps: `FIND RED_BLOCK → PICK RED_BLOCK → PLACE BLUE_ZONE → END` |
+| **Stay inside what the robot can do** | The request lists the only names allowed (the objects and zones in the scene) |
+| **Refuse what it cannot do** | "make me tea" → `unsupported`; "the blue block" (not in the scene) → `cannot_plan`, never a guessed plan |
+| **Check the answer** | Our server validates every plan before the arm moves ([Hallucination](33-hallucination.md#vision-rl-pick-and-place)) |
+
+```text
+"put the red block in the blue zone" → planner → FIND → PICK → PLACE → END → checked → the arm carries it out
+```
+
+Details: [Instructions](../projects/vision-rl-pickplace/docs/instructions.md) · Code: [`planning/client.py`](../projects/vision-rl-pickplace/src/pickplace/planning/client.py), [`planning/validate.py`](../projects/vision-rl-pickplace/src/pickplace/planning/validate.py)
 
 ---
 

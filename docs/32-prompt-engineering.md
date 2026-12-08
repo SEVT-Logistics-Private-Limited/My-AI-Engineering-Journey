@@ -34,12 +34,14 @@ The same LLM can give a vague answer or a precise one depending on **how you ask
 
 ## Flow diagram
 
-```text
-Zero-shot:  Question ─────────────────────────→ LLM → Answer
-One-shot:   1 example + Question ─────────────→ LLM → Answer
-Few-shot:   Many examples + Question ─────────→ LLM → Answer
-Chain of thought: Question + "think step by step" → LLM → Steps → Answer
-Role:       "You are an expert…" + Question ──→ LLM → Answer in that role
+```mermaid
+flowchart LR
+    Z["Zero-shot:<br/>question"] --> L["LLM"]
+    O["One-shot:<br/>1 example + question"] --> L
+    F["Few-shot:<br/>many examples + question"] --> L
+    C["Chain of thought:<br/>question + “think step by step”"] --> L
+    R["Role:<br/>“You are an expert…” + question"] --> L
+    L --> A["Answer<br/>(steps first, for chain of thought;<br/>in that role, for role prompting)"]
 ```
 
 ## Real-world use cases

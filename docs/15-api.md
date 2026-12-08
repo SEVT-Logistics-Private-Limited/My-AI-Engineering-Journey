@@ -60,25 +60,22 @@ A REST API is a medium for two software systems to communicate **over HTTP**.
 
 ## Flow diagram
 
-```text
-Client (app) → sends a request → API → Server
-Client (app) ← gets a response ← API ← Server
+```mermaid
+sequenceDiagram
+    participant C as Client (app)
+    participant A as API
+    participant S as Server
+    C->>A: sends a request
+    A->>S: request
+    S-->>A: response
+    A-->>C: gets a response
 ```
 
-```text
-                  API
-        ┌──────────┴──────────┐
-        ↓                     ↓
-      REST                  SOAP
-        ↓                     ↓
-     Flexible               Strict
-        ↓                     ↓
-      JSON                   XML
-        ↓                     ↓
-  HTTP methods        Operations + WSDL
-        ↓                     ↓
-Web / Mobile /        Enterprise /
- Microservices       legacy systems
+```mermaid
+flowchart TD
+    API --> REST & SOAP
+    REST --> R1["Flexible"] --> R2["JSON"] --> R3["HTTP methods"] --> R4["Web / Mobile /<br/>Microservices"]
+    SOAP --> S1["Strict"] --> S2["XML"] --> S3["Operations + WSDL"] --> S4["Enterprise /<br/>legacy systems"]
 ```
 
 ## Real-world use cases
@@ -88,6 +85,8 @@ Web / Mobile /        Enterprise /
 - Mobile apps talking to their servers
 
 ## In our project
+
+### Telugu Voice AI Assistant
 
 **Used, in both directions.** Our project **provides** an API and **uses** other APIs.
 
@@ -119,6 +118,26 @@ Browser → POST /tts → Our API → gTTS → Our API → Browser (plays audio)
 All our endpoints use **REST + JSON**. The streaming endpoints use **Server-Sent Events (SSE)** to send each step (transcript → answer → done) as soon as it's ready.
 
 Code: [`voice-assistant/api.py`](https://github.com/SEVT-Logistics-Private-Limited/tiny-llm-jetson/blob/main/voice-assistant/api.py), [`voice-assistant/telugu_assistant.html`](https://github.com/SEVT-Logistics-Private-Limited/tiny-llm-jetson/blob/main/voice-assistant/telugu_assistant.html)
+
+### Vision-RL Pick-and-Place
+
+**Used: a WebSocket API for the live page, and a REST API to the planner.**
+
+| API | Type | What it does |
+|---|---|---|
+| `GET /healthz` | REST | Is the server up, and how many people are connected |
+| `/ws` | **WebSocket** | One open, two-way connection per browser. In: keys held, events, instructions. Out: 24 states a second, plans, step results, camera pictures (binary). Every message type is defined in one place ([`protocol.py`](../projects/vision-rl-pickplace/src/pickplace/remote/protocol.py)) |
+| `POST /plan` | REST, **called by** our server | Sends the instruction and the allowed names to the planner service and gets a plan back; after 5 s, a built-in rule planner answers instead |
+
+**Why a WebSocket here:** REST is one request, one response. The robot needs a continuous stream both ways, 24 times a second, so a single long-lived connection is far cheaper than a new request for every state.
+
+```text
+Browser ⇄ /ws (WebSocket) ⇄ our server ⇄ simulation process
+                               ↓ instruction
+                         POST /plan → planner service → plan
+```
+
+Code: [`remote/server.py`](../projects/vision-rl-pickplace/src/pickplace/remote/server.py), [`remote/protocol.py`](../projects/vision-rl-pickplace/src/pickplace/remote/protocol.py), [`planning/client.py`](../projects/vision-rl-pickplace/src/pickplace/planning/client.py)
 
 ---
 

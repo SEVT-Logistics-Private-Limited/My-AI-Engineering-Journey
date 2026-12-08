@@ -59,12 +59,9 @@ The most common clustering algorithm is [K-Means](28-k-means.md), which has its 
 
 ## Flow diagram
 
-```text
-Training data: Inputs only (no known outputs)
-        ↓
-Algorithm discovers patterns
-        ↓
-Groups / structure (e.g. customer segments)
+```mermaid
+flowchart LR
+    A["Training data:<br/>inputs only (no known outputs)"] --> B["Algorithm discovers<br/>patterns"] --> C["Groups / structure<br/>(e.g. customer segments)"]
 ```
 
 ## Real-world use cases

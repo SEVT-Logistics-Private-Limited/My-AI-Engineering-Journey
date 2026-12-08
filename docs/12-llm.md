@@ -50,32 +50,17 @@ Predict the next token → add it to the context → predict the next token → 
 
 How an LLM reads text:
 
-```text
-Text input: "I love AI"
-        ↓
-Tokenization: ["I", "love", "AI"]
-        ↓
-Token IDs: [40, 2031, 1589]
-        ↓
-Embeddings (numbers for each token)
-        ↓
-Transformer processes the embeddings
+```mermaid
+flowchart LR
+    A["Text input:<br/>“I love AI”"] --> B["Tokenization:<br/>I · love · AI"] --> C["Token IDs:<br/>40, 2031, 1589"] --> D["Embeddings<br/>(numbers for each token)"] --> E["Transformer processes<br/>the embeddings"]
 ```
 
 How a GPT-style model generates an answer:
 
-```text
-Input tokens
-     ↓
-Transformer
-     ↓
-Predict next token
-     ↓
-Add token to context
-     ↓
-Predict next token
-     ↓
-Repeat
+```mermaid
+flowchart LR
+    A["Input tokens"] --> B["Transformer"] --> C["Predict next token"] --> D["Add token to context"]
+    D -- repeat --> B
 ```
 
 ## Real-world use cases
@@ -87,9 +72,11 @@ Repeat
 
 ## In our project
 
+### Telugu Voice AI Assistant
+
 **Used, in two ways.**
 
-### 1. Gemini powers the live assistant
+#### 1. Gemini powers the live assistant
 
 The LLM does three jobs in our voice assistant:
 
@@ -108,7 +95,7 @@ gemini-3.6-flash → (fails) → gemini-3.8-flash → (fails) → gemini-3.5-fla
 - Answers are limited to **500 output tokens** (`max_output_tokens`) to keep them short and fast.
 - The **last 8 messages** of the conversation are sent each time, so the assistant remembers context.
 
-### 2. We built our own GPT-style models from scratch
+#### 2. We built our own GPT-style models from scratch
 
 The same decoder-only architecture, written from scratch in PyTorch, was trained in two settings:
 
@@ -123,6 +110,12 @@ The **Telugu model** is the real language model: it learned to generate Telugu t
 Each one is a decoder-only model that generates text **token by token**, exactly as described above. The goal is to eventually replace Gemini with our own Telugu model.
 
 Code: [`voice-assistant/api.py`](https://github.com/SEVT-Logistics-Private-Limited/tiny-llm-jetson/blob/main/voice-assistant/api.py) (`_llm_call_with_fallback`, `telugu_llm`), [`tiny_llm.py`](https://github.com/SEVT-Logistics-Private-Limited/tiny-llm-jetson/blob/main/research/scaling/tiny_llm.py), [`tiny_llm_telugu.py`](https://github.com/SEVT-Logistics-Private-Limited/tiny-llm-jetson/blob/main/research/telugu/tiny_llm_telugu.py)
+
+### Vision-RL Pick-and-Place
+
+**Used, through the planner.** A typed instruction such as *"put the red block in the blue zone"* goes to a separate planner, a trained **551M-parameter [Transformer](31-transformers.md#vision-rl-pick-and-place) language model**, which turns it into a short plan: `FIND RED_BLOCK → PICK RED_BLOCK → PLACE BLUE_ZONE → END`. The simulation checks the plan against a fixed vocabulary, then executes it with perception, the learned pick and the planned place. If the planner does not answer within 5 s, a built-in rule planner answers instead, so an instruction never stalls the arm.
+
+The planner is built and trained in its own [repository](https://github.com/SEVT-Logistics-Private-Limited/Robot_Planner_v2-500M-Parameter-Version); the two share only a versioned plan format and its test cases. Details: [Instructions](../projects/vision-rl-pickplace/docs/instructions.md)
 
 ---
 

@@ -33,7 +33,7 @@ Imagine you have a supermarket, and you have the monthly spending of your custom
 - It automatically identifies similar customers and groups them.
 - It discovers the groups by looking at the spending patterns. Nobody told it which customer belongs where.
 
-![Monthly spending of nine customers, grouped by K-Means into low, medium and high spenders](../assets/images/k-means.png)
+![Monthly spending of nine customers, grouped by K-Means into low, medium and high spenders](images/k-means.png)
 
 ## Why is it needed?
 
@@ -63,16 +63,11 @@ The names are similar, but the algorithms are not:
 
 ## Flow diagram
 
-```text
-Data with no labels (customer spending)
-        ↓
-Choose K (3 groups)
-        ↓
-Assign each point to its nearest centre
-        ↓
-Move each centre to the average of its group  ⟲ repeat
-        ↓
-K groups (low / medium / high spenders)
+```mermaid
+flowchart LR
+    A["Data with no labels<br/>(customer spending)"] --> B["Choose K<br/>(3 groups)"] --> C["Assign each point to<br/>its nearest centre"] --> D["Move each centre to<br/>the average of its group"]
+    D -- repeat --> C
+    D --> E["K groups<br/>(low / medium / high spenders)"]
 ```
 
 ## Real-world use cases

@@ -14,7 +14,7 @@ A single [Decision Tree](24-decision-tree.md) can make mistakes, in the same way
 - For **regression**, the predictions are **averaged**.
 - The many trees work **independently** of each other.
 
-![One dataset feeding three independent trees whose votes are combined into a final prediction](../assets/images/random-forest.png)
+![One dataset feeding three independent trees whose votes are combined into a final prediction](images/random-forest.png)
 
 ## Why is it needed?
 
@@ -36,15 +36,10 @@ A single [Decision Tree](24-decision-tree.md) can make mistakes, in the same way
 
 ## Flow diagram
 
-```text
-                Dataset
-       ┌───────────┼───────────┐
-       ↓           ↓           ↓
-    Tree 1      Tree 2      Tree 3
-       ↓           ↓           ↓
-       └───────────┼───────────┘
-                   ↓
-          Combined prediction
+```mermaid
+flowchart TD
+    D[("Dataset")] --> T1["Tree 1"] & T2["Tree 2"] & T3["Tree 3"]
+    T1 & T2 & T3 --> C["Combined prediction<br/>(vote or average)"]
 ```
 
 ## Real-world use cases

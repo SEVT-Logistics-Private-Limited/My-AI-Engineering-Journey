@@ -135,7 +135,7 @@ python scripts/plot_training.py --run runs/<name>                               
 python scripts/plot_perception.py                                                     # perception figure → assets/
 python scripts/serve_remote.py --task place                                           # drive it yourself: http://127.0.0.1:8000
 python scripts/export_policy.py                                                       # numpy copies of both policies for the live demo
-pytest -q                                                                             # 632 tests, ~2.5 min
+pytest -q                                                                             # 641 tests, ~2.5 min
 ```
 
 Without `--task place`, the scripts run the pick stage on its own (grasp and lift), which is how the pick policy is trained and benchmarked. Useful flags: `--gui` on `run_baseline.py` opens the PyBullet viewer; `--video out.gif` or `--video out.mp4` on `evaluate.py` records the episodes; `--min-success 0.9` makes `evaluate.py` fail below a success rate.

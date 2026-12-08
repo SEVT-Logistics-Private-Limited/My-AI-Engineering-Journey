@@ -49,14 +49,13 @@ The model learns patterns from the 100 labelled emails and **applies them to the
 
 ## Flow diagram
 
-```text
-Small labelled data (100 emails)        Large unlabelled data (900 emails)
-        ↓                                          ↓
-Model learns patterns  ───── applies them to ─────→ Predicted labels
-        ↓
-Retrain on labelled + newly labelled data
-        ↓
-Better model
+```mermaid
+flowchart LR
+    L["Small labelled data<br/>(100 emails)"] --> M["Model learns patterns"]
+    U["Large unlabelled data<br/>(900 emails)"] --> P["Predicted labels"]
+    M -- applies them to --> P
+    P --> R["Retrain on labelled +<br/>newly labelled data"] --> B["Better model"]
+    L --> R
 ```
 
 ## Real-world use cases

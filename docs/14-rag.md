@@ -55,32 +55,16 @@ Evaluate it using different metrics:
 
 ## Flow diagram
 
-```text
-User asks a question
-        ↓
-Embedding
-        ↓
-Vector search
-        ↓
-Retrieve context
-        ↓
-LLM generates the answer
-        ↓
-Final answer
+```mermaid
+flowchart LR
+    A["User asks<br/>a question"] --> B["Embedding"] --> C["Vector search"] --> D["Retrieve context"] --> E["LLM generates<br/>the answer"] --> F["Final answer"]
 ```
 
 Preparing the documents (done once):
 
-```text
-Documents (PDF, Word, HTML)
-        ↓
-Document ingestion
-        ↓
-Chunking
-        ↓
-Embeddings
-        ↓
-Vector database
+```mermaid
+flowchart LR
+    A["Documents<br/>(PDF, Word, HTML)"] --> B["Document ingestion"] --> C["Chunking"] --> D["Embeddings"] --> E[("Vector database")]
 ```
 
 ## Real-world use cases

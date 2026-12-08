@@ -42,12 +42,18 @@ LLMs generate outputs based on **learned patterns** and the **information or con
 
 ## Flow diagram
 
-```text
 Why it happens:
-Question → LLM uses learned patterns → No fact-check → Plausible but wrong answer
+
+```mermaid
+flowchart LR
+    A["Question"] --> B["LLM uses<br/>learned patterns"] --> C["No fact-check"] --> D["Plausible but<br/>wrong answer"]
+```
 
 How to reduce it:
-Question → RAG (real documents) + better prompt + low temperature → LLM → Grounded answer with sources
+
+```mermaid
+flowchart LR
+    A["Question"] --> B["RAG (real documents)<br/>+ better prompt<br/>+ low temperature"] --> C["LLM"] --> D["Grounded answer<br/>with sources"]
 ```
 
 ## Real-world use cases
@@ -57,6 +63,8 @@ Question → RAG (real documents) + better prompt + low temperature → LLM → 
 - Vehicle assistants must not invent service details
 
 ## In our project
+
+### Telugu Voice AI Assistant
 
 **Used. The assistant has four protections against hallucination:**
 
@@ -75,6 +83,27 @@ Question about engine oil         → RAG finds the manual → grounded answer
 How often these protections succeed has not been measured yet. A retrieval evaluation set is on the [roadmap](../ROADMAP.md).
 
 Code: [`voice-assistant/api.py`](https://github.com/SEVT-Logistics-Private-Limited/tiny-llm-jetson/blob/main/voice-assistant/api.py) (functions `build_system`, `retrieve_manual_context`)
+
+### Vision-RL Pick-and-Place
+
+**Used. A plan from the planner model is never trusted blindly.** Before the arm moves, our server checks it:
+
+| Protection | How it works | Mitigation from this page |
+|---|---|---|
+| **Closed vocabulary** | The request lists the only names the planner may use: the objects and zones in this scene | Better prompts (constrained output) |
+| **Schema check** | The answer must parse into the plan format (Pydantic models) | Validation |
+| **Scene and order checks** | Every name must exist here; `PICK` needs a `FIND` first, `PLACE` comes after `PICK`, and the plan ends with `END` | Validation |
+| **Honest refusals** | "make me tea" is `unsupported`; "the blue block", which doesn't exist, is `cannot_plan`: never a guessed plan | Saying "I don't know" |
+| **Fallback** | If the planner is down, slow (5 s) or its plan fails the checks, a rule planner answers and the page says so | Validation |
+
+**Measured:** 199 of 200 instructions end with the block in the right zone.
+
+```text
+Planner answer → schema → names exist? → sensible order? → yes: run it
+                                                         → no:  rule planner, or a clear error
+```
+
+Code: [`planning/validate.py`](../projects/vision-rl-pickplace/src/pickplace/planning/validate.py), [`planning/spec.py`](../projects/vision-rl-pickplace/src/pickplace/planning/spec.py) · Details: [Instructions](../projects/vision-rl-pickplace/docs/instructions.md)
 
 ---
 

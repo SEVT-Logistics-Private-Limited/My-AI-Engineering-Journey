@@ -26,7 +26,7 @@ Imagine you are learning maths.
 
 This is the basic idea behind boosting: every attempt improves on the mistakes of the previous one.
 
-![The answer to 25 × 4 improving from 80 to 90 to 100 as each new tree corrects the previous mistakes](../assets/images/gradient-boosting.png)
+![The answer to 25 × 4 improving from 80 to 90 to 100 as each new tree corrects the previous mistakes](images/gradient-boosting.png)
 
 ## Why is it needed?
 
@@ -52,10 +52,9 @@ This is the basic idea behind boosting: every attempt improves on the mistakes o
 
 ## Flow diagram
 
-```text
-Data → Tree 1 → Find errors → Tree 2 (improves on errors) → Tree 3 (improves further) → ...
-                                                                                         ↓
-                                                                                 Final prediction
+```mermaid
+flowchart LR
+    A["Data"] --> T1["Tree 1"] --> E["Find errors"] --> T2["Tree 2<br/>(improves on errors)"] --> T3["Tree 3<br/>(improves further)"] --> N["..."] --> F["Final prediction"]
 ```
 
 ## Real-world use cases

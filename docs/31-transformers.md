@@ -102,50 +102,32 @@ You need to fill in the blank. But imagine the teacher shows you the answer befo
 
 Transformer architecture:
 
-```text
-Input text
-    ↓
-Tokenization (split text into tokens)
-    ↓
-Embeddings (convert tokens into vectors)
-    ↓
-Positional encoding (add word-order information)
-    ↓
-Transformer layers (understand context: self-attention + feed-forward network)
-    ↓
-Output predictions (generate or classify text)
+```mermaid
+flowchart TD
+    A["Input text"] --> B["Tokenization<br/>(split text into tokens)"] --> C["Embeddings<br/>(convert tokens into vectors)"] --> D["Positional encoding<br/>(add word-order information)"] --> E["Transformer layers<br/>(self-attention + feed-forward network)"] --> F["Output predictions<br/>(generate or classify text)"]
 ```
 
 Embeddings:
 
-```text
-Text → Tokens → Token IDs → Embedding vectors
+```mermaid
+flowchart LR
+    A["Text"] --> B["Tokens"] --> C["Token IDs"] --> D["Embedding vectors"]
 ```
 
 Self-attention:
 
-```text
-"I love Artificial Intelligence"
-            ↓
-  [I]  [Love]  [Artificial]  [Intelligence]
-            ↓
-  each token gets a vector (numbers)
-            ↓
-  each token gets its own  Q  K  V
+```mermaid
+flowchart TD
+    S["“I love Artificial Intelligence”"] --> T1["I"] & T2["Love"] & T3["Artificial"] & T4["Intelligence"]
+    T1 & T2 & T3 & T4 --> V["Each token gets a vector (numbers)"] --> Q["Each token gets its own Q, K, V"]
 ```
 
 Multi-head attention:
 
-```text
-            Input
-     ┌────────┼────────┐
-     ↓        ↓        ↓
-   Head 1   Head 2   Head 3
-     └────────┼────────┘
-              ↓
-           Combine
-              ↓
-            Output
+```mermaid
+flowchart TD
+    I["Input"] --> H1["Head 1"] & H2["Head 2"] & H3["Head 3"]
+    H1 & H2 & H3 --> C["Combine"] --> O["Output"]
 ```
 
 ## Real-world use cases
@@ -156,6 +138,8 @@ Multi-head attention:
 - Image understanding (Vision Transformers in [VLMs](10-vlm.md))
 
 ## In our project
+
+### Telugu Voice AI Assistant
 
 **Used, in three places.**
 
@@ -185,6 +169,16 @@ Decoder (generates):   Gemini and our Telugu GPT → write the answer token by t
 ```
 
 Code: [`tiny_llm_telugu.py`](https://github.com/SEVT-Logistics-Private-Limited/tiny-llm-jetson/blob/main/research/telugu/tiny_llm_telugu.py), [`tiny_llm.py`](https://github.com/SEVT-Logistics-Private-Limited/tiny-llm-jetson/blob/main/research/scaling/tiny_llm.py)
+
+### Vision-RL Pick-and-Place
+
+**Used, as a service.** The robot's language part is a trained **551M-parameter Transformer** that turns an instruction into a plan. It is built in its own [repository](https://github.com/SEVT-Logistics-Private-Limited/Robot_Planner_v2-500M-Parameter-Version) and runs as a separate service next to the simulation on Azure; the two share no code, only a versioned plan format and its test cases.
+
+```text
+"put the red block in the blue zone" → planner (Transformer) → FIND RED_BLOCK → PICK RED_BLOCK → PLACE BLUE_ZONE → END
+```
+
+Details: [Instructions](../projects/vision-rl-pickplace/docs/instructions.md)
 
 ---
 
