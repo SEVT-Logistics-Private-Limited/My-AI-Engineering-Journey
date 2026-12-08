@@ -34,8 +34,13 @@ RUN if [ -n "$EXTRA_CA_PEM" ]; then { cat /etc/ssl/certs/ca-certificates.crt; pr
 # ---- runtime: slim image, the virtualenv, the app, a non-root user
 FROM python:${PYTHON}-slim
 # Mesa's EGL with its CPU rasterizer: PyBullet's EGL renderer draws ~2x faster than TinyRenderer.
-RUN apt-get update && apt-get install -y --no-install-recommends libegl1 libegl-mesa0 libgl1-mesa-dri \
-    && rm -rf /var/lib/apt/lists/*
+# `upgrade` applies Debian security fixes published since the base image was built (CI's image scan
+# fails on any HIGH/CRITICAL one that has a fix). The system Python's setuptools and wheel are never
+# used (the app runs from /opt/venv) but vendor packages with known CVEs, so they go.
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
+    && apt-get install -y --no-install-recommends libegl1 libegl-mesa0 libgl1-mesa-dri \
+    && rm -rf /var/lib/apt/lists/* \
+    && python -m pip uninstall -y -q setuptools wheel
 COPY --from=build /opt/venv /opt/venv
 RUN useradd --create-home --uid 10001 app
 WORKDIR /app

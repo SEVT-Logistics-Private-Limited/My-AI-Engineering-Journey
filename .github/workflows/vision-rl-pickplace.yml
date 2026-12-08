@@ -8,6 +8,11 @@ on:
     paths: ["projects/vision-rl-pickplace/**", ".github/workflows/vision-rl-pickplace.yml"]
   pull_request:
     paths: ["projects/vision-rl-pickplace/**", ".github/workflows/vision-rl-pickplace.yml"]
+  # Weekly: the image scan catches vulnerabilities published since the last change, and the
+  # success-rate gates catch drift in unpinned test dependencies.
+  schedule:
+    - cron: "17 6 * * 3"
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -78,10 +83,15 @@ jobs:
           az bicep build --file deploy/budget.bicep --stdout > /dev/null
       - name: Build the server image (Python 3.11, prebuilt wheels only)
         run: docker build -f deploy/Dockerfile -t pickplace-remote:ci .
+      - name: Scan the image for known vulnerabilities (HIGH or CRITICAL with a fix available)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.76.2 \
+            image --quiet --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
+            pickplace-remote:ci
       - name: Start it and wait for the healthcheck
         run: |
           docker run -d --name app -p 127.0.0.1:8000:8000 -e TELEOP_TOKEN pickplace-remote:ci
-          for i in $(seq 1 45); do
+          for _ in $(seq 1 45); do
             [ "$(docker inspect -f '{{.State.Health.Status}}' app)" = healthy ] && exit 0
             sleep 2
           done

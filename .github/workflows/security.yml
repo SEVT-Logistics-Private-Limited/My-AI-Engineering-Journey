@@ -1,0 +1,58 @@
+name: security
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  # Weekly: catches vulnerabilities published after the code last changed.
+  schedule:
+    - cron: "41 5 * * 2"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Known vulnerabilities in the live server's pinned Python dependencies (the image scan in the
+  # vision-rl-pick-and-place workflow covers the operating system packages).
+  pip-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"   # the image's Python, so the audit resolves the same wheels
+      - name: Audit the server's runtime dependencies
+        run: |
+          pip install pip-audit==2.10.1
+          pip-audit -r projects/vision-rl-pickplace/deploy/requirements.txt --progress-spinner off
+
+  # Static analysis of our Python, the browser page's JavaScript and the workflows themselves.
+  codeql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write   # upload results to the repository's Security tab
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [python, javascript-typescript, actions]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          queries: security-extended
+          config: |
+            paths-ignore:
+              - projects/vision-rl-pickplace/web/vendor   # three.js, unmodified third-party code
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:${{ matrix.language }}
