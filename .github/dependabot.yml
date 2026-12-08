@@ -1,0 +1,26 @@
+# Weekly update PRs, grouped so each ecosystem opens at most one PR a week. Every PR runs the full
+# CI: tests, the image build and smoke test, the image scan and pip-audit, so a breaking or
+# vulnerable update shows up as a red check, not in the live demo.
+version: 2
+updates:
+  # The live server's pinned runtime dependencies (deploy/requirements.txt, built into the image).
+  - package-ecosystem: pip
+    directory: /projects/vision-rl-pickplace/deploy
+    schedule:
+      interval: weekly
+    groups:
+      server-runtime:
+        patterns: ["*"]
+    ignore:
+      # NumPy 2.5 dropped Python 3.11, the image's Python (the newest PyBullet ships wheels for).
+      - dependency-name: numpy
+        versions: [">=2.5"]
+
+  # The actions used by every workflow.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]

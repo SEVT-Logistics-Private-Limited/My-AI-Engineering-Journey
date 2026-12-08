@@ -87,6 +87,7 @@ Python · FastAPI · Gemini API · ChromaDB · multilingual-e5 · RAG · Server-
 My-AI-Engineering-Journey/
 ├── README.md                      you are here
 ├── ROADMAP.md                     done, in progress, planned
+├── SECURITY.md                    how to report a vulnerability, what CI checks
 ├── docs/                          34 engineering notes, one concept per page
 │   ├── README.md                  index, learning path, where each note is applied
 │   └── images/                    figures used by the notes
