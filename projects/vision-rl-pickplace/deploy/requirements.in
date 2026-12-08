@@ -1,0 +1,14 @@
+# The server image's direct runtime dependencies, pinned. Edit this file, then regenerate the
+# hash-locked requirements.txt that the image installs (see its header). Only what the
+# remote-control server imports: no RL training, no video tools. Every pin must have a
+# prebuilt wheel for the image's Python (3.11): the build installs wheels only, never compiles.
+# NumPy 2.5 dropped Python 3.11, so it stays on 2.4.
+numpy==2.4.6
+pybullet==3.2.7
+opencv-python-headless==5.1.0.95
+gymnasium==1.4.0
+PyYAML==6.0.3
+fastapi==0.165.0
+uvicorn[standard]==0.54.0
+pydantic==2.13.5
+httpx==0.29.0          # the client for the planner service (instructions)

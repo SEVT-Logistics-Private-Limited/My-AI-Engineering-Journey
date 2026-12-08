@@ -24,6 +24,15 @@ Yodha's code lives in its own repository, [tiny-llm-jetson](https://github.com/S
 | **pip-audit** | Known vulnerabilities in the live server's pinned Python dependencies | Every pull request, and weekly |
 | **Trivy image scan** | Known HIGH or CRITICAL vulnerabilities with a fix, in the server image's system and Python packages | Every pull request that touches the robot project, and weekly |
 | **CodeQL** (security-extended) | Insecure patterns in the Python server, the browser page and the workflows | Every pull request, and weekly |
-| **Dependabot** | Outdated server dependencies and GitHub Actions, as weekly grouped pull requests | Weekly |
+| **Dependabot** | Outdated server dependencies, the image's base, the diagram check's npm packages and GitHub Actions, as weekly grouped pull requests | Weekly |
+
+Everything the build and CI download is pinned and verified:
+
+| What | Pinned by |
+|---|---|
+| The server's Python packages | A hash lock (`deploy/requirements.txt`, from `deploy/requirements.in` via `deploy/lock.sh`), installed with `--require-hashes` |
+| The server image's base | Image digest |
+| GitHub Actions and the Trivy scanner | Commit SHA / image digest |
+| The diagram check's Mermaid and Playwright | `package-lock.json` integrity hashes, installed with `npm ci` |
 
 The server's own controls (token, Origin check, rate and size limits, security headers, non-root container) are described in [Remote control: how it stays responsive and safe](projects/vision-rl-pickplace/docs/remote-control.md#how-it-stays-responsive-and-safe).

@@ -90,6 +90,17 @@ wheel, so nothing compiles (`--only-binary` makes a pin without one fail fast in
 Behind a TLS-inspecting corporate proxy, add
 `--build-arg EXTRA_CA_PEM="$(cat proxy-ca.crt)" --build-arg HTTPS_PROXY=$HTTPS_PROXY`.
 
+**Dependencies are locked.** The base image is pinned by digest, and the server's packages
+are installed with `--require-hashes` from `deploy/requirements.txt`, a lock of every package
+and its hashes. To change a version, edit the direct pins in `deploy/requirements.in`, then
+regenerate the lock (needs Docker; it resolves inside the image's own Python):
+
+```bash
+deploy/lock.sh
+```
+
+Dependabot proposes these updates weekly, and its pull requests rebuild, scan and smoke-test the image.
+
 ## 3. Azure Container Apps (plan 2b)
 
 **Before you start:** an Azure subscription (a free account works), the

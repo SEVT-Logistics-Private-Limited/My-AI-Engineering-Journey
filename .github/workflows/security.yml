@@ -17,20 +17,22 @@ permissions:
   contents: read
 
 jobs:
-  # Known vulnerabilities in the live server's pinned Python dependencies (the image scan in the
+  # Known vulnerabilities in the live server's locked Python dependencies (the image scan in the
   # vision-rl-pick-and-place workflow covers the operating system packages).
   pip-audit:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: "3.11"   # the image's Python, so the audit resolves the same wheels
       - name: Audit the server's runtime dependencies
         run: |
           pip install pip-audit==2.10.1
-          pip-audit -r projects/vision-rl-pickplace/deploy/requirements.txt --progress-spinner off
+          # The lock pins every package with hashes: audit exactly that list, without resolving.
+          pip-audit -r projects/vision-rl-pickplace/deploy/requirements.txt --require-hashes --disable-pip \
+            --progress-spinner off
 
   # Static analysis of our Python, the browser page's JavaScript and the workflows themselves.
   codeql:
@@ -44,8 +46,8 @@ jobs:
       matrix:
         language: [python, javascript-typescript, actions]
     steps:
-      - uses: actions/checkout@v5
-      - uses: github/codeql-action/init@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           languages: ${{ matrix.language }}
           build-mode: none
@@ -53,6 +55,6 @@ jobs:
           config: |
             paths-ignore:
               - projects/vision-rl-pickplace/web/vendor   # three.js, unmodified third-party code
-      - uses: github/codeql-action/analyze@v4
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           category: /language:${{ matrix.language }}

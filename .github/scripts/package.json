@@ -1,0 +1,9 @@
+{
+  "name": "repo-doc-checks",
+  "private": true,
+  "description": "Dependencies of check_mermaid.js (renders every Mermaid diagram in headless Chromium). Installed in CI with `npm ci`, which verifies every package against package-lock.json.",
+  "dependencies": {
+    "mermaid": "11.17.2",
+    "playwright": "1.65.1"
+  }
+}

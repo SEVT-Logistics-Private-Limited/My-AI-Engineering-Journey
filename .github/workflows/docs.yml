@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - name: Internal links, anchors and image alt text
         run: python3 .github/scripts/check_links.py
       - name: External links
@@ -32,13 +32,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
-      - name: Install Mermaid and a headless browser
+      - name: Install Mermaid and a headless browser (exact versions, verified against the lock file)
+        working-directory: .github/scripts
         run: |
-          npm install --no-save mermaid@11 playwright@1
-          npx playwright install --with-deps chromium
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium-headless-shell
       - name: Every Mermaid diagram renders
         run: node .github/scripts/check_mermaid.js
