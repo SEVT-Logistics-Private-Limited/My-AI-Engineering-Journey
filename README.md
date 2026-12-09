@@ -40,7 +40,7 @@
 | Typed instructions, end to end | 199/200 | **100% (300/300)** |
 | All 12 test conditions | – | **3,600/3,600, 0 failures** |
 
-0 failures in 300 runs bounds each condition's failure rate below 1%. Details: [before and after](projects/vision-rl-pickplace/README.md#enhancements-before-and-after).
+The same 3,600/3,600 holds for the live demo's own runtime (numpy copies of the policies). 0 failures in 300 runs bounds each condition's failure rate below 1%. Details: [before and after](projects/vision-rl-pickplace/README.md#enhancements-before-and-after).
 
 **Give it an instruction.** Type *"put the red block in the blue zone"* and a separate planner service, a [551M-parameter Transformer](https://github.com/SEVT-Logistics-Private-Limited/Robot_Planner_v2-500M-Parameter-Version), turns the words into a plan. This project checks the plan, ties it to the scene and carries it out in the simulation, ticking off each step on the page.
 

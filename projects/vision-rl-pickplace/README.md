@@ -80,6 +80,8 @@ What changed: five release switches, each a fix for a measured failure ([enginee
 | **Occlusion check** (`perception.occlusion_check`) | A tipped cube's larger outline fooled the estimator (the 1 failed instruction) | Accepts a camera reading only if it matches a whole cube's outline at that spot |
 | **Grasp recovery** (`planning.executor.grasp_recovery`) | An instruction's pick closed on a cube the hand had knocked away while hiding it | Backs the hand out of view until the camera sees the cube again, then picks again |
 
+**The live demo's own runtime was measured too.** The live page runs lightweight numpy copies of the trained policies, and tiny numeric differences can change a contact-rich run, so the whole matrix was repeated with them (`verify_release.py --policy-runtime numpy`): **3,600/3,600, 0 failures**.
+
 Every recovery is logged with its reason: the supervisors stepped in on about 1 run in 25 and are reported per seed, so a fix never hides a failure. The live page uses exactly the same supervised controllers.
 
 ## Results
