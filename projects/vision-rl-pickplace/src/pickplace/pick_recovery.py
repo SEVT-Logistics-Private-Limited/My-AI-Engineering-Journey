@@ -20,7 +20,7 @@ most ``MAX_RECOVERIES`` times. Each recovery is recorded with its reason, so not
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Callable
+from typing import Any, Callable, Generator
 
 import numpy as np
 
@@ -62,6 +62,25 @@ def held_up(env) -> Callable[[dict], bool]:
     return done
 
 
+# A supervisor is a generator: it yields the next action and is sent back the env's ``(obs, info)`` after it. One
+# implementation then serves both ``drive`` (evaluation: step the env in a loop) and the live AI, which steps the env
+# one display tick at a time (``agent.SupervisedPilot``), so both run exactly the same checks.
+Steps = Generator[np.ndarray, "tuple[np.ndarray, dict]", Any]
+
+
+def drive(env, steps: Steps, on_step: Callable[[], None] | None = None) -> Any:
+    """Run a supervisor's ``steps`` on ``env`` to the end; returns what the generator returns."""
+    on_step = on_step or (lambda: None)
+    try:
+        action = next(steps)
+        while True:
+            obs, _, _, _, info = env.step(action)
+            on_step()
+            action = steps.send((obs, info))
+    except StopIteration as stop:
+        return stop.value
+
+
 class SupervisedPick:
     """Run the pick-and-lift policy on ``env`` with checks and recovery. ``done(info)`` says when the pick is
     complete (the pick-and-lift task: ``is_success``; pick-and-place: ``lifted``)."""
@@ -74,8 +93,13 @@ class SupervisedPick:
 
     def run(self, obs: np.ndarray, info: dict[str, Any]) -> PickRun:
         run = PickRun(np.asarray(obs), info)
+        drive(self.env, self.steps(run), self.on_step)
+        return run
+
+    def steps(self, run: PickRun) -> Steps:
+        """The supervised pick, one action at a time; ``run`` holds its state and result."""
         while True:
-            reason = self._try(run)
+            reason = yield from self._try(run)
             if reason is None:                                # picked
                 return run
             if len(run.recoveries) >= MAX_RECOVERIES:
@@ -83,25 +107,27 @@ class SupervisedPick:
                 return run
             run.recoveries.append(reason)
             if reason == "diagonal":
-                self._set_down(run)
-            if not self._back_off_and_look(run):
+                yield from self._set_down(run)
+            if not (yield from self.back_off_and_look(run)):
                 run.gave_up = "lost sight of the cube"
                 return run
 
     # ------------------------------------------------------------------ steps
-    def _step(self, run: PickRun, action: np.ndarray) -> None:
-        run.obs, _, _, _, run.info = self.env.step(np.asarray(action, dtype=np.float32))
+    @staticmethod
+    def step(run: PickRun, action: np.ndarray) -> Steps:
+        """One action: yield it, record what the env returned."""
+        run.obs, run.info = yield np.asarray(action, dtype=np.float32)
+        run.obs = np.asarray(run.obs)
         run.steps += 1
-        self.on_step()
 
-    def _try(self, run: PickRun) -> str | None:
+    def _try(self, run: PickRun) -> Steps:
         """One attempt of the policy: None once picked, else why it is being stopped."""
         low = 0                                               # steps since the first close, hand still low
         for _ in range(self.steps_per_try):
             if self.done(run.info):
                 return self._check_hold(run)
             action = np.asarray(self.policy(run.obs[:10]), dtype=np.float32)
-            self._step(run, action)
+            yield from self.step(run, action)
             if self.done(run.info):
                 return self._check_hold(run)
             width, hand_z = float(run.obs[3]), float(run.obs[2])
@@ -116,16 +142,17 @@ class SupervisedPick:
         """Lifted: is the cube held face to face (None), or across its diagonal?"""
         return "diagonal" if float(run.obs[3]) > DIAGONAL_HOLD_FRACTION * self.size else None
 
-    def _set_down(self, run: PickRun) -> None:
+    def _set_down(self, run: PickRun) -> Steps:
         """Lower the badly held cube back onto the table before letting go, so it is not dropped from a height."""
         for _ in range(SET_DOWN_STEPS):
             if float(run.obs[2]) <= SET_DOWN_HAND_Z:
                 break
-            self._step(run, SET_DOWN)
+            yield from self.step(run, SET_DOWN)
 
-    def _back_off_and_look(self, run: PickRun) -> bool:
+    def back_off_and_look(self, run: PickRun) -> Steps:
+        """Open and rise straight up, then (camera) look with the hand out of view: True once the cube is seen."""
         for _ in range(RISE_STEPS):
-            self._step(run, UNSTICK)
+            yield from self.step(run, UNSTICK)
         if hasattr(self.env, "release_wrist_alignment"):
             self.env.release_wrist_alignment()                # let go: the cube's yaw is read again
         if self.env.obs_source != "perception":
@@ -136,5 +163,5 @@ class SupervisedPick:
             seen = seen + 1 if visible else 0
             if seen >= FIND_FRAMES:
                 return True
-            self._step(run, CLEAR_VIEW if not visible else np.array([0, 0, 0, -1], dtype=np.float32))
+            yield from self.step(run, CLEAR_VIEW if not visible else np.array([0, 0, 0, -1], dtype=np.float32))
         return False

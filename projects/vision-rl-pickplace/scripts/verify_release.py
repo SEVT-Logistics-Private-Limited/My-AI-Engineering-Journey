@@ -84,9 +84,12 @@ def _run(cmd: list[str]) -> subprocess.CompletedProcess:
     return subprocess.run(cmd, cwd=PROJECT, capture_output=True, text=True)
 
 
+EXTRA: list[str] = []       # --policy-runtime numpy: evaluate.py runs the policies' .npz copies, as the live demo
+
+
 def _shard(cond: Condition, seed: int, episodes: int) -> Result:
     """One evaluate.py process: ``episodes`` runs from ``seed``."""
-    proc = _run([sys.executable, "scripts/evaluate.py", *cond.args, *RELEASE,
+    proc = _run([sys.executable, "scripts/evaluate.py", *cond.args, *RELEASE, *EXTRA,
                  "--episodes", str(episodes), "--seed", str(seed)])
     res = Result(cond.name)
     recovering = False
@@ -152,6 +155,8 @@ def main() -> int:
                                                                "the failure rate below 1%%)")
     ap.add_argument("--seed", type=int, default=30_000, help="first seed (default: the held-out test seeds)")
     ap.add_argument("--workers", type=int, default=4, help="processes (about one per CPU)")
+    ap.add_argument("--policy-runtime", choices=("sb3", "numpy"), default="sb3",
+                    help="numpy: the .npz policy copies the live demo runs (robot conditions; instructions always do)")
     ap.add_argument("--only", nargs="+", metavar="NAME", help="run only these conditions (see --list)")
     ap.add_argument("--list", action="store_true", help="list the conditions and exit")
     ap.add_argument("--out", type=Path, help="write the results as JSON")
@@ -166,6 +171,8 @@ def main() -> int:
         ap.error(f"unknown condition(s): {', '.join(sorted(unknown))}; see --list")
     if args.episodes < 1 or args.workers < 1:
         ap.error("--episodes and --workers must be at least 1")
+    if args.policy_runtime != "sb3":
+        EXTRA[:] = ["--policy-runtime", args.policy_runtime]
     chosen = [c for c in CONDITIONS if not args.only or c.name in args.only]
 
     results = []

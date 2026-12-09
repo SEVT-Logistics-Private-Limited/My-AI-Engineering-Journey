@@ -86,6 +86,14 @@ class LearnedPickPlace:
         return (self.place is not None and self.phase == "pick" and self.pick_steps is not None
                 and self.steps >= self.pick_steps and not info.get("lifted"))
 
+    def observe(self, obs: np.ndarray, info: dict) -> None:
+        """What the env returned for the last action (``place_recovery.SupervisedPilot`` needs it; the policies
+        alone act on the next ``act``'s arguments)."""
+
+    def ends_episode(self, terminated: bool, truncated: bool, info: dict) -> bool:
+        """Whether the episode is over after a step: the env's own end, including its time limit."""
+        return terminated or truncated
+
     def act(self, obs: np.ndarray, info: dict) -> np.ndarray:
         """The next action, from the env's observation and info (``info["lifted"]`` hands over)."""
         if self.gave_up(info):

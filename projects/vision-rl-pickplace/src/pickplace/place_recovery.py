@@ -30,6 +30,7 @@ from collections.abc import Callable
 
 import numpy as np
 
+from .agent import LearnedPickPlace
 from .pick_recovery import (
     EMPTY_GRIP_FRACTION,
     SET_DOWN,
@@ -37,7 +38,9 @@ from .pick_recovery import (
     SET_DOWN_STEPS,
     PickRun,
     Policy,
+    Steps,
     SupervisedPick,
+    drive,
     held_up,
 )
 
@@ -72,26 +75,32 @@ class SupervisedPlace:
 
     def run(self, obs: np.ndarray, info: dict) -> PickRun:
         run = PickRun(np.asarray(obs), info)
+        drive(self.env, self.steps(run), self.picker.on_step)
+        return run
+
+    def steps(self, run: PickRun) -> Steps:
+        """The supervised place, one action at a time; ``run`` holds its state and result."""
         while True:
-            reason = self._try(run)
+            reason = yield from self._try(run)
             if reason is None or run.info.get("is_success"):
                 return run
             if len(run.recoveries) >= MAX_REPLACES:
                 run.gave_up = f"{reason} after {MAX_REPLACES} re-places"
                 return run
             run.recoveries.append(reason)
-            picked = self.picker.run(run.obs, run.info)          # the cube was just seen: pick it, with checks
+            picked = PickRun(run.obs, run.info)                   # the cube was just seen: pick it, with checks
+            yield from self.repick(picked)
             run.obs, run.info, run.steps = picked.obs, picked.info, run.steps + picked.steps
             run.recoveries += [f"pick {r}" for r in picked.recoveries]
             if picked.gave_up or run.info.get("is_success"):
                 run.gave_up = picked.gave_up and f"re-pick: {picked.gave_up}"
                 return run
 
-    # ------------------------------------------------------------------ steps
-    def _step(self, run: PickRun, action: np.ndarray) -> None:
-        self.picker._step(run, action)
+    def repick(self, run: PickRun) -> Steps:
+        return (yield from self.picker.steps(run))
 
-    def _try(self, run: PickRun) -> str | None:
+    # ------------------------------------------------------------------ steps
+    def _try(self, run: PickRun) -> Steps:
         """One place attempt: None once the cube is seen on the goal, else why it is being placed again."""
         for _ in range(self.steps_per_try):
             action = np.asarray(self.place(run.obs), dtype=np.float32).copy()
@@ -99,30 +108,30 @@ class SupervisedPlace:
             if action[3] <= 0 and hand_z > RELEASE_HAND_Z:
                 action[3] = 1.0                                 # no letting go in the air
                 self.kept_closed += 1
-            self._step(run, action)
+            yield from SupervisedPick.step(run, action)
             if run.info.get("is_success"):
                 return None
             if action[3] <= 0:                                  # let go low: rise, look, judge
-                return self._after_release(run)
+                return (yield from self._after_release(run))
             if float(run.obs[3]) < EMPTY_GRIP_FRACTION * self.size:
-                return self._after_release(run, "dropped")      # closed on nothing: the cube slipped out
-        self._set_down(run)                                     # held on past the budget: put it down here
-        return self._after_release(run, "timed out")
+                return (yield from self._after_release(run, "dropped"))   # closed on nothing: the cube slipped out
+        yield from self._set_down(run)                          # held on past the budget: put it down here
+        return (yield from self._after_release(run, "timed out"))
 
-    def _set_down(self, run: PickRun) -> None:
+    def _set_down(self, run: PickRun) -> Steps:
         for _ in range(SET_DOWN_STEPS):
             if float(run.obs[2]) <= SET_DOWN_HAND_Z:
                 break
-            self._step(run, SET_DOWN)
+            yield from SupervisedPick.step(run, SET_DOWN)
 
-    def _after_release(self, run: PickRun, reason: str | None = None) -> str | None:
-        if not self.picker._back_off_and_look(run):            # straight up, open (no sweep), then look
+    def _after_release(self, run: PickRun, reason: str | None = None) -> Steps:
+        if not (yield from self.picker.back_off_and_look(run)):    # straight up, open (no sweep), then look
             return reason or "lost sight of the cube"
         for _ in range(SETTLE_STEPS):
             if run.info.get("is_success"):
                 return None
             before = run.obs[4:7].copy()
-            self._step(run, HOLD_OPEN)
+            yield from SupervisedPick.step(run, HOLD_OPEN)
             if float(np.linalg.norm(run.obs[4:7] - before)) < REST_MOVE:
                 break
         if run.info.get("is_success"):
@@ -133,4 +142,97 @@ class SupervisedPlace:
         return reason or f"missed the goal by {goal_dist * 100:.1f} cm"
 
 
-__all__ = ["GOAL_MARGIN", "MAX_REPLACES", "RELEASE_HAND_Z", "SupervisedPlace"]
+class SupervisedEpisode:
+    """The fully learned controller with both supervisors, as ``evaluate.py --controller learned --pick-recovery
+    --place-recovery`` runs it and the live AI drives it (``SupervisedPilot``): the supervised pick until the cube is
+    held up, the supervised place, then up to ``SETTLE_STEPS`` steps with the hand still and open for the released
+    cube to come to rest. ``steps`` returns the outcome; ``notes`` says what the supervisors did."""
+
+    def __init__(self, env, pick: Policy, place: Policy, pick_steps: int, place_steps: int):
+        self.picker = SupervisedPick(env, pick, held_up(env), pick_steps)
+        self.placer = SupervisedPlace(env, pick, place, place_steps)
+        self.pick_run: PickRun | None = None
+        self.place_run: PickRun | None = None
+        self.phase = "pick"
+        self.steps_taken = 0
+
+    def steps(self, obs: np.ndarray, info: dict) -> Steps:
+        self.pick_run = PickRun(np.asarray(obs), info)
+        yield from self.picker.steps(self.pick_run)
+        run = self.pick_run
+        if not run.info.get("lifted"):
+            self.steps_taken = run.steps
+            return "pick_failed"
+        self.phase = "place"
+        self.place_run = run = PickRun(run.obs, run.info)
+        yield from self.placer.steps(run)
+        for _ in range(SETTLE_STEPS):                         # hand up and open: let the released cube come to rest
+            if run.info.get("is_success"):
+                break
+            yield from SupervisedPick.step(run, HOLD_OPEN)
+        self.steps_taken = self.pick_run.steps + run.steps
+        return run.info["outcome"]
+
+    @property
+    def info(self) -> dict:
+        return (self.place_run or self.pick_run).info
+
+    def notes(self) -> list[str]:
+        """What the supervisors did, one line each (empty: the policies alone did it), so nothing is silent."""
+        out = []
+        if self.pick_run and (self.pick_run.recoveries or self.pick_run.gave_up):
+            out.append(f"pick recovered from: {', '.join(self.pick_run.recoveries) or '-'}"
+                       + (f"; gave up: {self.pick_run.gave_up}" if self.pick_run.gave_up else ""))
+        if self.place_run and (self.place_run.recoveries or self.place_run.gave_up):
+            out.append(f"placed again after: {'; '.join(self.place_run.recoveries) or '-'}"
+                       + (f"; gave up: {self.place_run.gave_up}" if self.place_run.gave_up else ""))
+        if self.placer.kept_closed:
+            out.append(f"place guard kept the gripper closed {self.placer.kept_closed} steps (hand too high)")
+        return out
+
+
+class SupervisedPilot(LearnedPickPlace):
+    """``SupervisedEpisode`` for the live AI ("Watch the AI"), one action per control step: the session calls
+    ``act`` for the next action and ``observe`` with what the env returned. The episode ends when the cube is placed
+    (``is_success``) or the supervisors are done (``finished``), never on the env's own time limit or a failure the
+    supervisors can still undo, exactly as in the evaluation."""
+
+    def __init__(self, env, pick: Policy, place: Policy, pick_steps: int, place_steps: int):
+        super().__init__(pick, place, pick_steps=pick_steps)
+        self.env, self.place_steps = env, place_steps
+        self.reset()
+
+    def reset(self) -> None:
+        super().reset()
+        self.episode: SupervisedEpisode | None = None
+        self._steps: Steps | None = None
+        self._next: np.ndarray | None = None
+        self.finished, self.outcome = False, None
+
+    def _advance(self, get) -> None:
+        try:
+            self._next = get()
+        except StopIteration as stop:
+            self.finished, self.outcome, self._next = True, stop.value, None
+
+    def gave_up(self, info: dict) -> bool:
+        return self.finished and self.outcome == "pick_failed"
+
+    def act(self, obs: np.ndarray, info: dict) -> np.ndarray:
+        if self._steps is None:
+            self.episode = SupervisedEpisode(self.env, self.pick, self.place, self.pick_steps, self.place_steps)
+            self._steps = self.episode.steps(obs, info)
+            self._advance(lambda: next(self._steps))
+        self.phase = self.episode.phase
+        self.steps += 1
+        return HOLD_OPEN.copy() if self._next is None else self._next
+
+    def observe(self, obs: np.ndarray, info: dict) -> None:
+        if self._steps is not None and not self.finished:
+            self._advance(lambda: self._steps.send((obs, info)))
+
+    def ends_episode(self, terminated: bool, truncated: bool, info: dict) -> bool:
+        return bool(info.get("is_success")) or self.finished
+
+
+__all__ = ["GOAL_MARGIN", "MAX_REPLACES", "RELEASE_HAND_Z", "SupervisedEpisode", "SupervisedPilot", "SupervisedPlace"]
