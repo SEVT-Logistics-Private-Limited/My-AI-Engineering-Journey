@@ -448,7 +448,7 @@ def test_the_ai_gives_up_a_pick_like_the_evaluation_then_goes_again(cfg):
     s = _ai_session(cfg, sim, lambda: Command())
     ends = [r.episode_end for r in (s.tick() for _ in range(5)) if r.episode_end]
     assert ends == [{"outcome": "PICK_FAILED", "seconds": round(2 / 24, 2), "episode": 1, "driver": "ai",
-                     "ai": {"episodes": 1, "successes": 0}}]
+                     "stage": "grasp", "ai": {"episodes": 1, "successes": 0}}]
     assert s.ai_stats == {"episodes": 1, "successes": 0}
     for _ in range(int(round(cfg.teleop.auto_reset_s * 24))):
         s.tick()
