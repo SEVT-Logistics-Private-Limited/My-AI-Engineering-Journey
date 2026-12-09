@@ -10,6 +10,7 @@ Exits non-zero if any run in any condition failed.
     python scripts/verify_release.py --list
 
 Release switches: rl.align_wrist (evaluate.py --align-wrist), rl.pick_recovery (--pick-recovery),
+rl.place_recovery (--place-recovery),
 perception.occlusion_check expected_blob (--occlusion-check expected_blob, both scripts) and
 planning.executor.grasp_recovery (evaluate_instructions.py --grasp-recovery). All are off in config/default.yaml, so the live demo keeps
 its published behaviour; this measures what turning them on would ship.
@@ -33,7 +34,7 @@ PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT / "src"))
 from pickplace.failures import format_breakdown, stage_of_outcome  # noqa: E402
 
-RELEASE = ["--align-wrist", "--pick-recovery", "--occlusion-check", "expected_blob"]
+RELEASE = ["--align-wrist", "--pick-recovery", "--place-recovery", "--occlusion-check", "expected_blob"]
 INSTRUCTION_RELEASE = ["--grasp-recovery", "--occlusion-check", "expected_blob"]
 
 
@@ -64,6 +65,8 @@ CONDITIONS = (
 )
 
 EPISODE = re.compile(r"^episode\s+(\d+):\s+(\S+)")
+# evaluate.py prints these before the episode's own line: rl.pick_recovery / rl.place_recovery stepped in.
+RECOVERY = re.compile(r"pick recovered from:|placed again after:|place guard kept")
 
 
 @dataclass
@@ -72,6 +75,7 @@ class Result:
     n: int = 0
     ok: int = 0
     failures: list[tuple[int, str, str]] = field(default_factory=list)   # (seed or id, outcome, stage)
+    recovered: list[int] = field(default_factory=list)   # seeds a supervisor re-picked or re-placed (any outcome)
     error: str = ""
     seconds: float = 0.0
 
@@ -85,11 +89,16 @@ def _shard(cond: Condition, seed: int, episodes: int) -> Result:
     proc = _run([sys.executable, "scripts/evaluate.py", *cond.args, *RELEASE,
                  "--episodes", str(episodes), "--seed", str(seed)])
     res = Result(cond.name)
+    recovering = False
     for line in proc.stdout.splitlines():
         m = EPISODE.match(line)
         if not m:
+            recovering = recovering or bool(RECOVERY.search(line))
             continue
         ep, outcome = int(m.group(1)), m.group(2)
+        if recovering:
+            res.recovered.append(seed + ep)
+            recovering = False
         res.n += 1
         if outcome == "success":
             res.ok += 1
@@ -131,6 +140,7 @@ def verify(cond: Condition, episodes: int, seed: int, workers: int, pool: Thread
             res.n += p.n
             res.ok += p.ok
             res.failures += p.failures
+            res.recovered += p.recovered
             res.error = "; ".join(e for e in (res.error, p.error) if e)
     res.seconds = time.time() - t0
     return res
@@ -178,6 +188,8 @@ def main() -> int:
 def _row(r: Result) -> str:
     stages = format_breakdown([s for _, _, s in r.failures])
     line = f"{r.name:<24} {r.ok:>4}/{r.n:<4} {stages}  ({r.seconds:.0f} s)"
+    if r.recovered:
+        line += f"  recovered {len(r.recovered)}: " + " ".join(map(str, sorted(r.recovered)))
     if r.failures:
         line += "\n    " + " ".join(f"{k}:{o}" for k, o, _ in sorted(r.failures))
     if r.error:

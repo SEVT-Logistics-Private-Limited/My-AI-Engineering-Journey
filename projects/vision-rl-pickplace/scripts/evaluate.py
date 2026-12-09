@@ -37,6 +37,7 @@ from pickplace.env import PickLiftEnv
 from pickplace.env_place import PickPlaceEnv
 from pickplace.failures import format_breakdown, stage_of_outcome
 from pickplace.pick_recovery import SupervisedPick, held_up
+from pickplace.place_recovery import SupervisedPlace
 from pickplace.pipeline import Outcome, PickPipeline, PickPlacePipeline, PickPlaceResult, PickResult
 from pickplace.sim import Scene
 from pickplace.task import sample_place_goal
@@ -182,6 +183,10 @@ def _report_recoveries(ep, run) -> None:
               + (f"; gave up: {run.gave_up}" if run.gave_up else ""))
 
 
+SETTLE_STEPS = 10                                              # rl.place_recovery: wait for the cube to rest
+HOLD_OPEN = np.array([0.0, 0.0, 0.0, -1.0], dtype=np.float32)
+
+
 def _learned_pick(env, model, obs, info, rec, max_steps: int):
     """Run the pick-and-lift policy on its 10-value observation until the cube is lifted."""
     if env.cfg.rl.pick_recovery:
@@ -221,7 +226,24 @@ def evaluate_place_learned(cfg, lift_model_path: str, place_model_path: str, obs
         if not info["lifted"]:
             records.append(_place_record(ep, "pick_failed", {k: info[k] for k in keep}, time.time() - t0, steps))
             continue
-        done = False
+        if cfg.rl.place_recovery:
+            sup = SupervisedPlace(env, lambda o: pick.predict(o, deterministic=True)[0],
+                                  lambda o: place.predict(o, deterministic=True)[0],
+                                  cfg.place.rl.max_episode_steps, rec)
+            run = sup.run(obs, info)
+            if run.recoveries or run.gave_up:
+                print(f"  episode {ep:3d} placed again after: {'; '.join(run.recoveries) or '-'}"
+                      + (f"; gave up: {run.gave_up}" if run.gave_up else ""))
+            if sup.kept_closed:
+                print(f"  episode {ep:3d} place guard kept the gripper closed {sup.kept_closed} steps (hand too high)")
+            obs, info, steps = run.obs, run.info, steps + run.steps
+            for _ in range(SETTLE_STEPS):          # hand up and open: let the released cube come to rest
+                if info["is_success"]:
+                    break
+                obs, _, _, _, info = env.step(HOLD_OPEN)
+                rec()
+                steps += 1
+        done = cfg.rl.place_recovery
         while not done:
             action, _ = place.predict(obs, deterministic=True)
             obs, _, terminated, truncated, info = env.step(action)
@@ -350,6 +372,9 @@ def main() -> None:
     parser.add_argument("--pick-recovery", action=argparse.BooleanOptionalAction, default=None,
                         help="supervise the learned pick: recover from a missed grasp or a stall "
                              "(rl.pick_recovery; default: as configured)")
+    parser.add_argument("--place-recovery", action=argparse.BooleanOptionalAction, default=None,
+                        help="learned: guard the place skill (open only low, rise straight up) and place a missed "
+                             "cube again (rl.place_recovery; default: as configured)")
     parser.add_argument("--occlusion-check", choices=("largest_blob", "expected_blob"), default=None,
                         help="how the camera's estimator tells a partly hidden cube from a whole one "
                              "(perception.occlusion_check; default: as configured)")
@@ -369,6 +394,9 @@ def main() -> None:
     if args.pick_recovery is not None:
         cfg = cfg.replace(rl=dataclasses.replace(cfg.rl, pick_recovery=args.pick_recovery))
     print(f"pick recovery {'on' if cfg.rl.pick_recovery else 'off'}")
+    if args.place_recovery is not None:
+        cfg = cfg.replace(rl=dataclasses.replace(cfg.rl, place_recovery=args.place_recovery))
+    print(f"place recovery {'on' if cfg.rl.place_recovery else 'off'}")
     if args.align_wrist is not None:
         cfg = cfg.replace(rl=dataclasses.replace(cfg.rl, align_wrist=args.align_wrist))
     print(f"wrist alignment {'on' if cfg.rl.align_wrist else 'off'}")
