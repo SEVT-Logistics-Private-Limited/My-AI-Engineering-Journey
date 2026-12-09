@@ -265,6 +265,12 @@ class PickLiftEnv(gym.Env):
         # a turn of 0.0002 deg changes the arm's IK solution enough to change a contact-rich pick (seed 30044).
         self._turn_wrist_towards(yaw if abs(yaw) >= self.ALIGN_MIN_YAW else 0.0)
 
+    def release_wrist_alignment(self) -> None:
+        """The cube was let go to be picked again (``pick_recovery``): read its yaw afresh on the next approach.
+        Set down, it usually rests at a new yaw; keeping the old one makes every re-grasp take it across its
+        diagonal (seed 20235)."""
+        self._wrist_locked = False
+
     def _turn_wrist_towards(self, yaw: float) -> None:
         step = float(np.clip(yaw - self._wrist_yaw, -self.WRIST_TURN_RATE, self.WRIST_TURN_RATE))
         self._wrist_yaw = self._wrist_yaw + step if self._steps > 0 else yaw     # before the first step: at once

@@ -6,6 +6,10 @@ The policy alone misses about 1 pick in 150 on the held-out seeds, in two ways (
   stale and the policy kept closing on empty air (the fingers shut to under a quarter of the cube's size).
 * **Stall.** The fingers closed on an edge or a corner instead of across the cube, and the policy hovered there,
   closed, without ever lifting.
+* **Diagonal hold.** The cube was lifted, but tilted about 45 degrees between the fingers, held across its
+  diagonal; set down like that it lands on an edge and topples or rolls off the goal (seeds 20097, 20127, 20235).
+  The fingers then stand wider apart than any face-to-face hold. Checked once the cube is lifted: the cube is put
+  back down and let go before picking again.
 
 Both are caught from what a real arm knows about itself, the gripper's width and the hand's height, never from
 simulator state. The recovery is the same for both: open and rise, look again with the hand out of the camera's
@@ -30,6 +34,12 @@ RISE_STEPS = 4            # open and rise this many steps (about 10 cm) to let g
 FIND_FRAMES = 2           # fresh detections in a row before picking again (camera)
 LOOK_STEPS = 30           # give up looking after this many steps
 MAX_RECOVERIES = 3
+# Held face to face, the fingers are about 1 cube apart (measured: up to 1.26 on 277 upright development holds);
+# across a 45 degree diagonal, sqrt(2) = 1.41 (measured 1.33-1.39 on the holds that later toppled or missed).
+DIAGONAL_HOLD_FRACTION = 1.3
+SET_DOWN_HAND_Z = 0.035   # lower the held cube until the hand is this high (cube about on the table), then let go
+SET_DOWN_STEPS = 10
+SET_DOWN = np.array([0.0, 0.0, -1.0, 1.0], dtype=np.float32)    # straight down, gripper still closed
 
 
 @dataclass
@@ -37,8 +47,19 @@ class PickRun:
     obs: np.ndarray
     info: dict[str, Any]
     steps: int = 0
-    recoveries: list[str] = field(default_factory=list)   # the reason for each: "missed" | "stalled"
+    recoveries: list[str] = field(default_factory=list)   # the reason for each: "missed" | "stalled" | "diagonal"
     gave_up: str = ""                                      # why it stopped without the cube, if it did
+
+
+def held_up(env) -> Callable[[dict], bool]:
+    """Completion check for ``PickPlaceEnv``: the cube is held now and at least the success height above where it
+    rested. Its ``lifted`` flag stays set once the cube was ever lifted, so after a set-down it would end the pick
+    before the policy has picked again."""
+    def done(info: dict) -> bool:
+        pos = info.get("object_position")
+        return bool(info.get("grasped")) and pos is not None and \
+            float(pos[2]) - env._object_z0 >= env.cfg.task.success_lift
+    return done
 
 
 class SupervisedPick:
@@ -61,6 +82,8 @@ class SupervisedPick:
                 run.gave_up = f"{reason} after {MAX_RECOVERIES} recoveries"
                 return run
             run.recoveries.append(reason)
+            if reason == "diagonal":
+                self._set_down(run)
             if not self._back_off_and_look(run):
                 run.gave_up = "lost sight of the cube"
                 return run
@@ -76,22 +99,35 @@ class SupervisedPick:
         low = 0                                               # steps since the first close, hand still low
         for _ in range(self.steps_per_try):
             if self.done(run.info):
-                return None
+                return self._check_hold(run)
             action = np.asarray(self.policy(run.obs[:10]), dtype=np.float32)
             self._step(run, action)
             if self.done(run.info):
-                return None
+                return self._check_hold(run)
             width, hand_z = float(run.obs[3]), float(run.obs[2])
             if action[3] > 0 and width < EMPTY_GRIP_FRACTION * self.size:
                 return "missed"
             low = 0 if hand_z >= LIFTED_HAND_Z else (low + 1 if (low or action[3] > 0) else 0)
             if low >= STALL_STEPS:              # the policy's own quick regrasps stay well under this
                 return "stalled"
-        return None if self.done(run.info) else "stalled"
+        return self._check_hold(run) if self.done(run.info) else "stalled"
+
+    def _check_hold(self, run: PickRun) -> str | None:
+        """Lifted: is the cube held face to face (None), or across its diagonal?"""
+        return "diagonal" if float(run.obs[3]) > DIAGONAL_HOLD_FRACTION * self.size else None
+
+    def _set_down(self, run: PickRun) -> None:
+        """Lower the badly held cube back onto the table before letting go, so it is not dropped from a height."""
+        for _ in range(SET_DOWN_STEPS):
+            if float(run.obs[2]) <= SET_DOWN_HAND_Z:
+                break
+            self._step(run, SET_DOWN)
 
     def _back_off_and_look(self, run: PickRun) -> bool:
         for _ in range(RISE_STEPS):
             self._step(run, UNSTICK)
+        if hasattr(self.env, "release_wrist_alignment"):
+            self.env.release_wrist_alignment()                # let go: the cube's yaw is read again
         if self.env.obs_source != "perception":
             return True
         seen = 0

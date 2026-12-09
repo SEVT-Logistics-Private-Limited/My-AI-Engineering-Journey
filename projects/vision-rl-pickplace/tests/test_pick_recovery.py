@@ -92,24 +92,52 @@ def test_from_the_camera_it_stops_if_the_cube_stays_out_of_sight():
     assert run.gave_up == "lost sight of the cube" and run.recoveries == ["missed"]
 
 
-# Development seeds where the policy alone fails the pick-and-lift task and the supervisor recovers.
-DEV_FAILURES = []
+def test_a_cube_lifted_across_its_diagonal_is_set_down_and_picked_again():
+    diagonal = (0.08, 1.4 * SIZE, True)                      # lifted, fingers sqrt(2) cubes apart
+    env = FakeArm([diagonal] + [(0.05, 1.4 * SIZE, False), (0.03, 1.4 * SIZE, False)]
+                  + [(0.1, 0.08, False)] * pr.RISE_STEPS + [(0.08, SIZE, True)])
+    env.released = 0
+    env.release_wrist_alignment = lambda: setattr(env, "released", env.released + 1)
+    run = _sup(env).run(*_start())
+    assert run.recoveries == ["diagonal"] and run.info["lifted"] and env.released == 1
+    assert np.array_equal(env.actions[1], pr.SET_DOWN) and np.array_equal(env.actions[2], pr.SET_DOWN)
+    assert np.array_equal(env.actions[3], UNSTICK)            # down to the table first, then let go
 
 
-@pytest.mark.parametrize("seed,source", DEV_FAILURES)
-def test_supervised_pick_recovers_where_the_policy_alone_fails(cfg, seed, source):
+def test_a_face_to_face_hold_is_accepted():
+    env = FakeArm([(0.08, 1.26 * SIZE, True)])                 # the widest upright hold measured
+    assert _sup(env).run(*_start()).recoveries == []
+
+
+def test_held_up_needs_the_cube_held_now_not_ever_lifted():
+    env = SimpleNamespace(_object_z0=0.02, cfg=SimpleNamespace(task=SimpleNamespace(success_lift=0.05)))
+    done = pr.held_up(env)
+    assert done({"grasped": True, "object_position": np.array([0, 0, 0.08]), "lifted": True})
+    assert not done({"grasped": False, "object_position": np.array([0, 0, 0.02]), "lifted": True})  # set down
+    assert not done({"grasped": True, "object_position": np.array([0, 0, 0.04]), "lifted": True})   # not up yet
+
+
+# Development seeds where the learned pick lifted the cube across its diagonal and the scripted place then
+# toppled it or missed the goal (all four fail without the supervisor, with or without wrist alignment).
+@pytest.mark.parametrize("seed,source", [(20097, "perception"), (20127, "perception"), (20235, "perception"),
+                                         (20038, "ground_truth")])
+def test_supervised_pick_then_scripted_place_succeeds_where_the_policy_alone_fails(cfg, seed, source):
     import dataclasses
     from pathlib import Path
 
     from pickplace.agent import MlpActor
-    from pickplace.env import PickLiftEnv
+    from pickplace.env_place import PickPlaceEnv
+    from pickplace.pipeline import Outcome, PickPlacePipeline, PickPlaceResult, PickResult
 
-    cfg = cfg.replace(rl=dataclasses.replace(cfg.rl, align_wrist=True))
+    cfg = cfg.replace(rl=dataclasses.replace(cfg.rl, align_wrist=True, pick_recovery=True))
     policy = MlpActor.load(Path(__file__).resolve().parents[1] / "models" / "sac_picklift.npz")
-    env = PickLiftEnv(cfg, obs_source=source)
+    env = PickPlaceEnv(cfg, obs_source=source)
     try:
         obs, info = env.reset(seed=seed)
-        run = pr.SupervisedPick(env, policy, lambda i: bool(i.get("is_success")), cfg.rl.max_episode_steps).run(obs, info)
-        assert run.info["is_success"] and run.recoveries, (run.recoveries, run.gave_up)
+        run = pr.SupervisedPick(env, policy, pr.held_up(env), cfg.rl.max_episode_steps).run(obs, info)
+        assert run.recoveries and "diagonal" in run.recoveries and not run.gave_up, (run.recoveries, run.gave_up)
+        placer = PickPlacePipeline(env.scene, env.camera, controller=env.controller)
+        held = PickPlaceResult(Outcome.SUCCESS, PickResult(Outcome.SUCCESS), run.info["goal"][:2], run.info["pick_xy"])
+        assert placer.place(run.info["goal"][:2], held, yaw=env.wrist_yaw).outcome is Outcome.SUCCESS
     finally:
         env.close()

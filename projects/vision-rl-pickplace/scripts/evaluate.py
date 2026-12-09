@@ -36,7 +36,7 @@ from pickplace.config import load_config
 from pickplace.env import PickLiftEnv
 from pickplace.env_place import PickPlaceEnv
 from pickplace.failures import format_breakdown, stage_of_outcome
-from pickplace.pick_recovery import SupervisedPick
+from pickplace.pick_recovery import SupervisedPick, held_up
 from pickplace.pipeline import Outcome, PickPipeline, PickPlacePipeline, PickPlaceResult, PickResult
 from pickplace.sim import Scene
 from pickplace.task import sample_place_goal
@@ -185,7 +185,7 @@ def _report_recoveries(ep, run) -> None:
 def _learned_pick(env, model, obs, info, rec, max_steps: int):
     """Run the pick-and-lift policy on its 10-value observation until the cube is lifted."""
     if env.cfg.rl.pick_recovery:
-        run = SupervisedPick(env, lambda o: model.predict(o, deterministic=True)[0], lambda i: bool(i.get("lifted")),
+        run = SupervisedPick(env, lambda o: model.predict(o, deterministic=True)[0], held_up(env),
                              max_steps, rec).run(obs, info)
         _report_recoveries(None, run)
         return run.obs, run.info, run.steps
