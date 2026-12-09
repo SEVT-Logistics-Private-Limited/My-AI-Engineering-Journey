@@ -37,6 +37,30 @@ All numbers come from **100 held-out test episodes** (seeds 30000–30099). In e
 
 With the cube not rotated, alignment changes nothing measurable: 100/100 (learned pick + scripted place) and 98/100 (fully learned) from the camera, as without it. The remaining fully learned misses are in the place step (not released, missed goal), the open item for that controller. The guard settings (6 cm, 2 cm) were chosen on development seeds (600/600 at ±45° from the camera) before this one confirmation on the test seeds.
 
+### 300 in a row, release switches on
+
+The [quality bar](../../../ROADMAP.md#quality-bar-zero-failures) asks for 0 failures in 300 runs before claiming a failure rate under 1%. `python scripts/verify_release.py` runs every condition 300 times in a row with the release switches on: wrist alignment (`rl.align_wrist`), the supervised pick (`rl.pick_recovery`, below) and, for instructions, grasp recovery. All three are off by default, so the live demo is unchanged. Test seeds 30000–30299 (instructions: cube positions from seed 60000):
+
+| Condition | Test seeds | Development seeds (20000–20299) |
+|---|---|---|
+| Pick and lift, camera | **300/300** | **300/300** |
+| Pick and lift, ground truth | **300/300** | **300/300** |
+| Vision + IK baseline, camera | **300/300** | **300/300** |
+| Learned pick + scripted place, camera | **300/300** | **300/300** |
+| Learned pick + scripted place, ground truth | **300/300** | **300/300** |
+| Learned pick + scripted place, camera, cube rotated ±45° | **300/300** | **300/300** |
+| Learned pick + scripted place, camera, goals near the edge | **300/300** | **300/300** |
+| Instructions, camera, grasp recovery | **300/300** | **300/300** |
+| Fully learned, camera | 292/300 | 295/300 |
+| Fully learned, ground truth | 292/300 | 296/300 |
+| Fully learned, camera, cube rotated ±45° | 290/300 | 295/300 |
+| Fully learned, camera, goals near the edge | 290/300 | 291/300 |
+
+- **0 failures at the `plan`, `perception` and `grasp` stages in 7,200 runs.** All 59 misses (36 test, 23 development) are in the fully learned controller's place step: not released, missed goal, toppled, left the workspace, released too high or too close. That is the open item for that controller ([roadmap](../../../ROADMAP.md#toward-a-real-arm)).
+- **Without the supervised pick**, the first test-seed run had pick-and-lift at 298/300 from the camera (30056, 30195) and from ground truth (30023, 30044), and learned pick + scripted place at 299/300 (30269) and 298/300 (30099, 30164).
+
+**Supervised pick** (`rl.pick_recovery`, [engineering challenge 11](engineering-challenges.md)): the learned pick is checked every step from what a real arm knows about itself, the gripper's width and the hand's height. A grasp on nothing (fingers under a quarter of the cube apart), a stall (closed 20 steps with the hand still low) or a diagonal hold once lifted (fingers more than 1.3 cubes apart) makes the arm set the cube back down if it holds it, let go, rise, look again and let the policy pick again, at most 3 times, each recovery reported with its reason.
+
 - **Failure breakdown, scripted place:** 2 failures in 600 test episodes, both `toppled` with the cube rotated: the policy does not turn the wrist, so a rotated cube can be held across its diagonal, and released, it settles on an edge (tilt ≈ 54°).
 - **Failure breakdown, learned place:** 17 failures in 400 test episodes: 6 `not_released` (held the cube at the goal without letting go), 5 `toppled`, 4 `missed_goal` and 2 `left_workspace`, both with goals near the region's edge. No pick failed. Placement error (11–13 mm mean) is the remaining gap to the scripted place (4.4 mm). The first version of the place policy, before the precision bonus of [engineering challenge 9](engineering-challenges.md), scored 89–90%, with 42 misses in 400 episodes.
 - **Placement error** comes mostly from where the cube sits between the finger pads after the pick, which the hand cannot sense. The baseline's carry only translates it, so for the baseline a seed gives the same error with any goal.
