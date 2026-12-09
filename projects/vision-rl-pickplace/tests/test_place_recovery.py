@@ -55,6 +55,16 @@ def _sup(env, place_actions, steps_per_try=50):
     return pl.SupervisedPlace(env, lambda o: np.zeros(4), lambda o: next(actions), steps_per_try)
 
 
+def _repick(sup, make):
+    """Stand in for the supervised re-pick: ``make(obs, info)`` is the PickRun it ends with (no env steps)."""
+    def repick(run):
+        done = make(run.obs, run.info)
+        run.obs, run.info, run.steps, run.gave_up = done.obs, done.info, done.steps, done.gave_up
+        return run
+        yield                                   # a generator, like the real one
+    sup.repick = repick
+
+
 def _act(gripper, dz=0.0):
     return np.array([0.0, 0.0, dz, gripper], dtype=np.float32)
 
@@ -90,7 +100,7 @@ def test_seen_off_the_goal_it_is_picked_and_placed_again():
     env = FakeArm([(0.012, 0.07, off, False)] + rise(off) + [(0.012, SIZE, GOAL, True)])
     sup = _sup(env, [_act(OPEN), _act(OPEN)])
     picks = []
-    sup.picker.run = lambda obs, info: picks.append(1) or pr.PickRun(obs, info, steps=7)
+    _repick(sup, lambda obs, info: picks.append(1) or pr.PickRun(obs, info, steps=7))
     run = sup.run(*_start())
     assert picks == [1] and run.recoveries == ["missed the goal by 4.0 cm"] and run.info["is_success"]
     assert run.steps == 1 + pr.RISE_STEPS + 1 + 7 + 1
@@ -103,7 +113,7 @@ def test_a_place_just_inside_the_tolerance_is_checked_against_the_margin():
     edge = GOAL + [TOL - 0.001, 0.0]                                         # inside, but within the camera's error
     env = FakeArm([(0.012, 0.07, edge, False)] + rise(edge))
     sup = _sup(env, [_act(OPEN)] * 10)
-    sup.picker.run = lambda obs, info: pr.PickRun(obs, {**info, "is_success": True})
+    _repick(sup, lambda obs, info: pr.PickRun(obs, {**info, "is_success": True}))
     assert sup.run(*_start()).recoveries[0].startswith("missed the goal")
 
 
@@ -113,7 +123,7 @@ def test_the_place_is_judged_only_once_the_cube_is_seen_at_rest():
     env = FakeArm([(0.012, 0.07, sliding[0], False)] + rise(sliding[0], pr.RISE_STEPS)
                   + [(0.1, 0.08, c, False) for c in sliding[1:]])
     sup = _sup(env, [_act(OPEN)] * 5)
-    sup.picker.run = lambda obs, info: pr.PickRun(obs, {**info, "is_success": True})
+    _repick(sup, lambda obs, info: pr.PickRun(obs, {**info, "is_success": True}))
     run = sup.run(*_start())
     assert run.recoveries == ["missed the goal by 3.1 cm"]
 
@@ -121,7 +131,7 @@ def test_the_place_is_judged_only_once_the_cube_is_seen_at_rest():
 def test_a_cube_that_slips_out_is_picked_again():
     env = FakeArm([(0.08, 0.002, GOAL + 0.1, False)] + rise(GOAL + 0.1) + [(0.012, SIZE, GOAL, True)])
     sup = _sup(env, [_act(CLOSED), _act(OPEN)])
-    sup.picker.run = lambda obs, info: pr.PickRun(obs, info)
+    _repick(sup, lambda obs, info: pr.PickRun(obs, info))
     run = sup.run(*_start(z=0.08))
     assert run.recoveries == ["dropped"] and run.info["is_success"]
 
@@ -129,7 +139,7 @@ def test_a_cube_that_slips_out_is_picked_again():
 def test_holding_on_past_the_budget_sets_the_cube_down_and_lets_go():
     env = FakeArm([held(0.08)] * 5 + [(0.03, SIZE, GOAL, False)] + rise())
     sup = _sup(env, [_act(CLOSED)] * 5, steps_per_try=5)
-    sup.picker.run = lambda obs, info: pr.PickRun(obs, {**info, "is_success": True})
+    _repick(sup, lambda obs, info: pr.PickRun(obs, {**info, "is_success": True}))
     run = sup.run(*_start(z=0.08))
     assert np.array_equal(env.actions[5], pr.SET_DOWN) and np.array_equal(env.actions[6], UNSTICK)
     assert run.recoveries == ["timed out"] and run.info["is_success"]
@@ -139,7 +149,7 @@ def test_gives_up_after_the_last_re_place_and_says_why():
     off = GOAL + [0.0, 0.1]
     env = FakeArm(([(0.012, 0.07, off, False)] + rise(off)) * (pl.MAX_REPLACES + 1))
     sup = _sup(env, [_act(OPEN)] * 10)
-    sup.picker.run = lambda obs, info: pr.PickRun(*_start())            # picked up again, back low over the goal
+    _repick(sup, lambda obs, info: pr.PickRun(*_start()))            # picked up again, back low over the goal
     run = sup.run(*_start())
     assert len(run.recoveries) == pl.MAX_REPLACES and run.gave_up.endswith(f"after {pl.MAX_REPLACES} re-places")
 
@@ -148,7 +158,7 @@ def test_a_failed_re_pick_stops_and_says_why():
     off = GOAL + [0.0, 0.1]
     env = FakeArm([(0.012, 0.07, off, False)] + rise(off))
     sup = _sup(env, [_act(OPEN)])
-    sup.picker.run = lambda obs, info: pr.PickRun(obs, info, gave_up="lost sight of the cube")
+    _repick(sup, lambda obs, info: pr.PickRun(obs, info, gave_up="lost sight of the cube"))
     run = sup.run(*_start())
     assert run.gave_up == "re-pick: lost sight of the cube" and len(run.recoveries) == 1
 
@@ -189,3 +199,86 @@ def test_supervised_place_succeeds_on_the_root_caused_seeds(cfg, seed):
         assert run.info["is_success"] and not run.gave_up, (run.recoveries, run.info["outcome"])
     finally:
         env.close()
+
+
+def _release_cfg(cfg):
+    import dataclasses
+
+    return cfg.replace(rl=dataclasses.replace(cfg.rl, align_wrist=True, pick_recovery=True, place_recovery=True),
+                       perception=dataclasses.replace(cfg.perception, occlusion_check="expected_blob"))
+
+
+def test_the_live_pilot_takes_exactly_the_evaluations_actions(cfg):
+    """SupervisedPilot (one action per control step, the live AI) and drive() (evaluate.py) run one generator:
+    same actions, same outcome, on a seed where the supervisors step in (30014: a diagonal hold re-picked)."""
+    from pathlib import Path
+
+    from pickplace.agent import MlpActor
+    from pickplace.env_place import PickPlaceEnv
+
+    cfg = _release_cfg(cfg)
+    models = Path(__file__).resolve().parents[1] / "models"
+    pick, place = MlpActor.load(models / "sac_picklift.npz"), MlpActor.load(models / "sac_place_skill.npz")
+    limits = (cfg.rl.max_episode_steps, cfg.place.rl.max_episode_steps)
+
+    def episode(run):
+        env = PickPlaceEnv(cfg, drop_height=cfg.place.rl.skill.drop_height)
+        actions = []
+        orig = env.step
+        env.step = lambda a: actions.append(np.asarray(a).copy()) or orig(a)
+        try:
+            obs, info = env.reset(seed=30014)
+            return run(env, obs, info), actions
+        finally:
+            env.close()
+
+    def evaluation(env, obs, info):
+        ep = pl.SupervisedEpisode(env, pick, place, *limits)
+        return pr.drive(env, ep.steps(obs, info)), ep.notes()
+
+    def live(env, obs, info):
+        pilot = pl.SupervisedPilot(env, pick, place, *limits)
+        while True:
+            obs, _, terminated, truncated, info = env.step(pilot.act(obs, info))
+            pilot.observe(obs, info)
+            if pilot.ends_episode(terminated, truncated, info):
+                break
+        for _ in range(pl.SETTLE_STEPS + 1):        # the session stops on success; the generator may still be
+            if pilot.finished:                       # settling when is_success arrives: finish it for the outcome
+                break
+            obs, _, _, _, info = env.step(pilot.act(obs, info))
+            pilot.observe(obs, info)
+        return (pilot.outcome or info["outcome"]), pilot.episode.notes()
+
+    (out_eval, notes_eval), acts_eval = episode(evaluation)
+    (out_live, notes_live), acts_live = episode(live)
+    assert out_eval == out_live == "success" and notes_eval == notes_live and notes_eval
+    n = min(len(acts_eval), len(acts_live))
+    assert n > 30 and all(np.array_equal(a, b) for a, b in zip(acts_eval[:n], acts_live[:n]))
+
+
+def test_the_live_pilot_ends_on_success_or_when_its_supervisors_are_done_not_on_the_time_limit(cfg):
+    pilot = pl.SupervisedPilot(SimpleNamespace(cfg=cfg), SimpleNamespace(obs_dim=10), SimpleNamespace(obs_dim=17), 10, 10)
+    assert not pilot.ends_episode(False, True, {"is_success": False})       # env time limit: keep going
+    assert not pilot.ends_episode(True, False, {"is_success": False})       # a failure it can still undo
+    assert pilot.ends_episode(True, False, {"is_success": True})
+    pilot.finished, pilot.outcome = True, "pick_failed"
+    assert pilot.ends_episode(False, False, {}) and pilot.gave_up({})
+
+
+def test_watch_the_ai_drives_the_supervised_pilot_from_the_camera(cfg):
+    from pickplace.teleop import Command, PickPlaceSim, ScriptedInput, TeleopSession
+
+    cfg = _release_cfg(cfg)
+    sim = PickPlaceSim(cfg)
+    try:
+        s = TeleopSession(sim, ScriptedInput(lambda: Command()), cfg.teleop, period_s=1 / 24, seed=1,
+                          autopilot=cfg.autopilot)
+        assert isinstance(s.pilot, pl.SupervisedPilot) and sim.env.obs_source == "perception"
+        ticks, end = 0, None
+        while end is None and ticks < 1500:
+            end = s.tick().episode_end
+            ticks += 1
+        assert end is not None and end["outcome"] == "SUCCESS" and end["driver"] == "ai", end
+    finally:
+        sim.close()

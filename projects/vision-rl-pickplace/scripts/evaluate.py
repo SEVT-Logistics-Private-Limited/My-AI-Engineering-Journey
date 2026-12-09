@@ -37,7 +37,8 @@ from pickplace.env import PickLiftEnv
 from pickplace.env_place import PickPlaceEnv
 from pickplace.failures import format_breakdown, stage_of_outcome
 from pickplace.pick_recovery import SupervisedPick, held_up
-from pickplace.place_recovery import SupervisedPlace
+from pickplace.pick_recovery import drive
+from pickplace.place_recovery import SupervisedEpisode
 from pickplace.pipeline import Outcome, PickPipeline, PickPlacePipeline, PickPlaceResult, PickResult
 from pickplace.sim import Scene
 from pickplace.task import sample_place_goal
@@ -169,10 +170,32 @@ def evaluate_place_rl(cfg, model_path: str, obs_source: str, episodes: int, seed
     return records
 
 
+POLICY_RUNTIME = "sb3"     # --policy-runtime: "numpy" runs the .npz copies the live demo loads (agent.MlpActor)
+
+
+class _NumpyPolicy:
+    """``agent.MlpActor`` behind SB3's ``predict``, so every controller here runs either runtime unchanged."""
+
+    def __init__(self, actor):
+        self.actor = actor
+
+    def predict(self, obs, deterministic: bool = True):
+        return self.actor(np.asarray(obs)), None
+
+
 def _load_policy(cfg, path: str):
+    if POLICY_RUNTIME == "numpy":
+        from pickplace.agent import MlpActor
+
+        return _NumpyPolicy(MlpActor.load(str(Path(path).with_suffix(".npz"))))
     from stable_baselines3 import PPO, SAC  # lazy: the baseline needs no torch
 
     return (SAC if cfg.rl.algorithm == "SAC" else PPO).load(path, device="cpu")
+
+
+def act(model):
+    """A loaded policy as a function of the observation (deterministic), for the supervisors."""
+    return lambda obs: model.predict(obs, deterministic=True)[0]
 
 
 def _report_recoveries(ep, run) -> None:
@@ -181,10 +204,6 @@ def _report_recoveries(ep, run) -> None:
         where = f"episode {ep:3d} " if ep is not None else ""
         print(f"  {where}pick recovered from: {', '.join(run.recoveries) or '-'}"
               + (f"; gave up: {run.gave_up}" if run.gave_up else ""))
-
-
-SETTLE_STEPS = 10                                              # rl.place_recovery: wait for the cube to rest
-HOLD_OPEN = np.array([0.0, 0.0, 0.0, -1.0], dtype=np.float32)
 
 
 def _learned_pick(env, model, obs, info, rec, max_steps: int):
@@ -222,27 +241,21 @@ def evaluate_place_learned(cfg, lift_model_path: str, place_model_path: str, obs
         t0 = time.time()
         obs, info = env.reset(seed=seed + ep)
         rec()
-        obs, info, steps = _learned_pick(env, pick, obs, info, rec, cfg.rl.max_episode_steps)
-        if not info["lifted"]:
-            records.append(_place_record(ep, "pick_failed", {k: info[k] for k in keep}, time.time() - t0, steps))
-            continue
-        if cfg.rl.place_recovery:
-            sup = SupervisedPlace(env, lambda o: pick.predict(o, deterministic=True)[0],
-                                  lambda o: place.predict(o, deterministic=True)[0],
-                                  cfg.place.rl.max_episode_steps, rec)
-            run = sup.run(obs, info)
-            if run.recoveries or run.gave_up:
-                print(f"  episode {ep:3d} placed again after: {'; '.join(run.recoveries) or '-'}"
-                      + (f"; gave up: {run.gave_up}" if run.gave_up else ""))
-            if sup.kept_closed:
-                print(f"  episode {ep:3d} place guard kept the gripper closed {sup.kept_closed} steps (hand too high)")
-            obs, info, steps = run.obs, run.info, steps + run.steps
-            for _ in range(SETTLE_STEPS):          # hand up and open: let the released cube come to rest
-                if info["is_success"]:
-                    break
-                obs, _, _, _, info = env.step(HOLD_OPEN)
-                rec()
-                steps += 1
+        if not cfg.rl.place_recovery:
+            obs, info, steps = _learned_pick(env, pick, obs, info, rec, cfg.rl.max_episode_steps)
+            if not info["lifted"]:
+                records.append(_place_record(ep, "pick_failed", {k: info[k] for k in keep}, time.time() - t0, steps))
+                continue
+        if cfg.rl.place_recovery:                   # both supervisors, exactly as the live AI runs them
+            episode = SupervisedEpisode(env, act(pick), act(place), cfg.rl.max_episode_steps,
+                                        cfg.place.rl.max_episode_steps)
+            outcome = drive(env, episode.steps(obs, info), rec)
+            for note in episode.notes():
+                print(f"  episode {ep:3d} {note}")
+            info, steps = episode.info, episode.steps_taken
+            if outcome == "pick_failed":
+                records.append(_place_record(ep, "pick_failed", {k: info[k] for k in keep}, time.time() - t0, steps))
+                continue
         done = cfg.rl.place_recovery
         while not done:
             action, _ = place.predict(obs, deterministic=True)
@@ -375,6 +388,8 @@ def main() -> None:
     parser.add_argument("--place-recovery", action=argparse.BooleanOptionalAction, default=None,
                         help="learned: guard the place skill (open only low, rise straight up) and place a missed "
                              "cube again (rl.place_recovery; default: as configured)")
+    parser.add_argument("--policy-runtime", choices=("sb3", "numpy"), default="sb3",
+                        help="sb3: the .zip checkpoints; numpy: their .npz copies, which the live demo runs")
     parser.add_argument("--occlusion-check", choices=("largest_blob", "expected_blob"), default=None,
                         help="how the camera's estimator tells a partly hidden cube from a whole one "
                              "(perception.occlusion_check; default: as configured)")
@@ -390,6 +405,9 @@ def main() -> None:
         except ValueError as exc:
             parser.error(str(exc))
 
+    global POLICY_RUNTIME
+    POLICY_RUNTIME = args.policy_runtime
+    print(f"policy runtime {POLICY_RUNTIME}")
     cfg = load_config(args.config)
     if args.pick_recovery is not None:
         cfg = cfg.replace(rl=dataclasses.replace(cfg.rl, pick_recovery=args.pick_recovery))

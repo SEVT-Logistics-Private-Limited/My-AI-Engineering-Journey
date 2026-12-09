@@ -50,8 +50,8 @@ perception:
   # The unoccluded blob it compares with: largest_blob (the largest blob seen this episode; published) or
   # expected_blob (a whole cube's outline at the detected spot, from the camera's geometry). largest_blob can
   # lock out a cube that was tipped on an edge and then lies flat in full view (docs/engineering-challenges.md).
-  # A release switch.
-  occlusion_check: largest_blob
+  # A release switch, on since the release of December 2026 (docs/results.md, "300 in a row").
+  occlusion_check: expected_blob
   morph_kernel: 3
 
 task:
@@ -76,15 +76,15 @@ rl:
   object_yaw_range: [0.0, 0.0]  # fixed yaw keeps the RL task tractable on CPU
   # Turn the hand to the cube's yaw (from the camera) while it is open, so a rotated cube is grasped across
   # two faces, as in training at yaw 0; turn back to 0 once it is lifted. A turned, open hand comes down
-  # only over the cube (approach guard). Off by default: the live demo keeps its evaluated behaviour.
-  align_wrist: false
+  # only over the cube (approach guard). A release switch, on (false: the published results before it).
+  align_wrist: true
   # Supervise the learned pick: on a missed grasp (fingers closed on nothing) or a stall (closed, never lifting),
-  # open, rise, look again and let the policy pick again, at most 3 times. Off by default (live demo unchanged).
-  pick_recovery: false
+  # open, rise, look again and let the policy pick again, at most 3 times. A release switch, on.
+  pick_recovery: true
   # Supervise the learned place skill (evaluate.py --controller learned): let it open only with the hand low,
   # then rise straight up instead of its sideways sweep, look, and if the cube is off the goal (or slipped out)
-  # pick it up and place it again, at most 3 times. Off by default (live demo unchanged).
-  place_recovery: false
+  # pick it up and place it again, at most 3 times. A release switch, on; the live AI ("Watch the AI") runs it too.
+  place_recovery: true
   reward:
     distance_weight: 1.0
     grasp_bonus: 0.25
@@ -261,6 +261,6 @@ planning:
     # PICK: a grasp that closes on nothing (it missed, or knocked the cube away while the hand hid it from the
     # camera) means the camera's estimate may be stale. With grasp_recovery on, the executor then backs the hand
     # out of the view until the camera sees the cube again and picks on, up to max_recoveries times per step
-    # (on top of the step's retry). Off by default: the live demo keeps its evaluated behaviour until switched on.
-    grasp_recovery: false
+    # (on top of the step's retry). A release switch, on.
+    grasp_recovery: true
     max_recoveries: 3

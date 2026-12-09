@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import functools
 import importlib.util
+import logging
 import math
 import subprocess
 import sys
@@ -32,6 +33,8 @@ from .config import AutopilotConfig, Config, TeleopConfig, project_path
 from .planning.executor import PlanExecutor, Sight
 from .task import GOAL_RGBA
 from .zones import zones_from_config
+
+logger = logging.getLogger(__name__)
 
 CONTROLS = ("forward", "back", "left", "right", "up", "down")
 EVENTS = ("toggle_gripper", "reset", "pause", "speed", "autopilot")
@@ -424,11 +427,16 @@ class PickPlaceSim(_EnvSim):
             return Located(self.env.scene.object_state().position.copy(), True, "truth")
         return Located(np.array(seen["estimate"], float), seen["cube"] in ("seen", "in_hand"), "camera")
     def make_pilot(self, cfg: AutopilotConfig) -> LearnedPickPlace:
-        """The fully learned controller of ``evaluate.py --controller learned``."""
+        """The fully learned controller of ``evaluate.py --controller learned``; with ``rl.place_recovery``, with
+        both supervisors (``place_recovery.SupervisedPilot``), as ``--pick-recovery --place-recovery`` runs it."""
         self._pilot_obs_source = cfg.obs_source
-        return LearnedPickPlace(MlpActor.load(project_path(cfg.pick_policy)),
-                                MlpActor.load(project_path(cfg.place_policy)),
-                                pick_steps=self.env.cfg.rl.max_episode_steps)
+        pick, place = MlpActor.load(project_path(cfg.pick_policy)), MlpActor.load(project_path(cfg.place_policy))
+        rl = self.env.cfg
+        if rl.rl.place_recovery:
+            from .place_recovery import SupervisedPilot
+
+            return SupervisedPilot(self.env, pick, place, rl.rl.max_episode_steps, rl.place.rl.max_episode_steps)
+        return LearnedPickPlace(pick, place, pick_steps=rl.rl.max_episode_steps)
 
     def set_driver(self, ai: bool) -> None:
         super().set_driver(ai)
@@ -637,7 +645,17 @@ class TeleopSession:
 
     def _ai_step_done(self, res: StepResult) -> dict[str, Any] | None:
         self.steps += 1
-        if res.terminated or res.truncated:      # the AI keeps the evaluation's time limit
+        if hasattr(self.pilot, "observe"):        # a supervised pilot follows each step (place_recovery)
+            self.pilot.observe(res.obs, res.info)
+            over = self.pilot.ends_episode(res.terminated, res.truncated, res.info)
+        else:
+            over = res.terminated or res.truncated
+        if over:                                  # as in the evaluation, time limit included
+            if getattr(self.pilot, "finished", False) and self.pilot.gave_up(res.info):
+                return self._end("pick_failed")
+            notes = self.pilot.episode.notes() if getattr(self.pilot, "episode", None) else []
+            for note in notes:                    # the supervisors stepped in: say so, never silently
+                logger.info("AI episode %d: %s", self.episode, note)
             return self._end(_outcome_of(res.info, res.truncated))
         return None
 
