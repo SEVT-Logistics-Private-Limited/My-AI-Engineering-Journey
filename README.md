@@ -26,17 +26,13 @@
 
 <img src="projects/vision-rl-pickplace/assets/pick-and-place-demo.gif" width="800" alt="The live page on a laptop, playing in a loop: the 3D view spans the full width above the instruction box. The trained AI picks up the red cube and sets it on the green goal twice, with an inset of what its camera sees and a banner reading AI placed on the goal; then the instruction put the red block in the blue zone is typed, a plan appears (Find the red block, Pick up the red block, Place it in the blue zone, Done) and each step is ticked off as the arm carries it out; then the arm is driven from the keyboard and sets the cube down on the goal">
 
-| 0 failures | 3,600 / 3,600 | 18 min |
-|:---:|:---:|:---:|
-| in 300 runs of every condition, after the December 2026 enhancements | runs succeeded across all 12 test conditions | to train the pick policy, on a 4-core CPU |
-
-**Enhancements (December 2026): 0 failures.** Every remaining miss was traced to its root cause and fixed. The five reliability fixes are switched on for the live demo.
+**Enhancements (December 2026): 0 failures.** Every remaining miss was traced to its root cause and fixed; the fixes are live.
 
 | Held-out test episodes | Before | After |
 |---|---|---|
 | Fully learned pick-and-place, from the camera | 98% | **100%** (300/300) |
 | Typed instructions, end to end | 199/200 | **100%** (300/300) |
-| All 12 test conditions | – | **3,600/3,600** |
+| All 12 test conditions, 300 runs each | – | **3,600/3,600, 0 failures** |
 
 [What changed, and the full before/after results](projects/vision-rl-pickplace/README.md#enhancements-before-and-after)
 
