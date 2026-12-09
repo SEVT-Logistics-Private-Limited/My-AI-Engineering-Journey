@@ -22,7 +22,7 @@ Every project from now on, in simulation and on hardware, aims for **100%: not a
 | Fully learned, camera: 98/100 | No: 290–292/300 on the test seeds, every miss in the place step | Place-step fixes (not released, missed goal, toppled), plus a verified fallback |
 | Instructions: 199/200 | Yes with grasp recovery on: 500/500 (sets A and B, 300 new) | Done: `executor.grasp_recovery` (off by default) |
 | Rotated cube ±45°: 98% (2 toppled) | Yes with wrist alignment on: 300/300 from the camera | Done: `rl.align_wrist` (off by default); the fully learned place still misses 1–6% |
-| Trained planner: 35/35 shared cases | Not yet measured on enough cases: 35 bound the error only below 9% | Tools ready: 300 held-out cases and the 200 instructions through the planner (`run_plan_fixtures.py --cases`, `evaluate_instructions.py --plan-only`); the run against the trained planner, which is reachable only inside Azure, is still to do |
+| Trained planner: 35/35 shared cases | Yes: 300/300 held-out cases and 200/200 instructions, 535 in a row with no mistake (under 0.6%) | Done: `run_plan_fixtures.py --cases`, measured in Colab on the live weights |
 
 **Final verification after the fixes.** Each fix is measured on what it changes, but later fixes can move earlier results. Once the last open fix is merged, the whole matrix runs again with the final code and the release switches on, 300 in a row per condition: pick, the scripted baseline, learned pick + scripted place and fully learned, from the camera and from ground truth, flat, rotated and edge goals, plus the instructions. One command does it: `python scripts/verify_release.py` in the [pick-and-place project](projects/vision-rl-pickplace/). Any miss goes back to rule 1; only a clean run marks the steps done.
 

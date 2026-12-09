@@ -151,7 +151,16 @@ Checked here against the rules served over HTTP (`scripts/fake_planner_server.py
 | 200 instructions, plans only | 200/200, every plan from the service |
 | 200 instructions, robot too, grasp recovery on | ROBOT_RESULT |
 
-The trained planner is not reachable from CI (internal ingress), so its numbers are measured where it runs; see the [runbook](../deploy/RUNBOOK.md#5-instructions-plan-b). It meets the bar only at 300/300 held-out and 200/200 instructions; any miss is filed on the planner's repository with `--markdown`.
+**The trained 551M planner** (`planner-551m@v1`, the weights the live page uses), measured on 9 December 2026 in Colab, served by its own API on the CPU, as in Azure (Azure's planner app is internal-only, so it is not reachable from here or from CI):
+
+| Trained planner | Result |
+|---|---|
+| 35 shared cases | **35/35** |
+| 300 held-out cases | **300/300**: wording 140/140, synonym 30/30, subset 30/30, cannot_plan 50/50, unsupported 50/50 |
+| 200 instructions, plans only | **200/200** |
+| Answer time on Colab's CPU (median / slowest) | 1.3-1.5 s / 4.3 s (Azure's 4 vCPU: median 497 ms on the 35, [runbook](../deploy/RUNBOOK.md#3-azure-container-apps-plan-2b)) |
+
+500 new cases in a row with no mistake: by the [quality bar](../../../ROADMAP.md#quality-bar-zero-failures)'s rule of three, an error rate under 0.6% (95% confidence), on wordings it was not tuned on (its training data is not visible here, so overlap in wording is not ruled out). To measure a new planner version, run the commands at the top of this section against it; any miss is filed on the planner's repository with `--markdown`.
 
 
 Other measurements:
