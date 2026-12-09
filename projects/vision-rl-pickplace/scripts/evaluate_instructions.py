@@ -8,12 +8,13 @@
 goes through the whole path of the live page: the planner (``planning.client``, with its 5 s timeout and
 fallback), the plan's checks, grounding, and the executor driving the learned pick and place skills in the
 simulation, the camera finding the block (``planning.headless``). It succeeds when the plan ends and the block's
-centre is inside the zone the instruction asked for. Failures are counted by cause:
+centre is inside the zone the instruction asked for. Every failure gets one stage label (``pickplace.failures``):
 
-    planner    a plan for the wrong zone, or a refusal of an instruction the robot can do
-    grounding  the plan did not pass the checks, or the camera never found the block (FIND)
-    pick       the learned pick did not lift the block (after its retry)
-    place      the learned place did not leave the block in the zone (after its retry)
+    plan        a plan for the wrong zone, a refusal of an instruction the robot can do, or a plan that did
+                not pass the checks
+    perception  the camera never found the block (FIND), or lost it and could not find it again
+    grasp       the learned pick did not lift the block (after its retry)
+    place       the learned place did not leave the block in the zone (after its retry)
 
 Times: the planner's answer (wall clock), the robot's time from the plan's first step to its end (simulated
 seconds; the live demo shows them in slow motion, ``autopilot.time_scale``), and their sum, instruction to finished.
@@ -35,6 +36,7 @@ from collections import Counter
 from pathlib import Path
 
 from pickplace.config import load_config
+from pickplace.failures import breakdown, format_breakdown
 from pickplace.planning.client import PlannerClient
 from pickplace.planning.ground import GroundingError, ground_plan
 from pickplace.planning.headless import HeadlessRobot
@@ -96,7 +98,7 @@ def work(args: tuple) -> list[dict]:
             try:
                 result = asyncio.run(client.plan(req))
             except PlannerRejected as exc:
-                row.update(cause="planner", message=f"refused ({exc.code}): {exc.message}",
+                row.update(cause="plan", message=f"refused ({exc.code}): {exc.message}",
                            planner_s=time.perf_counter() - t0)
                 rows.append(row)
                 continue
@@ -106,11 +108,11 @@ def work(args: tuple) -> list[dict]:
                 validate_plan(steps, cfg.scene.objects, list(robot.zones))
                 zone = ground_plan(steps, robot.zones, cfg)
             except (PlanProblem, GroundingError) as exc:
-                row.update(cause="grounding", message=exc.message)
+                row.update(cause="plan", message=exc.message)
                 rows.append(row)
                 continue
             if zone.name != item["zone"]:
-                row.update(cause="planner", message=f"planned {zone.name}, asked for {item['zone']}")
+                row.update(cause="plan", message=f"planned {zone.name}, asked for {item['zone']}")
                 rows.append(row)
                 continue
             run = robot.run_plan(steps)
@@ -118,8 +120,7 @@ def work(args: tuple) -> list[dict]:
             if run.success and run.zone_ok:
                 row["ok"] = True
             else:
-                cause = {"FIND": "grounding", "PICK": "pick", "PLACE": "place"}.get(run.failed_step or "", "place")
-                row.update(cause=cause, message=run.message)
+                row.update(cause=run.stage or "place", message=run.message or "the block ended outside the zone")
             rows.append(row)
     return rows
 
@@ -153,7 +154,7 @@ def main() -> None:
             rows = [r for part in pool.map(work, jobs) for r in part]
     rows.sort(key=lambda r: r["id"])
     n, ok = len(rows), sum(r["ok"] for r in rows)
-    causes = Counter(r["cause"] for r in rows if not r["ok"])
+    stages = [r["cause"] for r in rows if not r["ok"]]
     planner_s = [r["planner_s"] for r in rows if r["planner_s"] is not None]
     robot_s = [r["robot_s"] for r in rows if r["robot_s"] is not None]
     cfg = load_config()
@@ -163,8 +164,7 @@ def main() -> None:
     refused = check_refusals(PlannerClient(args.planner_url or None, timeout_s=cfg.planning.timeout_s), fixtures)
     print(f"\nplanner: {args.planner_url or 'built-in rules'}; plans from: {dict(sources)}; {time.time() - t0:.0f} s wall")
     print(f"block in the correct zone: {pct(ok, n)}")
-    for cause in ("planner", "grounding", "pick", "place"):
-        print(f"  failed, {cause:<9}: {causes.get(cause, 0)}")
+    print(f"failures by stage: {format_breakdown(stages)}")
     if planner_s:
         print(f"planner answer: median {1000 * statistics.median(planner_s):.0f} ms, p95 "
               f"{1000 * sorted(planner_s)[int(0.95 * (len(planner_s) - 1))]:.0f} ms")
@@ -180,7 +180,7 @@ def main() -> None:
         if not r["ok"]:
             print(f"  FAIL #{r['id']} [{r['cause']}] {r['text']!r} -> {r['message']}")
     if args.out:
-        args.out.write_text(json.dumps({"planner": args.planner_url, "n": n, "ok": ok, "causes": dict(causes),
+        args.out.write_text(json.dumps({"planner": args.planner_url, "n": n, "ok": ok, "causes": breakdown(stages),
                                         "rows": rows}, indent=1))
     sys.exit(0 if ok == n else 1)
 

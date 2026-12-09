@@ -39,10 +39,10 @@ All numbers come from **100 held-out test episodes** (seeds 30000–30099). In e
 | | Cube positions A (seed 40000) | Cube positions B (seed 50000) |
 |---|---|---|
 | **Block ends in the correct zone** | **99%** (99/100) | **100%** (100/100) |
-| Failures: planner / grounding / pick / place | 0 / 0 / 1 / 0 | 0 / 0 / 0 / 0 |
+| Failures by stage: plan / perception / grasp / place | 0 / 0 / 1 / 0 | 0 / 0 / 0 / 0 |
 | Instruction to finished in the live page, half speed (median / p95) | 2.3 s / 2.9 s | 2.3 s / 3.0 s |
 
-Two things made the difference, each measured over 120 plans or 100 instructions: when the arm hides the block at the start (about 1 start in 4), `FIND` backs the hand out of the way (without it, 28% of 120 plans failed at `FIND`), and a retry that must pick first looks at the block again (set A: 2 failures before, 1 after). The rule-based planner's own accuracy is part of the "planner" row (0 failures here); a trained planner is measured with the same script. Reproduce: `python scripts/evaluate_instructions.py --workers 4` (and `--seed 50000`).
+Two things made the difference, each measured over 120 plans or 100 instructions: when the arm hides the block at the start (about 1 start in 4), `FIND` backs the hand out of the way (without it, 28% of 120 plans failed at `FIND`), and a retry that must pick first looks at the block again (set A: 2 failures before, 1 after). The rule-based planner's own accuracy is part of the `plan` row (0 failures here); a trained planner is measured with the same script. Reproduce: `python scripts/evaluate_instructions.py --workers 4` (and `--seed 50000`).
 
 ## The learned place
 
