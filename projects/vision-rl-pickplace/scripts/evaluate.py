@@ -36,6 +36,7 @@ from pickplace.config import load_config
 from pickplace.env import PickLiftEnv
 from pickplace.env_place import PickPlaceEnv
 from pickplace.failures import format_breakdown, stage_of_outcome
+from pickplace.pick_recovery import SupervisedPick
 from pickplace.pipeline import Outcome, PickPipeline, PickPlacePipeline, PickPlaceResult, PickResult
 from pickplace.sim import Scene
 from pickplace.task import sample_place_goal
@@ -71,15 +72,21 @@ def evaluate_rl(cfg, model_path: str, obs_source: str, episodes: int, seed: int,
     rec = FrameRecorder(env.scene.client, video is not None)
     results = []
     for ep in range(episodes):
-        obs, _ = env.reset(seed=seed + ep)
+        obs, info = env.reset(seed=seed + ep)
         rec()
-        done, steps, info = False, 0, {}
-        while not done:
-            action, _ = model.predict(obs, deterministic=True)
-            obs, _, terminated, truncated, info = env.step(action)
-            rec()
-            steps += 1
-            done = terminated or truncated
+        if cfg.rl.pick_recovery:
+            run = SupervisedPick(env, lambda o: model.predict(o, deterministic=True)[0], lambda i: bool(i.get("is_success")),
+                                 cfg.rl.max_episode_steps, rec).run(obs, info)
+            obs, info, steps = run.obs, run.info, run.steps
+            _report_recoveries(ep, run)
+        else:
+            done, steps = False, 0
+            while not done:
+                action, _ = model.predict(obs, deterministic=True)
+                obs, _, terminated, truncated, info = env.step(action)
+                rec()
+                steps += 1
+                done = terminated or truncated
         if video and info["is_success"]:
             for _ in range(8):  # brief hold so the lift is visible
                 env.step(np.array([0, 0, 0, 1.0]))
@@ -167,8 +174,21 @@ def _load_policy(cfg, path: str):
     return (SAC if cfg.rl.algorithm == "SAC" else PPO).load(path, device="cpu")
 
 
+def _report_recoveries(ep, run) -> None:
+    """rl.pick_recovery: say what the supervisor did, so a recovered pick is visible, never silent."""
+    if run.recoveries or run.gave_up:
+        where = f"episode {ep:3d} " if ep is not None else ""
+        print(f"  {where}pick recovered from: {', '.join(run.recoveries) or '-'}"
+              + (f"; gave up: {run.gave_up}" if run.gave_up else ""))
+
+
 def _learned_pick(env, model, obs, info, rec, max_steps: int):
     """Run the pick-and-lift policy on its 10-value observation until the cube is lifted."""
+    if env.cfg.rl.pick_recovery:
+        run = SupervisedPick(env, lambda o: model.predict(o, deterministic=True)[0], lambda i: bool(i.get("lifted")),
+                             max_steps, rec).run(obs, info)
+        _report_recoveries(None, run)
+        return run.obs, run.info, run.steps
     steps = 0
     while not info["lifted"] and steps < max_steps:
         action, _ = model.predict(obs[:10], deterministic=True)
@@ -327,6 +347,9 @@ def main() -> None:
                         help="place, rl only: random cube yaw from object.yaw_range (out of distribution)")
     parser.add_argument("--align-wrist", action=argparse.BooleanOptionalAction, default=None,
                         help="turn the hand to the cube's yaw before grasping (rl.align_wrist; default: as configured)")
+    parser.add_argument("--pick-recovery", action=argparse.BooleanOptionalAction, default=None,
+                        help="supervise the learned pick: recover from a missed grasp or a stall "
+                             "(rl.pick_recovery; default: as configured)")
     args = parser.parse_args()
     if args.task == "lift" and (args.edge_goals or args.random_yaw or args.controller in ("hybrid", "learned")):
         parser.error("--edge-goals, --random-yaw and --controller hybrid/learned need --task place")
@@ -340,6 +363,9 @@ def main() -> None:
             parser.error(str(exc))
 
     cfg = load_config(args.config)
+    if args.pick_recovery is not None:
+        cfg = cfg.replace(rl=dataclasses.replace(cfg.rl, pick_recovery=args.pick_recovery))
+    print(f"pick recovery {'on' if cfg.rl.pick_recovery else 'off'}")
     if args.align_wrist is not None:
         cfg = cfg.replace(rl=dataclasses.replace(cfg.rl, align_wrist=args.align_wrist))
     print(f"wrist alignment {'on' if cfg.rl.align_wrist else 'off'}")

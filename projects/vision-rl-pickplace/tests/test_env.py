@@ -227,3 +227,32 @@ def test_aligned_learned_pick_and_scripted_place_succeed_on_turned_cubes(cfg, se
         assert placer.place(info["goal"][:2], held, yaw=env.wrist_yaw).outcome is Outcome.SUCCESS
     finally:
         env.close()
+
+
+def test_alignment_leaves_a_nearly_square_cube_exactly_as_without_it(cfg):
+    import dataclasses
+
+    def rollout(align):
+        c = cfg.replace(rl=dataclasses.replace(cfg.rl, align_wrist=align, object_yaw_range=[0.03, 0.03]))
+        env = PickLiftEnv(c, obs_source="ground_truth")
+        obs, _ = env.reset(seed=1)
+        trace = [obs]
+        for a in ([0.3, -0.2, -0.8, -1.0],) * 6 + ([0.0, 0.0, -0.5, 1.0],) * 4:
+            trace.append(env.step(np.array(a, dtype=np.float32))[0])
+        env.close()
+        return np.array(trace)
+    # 1.7 deg is inside the deadband: even a tiny turn changes the arm's IK and a contact-rich pick (seed 30044)
+    assert np.array_equal(rollout(True), rollout(False))
+
+
+def test_alignment_does_not_reread_the_yaw_once_the_hand_is_low_over_the_cube(cfg):
+    env = _aligned_env(cfg, align=True)
+    env.reset(seed=0)
+    env._steps, env._wrist_yaw = 1, 0.2                # partway through the turn towards 0.5
+    env._target = np.array([0.5, 0.0, PickLiftEnv.GUARD_HEIGHT - 0.02])
+    env._align_wrist()
+    assert env.wrist_yaw == 0.2                        # low: contact can spin the cube (seed 30099), so it holds
+    env._target[2] = PickLiftEnv.GUARD_HEIGHT + 0.05
+    env._align_wrist()
+    assert env.wrist_yaw > 0.2                         # high, on the approach: keeps turning to the cube
+    env.close()

@@ -29,7 +29,7 @@ def _fake(monkeypatch, stdout, returncode=0, calls=None):
 def test_every_condition_runs_with_the_release_switches():
     names = [c.name for c in vr.CONDITIONS]
     assert len(names) == len(set(names))
-    assert vr.RELEASE == ["--align-wrist"]
+    assert vr.RELEASE == ["--align-wrist", "--pick-recovery"]
     assert any(c.instructions for c in vr.CONDITIONS)
 
 
@@ -40,7 +40,7 @@ def test_a_shard_counts_successes_and_labels_failures_with_their_seed_and_stage(
     res = vr._shard(HYBRID, 30100, 3)
     assert (res.n, res.ok, res.error) == (3, 1, "")
     assert res.failures == [(30101, "toppled", "place"), (30102, "pick_failed", "grasp")]
-    assert calls[0][-5:] == ["--align-wrist", "--episodes", "3", "--seed", "30100"]
+    assert calls[0][-6:] == ["--align-wrist", "--pick-recovery", "--episodes", "3", "--seed", "30100"]
 
 
 def test_a_lift_episode_that_failed_is_a_grasp_failure(monkeypatch):

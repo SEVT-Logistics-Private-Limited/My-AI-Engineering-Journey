@@ -9,8 +9,8 @@ Exits non-zero if any run in any condition failed.
     python scripts/verify_release.py --only hybrid-camera-rotated --episodes 100
     python scripts/verify_release.py --list
 
-Release switches: rl.align_wrist (evaluate.py --align-wrist) and planning.executor.grasp_recovery
-(evaluate_instructions.py --grasp-recovery). Both are off in config/default.yaml, so the live demo keeps
+Release switches: rl.align_wrist (evaluate.py --align-wrist), rl.pick_recovery (--pick-recovery) and
+planning.executor.grasp_recovery (evaluate_instructions.py --grasp-recovery). All are off in config/default.yaml, so the live demo keeps
 its published behaviour; this measures what turning them on would ship.
 """
 
@@ -32,7 +32,7 @@ PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT / "src"))
 from pickplace.failures import format_breakdown, stage_of_outcome  # noqa: E402
 
-RELEASE = ["--align-wrist"]
+RELEASE = ["--align-wrist", "--pick-recovery"]
 
 
 @dataclass(frozen=True)
