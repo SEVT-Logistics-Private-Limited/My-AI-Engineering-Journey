@@ -34,6 +34,7 @@ from typing import Any
 import numpy as np
 
 from ..config import ExecutorConfig
+from ..failures import stage_of_mode
 from .names import the
 
 Policy = Callable[[np.ndarray], np.ndarray]
@@ -68,6 +69,7 @@ class Failure:
     index: int
     action: str
     message: str
+    stage: str = ""            # plan | perception | grasp | place (pickplace.failures)
 
 
 @dataclass
@@ -242,5 +244,5 @@ class PlanExecutor:
     def _fail(self, message: str) -> None:
         step = self.current
         self.events.append(StepEvent(self.index, "failed", message))
-        self.failure = Failure(self.index, step.action, message)
+        self.failure = Failure(self.index, step.action, message, stage_of_mode(self._mode))
         self.status = "failed"

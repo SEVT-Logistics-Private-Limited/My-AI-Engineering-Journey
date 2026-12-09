@@ -253,7 +253,7 @@ ContainerAppConsoleLogs_CL
 | `worker_crashed` / `worker_error` | it died (`exitcode`, traceback); connected pages reconnect to a new one |
 | `connect` / `disconnect` | a page (`peer`, `role`) leaves with `reason`, `frames_sent`, `frames_skipped`, `dropped`, `bad_messages` |
 | `controller` / `turn_over` | control changes hands (including a dropped driver's tab taking its seat back) / a public-mode turn ended |
-| `episode_end` | `outcome` (SUCCESS, TOPPLED, ...), `seconds`, `episode` |
+| `episode_end` | `outcome` (SUCCESS, TOPPLED, ...), `seconds`, `episode`, `driver`; for a failed AI or plan episode, `stage` (`plan`, `perception`, `grasp` or `place`) |
 | `refused` | `reason`: origin, bad_token, token_required, hello_timeout, server_full, room_full, too_many_connections, bad_room, version_mismatch |
 | `proxy_untrusted` (warning, once) | connections come through a proxy the server does not trust (`FORWARDED_ALLOW_IPS` unset), so the per-address cap is off; roll out again with `deploy_aca.sh update` |
 | `bad_message` | a rejected message (first 5 per connection); the connection stays open |

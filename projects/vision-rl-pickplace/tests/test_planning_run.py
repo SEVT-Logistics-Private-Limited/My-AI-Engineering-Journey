@@ -6,6 +6,7 @@ import dataclasses
 import pytest
 
 from pickplace.planning.fake_planner import FakePlanner
+from pickplace.planning.ground import ground_plan
 from pickplace.planning.headless import HeadlessRobot
 from pickplace.planning.spec import LOCATIONS_V1, OBJECTS_V1, PlanRequest, parse_steps
 from pickplace.teleop import Command, Event, ScriptedInput
@@ -118,6 +119,7 @@ def test_a_step_that_cannot_succeed_is_retried_once_then_the_plan_stops_and_says
     pick = [(e["status"], e["detail"]) for e in res.events if e["type"] == "step" and e["index"] == 1]
     assert pick == [("running", ""), ("running", "trying again"), ("failed", "I couldn't pick up the red block.")]
     assert res.events[-1]["type"] == "plan_error" and res.events[-1]["step"] == 1
+    assert res.events[-1]["stage"] == "grasp" and res.stage == "grasp"      # the failure's label (pickplace.failures)
 
 
 def test_a_failed_plan_still_ends_the_episode_so_the_scene_resets_for_the_next_try(cfg):
@@ -126,6 +128,20 @@ def test_a_failed_plan_still_ends_the_episode_so_the_scene_resets_for_the_next_t
         r.run_plan(to("GREEN_ZONE"))
         s = r.session
         assert s.ended and s._outcome == "plan_failed" and s.plan is None and not s.ai
+
+
+def test_the_episode_log_names_the_failed_stage(cfg):
+    hurried = dataclasses.replace(cfg.planning, executor=dataclasses.replace(cfg.planning.executor, pick_steps=2, retries=0))
+    with HeadlessRobot(cfg.replace(planning=hurried), seed=3) as r:
+        steps = to("GREEN_ZONE")
+        zone = ground_plan(steps, r.zones, r.cfg)
+        assert r.session.start_plan(steps, zone.name) is None
+        end = None
+        for _ in range(2000):
+            end = r.session.tick().episode_end or end
+            if end:
+                break
+    assert end["outcome"] == "PLAN_FAILED" and end["driver"] == "plan" and end["stage"] == "grasp"
 
 
 # ------------------------------------------------------------------------ taking over

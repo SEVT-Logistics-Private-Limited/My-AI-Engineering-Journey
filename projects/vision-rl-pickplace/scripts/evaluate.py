@@ -34,6 +34,7 @@ from pickplace.camera import RGBDCamera, render_presentation
 from pickplace.config import load_config
 from pickplace.env import PickLiftEnv
 from pickplace.env_place import PickPlaceEnv
+from pickplace.failures import format_breakdown, stage_of_outcome
 from pickplace.pipeline import Outcome, PickPipeline, PickPlacePipeline, PickPlaceResult, PickResult
 from pickplace.sim import Scene
 from pickplace.task import sample_place_goal
@@ -91,7 +92,7 @@ def evaluate_rl(cfg, model_path: str, obs_source: str, episodes: int, seed: int,
 
 
 def evaluate_baseline(cfg, episodes: int, seed: int, video: str | None) -> list[bool]:
-    results = []
+    results, stages = [], []
     with Scene(cfg) as scene:
         rec = FrameRecorder(scene.client, video is not None)
         pipeline = PickPipeline(scene, RGBDCamera(cfg.camera, scene.client), on_step=rec)
@@ -103,9 +104,11 @@ def evaluate_baseline(cfg, episodes: int, seed: int, video: str | None) -> list[
             scene.step(20)
             result = pipeline.run()
             results.append(result.success)
+            stages.append(stage_of_outcome(result.outcome))
             print(f"episode {ep:3d}: {result.outcome.value:<16} lift={result.lift_height:.3f} m")
         if video:
             rec.save(video, fps=24)
+    print(f"\nfailures by stage: {format_breakdown(stages)}")
     return results
 
 
@@ -278,6 +281,7 @@ def summarize_place(records: list[dict]) -> None:
     print(f"\noutcomes ({n} episodes):")
     for outcome, count in collections.Counter(r["outcome"] for r in records).most_common():
         print(f"  {outcome:<18} {count:4d}  ({100 * count / n:.0f}%)")
+    print(f"failures by stage: {format_breakdown([stage_of_outcome(r['outcome']) for r in records])}")
 
     def stat(key: str, scale: float, unit: str, rows: list[dict]) -> str:
         vals = np.array([r[key] for r in rows], float)
@@ -364,6 +368,8 @@ def main() -> None:
     else:
         results = evaluate_baseline(cfg, args.episodes, args.seed, args.video)
         label = "baseline[perception]"
+    if args.task == "lift" and args.controller == "rl":     # the policy's only failure: it did not lift the cube
+        print(f"\nfailures by stage: {format_breakdown([None if ok else 'grasp' for ok in results])}")
     rate = float(np.mean(results))
     print(f"\n{label}: success {sum(results)}/{len(results)} ({100 * rate:.1f}%) in {time.time() - start:.1f} s")
     if args.min_success is not None and rate < args.min_success:

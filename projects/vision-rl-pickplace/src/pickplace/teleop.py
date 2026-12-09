@@ -733,9 +733,10 @@ class TeleopSession:
             self._plan_out.append({"type": "plan_done", "success": True, "seconds": seconds})
             outcome = "success"
         else:
-            self._plan_out.append({"type": "plan_error", "message": ex.failure.message, "step": ex.failure.index})
+            self._plan_out.append({"type": "plan_error", "message": ex.failure.message, "step": ex.failure.index,
+                                   "stage": ex.failure.stage})
             outcome = "plan_failed"
-        end = self._end(outcome, driver="plan")
+        end = self._end(outcome, driver="plan", stage=ex.failure.stage if ex.failure else None)
         self.plan, self.ai = None, False
         self.sim.set_driver(False)
         return TickResult(True, self._telemetry(), end)
@@ -745,12 +746,14 @@ class TeleopSession:
         self._plan_out.append({"type": "plan_error", "message": message, "step": self.plan.executor.index})
         self.plan = None
 
-    def _end(self, outcome: str, driver: str | None = None) -> dict[str, Any]:
+    def _end(self, outcome: str, driver: str | None = None, stage: str | None = None) -> dict[str, Any]:
         self._ended_ticks = 0
         self._outcome = outcome
         driver = driver or ("ai" if self.ai else "human")
         end = {"outcome": outcome.upper(), "seconds": round(self.steps * self.period_s, 2),
                "episode": self.episode, "driver": driver}
+        if driver != "human" and outcome != "success":     # which stage failed (pickplace.failures)
+            end["stage"] = stage or _stage_of(outcome, self.sim.info)
         if driver == "ai":
             self.ai_stats["episodes"] += 1
             self.ai_stats["successes"] += int(outcome == "success")
@@ -792,6 +795,18 @@ class TeleopSession:
                 "limit_hit": bool(st.get("limit_hit", False)) and not self.ended, "outcome": self._outcome,
                 "driver": "ai" if self.ai else "human", "ai": ai,
                 "plan_step": None if self.plan is None else self.plan.executor.index}
+
+
+def _stage_of(outcome: str, info: dict[str, Any]) -> str:
+    """The failed stage of an AI episode. A time limit or an ended episode without an outcome name failed in
+    the grasp if the cube was never lifted, else in the place."""
+    from .failures import stage_of_outcome
+
+    try:
+        stage = stage_of_outcome(outcome)
+    except KeyError:
+        stage = None
+    return stage or ("place" if info.get("lifted") else "grasp")
 
 
 def _outcome_of(info: dict[str, Any], truncated: bool = False) -> str:

@@ -121,7 +121,7 @@ def test_find_times_out_after_two_seconds_retries_once_then_fails_with_the_reaso
     assert ex.status == "running"
     run(ex, [info()], HIDDEN)
     assert ex.status == "failed"
-    assert (ex.failure.index, ex.failure.action) == (0, "FIND")
+    assert (ex.failure.index, ex.failure.action, ex.failure.stage) == (0, "FIND", "perception")
     assert "camera doesn't find it" in ex.failure.message
     assert statuses(ex)[-1] == (0, "failed")
 
@@ -173,7 +173,7 @@ def test_pick_times_out_retries_with_a_fresh_budget_then_fails():
     run(ex, [info()] * 3)                                             # the cube is seen again in 3 frames: back to picking
     assert ex._mode == "pick" and len(pick.seen) == 11
     until_retry(ex, info)
-    assert ex.status == "failed" and (ex.failure.index, ex.failure.action) == (1, "PICK")
+    assert ex.status == "failed" and (ex.failure.index, ex.failure.action, ex.failure.stage) == (1, "PICK", "grasp")
     assert "couldn't pick up the red block" in ex.failure.message
     assert len(pick.seen) == 20                                       # a fresh budget for the retry
 
@@ -209,7 +209,7 @@ def test_place_fails_with_the_reason_when_the_env_ends_the_episode():
     ex, *_ = make(cfg=ExecutorConfig(3, 2.0, 5, 5, retries=0))
     to_place(ex)
     ex.act(OBS, info(outcome="toppled"), SEEN, ended=True)
-    assert ex.status == "failed" and ex.failure.action == "PLACE"
+    assert ex.status == "failed" and (ex.failure.action, ex.failure.stage) == ("PLACE", "place")
     assert "toppled" in ex.failure.message and "green zone" in ex.failure.message
 
 
@@ -258,6 +258,7 @@ def test_a_cube_that_cannot_be_picked_up_again_ends_the_plan():
     ex.act(OBS, info(outcome="toppled"), SEEN, ended=True)
     run(ex, [info()] * (3 + 11))
     assert ex.status == "failed" and "couldn't pick it up again" in ex.failure.message
+    assert ex.failure.stage == "grasp"                 # PLACE's retry failed to pick the dropped block up
 
 
 # ------------------------------------------------------------------- end
@@ -336,6 +337,7 @@ def test_a_cube_that_cannot_be_found_again_after_a_failed_grasp_ends_the_plan_wi
     until_retry(ex, info)
     run(ex, [info()] * 60, HIDDEN)                                    # 2 s of looking, never seen
     assert ex.status == "failed" and "lost sight" in ex.failure.message and ex.failure.action == "PICK"
+    assert ex.failure.stage == "perception"            # the PICK step failed because the camera lost the block
 
 
 def test_a_cube_pushed_out_of_reach_ends_the_retry_at_once():

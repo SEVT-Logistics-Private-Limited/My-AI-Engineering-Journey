@@ -111,15 +111,17 @@ python scripts/evaluate_instructions.py --workers 4                             
 | | Cube positions A (seed 40000) | Cube positions B (seed 50000) |
 |---|---|---|
 | **Block ends in the correct zone** | **99%** (99/100) | **100%** (100/100) |
-| Failed: planner wrong | 0 | 0 |
-| Failed: grounding (the checks, or the camera never found the block) | 0 | 0 |
-| Failed: pick (after its retry) | 1 | 0 |
-| Failed: place (after its retry) | 0 | 0 |
+| Failed: `plan` (wrong zone, wrong refusal, or the plan's checks) | 0 | 0 |
+| Failed: `perception` (the camera never found the block, or lost it) | 0 | 0 |
+| Failed: `grasp` (the pick did not lift the block, after its retry) | 1 | 0 |
+| Failed: `place` (the block not left in the zone, after its retry) | 0 | 0 |
 | Robot time, first step to end (median / p95) | 1.17 s / 1.46 s | 1.17 s / 1.50 s |
 | Instruction to finished in the live page, at half speed (median / p95) | 2.3 s / 2.9 s | 2.3 s / 3.0 s |
 | Refusals as expected (the 8 `unsupported` and `cannot_plan` fixtures) | 8/8 | 8/8 |
 
-These runs use **the built-in rule planner**, so the "planner wrong" row measures the rules, not a trained model: all 200 plans came from the fallback, and a real planner's accuracy is measured with the same script (`--planner-url`). The trained 551M planner answers all 35 shared cases correctly, and in the live page its plans run the same way (the [runbook](../deploy/RUNBOOK.md#3-azure-container-apps-plan-2b) has the live checks). What the table does show is the body: given a right plan, the arm puts the block in the zone 199 times in 200. The one failure is the learned pick policy missing a block that its own first grasp had pushed against the hand.
+Every failure gets one of four stage labels, `plan`, `perception`, `grasp` or `place` ([`pickplace/failures.py`](../src/pickplace/failures.py)), here, in `evaluate.py` and in the live page's `episode_end` log, so results from the simulation and later from a real arm break down the same way ([quality bar](../../../ROADMAP.md#quality-bar-zero-failures)).
+
+These runs use **the built-in rule planner**, so the `plan` row measures the rules, not a trained model: all 200 plans came from the fallback, and a real planner's accuracy is measured with the same script (`--planner-url`). The trained 551M planner answers all 35 shared cases correctly, and in the live page its plans run the same way (the [runbook](../deploy/RUNBOOK.md#3-azure-container-apps-plan-2b) has the live checks). What the table does show is the body: given a right plan, the arm puts the block in the zone 199 times in 200. The one failure is the learned pick policy missing a block that its own first grasp had pushed against the hand.
 
 Other measurements:
 

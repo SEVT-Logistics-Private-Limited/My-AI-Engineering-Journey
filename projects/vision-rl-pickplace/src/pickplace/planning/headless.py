@@ -31,6 +31,7 @@ class RunResult:
     message: str = ""
     events: list[dict[str, Any]] = field(default_factory=list)
     zone_ok: bool = False                   # the block's centre is inside the zone at the end (the simulator's own check)
+    stage: str | None = None                # a failure's stage: plan | perception | grasp | place (pickplace.failures)
 
 
 class HeadlessRobot:
@@ -62,10 +63,10 @@ class HeadlessRobot:
             validate_plan(steps, self.cfg.scene.objects, list(self.zones))
             zone = ground_plan(steps, self.zones, self.cfg)
         except (PlanProblem, GroundingError) as exc:
-            return RunResult(False, failed_step="PLAN", message=exc.message)
+            return RunResult(False, failed_step="PLAN", message=exc.message, stage="plan")
         refusal = s.start_plan(steps, zone.name)
         if refusal:
-            return RunResult(False, failed_step="PLAN", message=refusal)
+            return RunResult(False, failed_step="PLAN", message=refusal, stage="plan")
         events: list[dict[str, Any]] = s.take_plan_events()
         for _ in range(max_ticks):
             s.tick()
@@ -74,14 +75,17 @@ class HeadlessRobot:
             if done:
                 break
         else:
-            return RunResult(False, failed_step="PLAN", message="the plan never finished", events=events)
+            return RunResult(False, failed_step="PLAN", message="the plan never finished", events=events,
+                             stage="plan")
         zone_ok = zone.contains(self.sim.env.scene.object_state().position)
         end = done[0]
         if end["type"] == "plan_done":
-            return RunResult(True, end["seconds"], events=events, zone_ok=zone_ok)
+            # The plan says done; the block outside the zone anyway is a place failure.
+            return RunResult(True, end["seconds"], events=events, zone_ok=zone_ok, stage=None if zone_ok else "place")
         failed = next((e for e in events if e["type"] == "step" and e["status"] == "failed"), None)
         action = steps[failed["index"]].action if failed else "PLAN"
-        return RunResult(False, failed_step=action, message=end["message"], events=events, zone_ok=zone_ok)
+        return RunResult(False, failed_step=action, message=end["message"], events=events, zone_ok=zone_ok,
+                         stage=end.get("stage") or "plan")
 
 
 __all__ = ["HeadlessRobot", "MAX_TICKS", "RunResult"]
