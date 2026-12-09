@@ -79,6 +79,7 @@ The executor is a state machine that runs **inside the simulation loop, one cont
 
 - **Failures:** a failed step is retried **once**, then the plan stops and says which step failed and why ("I couldn't put the red block in the purple zone: it toppled over."). The checks are the success rule of the place task with the zone as the target ([`task.py`](../src/pickplace/task.py)).
 - **Looking again.** A first grasp that misses often knocks the block away while the arm hides it, so the camera's estimate is stale. A retry that has to pick therefore first backs the hand out of the way until the block is seen again, then picks. On the same 100 cube positions, 2 plans failed at PICK without it and 1 with it.
+- **Grasp recovery** (`planning.executor.grasp_recovery`, off by default). The 1 left was a grasp that pushed the block about 3.5 cm while the hand hid it: the camera's estimate stayed at the old spot, and the pick policy grasped at air (fingers closed to 2 mm, on nothing) until its 150 steps ran out; the retry looked again, but its grasp pushed the block again. With recovery on, fingers that close on nothing (under a quarter of the block's size apart, read from the gripper as a real arm reports it) start the same "look again" at once, with a fresh time budget and without using up the step's retry, at most `max_recoveries` (3) times per step.
 - **Backing out of the view.** At the start of an instruction the arm hides the block in about 1 start in 4. `FIND` then moves the hand back towards the robot's base until the block is seen again (1–6 control steps in every one of the 10 such starts out of 40 measured). Without it, `FIND` failed on 28% of 120 plans.
 - **Letting go properly.** The learned place skill sometimes opens the gripper but leaves the open hand resting against the block (it leans on a fingertip and still counts as held), then waits until time runs out. After 6 control steps of that, the hand rises until the block is free and the success check runs as usual.
 - **Taking over:** any key press or touch cancels the plan and hands the controls to the person, as it does for the AI. So does the reset key, and a new instruction replaces a running one.
@@ -121,7 +122,17 @@ python scripts/evaluate_instructions.py --workers 4                             
 
 Every failure gets one of four stage labels, `plan`, `perception`, `grasp` or `place` ([`pickplace/failures.py`](../src/pickplace/failures.py)), here, in `evaluate.py` and in the live page's `episode_end` log, so results from the simulation and later from a real arm break down the same way ([quality bar](../../../ROADMAP.md#quality-bar-zero-failures)).
 
-These runs use **the built-in rule planner**, so the `plan` row measures the rules, not a trained model: all 200 plans came from the fallback, and a real planner's accuracy is measured with the same script (`--planner-url`). The trained 551M planner answers all 35 shared cases correctly, and in the live page its plans run the same way (the [runbook](../deploy/RUNBOOK.md#3-azure-container-apps-plan-2b) has the live checks). What the table does show is the body: given a right plan, the arm puts the block in the zone 199 times in 200. The one failure is the learned pick policy missing a block that its own first grasp had pushed against the hand.
+These runs use **the built-in rule planner**, so the `plan` row measures the rules, not a trained model: all 200 plans came from the fallback, and a real planner's accuracy is measured with the same script (`--planner-url`). The trained 551M planner answers all 35 shared cases correctly, and in the live page its plans run the same way (the [runbook](../deploy/RUNBOOK.md#3-azure-container-apps-plan-2b) has the live checks). What the table does show is the body: given a right plan, the arm puts the block in the zone 199 times in 200. The one failure (#88 of set A, `grasp`) is the learned pick policy missing a block that its own first grasp had pushed against the hand.
+
+**With grasp recovery on** (`--grasp-recovery`), every instruction ends in the right zone:
+
+| Grasp recovery on | Set A (seed 40000) | Set B (seed 50000) | 300 new instructions (seed 60000) |
+|---|---|---|---|
+| **Block ends in the correct zone** | **100%** (100/100) | **100%** (100/100) | **100%** (300/300) |
+| Failures by stage: plan / perception / grasp / place | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
+| Instruction to finished in the live page, half speed (median / p95) | 2.3 s / 3.0 s | 2.3 s / 3.0 s | |
+
+500 in a row with no failure: by the [quality bar](../../../ROADMAP.md#quality-bar-zero-failures)'s rule of three, a failure rate under 0.6% (95% confidence). With recovery off, the 300 new instructions also all succeed, so they hold no case like #88: they show that recovery costs nothing elsewhere, and #88 shows what it fixes. CI runs set A with recovery on and fails on any miss. Recovery is off in the live demo until a deployment switches it on.
 
 Other measurements:
 
@@ -134,7 +145,7 @@ Other measurements:
 
 - **One block, one place:** a plan is `FIND, PICK, PLACE, END` for one block and one zone. Several coloured blocks (the detector only finds red), multi-step instructions ("put the red block in green and the yellow block in blue") and stacking (`PLACE ON_<object>`, which needs a new or scripted "place on top" skill) are the next version of the spec.
 - **The planner is a separate project.** This repository ships the plan format, a rule-based stand-in and everything that runs a plan; the language model ([551M-parameter Transformer](https://github.com/SEVT-Logistics-Private-Limited/Robot_Planner_v2-500M-Parameter-Version)) is built in its own repository against the same spec and attached through `PLANNER_URL`.
-- **The learned skills are not perfect:** the pick policy misses about 1% of the time and the fully learned place 2–5%, as in the [results](results.md); a retry recovers most of them.
+- **The learned skills are not perfect:** the pick policy misses about 1% of the time and the fully learned place 2–5%, as in the [results](results.md); a retry recovers most of them, and grasp recovery the pick's misses measured so far.
 - **A fresh scene for every instruction:** an instruction does not continue from where the arm was.
 - **Live on Azure since 7 December 2026:** the planner is a second, internal-only container app and `PLANNER_URL` points the teleop app at it; the steps and the choice between an always-on planner and scale-to-zero are in the [runbook](../deploy/RUNBOOK.md#5-instructions-plan-b).
 

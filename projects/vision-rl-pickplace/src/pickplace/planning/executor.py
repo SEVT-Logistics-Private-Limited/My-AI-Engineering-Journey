@@ -46,6 +46,10 @@ CLEAR_VIEW = np.array([-1.0, 0.0, 0.0, -1.0], dtype=np.float32)
 # PLACE with the gripper open but still touching the cube: rise, gripper open.
 UNSTICK = np.array([0.0, 0.0, 1.0, -1.0], dtype=np.float32)
 LIFT_TOLERANCE = 1e-3
+# Grasp recovery: fingers closer than this fraction of the cube's size are closed on nothing (holding the cube
+# keeps them at least 0.75 cube apart: perception.ObjectStateEstimator.HOLD_WIDTH_RANGE). Read from the
+# gripper's own width, which a real arm reports too; no simulator state is used.
+EMPTY_GRIP_FRACTION = 0.25
 
 
 @dataclass(frozen=True)
@@ -95,6 +99,8 @@ class PlanExecutor:
     _holding: bool = field(default=False, init=False)   # the cube is grasped now (from the newest info)
     _visible: bool = field(default=True, init=False)    # FIND: the newest frame shows the cube
     _stuck: int = field(default=0, init=False)         # PLACE: consecutive steps open-handed but still touching the cube
+    _recoveries: int = field(default=0, init=False)     # grasp recoveries in this step
+    _width: float = field(default=1.0, init=False)      # the gripper's opening, from the newest observation
 
     def __post_init__(self) -> None:
         if not self.steps:
@@ -133,6 +139,7 @@ class PlanExecutor:
         env ended the episode with its last step (``terminated``: a drop, a topple, the workspace edge)."""
         if self.finished:
             return HOLD.copy()
+        self._width = float(np.asarray(obs)[3]) if np.size(obs) > 3 else 1.0
         self._check(info, sight, ended)
         if self.finished or self._mode in ("", "end"):
             return HOLD.copy()
@@ -164,6 +171,8 @@ class PlanExecutor:
         elif mode == "pick":
             if self._holding_lifted(info):
                 return self._done()
+            if self._missed_grasp():
+                return self._recover()
             if self._n >= self._limit("pick"):
                 self._retry_or_fail(f"I couldn't pick up {the(self.current.object)}.")
         elif mode == "refind":                          # a retry that must pick: first see the cube again
@@ -178,6 +187,8 @@ class PlanExecutor:
         elif mode == "regrasp":                         # PLACE's retry, cube on the floor: pick it up again
             if self._holding_lifted(info):
                 self._mode, self._n = "place", 0
+            elif self._missed_grasp():
+                self._recover()
             elif self._n >= self._limit("pick"):
                 self._fail(f"I dropped {the(self._object())} and couldn't pick it up again.")
         elif mode == "place":
@@ -191,6 +202,20 @@ class PlanExecutor:
         if mode == "find":
             return max(1, math.ceil(self.cfg.find_timeout_s / self.period_s))
         return self.cfg.pick_steps if mode == "pick" else self.cfg.place_steps
+
+    def _missed_grasp(self) -> bool:
+        """Grasp recovery is on, it has tries left, and the fingers have closed on nothing."""
+        return (self.cfg.grasp_recovery and self._recoveries < self.cfg.max_recoveries
+                and self._width < EMPTY_GRIP_FRACTION * self.cube_size)
+
+    def _recover(self) -> None:
+        """The grasp missed: the cube may have been pushed while the hand hid it, so the camera's estimate may be
+        stale. Look again (hand out of the view, as a retry does), then pick on with a fresh time budget. This
+        does not use up the step's retry."""
+        self._recoveries += 1
+        self._after, self._mode = self._mode, "refind"
+        self._n = self._seen = 0
+        self.events.append(StepEvent(self.index, "running", "missed: looking again"))
 
     def _holding_lifted(self, info: dict[str, Any]) -> bool:
         pos = info.get("object_position")
@@ -215,7 +240,7 @@ class PlanExecutor:
 
     # ------------------------------------------------------------ transitions
     def _begin(self, index: int, detail: str = "") -> None:
-        self.index, self._n, self._seen, self._attempt, self._stuck = index, 0, 0, 0, 0
+        self.index, self._n, self._seen, self._attempt, self._stuck, self._recoveries = index, 0, 0, 0, 0, 0
         action = self.steps[index].action
         self._mode = {"FIND": "find", "PICK": "pick", "PLACE": "place", "END": "end"}[action]
         self.events.append(StepEvent(index, "running", detail))

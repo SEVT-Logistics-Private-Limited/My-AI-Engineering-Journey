@@ -53,6 +53,10 @@ jobs:
         run: python scripts/evaluate.py --task place --controller hybrid --episodes 10 --min-success 0.9
       - name: Pick-and-place learned pick + learned place regression gate
         run: python scripts/evaluate.py --task place --controller learned --episodes 10 --min-success 0.9
+      # Zero-failure gate (ROADMAP: quality bar): the 100 instructions of set A, which include the one grasp
+      # the published 199/200 missed (#88), must all end in the right zone with grasp recovery on.
+      - name: Instructions with grasp recovery, zero-failure gate
+        run: python scripts/evaluate_instructions.py --workers 4 --grasp-recovery
       # Regression gates: fail if the committed policy stops working, not just if
       # it fails to load. Thresholds allow one failure, because PyBullet builds
       # (prebuilt wheel vs source) can differ numerically.
