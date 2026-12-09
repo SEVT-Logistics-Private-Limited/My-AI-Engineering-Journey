@@ -81,6 +81,10 @@ rl:
   # Supervise the learned pick: on a missed grasp (fingers closed on nothing) or a stall (closed, never lifting),
   # open, rise, look again and let the policy pick again, at most 3 times. Off by default (live demo unchanged).
   pick_recovery: false
+  # Supervise the learned place skill (evaluate.py --controller learned): let it open only with the hand low,
+  # then rise straight up instead of its sideways sweep, look, and if the cube is off the goal (or slipped out)
+  # pick it up and place it again, at most 3 times. Off by default (live demo unchanged).
+  place_recovery: false
   reward:
     distance_weight: 1.0
     grasp_bonus: 0.25

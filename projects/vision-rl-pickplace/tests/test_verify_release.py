@@ -29,7 +29,7 @@ def _fake(monkeypatch, stdout, returncode=0, calls=None):
 def test_every_condition_runs_with_the_release_switches():
     names = [c.name for c in vr.CONDITIONS]
     assert len(names) == len(set(names))
-    assert vr.RELEASE == ["--align-wrist", "--pick-recovery", "--occlusion-check", "expected_blob"]
+    assert vr.RELEASE == ["--align-wrist", "--pick-recovery", "--place-recovery", "--occlusion-check", "expected_blob"]
     assert any(c.instructions for c in vr.CONDITIONS)
 
 
@@ -40,8 +40,17 @@ def test_a_shard_counts_successes_and_labels_failures_with_their_seed_and_stage(
     res = vr._shard(HYBRID, 30100, 3)
     assert (res.n, res.ok, res.error) == (3, 1, "")
     assert res.failures == [(30101, "toppled", "place"), (30102, "pick_failed", "grasp")]
-    assert calls[0][-8:] == ["--align-wrist", "--pick-recovery", "--occlusion-check", "expected_blob",
+    assert calls[0][-9:] == ["--align-wrist", "--pick-recovery", "--place-recovery", "--occlusion-check", "expected_blob",
                              "--episodes", "3", "--seed", "30100"]
+
+
+def test_episodes_a_supervisor_stepped_in_on_are_counted_whatever_their_outcome(monkeypatch):
+    _fake(monkeypatch, "  pick recovered from: missed\nepisode   0: success\nepisode   1: success\n"
+                       "  episode   2 placed again after: missed the goal by 4.0 cm\nepisode   2: missed_goal\n"
+                       "  episode   3 place guard kept the gripper closed 2 steps (hand too high)\nepisode   3: success\n")
+    res = vr._shard(HYBRID, 30000, 4)
+    assert res.recovered == [30000, 30002, 30003] and res.ok == 3
+    assert "recovered 3: 30000 30002 30003" in vr._row(res)
 
 
 def test_a_lift_episode_that_failed_is_a_grasp_failure(monkeypatch):

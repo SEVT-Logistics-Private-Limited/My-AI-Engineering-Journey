@@ -39,28 +39,31 @@ With the cube not rotated, alignment changes nothing measurable: 100/100 (learne
 
 ### 300 in a row, release switches on
 
-The [quality bar](../../../ROADMAP.md#quality-bar-zero-failures) asks for 0 failures in 300 runs before claiming a failure rate under 1%. `python scripts/verify_release.py` runs every condition 300 times in a row with the release switches on: wrist alignment (`rl.align_wrist`), the supervised pick (`rl.pick_recovery`, below) and, for instructions, grasp recovery. All three are off by default, so the live demo is unchanged. Test seeds 30000–30299 (instructions: cube positions from seed 60000):
+The [quality bar](../../../ROADMAP.md#quality-bar-zero-failures) asks for 0 failures in 300 runs before claiming a failure rate under 1%. `python scripts/verify_release.py` runs every condition 300 times in a row with the release switches on: wrist alignment (`rl.align_wrist`), the supervised pick (`rl.pick_recovery`, below), the supervised place (`rl.place_recovery`, below), the camera's occlusion check and, for instructions, grasp recovery. All are off by default, so the live demo is unchanged. Test seeds 30000–30299 (instructions: cube positions from seed 60000):
 
-| Condition | Test seeds | Development seeds (20000–20299) | Test seeds, + `occlusion_check: expected_blob` |
-|---|---|---|---|
-| Pick and lift, camera | **300/300** | **300/300** | **300/300** |
-| Pick and lift, ground truth | **300/300** | **300/300** | **300/300** |
-| Vision + IK baseline, camera | **300/300** | **300/300** | **300/300** |
-| Learned pick + scripted place, camera | **300/300** | **300/300** | **300/300** |
-| Learned pick + scripted place, ground truth | **300/300** | **300/300** | **300/300** |
-| Learned pick + scripted place, camera, cube rotated ±45° | **300/300** | **300/300** | **300/300** |
-| Learned pick + scripted place, camera, goals near the edge | **300/300** | **300/300** | **300/300** |
-| Instructions, camera, grasp recovery | **300/300** | **300/300** | **300/300** |
-| Fully learned, camera | 292/300 | 295/300 | 292/300 |
-| Fully learned, ground truth | 292/300 | 296/300 | 292/300 |
-| Fully learned, camera, cube rotated ±45° | 290/300 | 295/300 | 290/300 |
-| Fully learned, camera, goals near the edge | 290/300 | 291/300 | 291/300 |
+| Condition | Test seeds | Development seeds (20000–20299) | Test seeds, + `occlusion_check: expected_blob` | + `place_recovery`: test · development seeds |
+|---|---|---|---|---|
+| Pick and lift, camera | **300/300** | **300/300** | **300/300** | (switch not used) |
+| Pick and lift, ground truth | **300/300** | **300/300** | **300/300** | (switch not used) |
+| Vision + IK baseline, camera | **300/300** | **300/300** | **300/300** | (switch not used) |
+| Learned pick + scripted place, camera | **300/300** | **300/300** | **300/300** | (switch not used) |
+| Learned pick + scripted place, ground truth | **300/300** | **300/300** | **300/300** | (switch not used) |
+| Learned pick + scripted place, camera, cube rotated ±45° | **300/300** | **300/300** | **300/300** | (switch not used) |
+| Learned pick + scripted place, camera, goals near the edge | **300/300** | **300/300** | **300/300** | (switch not used) |
+| Instructions, camera, grasp recovery | **300/300** | **300/300** | **300/300** | (switch not used) |
+| Fully learned, camera | 292/300 | 295/300 | 292/300 | **300/300** · **300/300** |
+| Fully learned, ground truth | 292/300 | 296/300 | 292/300 | **300/300** · **300/300** |
+| Fully learned, camera, cube rotated ±45° | 290/300 | 295/300 | 290/300 | **300/300** · **300/300** |
+| Fully learned, camera, goals near the edge | 290/300 | 291/300 | 291/300 | **300/300** · **300/300** |
 
-- **The last column adds the camera fix of [engineering challenge 13](engineering-challenges.md)** (`perception.occlusion_check: expected_blob`, `--occlusion-check expected_blob`, off by default; now one of `verify_release.py`'s release switches). It changes nothing that passed and fixes the two instruction failures that led to it (#139 of the 200 at cube seed 40003, now 200/200; #166 of a first, rejected version). The fully learned place still misses 35 of 1,200, all in the place step, with a few different seeds, because the estimate feeding the place policy changed slightly. Development seeds were not re-run with it.
-- **0 failures at the `plan`, `perception` and `grasp` stages in 7,200 runs.** All 59 misses (36 test, 23 development) are in the fully learned controller's place step: not released, missed goal, toppled, left the workspace, released too high or too close. That is the open item for that controller ([roadmap](../../../ROADMAP.md#toward-a-real-arm)).
+- **The fourth column adds the camera fix of [engineering challenge 13](engineering-challenges.md)** (`perception.occlusion_check: expected_blob`, `--occlusion-check expected_blob`, off by default; now one of `verify_release.py`'s release switches). It changes nothing that passed and fixes the two instruction failures that led to it (#139 of the 200 at cube seed 40003, now 200/200; #166 of a first, rejected version). The fully learned place still misses 35 of 1,200, all in the place step, with a few different seeds, because the estimate feeding the place policy changed slightly. Development seeds were not re-run with it.
+- **The last column adds the supervised place of [engineering challenge 14](engineering-challenges.md)** (`rl.place_recovery`, `--place-recovery`, off by default, a release switch). It is used only by the fully learned controller, which goes from 35 misses in 1,200 test runs to 0, and from 19 to 0 in 1,200 development runs (where its settings were chosen). A supervisor stepped in on 63 of the 1,200 test runs (pick re-grasped, place guarded or cube placed again), each reported with its reason; `verify_release.py` lists those seeds as "recovered".
+- **Before the supervised place, 0 failures at the `plan`, `perception` and `grasp` stages in 7,200 runs.** All 59 misses (36 test, 23 development) were in the fully learned controller's place step: not released, missed goal, toppled, left the workspace, released too high or too close.
 - **Without the supervised pick**, the first test-seed run had pick-and-lift at 298/300 from the camera (30056, 30195) and from ground truth (30023, 30044), and learned pick + scripted place at 299/300 (30269) and 298/300 (30099, 30164).
 
 **Supervised pick** (`rl.pick_recovery`, [engineering challenge 11](engineering-challenges.md)): the learned pick is checked every step from what a real arm knows about itself, the gripper's width and the hand's height. A grasp on nothing (fingers under a quarter of the cube apart), a stall (closed 20 steps with the hand still low) or a diagonal hold once lifted (fingers more than 1.3 cubes apart) makes the arm set the cube back down if it holds it, let go, rise, look again and let the policy pick again, at most 3 times, each recovery reported with its reason.
+
+**Supervised place** (`rl.place_recovery`, [engineering challenge 14](engineering-challenges.md)): the place skill may open the gripper only with the hand at most 3 cm above the table. Once it opens, the arm rises straight up instead of the skill's sideways sweep, looks with the hand out of view until the cube is seen at rest, and accepts the place if the cube is within the goal tolerance less 5 mm. Otherwise (and if the cube slipped out, or the skill held on for 200 steps) the supervised pick picks it up again and the skill places it again, at most 3 times, each reported with its reason.
 
 - **Failure breakdown, scripted place:** 2 failures in 600 test episodes, both `toppled` with the cube rotated: the policy does not turn the wrist, so a rotated cube can be held across its diagonal, and released, it settles on an edge (tilt ≈ 54°).
 - **Failure breakdown, learned place:** 17 failures in 400 test episodes: 6 `not_released` (held the cube at the goal without letting go), 5 `toppled`, 4 `missed_goal` and 2 `left_workspace`, both with goals near the region's edge. No pick failed. Placement error (11–13 mm mean) is the remaining gap to the scripted place (4.4 mm). The first version of the place policy, before the precision bonus of [engineering challenge 9](engineering-challenges.md), scored 89–90%, with 42 misses in 400 episodes.
@@ -195,7 +198,7 @@ Without `--task place`, the scripts run the pick stage on its own (grasp and lif
 - **Hidden displacement.** If the hand knocks the cube while the arm fully hides it, the estimate cannot recover until the cube is visible again. This caused the pick stage's camera-mode test failure (seed 30056).
 - **Rare policy stall.** In the pick stage's ground-truth test failure (seed 30023), the policy held a tilted cube but hovered instead of lifting it.
 - **No wrist rotation in the policy.** Rotated cubes are still picked because the 8 cm gripper opening exceeds the cube's 5.7 cm diagonal, but a cube held across its diagonal can topple on release (2 of 100 test episodes at ±45°). Wrist alignment (`rl.align_wrist`, above) turns the hand outside the policy and removes these misses for the scripted place; elongated objects would still need a yaw action.
-- **The learned place is less precise than the scripted one.** 11–13 mm mean placement error against 4.4 mm, and 2–5% of test episodes fail: it occasionally holds the cube at the goal without letting go, topples it, or lets go just off the goal, and it cannot correct a released cube. A single end-to-end policy has not learned the task ([details](engineering-challenges.md#end-to-end-rl-not-solved-yet)).
+- **The learned place is less precise than the scripted one.** 11–13 mm mean placement error against 4.4 mm, and on its own 2–5% of test episodes fail: it never learned to move the hand away after letting go, so an open finger can drag or tip the cube, and it cannot correct a cube released off the goal. The supervised place (`rl.place_recovery`) catches these (1,200/1,200 test runs), but it is a hand-written guard around the policy, not a better policy. A single end-to-end policy has not learned the task ([details](engineering-challenges.md#end-to-end-rl-not-solved-yet)).
 - **Placement is checked only once the arm is out of view.** The camera check runs with the arm back home; a cube that bounces or tips while the hand hides it is the same hidden-displacement case as above.
 - **A learned place step lets go with the arm still above the cube.** With camera input, the cube's estimate then relies on the "released cubes rest where they were let go" assumption until the arm moves away. A wrist camera (item 3 of the [roadmap](../../../ROADMAP.md#planned)) would remove this blind spot.
 - **The goal is a point, not a region,** and there is a single object; placing next to or on top of other objects is not modelled.

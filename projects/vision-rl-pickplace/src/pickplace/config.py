@@ -138,6 +138,9 @@ class RLConfig:
     # Check the learned pick every step and recover from a missed grasp or a stall (pick_recovery.SupervisedPick).
     # Off: the policy alone, as in the published results.
     pick_recovery: bool = False
+    # Guard the learned place skill and re-place a missed cube (place_recovery.SupervisedPlace).
+    # Off: the skill alone, as in the published results.
+    place_recovery: bool = False
 
 
 @dataclass(frozen=True)
