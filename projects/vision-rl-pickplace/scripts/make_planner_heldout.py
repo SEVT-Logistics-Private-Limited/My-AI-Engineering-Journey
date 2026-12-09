@@ -1,6 +1,6 @@
 """Build the held-out planner set: 300 requests with the plan or refusal each one must get (zero-failure plan, step 5).
 
-    python scripts/make_planner_heldout.py            # (re)write tests/fixtures/plan_heldout_v1/plan_cases.jsonl
+    python scripts/make_planner_heldout.py            # (re)write plan_cases.jsonl and instructions_200.jsonl
     python scripts/make_planner_heldout.py --check    # exit 1 if the checked-in file differs from what this builds
 
 The 35 shared cases (``plan_spec_v1``) are too few to bound a planner's error rate: 0 failures in 300 bounds it
@@ -41,6 +41,9 @@ from pickplace.planning.spec import PlannerRejected, PlanRequest
 
 SEED = 70000
 OUT = ROOT / "tests" / "fixtures" / "plan_heldout_v1" / "plan_cases.jsonl"
+# The 200 instructions of evaluate_instructions.py as cases too, so the planner alone can be checked on them with
+# run_plan_fixtures.py, which needs only httpx and jsonschema (e.g. in the planner's Colab, no simulator).
+INSTRUCTIONS_OUT = OUT.with_name("instructions_200.jsonl")
 SHARED = ROOT / "tests" / "fixtures" / "plan_spec_v1" / "plan_cases.jsonl"
 ZONES = ["GREEN_ZONE", "BLUE_ZONE", "PURPLE_ZONE"]
 COLOUR = {"GREEN_ZONE": "green", "BLUE_ZONE": "blue", "PURPLE_ZONE": "purple"}
@@ -161,6 +164,14 @@ def build(seed: int = SEED) -> list[dict]:
     return cases
 
 
+def build_instruction_cases(n: int = 200) -> list[dict]:
+    """``evaluate_instructions.build_instructions(n)`` as plan cases: each must be planned into its zone."""
+    return [{"id": f"instruction-{it['id']:03d}", "tier": "instruction", "fake": True,
+             "request": {"spec_version": "1", "instruction": it["text"], "objects": ["RED_BLOCK"],
+                         "locations": list(ZONES)},
+             "expect": {"steps": _plan(it["zone"])}} for it in build_instructions(n)]
+
+
 def render(cases: list[dict]) -> str:
     return "".join(json.dumps(c, separators=(", ", ": ")) + "\n" for c in cases)
 
@@ -169,13 +180,15 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--check", action="store_true", help="exit 1 if the checked-in file is not what this builds")
     args = ap.parse_args()
-    text = render(build())
+    files = {OUT: render(build()), INSTRUCTIONS_OUT: render(build_instruction_cases())}
     if args.check:
-        same = OUT.exists() and OUT.read_text() == text
-        print("plan_heldout_v1 is up to date" if same else f"{OUT} differs from what this script builds")
-        sys.exit(0 if same else 1)
+        stale = [path.name for path, text in files.items() if not path.exists() or path.read_text() != text]
+        print(f"differs from what this script builds: {stale}" if stale else "plan_heldout_v1 is up to date")
+        sys.exit(1 if stale else 0)
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(text)
+    for path, text in files.items():
+        path.write_text(text)
+    print(f"wrote 200 instructions to {INSTRUCTIONS_OUT.relative_to(ROOT)}")
     cases = build()
     tiers: dict[str, list[int]] = {}
     for c in cases:

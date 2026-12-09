@@ -139,3 +139,17 @@ def test_plan_only_counts_a_fallback_answer_as_a_plan_failure_when_measuring_a_p
     assert evaluate.check_plan_only(row, steps, "BLUE_ZONE", cfg, False)["ok"]
     wrong = evaluate.check_plan_only({**row, "source": "planner"}, steps, "GREEN_ZONE", cfg, True)
     assert not wrong["ok"] and "asked for GREEN_ZONE" in wrong["message"]
+
+
+def test_the_200_instructions_are_exported_as_cases_the_rules_all_plan_into_the_right_zone():
+    """instructions_200.jsonl: the same 200 as evaluate_instructions.py, for checking a planner without the robot."""
+    maker = _load("make_planner_heldout")
+    path = HELDOUT.with_name("instructions_200.jsonl")
+    assert path.read_text() == maker.render(maker.build_instruction_cases())
+    evaluate = _load("evaluate_instructions")
+    cases = _cases(path)
+    assert [c["request"]["instruction"] for c in cases] == [it["text"] for it in evaluate.build_instructions(200)]
+    from pickplace.planning.fake_planner import FakePlanner
+    for case in cases:
+        steps = FakePlanner().plan(PlanRequest.model_validate(case["request"])).steps
+        assert [s.model_dump(mode="json", exclude_none=True) for s in steps] == case["expect"]["steps"]
