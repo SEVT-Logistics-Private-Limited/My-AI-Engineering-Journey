@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import dataclasses
 import json
 import multiprocessing as mp
 import os
@@ -86,8 +87,8 @@ def check_refusals(client: PlannerClient, fixtures: Path) -> tuple[int, int]:
 
 def work(args: tuple) -> list[dict]:
     """One worker process: its share of the instructions, one robot, one planner client."""
-    shard, planner_url, seed, ground_truth = args
-    cfg = load_config()
+    shard, planner_url, seed, ground_truth, grasp_recovery = args
+    cfg = with_grasp_recovery(load_config(), grasp_recovery)
     client = PlannerClient(planner_url or None, timeout_s=cfg.planning.timeout_s)
     rows = []
     with HeadlessRobot(cfg, seed=seed, ground_truth=ground_truth) as robot:
@@ -125,6 +126,14 @@ def work(args: tuple) -> list[dict]:
     return rows
 
 
+def with_grasp_recovery(cfg, on: bool | None):
+    """``cfg`` with the executor's grasp recovery switched ``on`` or off (``None``: as configured)."""
+    if on is None:
+        return cfg
+    executor = dataclasses.replace(cfg.planning.executor, grasp_recovery=on)
+    return cfg.replace(planning=dataclasses.replace(cfg.planning, executor=executor))
+
+
 def pct(ok: int, n: int) -> str:
     return f"{100 * ok / n:.0f}% ({ok}/{n})" if n else "n/a"
 
@@ -136,6 +145,8 @@ def main() -> None:
     ap.add_argument("--workers", type=int, default=1, help="processes (one robot each; about one per CPU)")
     ap.add_argument("--seed", type=int, default=40000, help="the cube positions' seed (distinct per worker)")
     ap.add_argument("--ground-truth", action="store_true", help="find the block from the simulator instead of the camera (debugging)")
+    ap.add_argument("--grasp-recovery", action=argparse.BooleanOptionalAction, default=None,
+                    help="switch the executor's grasp recovery on or off (default: as in the config)")
     ap.add_argument("--list", action="store_true", help="print the instructions and exit")
     ap.add_argument("--out", type=Path, help="write every result as JSON")
     args = ap.parse_args()
@@ -145,7 +156,7 @@ def main() -> None:
             print(f"{it['id']:3d}  {it['zone']:<12} {it['text']}")
         return
     shards = [items[i::args.workers] for i in range(args.workers)]
-    jobs = [(s, args.planner_url, args.seed + i, args.ground_truth) for i, s in enumerate(shards)]
+    jobs = [(s, args.planner_url, args.seed + i, args.ground_truth, args.grasp_recovery) for i, s in enumerate(shards)]
     t0 = time.time()
     if args.workers == 1:
         rows = work(jobs[0])
@@ -162,7 +173,9 @@ def main() -> None:
     sources = Counter(r["source"] for r in rows if r["source"])
     fixtures = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "plan_spec_v1"
     refused = check_refusals(PlannerClient(args.planner_url or None, timeout_s=cfg.planning.timeout_s), fixtures)
-    print(f"\nplanner: {args.planner_url or 'built-in rules'}; plans from: {dict(sources)}; {time.time() - t0:.0f} s wall")
+    recovery = with_grasp_recovery(cfg, args.grasp_recovery).planning.executor.grasp_recovery
+    print(f"\nplanner: {args.planner_url or 'built-in rules'}; plans from: {dict(sources)}; "
+          f"grasp recovery {'on' if recovery else 'off'}; {time.time() - t0:.0f} s wall")
     print(f"block in the correct zone: {pct(ok, n)}")
     print(f"failures by stage: {format_breakdown(stages)}")
     if planner_s:

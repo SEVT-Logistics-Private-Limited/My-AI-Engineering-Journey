@@ -194,6 +194,87 @@ def test_no_retries_means_the_first_failure_stops_the_plan():
     assert ex.status == "failed"
 
 
+# --------------------------------------------------------------- grasp recovery
+RECOVER = ExecutorConfig(find_frames=3, find_timeout_s=2.0, pick_steps=10, place_steps=12, retries=1,
+                         grasp_recovery=True, max_recoveries=2)
+EMPTY = OBS.copy()
+EMPTY[3] = 0.002                         # the fingers closed on nothing (a held 4 cm cube keeps them >= 3 cm apart)
+
+
+def test_without_grasp_recovery_an_empty_grasp_changes_nothing():
+    """Off by default: the published behaviour, which kept picking at a possibly stale estimate."""
+    ex, pick, _ = make()
+    to_pick(ex, pick)
+    for _ in range(5):
+        ex.act(EMPTY, info(), SEEN)
+    assert ex._mode == "pick" and len(pick.seen) == 5 and not ex.drain()
+
+
+def test_an_empty_grasp_looks_again_then_picks_on_without_using_the_retry():
+    """The 199/200 miss: the first grasp pushed the block while the hand hid it; the camera's estimate went
+    stale and the policy grasped at air until time ran out. Recovery looks again first."""
+    ex, pick, _ = make(cfg=RECOVER)
+    to_pick(ex, pick)
+    run(ex, [info()] * 3)
+    ex.act(EMPTY, info(), SEEN)
+    assert ex._mode == "refind" and ex.drain() == [StepEvent(1, "running", "missed: looking again")]
+    assert ex.act(OBS, info(), HIDDEN).tolist() == CLEAR_VIEW.tolist()      # hand out of the camera's view
+    run(ex, [info()] * 3)                                                    # the cube is seen again
+    assert ex._mode == "pick" and ex._attempt == 0                           # the step's retry is still unused
+    ex.act(OBS, info(held=True, lift=0.06), SEEN)
+    assert ex.current.action == "PLACE"
+
+
+def test_grasp_recovery_gets_a_fresh_time_budget_each_time():
+    ex, pick, _ = make(cfg=RECOVER)
+    to_pick(ex, pick)
+    run(ex, [info()] * 9)                                     # 9 of the 10 pick steps used
+    ex.act(EMPTY, info(), SEEN)
+    run(ex, [info()] * 3)
+    pick.seen.clear()
+    run(ex, [info()] * 9)
+    assert ex._mode == "pick" and len(pick.seen) == 9         # still picking: the budget restarted
+
+
+def test_grasp_recovery_is_bounded_then_the_ordinary_retry_and_failure_follow():
+    ex, *_ = make(cfg=RECOVER)
+    to_pick(ex)
+    for _ in range(RECOVER.max_recoveries):
+        ex.act(EMPTY, info(), SEEN)
+        run(ex, [info()] * 3)
+    assert ex._recoveries == RECOVER.max_recoveries
+    ex.drain()
+    events = []
+    for _ in range(200):                                       # empty grasps no longer recover: time runs out
+        ex.act(EMPTY, info(), SEEN)
+        events += ex.drain()
+        if ex.finished:
+            break
+    assert ex.status == "failed" and ex.failure.stage == "grasp"
+    assert not any(e.detail == "missed: looking again" for e in events)
+
+
+def test_grasp_recovery_also_covers_picking_up_a_dropped_cube_in_place():
+    ex, pick, place = make(cfg=RECOVER)
+    to_place(ex, pick, place)
+    until_retry(ex, lambda: info(held=False, outcome="missed_goal"))       # dropped: the retry must pick it up
+    run(ex, [info()] * 3)
+    assert ex._mode == "regrasp"
+    ex.act(EMPTY, info(), SEEN)
+    assert ex._mode == "refind" and ex._after == "regrasp"
+    run(ex, [info()] * 3)
+    assert ex._mode == "regrasp"
+
+
+def test_grasp_recovery_resets_for_each_step():
+    ex, *_ = make(cfg=RECOVER)
+    to_pick(ex)
+    ex.act(EMPTY, info(), SEEN)
+    run(ex, [info()] * 3)
+    ex.act(OBS, info(held=True, lift=0.06), SEEN)
+    assert ex.current.action == "PLACE" and ex._recoveries == 0
+
+
 # ------------------------------------------------------------------ PLACE
 def test_place_runs_the_place_policy_on_all_values_until_success_and_then_the_plan_ends():
     ex, pick, place = make()

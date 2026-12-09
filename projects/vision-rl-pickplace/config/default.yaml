@@ -242,3 +242,9 @@ planning:
     # a fingertip, still counted as held), then waits there until time runs out. After this many steps of
     # that, the hand rises until the cube is free; the success check then runs as usual.
     unstick_steps: 6
+    # PICK: a grasp that closes on nothing (it missed, or knocked the cube away while the hand hid it from the
+    # camera) means the camera's estimate may be stale. With grasp_recovery on, the executor then backs the hand
+    # out of the view until the camera sees the cube again and picks on, up to max_recoveries times per step
+    # (on top of the step's retry). Off by default: the live demo keeps its evaluated behaviour until switched on.
+    grasp_recovery: false
+    max_recoveries: 3

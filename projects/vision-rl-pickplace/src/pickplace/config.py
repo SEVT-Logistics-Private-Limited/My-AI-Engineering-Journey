@@ -265,6 +265,10 @@ class ExecutorConfig:
     place_steps: int          # PLACE: inside the zone, released and at rest within this many steps
     retries: int              # a failed step is retried this many times, then the plan stops
     unstick_steps: int = 6    # PLACE: gripper open but still touching the cube this long: lift the hand off it
+    # Grasp recovery: when the fingers close on nothing during a pick, look at the cube again (hand out of
+    # the camera's view) before picking on, at most ``max_recoveries`` times per step. Off: the published behaviour.
+    grasp_recovery: bool = False
+    max_recoveries: int = 3
 
 
 @dataclass(frozen=True)
