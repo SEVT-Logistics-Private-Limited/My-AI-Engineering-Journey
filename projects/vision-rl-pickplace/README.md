@@ -13,9 +13,9 @@
 
 *The live page, re-rendered frame by frame from logged sessions: the trained AI picks and places at half speed, with an inset of what its camera sees; a typed instruction becomes a plan the arm carries out step by step; then the arm is driven from the keyboard. [Full-resolution video](assets/pick-and-place-demo.mp4).*
 
-| 98% | 100% | 1.8 mm |
+| 0 failures | 3,600 / 3,600 | 1.8 mm |
 |:---:|:---:|:---:|
-| fully learned pick-and-place, from the camera | learned pick + planned place, from the camera | mean error locating the cube in 3D |
+| in 300 runs of every condition, after the December 2026 enhancements | runs succeeded across all 12 test conditions | mean error locating the cube in 3D |
 
 **[Try the live demo](https://teleop.yellowsea-1b2af215.centralindia.azurecontainerapps.io/)**: no sign-in. After a quiet spell the first visit takes about 20 seconds while the server wakes up.
 
@@ -24,9 +24,9 @@
 > [!NOTE]
 > **Research prototype.** Built and evaluated in a physics simulator (PyBullet); not yet run on a physical robot.
 
-**Live now (December 2026):** the page opens with the trained AI picking and placing on its own; type an instruction for the trained 551M-parameter planner, or take the controls from a laptop, phone or gamepad. The 3D view fills the page's width, with the instruction box below it.
+**Live now (December 2026):** the page opens with the trained AI picking and placing on its own; type an instruction for the trained 551M-parameter planner, or take the controls from a laptop, phone or gamepad. The 3D view fills the page's width, with the instruction box below it. The live demo runs with all five reliability enhancements switched on ([before and after](#enhancements-before-and-after)).
 
-**On this page:** [Problem](#problem) · [What I built](#what-i-built) · [Results](#results) · [Give it an instruction](#give-it-an-instruction) · [How it works](#how-it-works) · [System architecture](#system-architecture) · [Run it](#run-it) · [Limits](#limits-and-next-steps) · [Learn more](#learn-more)
+**On this page:** [Problem](#problem) · [What I built](#what-i-built) · [Enhancements](#enhancements-before-and-after) · [Results](#results) · [Give it an instruction](#give-it-an-instruction) · [How it works](#how-it-works) · [System architecture](#system-architecture) · [Run it](#run-it) · [Limits](#limits-and-next-steps) · [Learn more](#learn-more)
 
 ## Problem
 
@@ -38,7 +38,7 @@ Pick-and-place is a core step in warehouse and logistics automation. A robot has
 - **State estimation:** when the arm hides the cube, tracking continues from the joint sensors and the gripper width.
 - **Learned pick:** a Soft Actor-Critic policy learns to reach, grasp and lift. It trains in 18 minutes on a 4-core CPU.
 - **Learned place:** a second policy, trained in 95 minutes, carries the cube and sets it on the goal.
-- **Language instructions:** a typed sentence goes to a separate, trained 551M-parameter Transformer planner; its plan is validated, grounded in the scene and carried out by the learned skills, step by step. 199 of 200 instructions end in the right zone.
+- **Language instructions:** a typed sentence goes to a separate, trained 551M-parameter Transformer planner; its plan is validated, grounded in the scene and carried out by the learned skills, step by step. 300 of 300 instructions end in the right zone.
 - **Live browser demo:** the simulation runs on Azure; the browser draws the robot in 3D across the full width of the page and streams your keyboard, touch or gamepad input back over a WebSocket. **Watch the AI** shows the trained policies working from the camera, with an inset of what the camera sees. It scales to zero when idle.
 - **Quality:** every episode is reproducible from its seed, and CI gates block any change that lowers the trained policies' success rate.
 
@@ -50,19 +50,49 @@ Problems found and fixed along the way:
 | 100% success with simulator state, 21% with the camera | A camera + joint-sensor state estimator | 21% → 98% |
 | Every cube landed about 18 mm off target | Coupled gripper fingers, as on the real Franka Hand | 18 mm → 3 mm |
 
-All nine, with root causes: [Engineering challenges](docs/engineering-challenges.md).
+All fourteen, with root causes: [Engineering challenges](docs/engineering-challenges.md).
+
+## Enhancements: before and after
+
+The first release had a few misses left: the fully learned controller succeeded on 98% of camera episodes, and 199 of 200 typed instructions ended in the right zone. The project's [quality bar](../../ROADMAP.md#quality-bar-zero-failures) allows no failure without a root cause, so every remaining miss was traced, fixed and covered by a regression test. **After the enhancements, every condition passes 300 runs in a row with 0 failures: 3,600 of 3,600.**
+
+| Condition (camera unless noted) | Before enhancements | After enhancements |
+|---|---|---|
+| Fully learned pick-and-place | 98% (98/100) | **100% (300/300)** |
+| Fully learned, simulator ground truth | 95% (95/100) | **100% (300/300)** |
+| Fully learned, cube rotated up to ±45° | 92% (92/100) | **100% (300/300)** |
+| Fully learned, goals near the region's edge | 95% (95/100) | **100% (300/300)** |
+| Learned pick + planned place | 299/300 | **100% (300/300)** |
+| Learned pick + planned place, cube rotated up to ±45° | 97% (97/100) | **100% (300/300)** |
+| Pick and lift (learned pick alone) | 298/300 | **100% (300/300)** |
+| Typed instructions, end to end | 199/200 | **100% (300/300)** |
+| **All 12 conditions** (the 8 above, plus pick and lift from ground truth, planned place from ground truth and near the edge, and the hand-written baseline) | up to 10 misses per 300 (fully learned conditions) | **3,600/3,600, 0 failures** |
+
+0 failures in 300 runs bounds the failure rate of each condition below 1% (95% confidence); 0 in 3,600 bounds the overall rate below 0.1%. Test seeds 30000–30299 were never used for tuning; every setting was chosen on development seeds 20000–20299 first.
+
+What changed: five release switches, each a fix for a measured failure ([engineering challenges](docs/engineering-challenges.md) 10–14):
+
+| Enhancement | The failure it fixes | How |
+|---|---|---|
+| **Supervised place** (`rl.place_recovery`) | The learned place let go too high, or dragged the cube off the goal with an open finger after letting go: all of the fully learned controller's misses | Opens only with the hand at most 3 cm above the table, rises straight up, looks again once the cube is at rest and places it again if it is off the goal (at most 3 times) |
+| **Supervised pick** (`rl.pick_recovery`) | Grasps on nothing, stalls and diagonal holds, a few per thousand | Checks the gripper's width and the hand's height every step; on a bad grasp, sets the cube down, looks again and re-picks (at most 3 times) |
+| **Wrist alignment** (`rl.align_wrist`) | Rotated cubes tipped or held across the diagonal | Turns the hand to the cube's yaw, seen by the camera, before the pick |
+| **Occlusion check** (`perception.occlusion_check`) | A tipped cube's larger outline fooled the estimator (the 1 failed instruction) | Accepts a camera reading only if it matches a whole cube's outline at that spot |
+| **Grasp recovery** (`planning.executor.grasp_recovery`) | An instruction's pick closed on a cube the hand had knocked away while hiding it | Backs the hand out of view until the camera sees the cube again, then picks again |
+
+Every recovery is logged with its reason: the supervisors stepped in on about 1 run in 25 and are reported per seed, so a fix never hides a failure. The live page uses exactly the same supervised controllers.
 
 ## Results
 
-100 held-out test episodes, evaluated once after development was frozen. Success means the cube was picked up, carried and set down upright within 3 cm of a goal at least 13 cm away.
+After the enhancements, 300 held-out test episodes per controller, run in a row; success means the cube was picked up, carried and set down upright within 3 cm of a goal at least 13 cm away.
 
-| Controller, acting on the camera | Success | Placement error |
+| Controller, acting on the camera | Success | Before enhancements |
 |---|---|---|
-| Learned pick + learned place (fully learned) | **98%** | 12.8 mm |
-| Learned pick + planned place | **100%** | 4.4 mm |
-| Hand-written baseline, no learning | **100%** | 3.2 mm |
+| Learned pick + learned place (fully learned) | **100%** (300/300) | 98% (98/100) |
+| Learned pick + planned place | **100%** (300/300) | 100% (100/100) |
+| Hand-written baseline, no learning | **100%** (300/300) | 100% (100/100) |
 
-The baseline shows the task is solvable; the learned controllers reach the same level while learning from rewards alone. Out-of-distribution tests, failure analysis and training curves: [Results](docs/results.md).
+Placement error, measured before the enhancements on 100 episodes: 12.8 mm (fully learned), 4.4 mm (planned place), 3.2 mm (baseline). The baseline shows the task is solvable; the learned controllers reach the same level while learning from rewards alone. Out-of-distribution tests, failure analysis and training curves: [Results](docs/results.md).
 
 ## Give it an instruction
 
@@ -70,9 +100,9 @@ The baseline shows the task is solvable; the learned controllers reach the same 
 
 Type *"put the red block in the blue zone"* and a planner turns the words into a checked plan (`FIND → PICK → PLACE → END`); the arm carries it out with the same learned skills while each step ticks off. The planner is a separate service behind a fixed, tested format: live, it is a trained [551M-parameter Transformer](https://github.com/SEVT-Logistics-Private-Limited/Robot_Planner_v2-500M-Parameter-Version) running next to the simulation on Azure; a rule-based stand-in answers if it is down.
 
-| 199 / 200 | 2.3 s |
+| 300 / 300 | 2.3 s |
 |:---:|:---:|
-| instructions ending with the block in the right zone | median from instruction to done |
+| instructions ending with the block in the right zone (before the enhancements: 199 / 200) | median from instruction to done |
 
 How the planner (the "brain") and this simulation (the "body") are connected:
 
@@ -172,6 +202,7 @@ Every command, including retraining both policies: [Reproduce](docs/results.md#r
 - **Simulation only:** no domain randomisation yet, so transfer to a real robot is untested.
 - **One object:** a single, uniquely coloured cube under fixed lighting.
 - **Precision:** the learned place (12.8 mm) is less precise than the planned one (4.4 mm).
+- **Guards, not a better policy:** the 0-failure results rely on hand-written supervisors around the learned skills; the policies alone still miss about 3% of fully learned episodes (290–292 of 300).
 
 Next: domain randomisation, learned detection for cluttered scenes, and a ROS 2 version for a real arm ([roadmap](../../ROADMAP.md)). The full list of limitations: [Known limitations](docs/results.md#known-limitations).
 
@@ -181,7 +212,7 @@ Next: domain randomisation, learned detection for cluttered scenes, and a ROS 2 
 |---|---|
 | [Results](docs/results.md) | Every number, failure analysis, training curves, the evaluation protocol, how to reproduce |
 | [How it works](docs/how-it-works.md) | Each stage in depth, design decisions, code map, tests and CI |
-| [Engineering challenges](docs/engineering-challenges.md) | Nine problems found during development, their root causes and measured fixes |
+| [Engineering challenges](docs/engineering-challenges.md) | Fourteen problems found during development, their root causes and measured fixes |
 | [Instructions](docs/instructions.md) | Words to arm: the plan format, the planner link, validation, the executor, the evaluation |
 | [Remote control](docs/remote-control.md) | The browser demo: controls, architecture, latency, safety |
 | [Runbook](deploy/RUNBOOK.md) | Run locally, Docker, deploy to Azure Container Apps |
