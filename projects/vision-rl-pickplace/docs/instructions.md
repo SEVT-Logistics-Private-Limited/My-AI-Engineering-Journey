@@ -100,6 +100,8 @@ Without `PLANNER_URL` the built-in rules answer inside the server. With a real p
 
 ```bash
 python scripts/run_plan_fixtures.py --url $PLANNER_URL --markdown mismatches.md   # the 35 shared cases, end to end; mismatches ready to file as an issue
+python scripts/run_plan_fixtures.py --url $PLANNER_URL --cases tests/fixtures/plan_heldout_v1/plan_cases.jsonl   # the 300 held-out cases
+python scripts/evaluate_instructions.py --planner-url $PLANNER_URL --n 200 --plan-only   # the planner alone on 200 instructions, in seconds
 python scripts/remote_smoke.py --url ws://127.0.0.1:8000/ws --instruct "place the block in the green zone"
 node scripts/browser_player.js http://127.0.0.1:8000/ keyboard --instruct "place the block in the green zone"
 python scripts/evaluate_instructions.py --workers 4                              # the 100-instruction evaluation below
@@ -133,6 +135,24 @@ These runs use **the built-in rule planner**, so the `plan` row measures the rul
 | Instruction to finished in the live page, half speed (median / p95) | 2.3 s / 3.0 s | 2.3 s / 3.0 s | |
 
 500 in a row with no failure: by the [quality bar](../../../ROADMAP.md#quality-bar-zero-failures)'s rule of three, a failure rate under 0.6% (95% confidence). With recovery off, the 300 new instructions also all succeed, so they hold no case like #88: they show that recovery costs nothing elsewhere, and #88 shows what it fixes. CI runs set A with recovery on and fails on any miss. Recovery is off in the live demo until a deployment switches it on.
+
+### Measuring the trained planner
+
+The 35 shared cases bound a planner's error rate only below 9% (0 failures in 35, rule of three). Two larger checks measure it against the [quality bar](../../../ROADMAP.md#quality-bar-zero-failures):
+
+- **300 held-out cases** ([`tests/fixtures/plan_heldout_v1/plan_cases.jsonl`](../tests/fixtures/plan_heldout_v1/plan_cases.jsonl), built by [`scripts/make_planner_heldout.py`](../scripts/make_planner_heldout.py) from a fixed seed and frozen; a test fails if the file and the script disagree). Same format as the shared cases: 140 plans in new wordings (16 verbs, 8 ways to say the block, 12 ways to say the zone, prefixes, suffixes, two-step phrasing, capitals), 30 with the colour synonyms the spec already uses (violet, emerald, lilac), 30 with a subset of the zones, 50 `cannot_plan` (a zone left out of the scene, a zone colour that does not exist, a block of another colour), 50 `unsupported`. No case repeats a shared case or a generated instruction word for word. The planner's training data is not visible from here, so overlap in wording is not ruled out. `run_plan_fixtures.py --cases` runs them and breaks the results down by tier; `--out` writes every answer.
+- **The 200 instructions through the planner**: `evaluate_instructions.py --planner-url ... --plan-only` checks each plan (passes the checks, names the zone asked for) without the robot; without `--plan-only` the robot runs as well. With `--planner-url`, a plan-only answer from the fallback rules counts as a `plan` failure, because the planner being measured did not answer.
+
+Checked here against the rules served over HTTP (`scripts/fake_planner_server.py`), which proves the tools, not a model:
+
+| Rules as a service | Result |
+|---|---|
+| 300 held-out cases | 277/300: wording 140/140, subset 30/30, cannot_plan 50/50, unsupported 50/50, synonym 7/30 (the rules know violet, not emerald or lilac) |
+| 200 instructions, plans only | 200/200, every plan from the service |
+| 200 instructions, robot too, grasp recovery on | ROBOT_RESULT |
+
+The trained planner is not reachable from CI (internal ingress), so its numbers are measured where it runs; see the [runbook](../deploy/RUNBOOK.md#5-instructions-plan-b). It meets the bar only at 300/300 held-out and 200/200 instructions; any miss is filed on the planner's repository with `--markdown`.
+
 
 Other measurements:
 

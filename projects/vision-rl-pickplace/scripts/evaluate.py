@@ -350,6 +350,9 @@ def main() -> None:
     parser.add_argument("--pick-recovery", action=argparse.BooleanOptionalAction, default=None,
                         help="supervise the learned pick: recover from a missed grasp or a stall "
                              "(rl.pick_recovery; default: as configured)")
+    parser.add_argument("--occlusion-check", choices=("largest_blob", "top_face"), default=None,
+                        help="how the camera's estimator tells a partly hidden cube from a whole one "
+                             "(perception.occlusion_check; default: as configured)")
     args = parser.parse_args()
     if args.task == "lift" and (args.edge_goals or args.random_yaw or args.controller in ("hybrid", "learned")):
         parser.error("--edge-goals, --random-yaw and --controller hybrid/learned need --task place")
@@ -369,6 +372,9 @@ def main() -> None:
     if args.align_wrist is not None:
         cfg = cfg.replace(rl=dataclasses.replace(cfg.rl, align_wrist=args.align_wrist))
     print(f"wrist alignment {'on' if cfg.rl.align_wrist else 'off'}")
+    if args.occlusion_check is not None:
+        cfg = cfg.replace(perception=dataclasses.replace(cfg.perception, occlusion_check=args.occlusion_check))
+    print(f"occlusion check {cfg.perception.occlusion_check}")
     start = time.time()
     if args.controller == "rl" and not Path(args.model).is_file():
         raise SystemExit(f"model not found: {args.model} (train one with scripts/train_rl.py --task {args.task})")

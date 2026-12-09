@@ -29,7 +29,7 @@ def _fake(monkeypatch, stdout, returncode=0, calls=None):
 def test_every_condition_runs_with_the_release_switches():
     names = [c.name for c in vr.CONDITIONS]
     assert len(names) == len(set(names))
-    assert vr.RELEASE == ["--align-wrist", "--pick-recovery"]
+    assert vr.RELEASE == ["--align-wrist", "--pick-recovery", "--occlusion-check", "top_face"]
     assert any(c.instructions for c in vr.CONDITIONS)
 
 
@@ -40,7 +40,8 @@ def test_a_shard_counts_successes_and_labels_failures_with_their_seed_and_stage(
     res = vr._shard(HYBRID, 30100, 3)
     assert (res.n, res.ok, res.error) == (3, 1, "")
     assert res.failures == [(30101, "toppled", "place"), (30102, "pick_failed", "grasp")]
-    assert calls[0][-6:] == ["--align-wrist", "--pick-recovery", "--episodes", "3", "--seed", "30100"]
+    assert calls[0][-8:] == ["--align-wrist", "--pick-recovery", "--occlusion-check", "top_face",
+                             "--episodes", "3", "--seed", "30100"]
 
 
 def test_a_lift_episode_that_failed_is_a_grasp_failure(monkeypatch):
@@ -65,7 +66,7 @@ def test_instructions_results_come_from_the_json(monkeypatch, tmp_path):
         out = Path(cmd[cmd.index("--out") + 1])
         out.write_text(json.dumps({"n": 2, "ok": 1, "rows": [{"id": 0, "ok": True, "cause": None},
                                                               {"id": 1, "ok": False, "cause": "grasp"}]}))
-        assert "--grasp-recovery" in cmd
+        assert "--grasp-recovery" in cmd and "top_face" in cmd
         return subprocess.CompletedProcess(cmd, 1, "", "")
     monkeypatch.setattr(vr, "_run", run)
     res = vr._instructions(2, 1, 60000)

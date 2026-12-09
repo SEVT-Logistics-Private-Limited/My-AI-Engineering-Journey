@@ -3,6 +3,7 @@
     python scripts/evaluate_instructions.py --workers 4                       # the built-in rule planner
     python scripts/evaluate_instructions.py --planner-url $PLANNER_URL        # the real planner service
     python scripts/evaluate_instructions.py --list                            # just print the 100 instructions
+    python scripts/evaluate_instructions.py --planner-url $PLANNER_URL --n 200 --plan-only   # the planner alone
 
 100 instructions (the shared fixtures' wordings and many that are not in them) x random cube positions. Each one
 goes through the whole path of the live page: the planner (``planning.client``, with its 5 s timeout and
@@ -19,14 +20,20 @@ centre is inside the zone the instruction asked for. Every failure gets one stag
 Times: the planner's answer (wall clock), the robot's time from the plan's first step to its end (simulated
 seconds; the live demo shows them in slow motion, ``autopilot.time_scale``), and their sum, instruction to finished.
 Also checks that the planner refuses what it should (the fixtures' unsupported and cannot_plan cases).
+
+``--plan-only`` measures the planner alone, in seconds instead of minutes: each instruction's plan must pass the
+checks and place the block in the zone asked for; the robot does not run. With ``--planner-url`` a plan from the
+fallback rules counts as a ``plan`` failure there, because the planner being measured did not answer.
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
 import dataclasses
 import json
+import math
 import multiprocessing as mp
 import os
 import random
@@ -74,30 +81,32 @@ def check_refusals(client: PlannerClient, fixtures: Path) -> tuple[int, int]:
     cases = [json.loads(line) for line in (fixtures / "plan_cases.jsonl").read_text().splitlines() if line.strip()]
     cases = [c for c in cases if "error" in c["expect"] and c["tier"] != "bad_request" and "request" in c]
     right = 0
-    for case in cases:
-        try:
-            req = PlanRequest.model_validate(case["request"])
-            asyncio.run(client.plan(req))
-        except PlannerRejected as exc:
-            right += exc.code == case["expect"]["error"]
-        except Exception:
-            pass
+    with asyncio.Runner() as loop:     # one event loop for the client's connections (see work)
+        for case in cases:
+            try:
+                loop.run(client.plan(PlanRequest.model_validate(case["request"])))
+            except PlannerRejected as exc:
+                right += exc.code == case["expect"]["error"]
+        loop.run(client.aclose())
     return right, len(cases)
 
 
 def work(args: tuple) -> list[dict]:
     """One worker process: its share of the instructions, one robot, one planner client."""
-    shard, planner_url, seed, ground_truth, grasp_recovery = args
-    cfg = with_grasp_recovery(load_config(), grasp_recovery)
+    shard, planner_url, seed, ground_truth, grasp_recovery, plan_only, occlusion_check = args
+    cfg = with_occlusion_check(with_grasp_recovery(load_config(), grasp_recovery), occlusion_check)
     client = PlannerClient(planner_url or None, timeout_s=cfg.planning.timeout_s)
     rows = []
-    with HeadlessRobot(cfg, seed=seed, ground_truth=ground_truth) as robot:
+    body = contextlib.nullcontext() if plan_only else HeadlessRobot(cfg, seed=seed, ground_truth=ground_truth)
+    # One event loop for every request: the client's pooled connections belong to the loop that opened them,
+    # so a fresh asyncio.run() per request fails on the second one ("Event loop is closed").
+    with asyncio.Runner() as loop, body as robot:
         for item in shard:
             row = {**item, "ok": False, "cause": None, "planner_s": None, "robot_s": None, "message": "", "source": None}
             req = PlanRequest(instruction=item["text"], objects=list(OBJECTS_V1), locations=list(LOCATIONS_V1))
             t0 = time.perf_counter()
             try:
-                result = asyncio.run(client.plan(req))
+                result = loop.run(client.plan(req))
             except PlannerRejected as exc:
                 row.update(cause="plan", message=f"refused ({exc.code}): {exc.message}",
                            planner_s=time.perf_counter() - t0)
@@ -105,6 +114,9 @@ def work(args: tuple) -> list[dict]:
                 continue
             row.update(planner_s=time.perf_counter() - t0, source=result.source)
             steps = result.response.steps
+            if plan_only:
+                rows.append(check_plan_only(row, steps, item["zone"], cfg, bool(planner_url)))
+                continue
             try:
                 validate_plan(steps, cfg.scene.objects, list(robot.zones))
                 zone = ground_plan(steps, robot.zones, cfg)
@@ -123,7 +135,22 @@ def work(args: tuple) -> list[dict]:
             else:
                 row.update(cause=run.stage or "place", message=run.message or "the block ended outside the zone")
             rows.append(row)
+        loop.run(client.aclose())
     return rows
+
+
+def check_plan_only(row: dict, steps, zone: str, cfg, measuring_a_planner: bool) -> dict:
+    """``row`` filled in for ``--plan-only``: the plan alone must pass the checks and name ``zone``."""
+    if measuring_a_planner and row["source"] != "planner":
+        return {**row, "cause": "plan", "message": "the planner did not answer; the fallback rules did"}
+    try:
+        validate_plan(steps, cfg.scene.objects, list(LOCATIONS_V1))
+    except PlanProblem as exc:
+        return {**row, "cause": "plan", "message": exc.message}
+    places = [s.location for s in steps if s.action == "PLACE"]
+    if places != [zone]:
+        return {**row, "cause": "plan", "message": f"planned {places}, asked for {zone}"}
+    return {**row, "ok": True}
 
 
 def with_grasp_recovery(cfg, on: bool | None):
@@ -134,8 +161,16 @@ def with_grasp_recovery(cfg, on: bool | None):
     return cfg.replace(planning=dataclasses.replace(cfg.planning, executor=executor))
 
 
+def with_occlusion_check(cfg, check: str | None):
+    """``cfg`` with the estimator's occlusion check set (``None``: as configured)."""
+    if check is None:
+        return cfg
+    return cfg.replace(perception=dataclasses.replace(cfg.perception, occlusion_check=check))
+
+
 def pct(ok: int, n: int) -> str:
-    return f"{100 * ok / n:.0f}% ({ok}/{n})" if n else "n/a"
+    """Rounded down, so 199/200 never reads as 100%."""
+    return f"{math.floor(1000 * ok / n) / 10:g}% ({ok}/{n})" if n else "n/a"
 
 
 def main() -> None:
@@ -148,6 +183,9 @@ def main() -> None:
     ap.add_argument("--grasp-recovery", action=argparse.BooleanOptionalAction, default=None,
                     help="switch the executor's grasp recovery on or off (default: as in the config)")
     ap.add_argument("--list", action="store_true", help="print the instructions and exit")
+    ap.add_argument("--occlusion-check", choices=("largest_blob", "top_face"), default=None,
+                    help="perception.occlusion_check (default: as in the config)")
+    ap.add_argument("--plan-only", action="store_true", help="check the plans only; the robot does not run")
     ap.add_argument("--out", type=Path, help="write every result as JSON")
     args = ap.parse_args()
     items = build_instructions(args.n)
@@ -156,7 +194,9 @@ def main() -> None:
             print(f"{it['id']:3d}  {it['zone']:<12} {it['text']}")
         return
     shards = [items[i::args.workers] for i in range(args.workers)]
-    jobs = [(s, args.planner_url, args.seed + i, args.ground_truth, args.grasp_recovery) for i, s in enumerate(shards)]
+    jobs = [(s, args.planner_url, args.seed + i, args.ground_truth, args.grasp_recovery, args.plan_only,
+             args.occlusion_check)
+            for i, s in enumerate(shards)]
     t0 = time.time()
     if args.workers == 1:
         rows = work(jobs[0])
@@ -175,8 +215,9 @@ def main() -> None:
     refused = check_refusals(PlannerClient(args.planner_url or None, timeout_s=cfg.planning.timeout_s), fixtures)
     recovery = with_grasp_recovery(cfg, args.grasp_recovery).planning.executor.grasp_recovery
     print(f"\nplanner: {args.planner_url or 'built-in rules'}; plans from: {dict(sources)}; "
-          f"grasp recovery {'on' if recovery else 'off'}; {time.time() - t0:.0f} s wall")
-    print(f"block in the correct zone: {pct(ok, n)}")
+          f"grasp recovery {'on' if recovery else 'off'}; occlusion check "
+          f"{with_occlusion_check(cfg, args.occlusion_check).perception.occlusion_check}; {time.time() - t0:.0f} s wall")
+    print(f"{'plan for the correct zone' if args.plan_only else 'block in the correct zone'}: {pct(ok, n)}")
     print(f"failures by stage: {format_breakdown(stages)}")
     if planner_s:
         print(f"planner answer: median {1000 * statistics.median(planner_s):.0f} ms, p95 "
@@ -193,7 +234,7 @@ def main() -> None:
         if not r["ok"]:
             print(f"  FAIL #{r['id']} [{r['cause']}] {r['text']!r} -> {r['message']}")
     if args.out:
-        args.out.write_text(json.dumps({"planner": args.planner_url, "n": n, "ok": ok, "causes": breakdown(stages),
+        args.out.write_text(json.dumps({"planner": args.planner_url, "plan_only": args.plan_only, "n": n, "ok": ok, "causes": breakdown(stages),
                                         "rows": rows}, indent=1))
     sys.exit(0 if ok == n else 1)
 

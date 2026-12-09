@@ -79,7 +79,8 @@ class PickLiftEnv(gym.Env):
         # A coupled (self-centring) gripper keeps a held cube on the hand's centre line.
         self.estimator = ObjectStateEstimator(
             self.cfg.object.size, self.cfg.perception.min_area_px, self.cfg.perception.min_area_ratio,
-            centre_on_grasp=self._COUPLED_FINGERS,
+            centre_on_grasp=self._COUPLED_FINGERS, occlusion_check=self.cfg.perception.occlusion_check,
+            focal_px=(self.camera.intrinsics.fx, self.camera.intrinsics.fy),
         )
 
         ws = self.cfg.workspace

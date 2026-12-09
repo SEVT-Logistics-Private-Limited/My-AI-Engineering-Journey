@@ -153,3 +153,68 @@ def test_world_to_pixel_inverts_pixel_to_world(cfg):
         assert world_to_pixel(point, cam.intrinsics, cam.T_world_cam) == pytest.approx((u, v), abs=1e-9)
     behind = np.array(cfg.camera.eye) + np.array([0.0, 0.0, 0.5])   # above an overhead camera
     assert world_to_pixel(behind, cam.intrinsics, cam.T_world_cam) is None
+
+
+# ---------------------------------------------------- occlusion_check: top_face (release switch, off by default)
+FOCAL = 330.0
+DEPTH = 0.71                                            # the floor cube's top face seen from the overhead camera
+FULL_TOP = round(FOCAL * FOCAL * SIZE ** 2 / DEPTH ** 2)  # about 345 px
+
+
+def _top_det(xyz_top, blob_area, top_px, depth=DEPTH):
+    top = np.zeros((40, 40), bool)
+    top.flat[:top_px] = True
+    return Detection((0.0, 0.0), np.asarray(xyz_top, float), 0.0, blob_area, np.zeros((40, 40), bool), top, depth)
+
+
+def test_largest_blob_locks_out_a_flat_cube_after_it_was_tipped_on_an_edge():
+    """The published check, as measured in instruction #139 (cube seed 40003): a tipped cube's 536 px blob
+    becomes the reference, and the same cube lying flat in full view (354 px) is never trusted again."""
+    est = _estimator()
+    ee = np.array([0.3, 0.08, 0.13])
+    est.update(_top_det([0.47, 0.11, 0.05], 536, FULL_TOP), ee, 0.08, False)       # tipped: sides in view
+    est.update(_top_det([0.41, -0.01, SIZE], 354, FULL_TOP), ee, 0.08, False)       # flat, fully visible
+    assert est.frames_since_detection == 1
+
+
+def test_top_face_trusts_the_same_flat_cube_whatever_was_seen_before():
+    est = ObjectStateEstimator(SIZE, 10, 0.8, occlusion_check="top_face", focal_px=(FOCAL, FOCAL))
+    ee = np.array([0.3, 0.08, 0.13])
+    est.update(_top_det([0.47, 0.11, 0.05], 536, FULL_TOP), ee, 0.08, False)
+    pos = est.update(_top_det([0.41, -0.01, SIZE], 354, FULL_TOP), ee, 0.08, False)
+    assert est.frames_since_detection == 0
+    np.testing.assert_allclose(pos, [0.41, -0.01, SIZE / 2])
+
+
+def test_top_face_still_rejects_a_partly_hidden_top_face():
+    est = ObjectStateEstimator(SIZE, 10, 0.8, occlusion_check="top_face", focal_px=(FOCAL, FOCAL))
+    ee = np.array([0.5, 0.0, 0.3])
+    est.update(_top_det([0.5, 0.1, SIZE], 400, FULL_TOP), ee, 0.08, False)
+    pos = est.update(_top_det([0.52, 0.1, SIZE], 300, FULL_TOP // 2), ee, 0.08, False)   # half the top hidden
+    np.testing.assert_allclose(pos, [0.5, 0.1, SIZE / 2])
+    assert est.frames_since_detection == 1
+
+
+def test_top_face_needs_the_focal_lengths_and_a_known_check():
+    with pytest.raises(ValueError):
+        ObjectStateEstimator(SIZE, 10, 0.8, occlusion_check="top_face")
+    with pytest.raises(ValueError):
+        ObjectStateEstimator(SIZE, 10, 0.8, occlusion_check="nearest")
+
+
+def test_top_face_trusts_every_unoccluded_floor_cube_seen_by_the_real_camera(cfg, scene):
+    """The expected area comes from the camera's own geometry: anywhere on the floor, at any yaw, a cube in
+    full view passes with margin (and is never more than a few percent above the expectation)."""
+    cam = RGBDCamera(cfg.camera, scene.client)
+    det = ColorObjectDetector(cfg.perception)
+    K = cam.intrinsics
+    rng = np.random.default_rng(7)
+    ratios = []
+    for _ in range(15):
+        scene.randomize_object(rng)
+        scene.step(30)
+        f = cam.capture()
+        d = det.detect(f.rgb, f.depth, K, cam.T_world_cam)
+        assert d is not None and d.top_depth is not None
+        ratios.append(d.top_mask.sum() / (K.fx * K.fy * cfg.object.size ** 2 / d.top_depth ** 2))
+    assert min(ratios) >= 0.9 and max(ratios) <= 1.3, ratios

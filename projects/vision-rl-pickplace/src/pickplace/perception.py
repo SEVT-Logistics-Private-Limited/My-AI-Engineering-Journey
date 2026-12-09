@@ -34,6 +34,7 @@ class Detection:
     area_px: int
     mask: np.ndarray                 # (H, W) bool blob mask
     top_mask: np.ndarray | None = None  # (H, W) bool pixels kept by the top-face depth gate
+    top_depth: float | None = None   # the top face's depth along the optical axis, m
 
 
 def deproject(u: float, v: float, depth: float, K: Intrinsics) -> np.ndarray:
@@ -105,7 +106,7 @@ class ColorObjectDetector:
             top_mask.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE,
         )
         yaw = self._estimate_yaw(max(top_contours, key=cv2.contourArea), z, K, T_world_cam)
-        return Detection((u, v), position, yaw, int(area), blob_mask, top_mask)
+        return Detection((u, v), position, yaw, int(area), blob_mask, top_mask, z)
 
     @staticmethod
     def _estimate_yaw(contour: np.ndarray, z: float, K: Intrinsics, T_world_cam: np.ndarray) -> float:
@@ -127,8 +128,16 @@ class ObjectStateEstimator:
     measured: fed raw detections, the trained policy fell from 100% to 21% success.
 
     * Partial occlusion. The gripper hides part of the cube, and the visible
-      sliver gives a biased position. A detection is trusted only if its blob is
-      at least ``min_area_ratio`` of the largest (unoccluded) blob seen so far.
+      sliver gives a biased position. A detection is trusted only if it is at
+      least ``min_area_ratio`` of what an unoccluded cube shows. Two measures
+      (``occlusion_check``): ``largest_blob`` (published) compares the blob with
+      the largest blob seen so far this episode; ``top_face`` compares the top
+      face's pixels, which give the position, with the area an unoccluded top face
+      has at its depth seen from straight above, ``fx * fy * size**2 / depth**2``.
+      ``largest_blob`` can lock the cube out: a cube tipped on an edge shows its
+      sides, the largest blob grows by a third, and the same cube lying flat and in
+      full view no longer passes (instruction #139, cube seed 40003: 354 px against
+      a reference of 536). ``top_face`` does not depend on the episode's history.
     * Grasp. A held object is hidden by the hand and moves with it. Once the
       fingers have settled on the object (closed, width in the hold band and
       steady for two consecutive frames), the object is treated as rigidly
@@ -147,8 +156,11 @@ class ObjectStateEstimator:
     # Fingers that move less than this between frames count as settled on the object.
     WIDTH_SETTLE_TOL = 0.002
 
+    OCCLUSION_CHECKS = ("largest_blob", "top_face")
+
     def __init__(self, object_size: float, min_area_px: int, min_area_ratio: float,
-                 centre_on_grasp: bool = False):
+                 centre_on_grasp: bool = False, occlusion_check: str = "largest_blob",
+                 focal_px: tuple[float, float] | None = None):
         """``centre_on_grasp``: the gripper is self-centring (both fingers geared to one
         opening), so a held object sits on the hand's centre line. Its horizontal offset
         is then taken as zero instead of the offset seen at first contact, which goes
@@ -156,6 +168,12 @@ class ObjectStateEstimator:
         estimate error while carrying). The vertical offset from contact is kept."""
         if not 0.0 < min_area_ratio <= 1.0:
             raise ValueError("min_area_ratio must be in (0, 1]")
+        if occlusion_check not in self.OCCLUSION_CHECKS:
+            raise ValueError(f"occlusion_check must be one of {self.OCCLUSION_CHECKS}")
+        if occlusion_check == "top_face" and focal_px is None:
+            raise ValueError("occlusion_check 'top_face' needs the camera's focal lengths (focal_px)")
+        self.occlusion_check = occlusion_check
+        self.focal_px = focal_px
         self.object_size = object_size
         self.centre_on_grasp = centre_on_grasp
         self.min_area_px = min_area_px
@@ -210,6 +228,12 @@ class ObjectStateEstimator:
     def _is_confident(self, detection: Detection | None) -> bool:
         if detection is None or detection.area_px < self.min_area_px:
             return False
+        if self.occlusion_check == "top_face":
+            if detection.top_mask is None or not detection.top_depth or detection.top_depth <= 0:
+                return False
+            fx, fy = self.focal_px
+            expected = fx * fy * self.object_size ** 2 / detection.top_depth ** 2
+            return int(detection.top_mask.sum()) >= self.min_area_ratio * expected
         # The largest blob seen is the best available measure of the unoccluded area.
         self.reference_area = max(self.reference_area, detection.area_px)
         return detection.area_px >= self.min_area_ratio * self.reference_area
