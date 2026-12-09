@@ -20,8 +20,8 @@ Every project from now on, in simulation and on hardware, aims for **100%: not a
 |---|---|---|
 | Learned pick + scripted place, camera: 100/100 | Yes on 100; needs 300 in a row | Run 300 held-out seeds |
 | Fully learned, camera: 98/100 | No | Place-step fixes (not released, toppled), plus a verified fallback |
-| Instructions: 199/200 | No | Grasp recovery: detect the pushed block, re-locate it, retry ([toward a real arm](#toward-a-real-arm), step 5) |
-| Rotated cube ±45°: 98% (2 toppled) | No | Turn the wrist to the cube's yaw before grasping |
+| Instructions: 199/200 | Yes with grasp recovery on: 500/500 (sets A and B, 300 new) | Done: `executor.grasp_recovery` (off by default) |
+| Rotated cube ±45°: 98% (2 toppled) | Yes with wrist alignment on: 300/300 from the camera | Done: `rl.align_wrist` (off by default); the fully learned place still misses 1–6% |
 | Trained planner: 35/35 shared cases | Yes on 35; too few cases | A larger held-out planner set, plus the 200 instructions run through it |
 
 **Hardware adds one rule:** no collision, no dropped object, no motion outside the workspace, ever. These are safety limits enforced in code: joint and workspace limits, a speed cap and an emergency stop. They are not success rates.

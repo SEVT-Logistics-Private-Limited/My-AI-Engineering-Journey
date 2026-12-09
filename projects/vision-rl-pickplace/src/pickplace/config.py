@@ -129,8 +129,8 @@ class RLConfig:
     reward: RewardConfig
     sac: SACConfig
     seed: int
-    # Turn the hand to the cube's yaw while it is open (env.PickLiftEnv._align_wrist). Off: the hand stays at
-    # yaw 0, as in training and the published results.
+    # Turn the hand to the cube's yaw while it is open (env.PickLiftEnv._align_wrist), with the approach guard
+    # (env.PickLiftEnv._guarded). Off: the hand stays at yaw 0, as in training and the published results.
     align_wrist: bool = False
 
 

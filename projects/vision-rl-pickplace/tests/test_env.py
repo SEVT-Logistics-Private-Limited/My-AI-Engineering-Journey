@@ -149,3 +149,81 @@ def test_alignment_does_not_reread_the_yaw_after_the_first_grasp(cfg):
     env._align_wrist()
     assert env.wrist_yaw == before
     env.close()
+
+
+def _guard_env(cfg, align=True):
+    env = _aligned_env(cfg, align=align)
+    env.reset(seed=0)
+    return env, env.scene.object_state().position
+
+
+def test_approach_guard_keeps_a_turned_hand_from_coming_down_beside_the_cube(cfg):
+    env, cube = _guard_env(cfg)
+    env._target = np.array([cube[0] - 0.06, cube[1], 0.05])              # low, 6 cm to the side
+    out = env._guarded(np.array([cube[0] - 0.04, cube[1], 0.02]))         # policy: sweep in and come down
+    step = cfg.rl.action_scale
+    assert out[2] == 0.05                                                # no lower than it is
+    assert np.allclose(out[:2], [cube[0] - 0.06 + step, cube[1]])         # steered towards the cube
+    env.close()
+
+
+def test_approach_guard_lets_the_hand_come_down_once_over_the_cube_but_not_leave_the_tube(cfg):
+    env, cube = _guard_env(cfg)
+    env._target = np.array([cube[0] - 0.01, cube[1], 0.05])              # inside the tube
+    out = env._guarded(np.array([cube[0] - 0.035, cube[1], 0.02]))
+    assert out[2] == 0.02                                                # comes down
+    assert np.isclose(np.linalg.norm(out[:2] - cube[:2]), PickLiftEnv.GUARD_RADIUS)   # clamped to the tube
+    env.close()
+
+
+def test_approach_guard_leaves_high_moves_unturned_hands_and_the_default_alone(cfg):
+    env, cube = _guard_env(cfg)
+    env._target = np.array([cube[0] - 0.1, cube[1], 0.15])
+    high = np.array([cube[0] - 0.08, cube[1], 0.1])
+    assert np.array_equal(env._guarded(high), high)                       # above the guard line
+    low = np.array([cube[0] - 0.08, cube[1], 0.02])
+    env._wrist_yaw = 0.0
+    assert np.array_equal(env._guarded(low), low)                         # hand not turned
+    env.close()
+    env, cube = _guard_env(cfg, align=False)
+    env._target = np.array([cube[0] - 0.1, cube[1], 0.05])
+    assert np.array_equal(env._guarded(low), low)                         # rl.align_wrist off: published behaviour
+    env.close()
+
+
+def test_approach_guard_cannot_stall_a_policy_that_keeps_aiming_beside_the_cube(cfg):
+    env, cube = _guard_env(cfg)
+    env._target = np.array([cube[0] - 0.08, cube[1] + 0.05, 0.08])
+    for _ in range(10):                                                  # aims 2.2 cm off-centre and down, every step
+        env._target = env._guarded(np.clip(env._target + np.array([0.018, -0.014, -0.03]), env._ee_low, env._ee_high))
+    assert env._target[2] <= 0.02 and np.linalg.norm(env._target[:2] - cube[:2]) <= PickLiftEnv.GUARD_RADIUS + 1e-9
+    env.close()
+
+
+# Development seeds (the test set stays untouched) where, with rl.align_wrist on, the turned hand came down
+# beside the cube without the approach guard: 20003/20011 pushed the cube away (pick failed), 20128/20141
+# tipped it into a tilted hold (missed goal, toppled). 20006/20050 stalled under earlier guard designs.
+@pytest.mark.parametrize("seed", [20003, 20006, 20011, 20050, 20128, 20141])
+def test_aligned_learned_pick_and_scripted_place_succeed_on_turned_cubes(cfg, seed):
+    import dataclasses
+    from pathlib import Path
+
+    from pickplace.agent import MlpActor
+    from pickplace.env_place import PickPlaceEnv
+    from pickplace.pipeline import Outcome, PickPlacePipeline, PickPlaceResult, PickResult
+
+    cfg = cfg.replace(rl=dataclasses.replace(cfg.rl, align_wrist=True))
+    pick = MlpActor.load(Path(__file__).resolve().parents[1] / "models" / "sac_picklift.npz")
+    env = PickPlaceEnv(cfg, obs_source="perception", object_yaw_range=cfg.object.yaw_range)
+    try:
+        obs, info = env.reset(seed=seed)
+        for _ in range(cfg.rl.max_episode_steps):
+            if info["lifted"]:
+                break
+            obs, _, _, _, info = env.step(pick(obs[:10]))
+        assert info["lifted"] and info["tilt"] < 0.1, (info["lifted"], info["tilt"])     # an upright hold
+        placer = PickPlacePipeline(env.scene, env.camera, controller=env.controller)
+        held = PickPlaceResult(Outcome.SUCCESS, PickResult(Outcome.SUCCESS), info["goal"][:2], info["pick_xy"])
+        assert placer.place(info["goal"][:2], held, yaw=env.wrist_yaw).outcome is Outcome.SUCCESS
+    finally:
+        env.close()

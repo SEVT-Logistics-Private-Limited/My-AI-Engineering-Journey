@@ -49,6 +49,14 @@ OBS_DIM = 10
 class PickLiftEnv(gym.Env):
     metadata = {"render_modes": ["rgb_array"], "render_fps": 24}
     WRIST_TURN_RATE = float(np.deg2rad(10.0))   # rl.align_wrist: the most the hand turns per control step
+    # rl.align_wrist, approach guard: below GUARD_HEIGHT (hand target above the floor) a turned, open hand stays
+    # inside a tube of GUARD_RADIUS over the cube. The pick policy learned to sweep in sideways and come down at
+    # a slant with the hand at yaw 0; turned, the leading fingertip reaches less far along that sweep and lands
+    # on the cube's edge, tipping or pushing it. Outside the tube the hand may not go lower and is steered back
+    # over the cube, so the guard cannot stall the approach.
+    GUARD_HEIGHT = 0.06
+    GUARD_RADIUS = 0.02
+    GUARD_MIN_YAW = float(np.deg2rad(5.0))      # a hand turned less than this is treated as not turned
     # Subclasses for other tasks may model the gripper's coupled fingers (see Scene).
     _COUPLED_FINGERS = False
 
@@ -160,7 +168,8 @@ class PickLiftEnv(gym.Env):
             raise ValueError(f"action must have shape (4,), got {action.shape}")
         # Integrate on the commanded target, not the measured pose, so small
         # actions are not swallowed by tracking error.
-        self._target = np.clip(self._target + action[:3] * self.cfg.rl.action_scale, self._ee_low, self._ee_high)
+        self._target = self._guarded(
+            np.clip(self._target + action[:3] * self.cfg.rl.action_scale, self._ee_low, self._ee_high))
         self._gripper_closed = bool(action[3] > 0)
         self.controller.set_gripper(closed=self._gripper_closed)
         self.controller.command_pose(self._target, self._wrist_yaw)
@@ -251,6 +260,24 @@ class PickLiftEnv(gym.Env):
     def _turn_wrist_towards(self, yaw: float) -> None:
         step = float(np.clip(yaw - self._wrist_yaw, -self.WRIST_TURN_RATE, self.WRIST_TURN_RATE))
         self._wrist_yaw = self._wrist_yaw + step if self._steps > 0 else yaw     # before the first step: at once
+
+    def _guarded(self, proposed: np.ndarray) -> np.ndarray:
+        """With ``rl.align_wrist``: keep a turned, open hand out of the space beside the cube (approach guard)."""
+        if not self.cfg.rl.align_wrist or abs(self._wrist_yaw) < self.GUARD_MIN_YAW or self._wrist_locked:
+            return proposed
+        obj = self.scene.object_state().position if self.obs_source == "ground_truth" else self._object_estimate
+        if proposed[2] > self.GUARD_HEIGHT:
+            return proposed
+        guarded = proposed.copy()
+        offset = proposed[:2] - obj[:2]
+        distance = float(np.linalg.norm(offset))
+        if distance > self.GUARD_RADIUS:                                   # stay in the tube: nearest point of it
+            edge = obj[:2] + offset * (self.GUARD_RADIUS / distance)
+            step = self.cfg.rl.action_scale
+            guarded[:2] = self._target[:2] + np.clip(edge - self._target[:2], -step, step)
+        if float(np.linalg.norm(self._target[:2] - obj[:2])) > self.GUARD_RADIUS + 1e-6:   # not over the cube yet:
+            guarded[2] = max(proposed[2], min(self._target[2], self.GUARD_HEIGHT))   # no lower than now or the line
+        return np.clip(guarded, self._ee_low, self._ee_high)
 
     def _held_cube_lifted(self) -> bool:
         z = (self.scene.object_state().position if self.obs_source == "ground_truth" else self._object_estimate)[2]
