@@ -47,6 +47,11 @@ perception:
   min_area_px: 30
   top_face_tolerance: 0.01      # keep pixels within this depth of the nearest surface
   min_area_ratio: 0.8           # state estimator trusts a blob only if >= 80% of the unoccluded area
+  # The unoccluded blob it compares with: largest_blob (the largest blob seen this episode; published) or
+  # expected_blob (a whole cube's outline at the detected spot, from the camera's geometry). largest_blob can
+  # lock out a cube that was tipped on an edge and then lies flat in full view (docs/engineering-challenges.md).
+  # A release switch.
+  occlusion_check: largest_blob
   morph_kernel: 3
 
 task:

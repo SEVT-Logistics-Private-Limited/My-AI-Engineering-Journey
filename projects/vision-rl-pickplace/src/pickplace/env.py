@@ -39,7 +39,7 @@ from gymnasium import spaces
 from .camera import RGBDCamera, RGBDFrame, render_presentation
 from .config import Config, load_config
 from .kinematics import PandaController
-from .perception import ColorObjectDetector, Detection, ObjectStateEstimator
+from .perception import ColorObjectDetector, Detection, ObjectStateEstimator, projected_cube_area
 from .sim import Scene
 from .utils import wrap_to_quarter_turn
 
@@ -79,7 +79,8 @@ class PickLiftEnv(gym.Env):
         # A coupled (self-centring) gripper keeps a held cube on the hand's centre line.
         self.estimator = ObjectStateEstimator(
             self.cfg.object.size, self.cfg.perception.min_area_px, self.cfg.perception.min_area_ratio,
-            centre_on_grasp=self._COUPLED_FINGERS,
+            centre_on_grasp=self._COUPLED_FINGERS, occlusion_check=self.cfg.perception.occlusion_check,
+            expected_area=self._expected_blob_area,
         )
 
         ws = self.cfg.workspace
@@ -206,6 +207,12 @@ class PickLiftEnv(gym.Env):
     # ------------------------------------------------------------- helpers
     def render_frame(self, width: int = 480, height: int = 360) -> np.ndarray:
         return render_presentation(self.scene.client, width, height)
+
+    def _expected_blob_area(self, det) -> float:
+        """perception.occlusion_check expected_blob: the blob a whole cube makes where ``det`` saw it."""
+        size = self.cfg.object.size
+        return projected_cube_area(det.position - np.array([0.0, 0.0, size / 2]), size, det.yaw,
+                                   self.camera.intrinsics, self.camera.T_world_cam)
 
     def _update_estimate(self) -> None:
         frame = self.camera.capture()

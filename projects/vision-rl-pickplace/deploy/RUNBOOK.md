@@ -327,6 +327,8 @@ feature always works. The URL is read from the environment (`planning.url_env` i
 
 ```bash
 python scripts/run_plan_fixtures.py --url $PLANNER_URL --markdown mismatches.md   # the 35 shared cases against the planner
+python scripts/run_plan_fixtures.py --url $PLANNER_URL --cases tests/fixtures/plan_heldout_v1/plan_cases.jsonl --markdown heldout-mismatches.md --out heldout.json   # 300 held-out cases
+python scripts/evaluate_instructions.py --planner-url $PLANNER_URL --n 200 --plan-only --out plans.json                  # 200 instructions, plans only
 PLANNER_URL=$PLANNER_URL python scripts/serve_remote.py --task place               # the page, with that planner
 PLANNER_URL=$PLANNER_URL python scripts/evaluate_instructions.py --workers 4       # the 100-instruction evaluation
 ```

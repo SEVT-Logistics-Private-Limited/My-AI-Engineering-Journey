@@ -9,7 +9,8 @@ Exits non-zero if any run in any condition failed.
     python scripts/verify_release.py --only hybrid-camera-rotated --episodes 100
     python scripts/verify_release.py --list
 
-Release switches: rl.align_wrist (evaluate.py --align-wrist), rl.pick_recovery (--pick-recovery) and
+Release switches: rl.align_wrist (evaluate.py --align-wrist), rl.pick_recovery (--pick-recovery),
+perception.occlusion_check expected_blob (--occlusion-check expected_blob, both scripts) and
 planning.executor.grasp_recovery (evaluate_instructions.py --grasp-recovery). All are off in config/default.yaml, so the live demo keeps
 its published behaviour; this measures what turning them on would ship.
 """
@@ -32,7 +33,8 @@ PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT / "src"))
 from pickplace.failures import format_breakdown, stage_of_outcome  # noqa: E402
 
-RELEASE = ["--align-wrist", "--pick-recovery"]
+RELEASE = ["--align-wrist", "--pick-recovery", "--occlusion-check", "expected_blob"]
+INSTRUCTION_RELEASE = ["--grasp-recovery", "--occlusion-check", "expected_blob"]
 
 
 @dataclass(frozen=True)
@@ -104,14 +106,15 @@ def _instructions(n: int, workers: int, seed: int) -> Result:
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "rows.json"
         proc = _run([sys.executable, "scripts/evaluate_instructions.py", "--n", str(n), "--workers", str(workers),
-                     "--seed", str(seed), "--grasp-recovery", "--out", str(out)])
+                     "--seed", str(seed), *INSTRUCTION_RELEASE, "--out", str(out)])
         res = Result("instructions")
         if not out.exists():
             res.error = f"no results (exit {proc.returncode}): {proc.stderr[-300:]}"
             return res
         data = json.loads(out.read_text())
     res.n, res.ok = data["n"], data["ok"]
-    res.failures = [(r["id"], "failed", r["cause"]) for r in data["rows"] if not r["ok"]]
+    # The message says why (e.g. "I lost sight of the red block ..."), so a failure is never just "failed".
+    res.failures = [(r["id"], repr((r.get("message") or "failed")[:80]), r["cause"]) for r in data["rows"] if not r["ok"]]
     return res
 
 
@@ -145,7 +148,7 @@ def main() -> int:
     args = ap.parse_args()
     if args.list:
         for c in CONDITIONS:
-            print(f"{c.name:<24} {'evaluate_instructions.py --grasp-recovery' if c.instructions else ' '.join(c.args + tuple(RELEASE))}")
+            print(f"{c.name:<24} {'evaluate_instructions.py ' + ' '.join(INSTRUCTION_RELEASE) if c.instructions else ' '.join(c.args + tuple(RELEASE))}")
         return 0
     names = {c.name for c in CONDITIONS}
     unknown = set(args.only or ()) - names
