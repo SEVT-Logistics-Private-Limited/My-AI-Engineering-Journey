@@ -153,20 +153,20 @@ def test_a_failed_re_pick_stops_and_says_why():
     assert run.gave_up == "re-pick: lost sight of the cube" and len(run.recoveries) == 1
 
 
-# Held-out seeds whose traces root-caused the misses (module docstring): the skill alone fails each, in the way
-# named; supervised, each is placed. Ground truth keeps them fast; the camera conditions are in verify_release.py.
-# 30218 is the supervisor's own regression: it judged the cube while it still slid, before REST_MOVE.
-@pytest.mark.parametrize("seed,alone", [(30014, "left_workspace"), (30061, "not_released"), (30072, "missed_goal"),
-                                        (30218, None)])
-def test_supervised_place_succeeds_where_the_skill_alone_fails(cfg, seed, alone):
+# Held-out seeds whose traces root-caused the misses (module docstring), replayed with the real policies: supervised,
+# each must be placed. 30218 is the supervisor's own regression (it judged the cube while it still slid).
+# What the skill does alone is not asserted: without the guard these contact-rich episodes are chaotic, and a
+# last-bit difference in the numeric stack changes them (on CI's Python 3.10, seed 30072 placed fine alone; with the
+# numpy actor, 30014 did). Each failure mode is pinned by the scripted-arm tests above, which do not depend on it.
+@pytest.mark.parametrize("seed", [30014, 30061, 30072, 30218])
+def test_supervised_place_succeeds_on_the_root_caused_seeds(cfg, seed):
     import dataclasses
     from pathlib import Path
 
     from pickplace.env_place import PickPlaceEnv
 
     sb3 = pytest.importorskip("stable_baselines3")
-    # The SB3 policies evaluate.py runs: the numpy export differs in the last float bits, and a contact-rich place
-    # amplifies that (with it, seed 30014 happens to succeed alone).
+    # The SB3 policies evaluate.py runs, as in verify_release.py.
     models = Path(__file__).resolve().parents[1] / "models"
     pick_model = sb3.SAC.load(models / "sac_picklift.zip", device="cpu")
     place_model = sb3.SAC.load(models / "sac_place_skill.zip", device="cpu")
@@ -180,14 +180,6 @@ def test_supervised_place_succeeds_where_the_skill_alone_fails(cfg, seed, alone)
             run = pr.SupervisedPick(env, pick, pr.held_up(env), cfg.rl.max_episode_steps).run(obs, info)
             assert run.info["lifted"] and not run.gave_up
             return run.obs, run.info
-
-        if alone is not None:
-            obs, info = lifted()
-            done = False
-            while not done:
-                obs, _, terminated, truncated, info = env.step(place(obs))
-                done = terminated or truncated
-            assert info["outcome"] == alone
 
         run = pl.SupervisedPlace(env, pick, place, cfg.place.rl.max_episode_steps).run(*lifted())
         for _ in range(10):                                 # as evaluate.py: let the released cube come to rest
