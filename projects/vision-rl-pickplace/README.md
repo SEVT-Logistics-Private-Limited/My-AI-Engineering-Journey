@@ -54,7 +54,9 @@ All fourteen, with root causes: [Engineering challenges](docs/engineering-challe
 
 ## Enhancements: before and after
 
-The first release had a few misses left: the fully learned controller succeeded on 98% of camera episodes, and 199 of 200 typed instructions ended in the right zone. The project's [quality bar](../../ROADMAP.md#quality-bar-zero-failures) allows no failure without a root cause, so every remaining miss was traced, fixed and covered by a regression test. **After the enhancements, every condition passes 300 runs in a row with 0 failures: 3,600 of 3,600.**
+**Summary:** the first release still had a few misses. The fully learned controller succeeded on 98% of camera episodes, and 199 of 200 typed instructions ended in the right zone. The project's [quality bar](../../ROADMAP.md#quality-bar-zero-failures) allows no failure without a root cause. So, in December 2026, every remaining miss was traced to its cause, fixed and covered by a regression test. **After the enhancements, every one of the 12 test conditions passes 300 runs in a row with 0 failures: 3,600 of 3,600.** All five fixes are on in the live demo.
+
+### Results
 
 | Condition (camera unless noted) | Before enhancements | After enhancements |
 |---|---|---|
@@ -64,25 +66,66 @@ The first release had a few misses left: the fully learned controller succeeded 
 | Fully learned, goals near the region's edge | 95% (95/100) | **100% (300/300)** |
 | Learned pick + planned place | 299/300 | **100% (300/300)** |
 | Learned pick + planned place, cube rotated up to ±45° | 97% (97/100) | **100% (300/300)** |
-| Pick and lift (learned pick alone) | 298/300 | **100% (300/300)** |
+| Pick and lift (the learned pick alone) | 298/300 | **100% (300/300)** |
 | Typed instructions, end to end | 199/200 | **100% (300/300)** |
-| **All 12 conditions** (the 8 above, plus pick and lift from ground truth, planned place from ground truth and near the edge, and the hand-written baseline) | up to 10 misses per 300 (fully learned conditions) | **3,600/3,600, 0 failures** |
+| **All 12 conditions** (the 8 above; pick and lift from ground truth; planned place from ground truth and with goals near the edge; the hand-written baseline) | up to 10 misses per 300 | **3,600/3,600, 0 failures** |
 
-0 failures in 300 runs bounds the failure rate of each condition below 1% (95% confidence); 0 in 3,600 bounds the overall rate below 0.1%. Test seeds 30000–30299 were never used for tuning; every setting was chosen on development seeds 20000–20299 first.
+- **What "0 in 300" means:** with 0 failures in 300 runs, each condition's failure rate is below 1% (95% confidence). With 0 in 3,600, the overall rate is below 0.1%.
+- **Fresh test data:** test seeds 30000–30299 were never used for tuning. Every setting was chosen on development seeds 20000–20299 first, which also went from 1,181/1,200 to 1,200/1,200 for the fully learned controller.
+- **"Before" columns:** they are the published results of the first release. 100 episodes per condition, or 200 instructions; where a 300-run had already been made, its result is shown.
 
-What changed: five release switches, each a fix for a measured failure ([engineering challenges](docs/engineering-challenges.md) 10–14):
+### What changed, and why
 
-| Enhancement | The failure it fixes | How |
-|---|---|---|
-| **Supervised place** (`rl.place_recovery`) | The learned place let go too high, or dragged the cube off the goal with an open finger after letting go: all of the fully learned controller's misses | Opens only with the hand at most 3 cm above the table, rises straight up, looks again once the cube is at rest and places it again if it is off the goal (at most 3 times) |
-| **Supervised pick** (`rl.pick_recovery`) | Grasps on nothing, stalls and diagonal holds, a few per thousand | Checks the gripper's width and the hand's height every step; on a bad grasp, sets the cube down, looks again and re-picks (at most 3 times) |
-| **Wrist alignment** (`rl.align_wrist`) | Rotated cubes tipped or held across the diagonal | Turns the hand to the cube's yaw, seen by the camera, before the pick |
-| **Occlusion check** (`perception.occlusion_check`) | A tipped cube's larger outline fooled the estimator (the 1 failed instruction) | Accepts a camera reading only if it matches a whole cube's outline at that spot |
-| **Grasp recovery** (`planning.executor.grasp_recovery`) | An instruction's pick closed on a cube the hand had knocked away while hiding it | Backs the hand out of view until the camera sees the cube again, then picks again |
+Five fixes, one for each kind of measured failure. Each is a switch in [`config/default.yaml`](config/default.yaml), now on by default. Full root causes: [engineering challenges](docs/engineering-challenges.md) 10–14.
 
-**The live demo's own runtime was measured too.** The live page runs lightweight numpy copies of the trained policies, and tiny numeric differences can change a contact-rich run, so the whole matrix was repeated with them (`verify_release.py --policy-runtime numpy`): **3,600/3,600, 0 failures**.
+**1. Supervised place** (`rl.place_recovery`): fully learned 98% → 100%
 
-Every recovery is logged with its reason: the supervisors stepped in on about 1 run in 25 and are reported per seed, so a fix never hides a failure. The live page uses exactly the same supervised controllers.
+- **Before:** with every other fix on, the fully learned controller still failed 35 of 1,200 test runs (290–292/300 per condition). All 35 failures were in the place step: the cube was not released, missed the goal, toppled, left the workspace, or was let go too high.
+- **Root cause:** the place policy was trained on episodes that end the moment the cube rests on the goal, so it never learned what to do after letting go. Step-by-step traces show it opening on the goal, then sweeping the open hand sideways. A finger stays on the cube and drags it off the goal or tips it over. A cube set down off the goal was never corrected.
+- **Fix:** a supervisor around the policy, using only what a real arm knows (gripper width, hand height, camera):
+  - The gripper may open only with the hand at most 3 cm above the table.
+  - After opening, the hand rises straight up, clear of the cube.
+  - It looks again once the cube is at rest (two looks agree within 1 mm).
+  - If the cube is off the goal, it picks it up again and the policy places it again, at most 3 times.
+- **After:** 1,200/1,200 on the test seeds and 1,200/1,200 on the development seeds. No retraining was needed: the guard was missing, not the skill.
+
+**2. Supervised pick** (`rl.pick_recovery`): pick and lift 298/300 → 300/300
+
+- **Before:** the first 300-in-a-row run had the learned pick at 298/300, and learned pick + planned place at 298–299/300.
+- **Root cause:** three rare failures, each a few per thousand:
+  - *Missed grasp:* the cube was pushed while the hand hid it from the camera, so the policy closed on air.
+  - *Stall:* the fingers closed on an edge and the policy hovered without lifting.
+  - *Diagonal hold:* the cube was lifted across its diagonal, then toppled when set down.
+- **Fix:** every step, the supervisor checks the gripper's width and the hand's height. On a bad grasp it sets the cube down, lets go, rises, looks again and lets the policy pick again, at most 3 times.
+- **After:** 300/300 in every pick condition, on test and development seeds.
+
+**3. Wrist alignment** (`rl.align_wrist`): rotated cubes 97% → 100%
+
+- **Before:** with the cube rotated up to ±45°, learned pick + planned place reached 97% from the camera. Some cubes toppled after a diagonal hold.
+- **Root cause:** the pick policy was trained with the cube square to the hand. A rotated cube is gripped on its corners.
+- **Fix:** before the pick, the hand turns to the cube's angle as seen by the camera, then comes down only when it is over the cube. Cubes within 5° of square are picked exactly as before.
+- **After:** 300/300 with rotated cubes, for both learned pick + planned place and the fully learned controller.
+
+**4. Occlusion check** (`perception.occlusion_check: expected_blob`): fixes an instruction failure
+
+- **Before:** in one instruction (#139), the camera saw the cube, but the state estimator refused the reading, so the robot never found it again.
+- **Root cause:** the estimator treated a view as "hidden by the arm" when the cube's outline was smaller than the largest one seen so far. A tipped cube had made that largest outline unusually big.
+- **Fix:** a camera reading is compared with the outline a whole cube should have at that spot, computed from the camera's geometry.
+- **After:** that instruction and a second one found by the release run (#166) both succeed.
+
+**5. Grasp recovery for instructions** (`planning.executor.grasp_recovery`): instructions 199/200 → 300/300
+
+- **Before:** 199 of 200 instructions succeeded. The 1 miss was a grasp failure.
+- **Root cause:** the first grasp pushed the block about 3.5 cm while the hand hid it. The camera's estimate stayed at the old spot, so the pick closed on air until its time ran out, and the retry repeated the mistake.
+- **Fix:** fingers that close on nothing trigger an immediate "look again": the hand backs out of view until the camera sees the block, then picks again, at most 3 times.
+- **After:** 300/300 instructions.
+
+### How it was verified
+
+- **Release matrix:** [`scripts/verify_release.py`](scripts/verify_release.py) runs all 12 conditions 300 times each, with every switch on. It reports failures by stage (plan / perception / grasp / place) and fails on any failure.
+- **The live demo's own runtime:** the live page runs lightweight numpy copies of the trained policies. Tiny numeric differences can change a contact-rich run, so the whole matrix was repeated with them (`--policy-runtime numpy`): also **3,600/3,600**. A test checks that the live pilot takes exactly the same actions as the evaluation, step by step.
+- **Nothing hidden:** every recovery is logged with its reason, and the matrix lists the seeds where a supervisor stepped in (about 1 run in 25). A fix can never turn a failure into a silent pass.
+- **Regression tests:** every root-caused seed is replayed with the real policies in CI (30014, 30061, 30072, 30218, instructions #139 and #166).
 
 ## Results
 

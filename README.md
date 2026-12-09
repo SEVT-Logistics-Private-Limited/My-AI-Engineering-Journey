@@ -30,17 +30,15 @@
 |:---:|:---:|:---:|
 | in 300 runs of every condition, after the December 2026 enhancements | runs succeeded across all 12 test conditions | to train the pick policy, on a 4-core CPU |
 
-**Enhancements, December 2026: from a few misses to 0 failures.** Every remaining miss was traced to its root cause, fixed and given a regression test; five reliability fixes (a supervised pick, a supervised place, wrist alignment, a camera occlusion check and grasp recovery) are now on in the live demo.
+**Enhancements (December 2026): 0 failures.** Every remaining miss was traced to its root cause and fixed. The five reliability fixes are switched on for the live demo.
 
-| Measured on held-out test episodes | Before enhancements | After enhancements |
+| Held-out test episodes | Before | After |
 |---|---|---|
-| Fully learned pick-and-place, from the camera | 98% (98/100) | **100% (300/300)** |
-| Fully learned, cube rotated up to ±45° | 92% (92/100) | **100% (300/300)** |
-| Learned pick + planned place, from the camera | 299/300 | **100% (300/300)** |
-| Typed instructions, end to end | 199/200 | **100% (300/300)** |
-| All 12 test conditions | – | **3,600/3,600, 0 failures** |
+| Fully learned pick-and-place, from the camera | 98% | **100%** (300/300) |
+| Typed instructions, end to end | 199/200 | **100%** (300/300) |
+| All 12 test conditions | – | **3,600/3,600** |
 
-The same 3,600/3,600 holds for the live demo's own runtime (numpy copies of the policies). 0 failures in 300 runs bounds each condition's failure rate below 1%. Details: [before and after](projects/vision-rl-pickplace/README.md#enhancements-before-and-after).
+[What changed, and the full before/after results](projects/vision-rl-pickplace/README.md#enhancements-before-and-after)
 
 **Give it an instruction.** Type *"put the red block in the blue zone"* and a separate planner service, a [551M-parameter Transformer](https://github.com/SEVT-Logistics-Private-Limited/Robot_Planner_v2-500M-Parameter-Version), turns the words into a plan. This project checks the plan, ties it to the scene and carries it out in the simulation, ticking off each step on the page.
 
