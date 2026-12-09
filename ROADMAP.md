@@ -18,11 +18,13 @@ Every project from now on, in simulation and on hardware, aims for **100%: not a
 
 | Result | Meets the bar? | To close it |
 |---|---|---|
-| Learned pick + scripted place, camera: 100/100 | Yes on 100; needs 300 in a row | Run 300 held-out seeds |
-| Fully learned, camera: 98/100 | No | Place-step fixes (not released, toppled), plus a verified fallback |
+| Learned pick + scripted place, camera: 100/100 | Yes: 300/300 in a row in every condition (camera, ground truth, rotated, edge goals), with the release switches on | Done: `scripts/verify_release.py` |
+| Fully learned, camera: 98/100 | No: 290–292/300 on the test seeds, every miss in the place step | Place-step fixes (not released, missed goal, toppled), plus a verified fallback |
 | Instructions: 199/200 | Yes with grasp recovery on: 500/500 (sets A and B, 300 new) | Done: `executor.grasp_recovery` (off by default) |
 | Rotated cube ±45°: 98% (2 toppled) | Yes with wrist alignment on: 300/300 from the camera | Done: `rl.align_wrist` (off by default); the fully learned place still misses 1–6% |
 | Trained planner: 35/35 shared cases | Yes on 35; too few cases | A larger held-out planner set, plus the 200 instructions run through it |
+
+**Final verification after the fixes.** Each fix is measured on what it changes, but later fixes can move earlier results. Once the last open fix is merged, the whole matrix runs again with the final code and the release switches on, 300 in a row per condition: pick, the scripted baseline, learned pick + scripted place and fully learned, from the camera and from ground truth, flat, rotated and edge goals, plus the instructions. One command does it: `python scripts/verify_release.py` in the [pick-and-place project](projects/vision-rl-pickplace/). Any miss goes back to rule 1; only a clean run marks the steps done.
 
 **Hardware adds one rule:** no collision, no dropped object, no motion outside the workspace, ever. These are safety limits enforced in code: joint and workspace limits, a speed cap and an emergency stop. They are not success rates.
 

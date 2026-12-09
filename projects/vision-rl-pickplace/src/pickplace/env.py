@@ -56,7 +56,8 @@ class PickLiftEnv(gym.Env):
     # over the cube, so the guard cannot stall the approach.
     GUARD_HEIGHT = 0.06
     GUARD_RADIUS = 0.02
-    GUARD_MIN_YAW = float(np.deg2rad(5.0))      # a hand turned less than this is treated as not turned
+    ALIGN_MIN_YAW = float(np.deg2rad(5.0))      # a cube turned less than this is picked at yaw 0 (deadband)
+    GUARD_MIN_YAW = ALIGN_MIN_YAW               # a hand turned less than this is treated as not turned
     # Subclasses for other tasks may model the gripper's coupled fingers (see Scene).
     _COUPLED_FINGERS = False
 
@@ -252,10 +253,23 @@ class PickLiftEnv(gym.Env):
             return
         if self._wrist_locked or self._gripper_closed:     # after the first grasp the yaw is no longer re-read
             return
+        if self._steps > 0 and self._target[2] <= self.GUARD_HEIGHT:
+            return      # hand low, over the cube: contact can spin it (seed 30099), so the approach's yaw holds
         if self.obs_source == "ground_truth":
-            self._turn_wrist_towards(wrap_to_quarter_turn(self.scene.object_state().yaw))
+            yaw = wrap_to_quarter_turn(self.scene.object_state().yaw)
         elif self.estimator.frames_since_detection == 0 and self.last_detection is not None:
-            self._turn_wrist_towards(float(self.last_detection.yaw))
+            yaw = float(self.last_detection.yaw)
+        else:
+            return
+        # Deadband: a cube within ALIGN_MIN_YAW of square is picked at yaw 0, exactly as without alignment. Even
+        # a turn of 0.0002 deg changes the arm's IK solution enough to change a contact-rich pick (seed 30044).
+        self._turn_wrist_towards(yaw if abs(yaw) >= self.ALIGN_MIN_YAW else 0.0)
+
+    def release_wrist_alignment(self) -> None:
+        """The cube was let go to be picked again (``pick_recovery``): read its yaw afresh on the next approach.
+        Set down, it usually rests at a new yaw; keeping the old one makes every re-grasp take it across its
+        diagonal (seed 20235)."""
+        self._wrist_locked = False
 
     def _turn_wrist_towards(self, yaw: float) -> None:
         step = float(np.clip(yaw - self._wrist_yaw, -self.WRIST_TURN_RATE, self.WRIST_TURN_RATE))

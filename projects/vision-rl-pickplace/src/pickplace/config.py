@@ -132,6 +132,9 @@ class RLConfig:
     # Turn the hand to the cube's yaw while it is open (env.PickLiftEnv._align_wrist), with the approach guard
     # (env.PickLiftEnv._guarded). Off: the hand stays at yaw 0, as in training and the published results.
     align_wrist: bool = False
+    # Check the learned pick every step and recover from a missed grasp or a stall (pick_recovery.SupervisedPick).
+    # Off: the policy alone, as in the published results.
+    pick_recovery: bool = False
 
 
 @dataclass(frozen=True)
