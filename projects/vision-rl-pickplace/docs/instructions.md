@@ -149,7 +149,7 @@ Checked here against the rules served over HTTP (`scripts/fake_planner_server.py
 |---|---|
 | 300 held-out cases | 277/300: wording 140/140, subset 30/30, cannot_plan 50/50, unsupported 50/50, synonym 7/30 (the rules know violet, not emerald or lilac) |
 | 200 instructions, plans only | 200/200, every plan from the service |
-| 200 instructions, robot too, grasp recovery on | ROBOT_RESULT |
+| 200 instructions, robot too, grasp recovery on | 199/200: #139 failed at `perception` (the camera fix of [engineering challenge 13](engineering-challenges.md)); with `--occlusion-check expected_blob`, 200/200 (re-run with the built-in rules, which give the same plans) |
 
 **The trained 551M planner** (`planner-551m@v1`, the weights the live page uses), measured on 9 December 2026 in Colab, served by its own API on the CPU, as in Azure (Azure's planner app is internal-only, so it is not reachable from here or from CI):
 

@@ -41,21 +41,22 @@ With the cube not rotated, alignment changes nothing measurable: 100/100 (learne
 
 The [quality bar](../../../ROADMAP.md#quality-bar-zero-failures) asks for 0 failures in 300 runs before claiming a failure rate under 1%. `python scripts/verify_release.py` runs every condition 300 times in a row with the release switches on: wrist alignment (`rl.align_wrist`), the supervised pick (`rl.pick_recovery`, below) and, for instructions, grasp recovery. All three are off by default, so the live demo is unchanged. Test seeds 30000–30299 (instructions: cube positions from seed 60000):
 
-| Condition | Test seeds | Development seeds (20000–20299) |
-|---|---|---|
-| Pick and lift, camera | **300/300** | **300/300** |
-| Pick and lift, ground truth | **300/300** | **300/300** |
-| Vision + IK baseline, camera | **300/300** | **300/300** |
-| Learned pick + scripted place, camera | **300/300** | **300/300** |
-| Learned pick + scripted place, ground truth | **300/300** | **300/300** |
-| Learned pick + scripted place, camera, cube rotated ±45° | **300/300** | **300/300** |
-| Learned pick + scripted place, camera, goals near the edge | **300/300** | **300/300** |
-| Instructions, camera, grasp recovery | **300/300** | **300/300** |
-| Fully learned, camera | 292/300 | 295/300 |
-| Fully learned, ground truth | 292/300 | 296/300 |
-| Fully learned, camera, cube rotated ±45° | 290/300 | 295/300 |
-| Fully learned, camera, goals near the edge | 290/300 | 291/300 |
+| Condition | Test seeds | Development seeds (20000–20299) | Test seeds, + `occlusion_check: expected_blob` |
+|---|---|---|---|
+| Pick and lift, camera | **300/300** | **300/300** | **300/300** |
+| Pick and lift, ground truth | **300/300** | **300/300** | **300/300** |
+| Vision + IK baseline, camera | **300/300** | **300/300** | **300/300** |
+| Learned pick + scripted place, camera | **300/300** | **300/300** | **300/300** |
+| Learned pick + scripted place, ground truth | **300/300** | **300/300** | **300/300** |
+| Learned pick + scripted place, camera, cube rotated ±45° | **300/300** | **300/300** | **300/300** |
+| Learned pick + scripted place, camera, goals near the edge | **300/300** | **300/300** | **300/300** |
+| Instructions, camera, grasp recovery | **300/300** | **300/300** | **300/300** |
+| Fully learned, camera | 292/300 | 295/300 | 292/300 |
+| Fully learned, ground truth | 292/300 | 296/300 | 292/300 |
+| Fully learned, camera, cube rotated ±45° | 290/300 | 295/300 | 290/300 |
+| Fully learned, camera, goals near the edge | 290/300 | 291/300 | 291/300 |
 
+- **The last column adds the camera fix of [engineering challenge 13](engineering-challenges.md)** (`perception.occlusion_check: expected_blob`, `--occlusion-check expected_blob`, off by default; now one of `verify_release.py`'s release switches). It changes nothing that passed and fixes the two instruction failures that led to it (#139 of the 200 at cube seed 40003, now 200/200; #166 of a first, rejected version). The fully learned place still misses 35 of 1,200, all in the place step, with a few different seeds, because the estimate feeding the place policy changed slightly. Development seeds were not re-run with it.
 - **0 failures at the `plan`, `perception` and `grasp` stages in 7,200 runs.** All 59 misses (36 test, 23 development) are in the fully learned controller's place step: not released, missed goal, toppled, left the workspace, released too high or too close. That is the open item for that controller ([roadmap](../../../ROADMAP.md#toward-a-real-arm)).
 - **Without the supervised pick**, the first test-seed run had pick-and-lift at 298/300 from the camera (30056, 30195) and from ground truth (30023, 30044), and learned pick + scripted place at 299/300 (30269) and 298/300 (30099, 30164).
 
