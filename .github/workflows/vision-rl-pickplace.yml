@@ -57,6 +57,9 @@ jobs:
       # the published 199/200 missed (#88), must all end in the right zone with grasp recovery on.
       - name: Instructions with grasp recovery, zero-failure gate
         run: python scripts/evaluate_instructions.py --workers 4 --grasp-recovery
+      # Zero-failure gate: cubes rotated up to ±45°, seen by the camera, picked with wrist alignment on.
+      - name: Rotated cubes with wrist alignment, zero-failure gate
+        run: python scripts/evaluate.py --task place --controller hybrid --obs-source perception --random-yaw --align-wrist --episodes 100 --min-success 1.0
       # Regression gates: fail if the committed policy stops working, not just if
       # it fails to load. Thresholds allow one failure, because PyBullet builds
       # (prebuilt wheel vs source) can differ numerically.

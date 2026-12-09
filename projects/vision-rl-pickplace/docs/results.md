@@ -24,6 +24,18 @@ All numbers come from **100 held-out test episodes** (seeds 30000–30099). In e
 |---|---|---|---|
 | Goals within 2 cm of the goal region's edge | 100% | 100% | 95% |
 | Cube rotated up to ±45° (the pick policy trained at 0°) | – | 98%: 2 toppled | 95% |
+| Cube rotated up to ±45°, **wrist alignment on** (`--align-wrist`) | – | **100%** (100/100) | 99%: 1 not released |
+
+**Wrist alignment** (`rl.align_wrist`, off by default, so the live demo is unchanged): the hand turns to the cube's yaw (from the camera) before the pick, comes down only once it is over the cube, and turns back to 0 once the cube is lifted ([engineering challenge 10](engineering-challenges.md)). Cube rotated up to ±45°:
+
+| Controller, object position from | Alignment off | Alignment on |
+|---|---|---|
+| Learned pick + scripted place, simulator ground truth | 98% (98/100): 2 toppled | **100%** (100/100) |
+| Learned pick + scripted place, **camera** | 97% (97/100): 3 pick failed | **100%** (300/300, seeds 30000–30299) |
+| Fully learned, simulator ground truth | 95% (95/100) | 99% (99/100): 1 not released |
+| Fully learned, **camera** | 92% (92/100) | 94% (94/100): 6 place failures, no pick failure |
+
+With the cube not rotated, alignment changes nothing measurable: 100/100 (learned pick + scripted place) and 98/100 (fully learned) from the camera, as without it. The remaining fully learned misses are in the place step (not released, missed goal), the open item for that controller. The guard settings (6 cm, 2 cm) were chosen on development seeds (600/600 at ±45° from the camera) before this one confirmation on the test seeds.
 
 - **Failure breakdown, scripted place:** 2 failures in 600 test episodes, both `toppled` with the cube rotated: the policy does not turn the wrist, so a rotated cube can be held across its diagonal, and released, it settles on an edge (tilt ≈ 54°).
 - **Failure breakdown, learned place:** 17 failures in 400 test episodes: 6 `not_released` (held the cube at the goal without letting go), 5 `toppled`, 4 `missed_goal` and 2 `left_workspace`, both with goals near the region's edge. No pick failed. Placement error (11–13 mm mean) is the remaining gap to the scripted place (4.4 mm). The first version of the place policy, before the precision bonus of [engineering challenge 9](engineering-challenges.md), scored 89–90%, with 42 misses in 400 episodes.
@@ -157,7 +169,7 @@ Without `--task place`, the scripts run the pick stage on its own (grasp and lif
 - **Single, uniquely coloured object under fixed lighting.** HSV segmentation is the weakest link for real-world use.
 - **Hidden displacement.** If the hand knocks the cube while the arm fully hides it, the estimate cannot recover until the cube is visible again. This caused the pick stage's camera-mode test failure (seed 30056).
 - **Rare policy stall.** In the pick stage's ground-truth test failure (seed 30023), the policy held a tilted cube but hovered instead of lifting it.
-- **No wrist rotation in the policy.** Rotated cubes are still picked because the 8 cm gripper opening exceeds the cube's 5.7 cm diagonal, but a cube held across its diagonal can topple on release (2 of 100 test episodes at ±45°); elongated objects would need a yaw action.
+- **No wrist rotation in the policy.** Rotated cubes are still picked because the 8 cm gripper opening exceeds the cube's 5.7 cm diagonal, but a cube held across its diagonal can topple on release (2 of 100 test episodes at ±45°). Wrist alignment (`rl.align_wrist`, above) turns the hand outside the policy and removes these misses for the scripted place; elongated objects would still need a yaw action.
 - **The learned place is less precise than the scripted one.** 11–13 mm mean placement error against 4.4 mm, and 2–5% of test episodes fail: it occasionally holds the cube at the goal without letting go, topples it, or lets go just off the goal, and it cannot correct a released cube. A single end-to-end policy has not learned the task ([details](engineering-challenges.md#end-to-end-rl-not-solved-yet)).
 - **Placement is checked only once the arm is out of view.** The camera check runs with the arm back home; a cube that bounces or tips while the hand hides it is the same hidden-displacement case as above.
 - **A learned place step lets go with the arm still above the cube.** With camera input, the cube's estimate then relies on the "released cubes rest where they were let go" assumption until the arm moves away. A wrist camera (item 3 of the [roadmap](../../../ROADMAP.md#planned)) would remove this blind spot.

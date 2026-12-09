@@ -69,6 +69,10 @@ rl:
   action_scale: 0.03            # max end-effector displacement per step
   obs_source: ground_truth      # ground_truth | perception
   object_yaw_range: [0.0, 0.0]  # fixed yaw keeps the RL task tractable on CPU
+  # Turn the hand to the cube's yaw (from the camera) while it is open, so a rotated cube is grasped across
+  # two faces, as in training at yaw 0; turn back to 0 once it is lifted. A turned, open hand comes down
+  # only over the cube (approach guard). Off by default: the live demo keeps its evaluated behaviour.
+  align_wrist: false
   reward:
     distance_weight: 1.0
     grasp_bonus: 0.25

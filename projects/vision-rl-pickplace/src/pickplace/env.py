@@ -41,12 +41,22 @@ from .config import Config, load_config
 from .kinematics import PandaController
 from .perception import ColorObjectDetector, Detection, ObjectStateEstimator
 from .sim import Scene
+from .utils import wrap_to_quarter_turn
 
 OBS_DIM = 10
 
 
 class PickLiftEnv(gym.Env):
     metadata = {"render_modes": ["rgb_array"], "render_fps": 24}
+    WRIST_TURN_RATE = float(np.deg2rad(10.0))   # rl.align_wrist: the most the hand turns per control step
+    # rl.align_wrist, approach guard: below GUARD_HEIGHT (hand target above the floor) a turned, open hand stays
+    # inside a tube of GUARD_RADIUS over the cube. The pick policy learned to sweep in sideways and come down at
+    # a slant with the hand at yaw 0; turned, the leading fingertip reaches less far along that sweep and lands
+    # on the cube's edge, tipping or pushing it. Outside the tube the hand may not go lower and is steered back
+    # over the cube, so the guard cannot stall the approach.
+    GUARD_HEIGHT = 0.06
+    GUARD_RADIUS = 0.02
+    GUARD_MIN_YAW = float(np.deg2rad(5.0))      # a hand turned less than this is treated as not turned
     # Subclasses for other tasks may model the gripper's coupled fingers (see Scene).
     _COUPLED_FINGERS = False
 
@@ -80,6 +90,8 @@ class PickLiftEnv(gym.Env):
         self.observation_space = spaces.Box(obs_low.astype(np.float32), obs_high.astype(np.float32), dtype=np.float32)
 
         self._target = np.zeros(3)
+        self._wrist_yaw = 0.0                             # the hand's yaw (rl.align_wrist: the cube's, else 0)
+        self._wrist_locked = False                        # set at the first grasp: the cube's yaw is not re-read after it
         self._object_z0 = 0.0
         self._steps = 0
         self._gripper_closed = False
@@ -130,10 +142,12 @@ class PickLiftEnv(gym.Env):
         self._object_estimate = self._object_prior.copy()
         self.last_frame = self.last_detection = None
         self._gripper_closed = False
+        self._wrist_yaw, self._wrist_locked, self._steps = 0.0, False, 0
         if self.obs_source == "perception":
             self._update_estimate()
+        self._align_wrist()
         self.controller.set_gripper(closed=False)
-        self.controller.move_to(start, tolerance=0.01, max_steps=80)
+        self.controller.move_to(start, self._wrist_yaw, tolerance=0.01, max_steps=80)
         self._target = self.controller.ee_position()
         self._steps = 0
 
@@ -154,10 +168,11 @@ class PickLiftEnv(gym.Env):
             raise ValueError(f"action must have shape (4,), got {action.shape}")
         # Integrate on the commanded target, not the measured pose, so small
         # actions are not swallowed by tracking error.
-        self._target = np.clip(self._target + action[:3] * self.cfg.rl.action_scale, self._ee_low, self._ee_high)
+        self._target = self._guarded(
+            np.clip(self._target + action[:3] * self.cfg.rl.action_scale, self._ee_low, self._ee_high))
         self._gripper_closed = bool(action[3] > 0)
         self.controller.set_gripper(closed=self._gripper_closed)
-        self.controller.command_pose(self._target)
+        self.controller.command_pose(self._target, self._wrist_yaw)
 
     def end_step(self):
         """Last part of ``step``, once its physics steps have run: observe, reward, end the episode?"""
@@ -204,9 +219,69 @@ class PickLiftEnv(gym.Env):
 
     def _object_position(self) -> np.ndarray:
         if self.obs_source == "ground_truth":
+            self._align_wrist()
             return self.scene.object_state().position
         self._update_estimate()
+        self._align_wrist()
         return self._object_estimate
+
+    @property
+    def wrist_yaw(self) -> float:
+        """The yaw the hand holds (radians, world frame): the cube's, with ``rl.align_wrist``, else 0."""
+        return self._wrist_yaw
+
+    def _align_wrist(self) -> None:
+        """With ``rl.align_wrist``: turn the hand to the cube's yaw for the grasp, then back to 0 for the carry.
+
+        The pick policy was trained with the cube and the hand both at yaw 0. Turning the hand by the cube's
+        yaw recreates that geometry for a rotated cube (the policy acts on positions, which do not change).
+        The yaw is read only while the hand is open, before it holds the cube: from a confident camera
+        detection (``perception``), or the simulator (``ground_truth``). Once the held cube is lifted, the hand
+        turns back to 0, the yaw the place skills were trained at: a turned open hand moving away after the
+        release swept the cube off the goal while the camera's view was blocked (measured: 89% placed, vs 92%
+        without alignment). The cube's own yaw does not matter once it is placed. The hand turns at most
+        ``WRIST_TURN_RATE`` per control step, so a held cube is not flung.
+        """
+        if not self.cfg.rl.align_wrist:
+            return
+        holding = self.estimator.attached if self.obs_source == "perception" else self.scene.is_grasped()
+        if holding:
+            self._wrist_locked = True
+            if self._held_cube_lifted():
+                self._turn_wrist_towards(0.0)
+            return
+        if self._wrist_locked or self._gripper_closed:     # after the first grasp the yaw is no longer re-read
+            return
+        if self.obs_source == "ground_truth":
+            self._turn_wrist_towards(wrap_to_quarter_turn(self.scene.object_state().yaw))
+        elif self.estimator.frames_since_detection == 0 and self.last_detection is not None:
+            self._turn_wrist_towards(float(self.last_detection.yaw))
+
+    def _turn_wrist_towards(self, yaw: float) -> None:
+        step = float(np.clip(yaw - self._wrist_yaw, -self.WRIST_TURN_RATE, self.WRIST_TURN_RATE))
+        self._wrist_yaw = self._wrist_yaw + step if self._steps > 0 else yaw     # before the first step: at once
+
+    def _guarded(self, proposed: np.ndarray) -> np.ndarray:
+        """With ``rl.align_wrist``: keep a turned, open hand out of the space beside the cube (approach guard)."""
+        if not self.cfg.rl.align_wrist or abs(self._wrist_yaw) < self.GUARD_MIN_YAW or self._wrist_locked:
+            return proposed
+        obj = self.scene.object_state().position if self.obs_source == "ground_truth" else self._object_estimate
+        if proposed[2] > self.GUARD_HEIGHT:
+            return proposed
+        guarded = proposed.copy()
+        offset = proposed[:2] - obj[:2]
+        distance = float(np.linalg.norm(offset))
+        if distance > self.GUARD_RADIUS:                                   # stay in the tube: nearest point of it
+            edge = obj[:2] + offset * (self.GUARD_RADIUS / distance)
+            step = self.cfg.rl.action_scale
+            guarded[:2] = self._target[:2] + np.clip(edge - self._target[:2], -step, step)
+        if float(np.linalg.norm(self._target[:2] - obj[:2])) > self.GUARD_RADIUS + 1e-6:   # not over the cube yet:
+            guarded[2] = max(proposed[2], min(self._target[2], self.GUARD_HEIGHT))   # no lower than now or the line
+        return np.clip(guarded, self._ee_low, self._ee_high)
+
+    def _held_cube_lifted(self) -> bool:
+        z = (self.scene.object_state().position if self.obs_source == "ground_truth" else self._object_estimate)[2]
+        return float(z) - self._object_z0 >= self.cfg.task.success_lift
 
     def _observe(self) -> np.ndarray:
         ee = self.controller.ee_position()

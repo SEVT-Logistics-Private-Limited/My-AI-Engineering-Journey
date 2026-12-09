@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import collections
+import dataclasses
 import time
 from pathlib import Path
 
@@ -242,7 +243,7 @@ def evaluate_place_hybrid(cfg, lift_model_path: str, obs_source: str, episodes: 
             records.append(_place_record(ep, "pick_failed", {k: info[k] for k in keep}, time.time() - t0, steps))
             continue
         result = PickPlaceResult(Outcome.SUCCESS, PickResult(Outcome.SUCCESS), info["goal"][:2], info["pick_xy"])
-        r = placer.place(info["goal"][:2], result)
+        r = placer.place(info["goal"][:2], result, yaw=env.wrist_yaw)      # carry at the yaw it picked with
         out = {"distance_to_goal": r.distance_to_goal, "distance_moved": r.distance_moved,
                "tilt": r.tilt, "camera_error": r.camera_error, "camera_goal_error": r.camera_goal_error}
         records.append(_place_record(ep, r.outcome.value, out, time.time() - t0, steps))
@@ -324,6 +325,8 @@ def main() -> None:
                         help="place only: goals near the edge of the goal region (out of distribution)")
     parser.add_argument("--random-yaw", action="store_true",
                         help="place, rl only: random cube yaw from object.yaw_range (out of distribution)")
+    parser.add_argument("--align-wrist", action=argparse.BooleanOptionalAction, default=None,
+                        help="turn the hand to the cube's yaw before grasping (rl.align_wrist; default: as configured)")
     args = parser.parse_args()
     if args.task == "lift" and (args.edge_goals or args.random_yaw or args.controller in ("hybrid", "learned")):
         parser.error("--edge-goals, --random-yaw and --controller hybrid/learned need --task place")
@@ -337,6 +340,9 @@ def main() -> None:
             parser.error(str(exc))
 
     cfg = load_config(args.config)
+    if args.align_wrist is not None:
+        cfg = cfg.replace(rl=dataclasses.replace(cfg.rl, align_wrist=args.align_wrist))
+    print(f"wrist alignment {'on' if cfg.rl.align_wrist else 'off'}")
     start = time.time()
     if args.controller == "rl" and not Path(args.model).is_file():
         raise SystemExit(f"model not found: {args.model} (train one with scripts/train_rl.py --task {args.task})")
