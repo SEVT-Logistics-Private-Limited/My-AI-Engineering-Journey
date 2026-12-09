@@ -29,7 +29,22 @@ Status as of December 2026. Project limits are listed in each write-up: [Vision-
 | Project | Next steps |
 |---|---|
 | **Yodha** | A retrieval evaluation set, with the knowledge base defined as infrastructure-as-code · replace the hosted LLM with the compressed Telugu model · run offline on a Jetson Orin Nano |
-| **Vision-RL Pick-and-Place** | Domain randomisation (friction, mass, lighting, camera pose) · learned detection for cluttered scenes · a wrist camera · visual RL from pixels · an end-to-end learned pick-and-place policy (goal-conditioned, Hindsight Experience Replay) · ROS 2 nodes, then a real arm |
+| **Vision-RL Pick-and-Place** | Domain randomisation (friction, mass, lighting, camera pose) · learned detection for cluttered scenes · a wrist camera · visual RL from pixels · an end-to-end learned pick-and-place policy (goal-conditioned, Hindsight Experience Replay) · ROS 2 nodes, then a real arm ([toward a real arm](#toward-a-real-arm)) |
+
+### Toward a real arm
+
+From reader feedback (December 2026): keep the split between the checked plan and the learned skills on hardware, and know *why* each run fails, because a real camera and real contact will fail in ways the simulation does not.
+
+**What the simulation says now.** The one miss in the [200 instructions](projects/vision-rl-pickplace/docs/instructions.md#measured) was a grasp, not the plan or the camera: the learned pick's first grasp pushed the block against the hand and its retry missed. Those runs used the rule planner, so they measure the arm, not the trained planner. The 2 misses in the fully learned 98% were in the place step; over 400 episodes the learned place's 17 misses were 6 not released, 5 toppled, 4 missed the goal and 2 left the workspace ([results](projects/vision-rl-pickplace/docs/results.md#pick-and-place)).
+
+| Step | Work |
+|---|---|
+| **1. Keep the split** | The plan stays a checked `FIND → PICK → PLACE → END` contract; on a real arm the skills behind it change, the contract and its checks do not |
+| **2. One failure label per run** | Every run ends with one cause: `plan` (wrong or refused plan), `perception` (block not found, or estimate off by more than the grasp can absorb), `grasp` (missed, slipped, pushed the block), `place` (not released, toppled, missed the zone). Recorded in `evaluate_instructions.py`, `evaluate.py` and the live page's episode log, so sim and hardware numbers break down the same way |
+| **3. Re-measure the 200 with the trained planner** | `evaluate_instructions.py --planner-url`, so the `plan` row measures the 551M model, not the rules |
+| **4. Stress the simulation first** | Randomise lighting, block colour and texture, camera pose, image noise and latency (`perception`); friction, block mass and size, finger pad compliance (`grasp`, `place`). Report the 98% and 100% under each, by failure label |
+| **5. Grasp recovery** | Detect a pushed or slipped block (gripper width, the camera after lifting) and re-locate it before the retry, rather than retrying blind |
+| **6. On the arm** | The same held-out protocol and failure labels on the real setup, starting with fixed lighting, then varied lighting and surfaces; compare each label with the simulation to see where the gap is |
 
 ### Learning topics
 
