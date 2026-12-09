@@ -4,6 +4,28 @@
 
 Status as of December 2026. Project limits are listed in each write-up: [Vision-RL Pick-and-Place](projects/vision-rl-pickplace/README.md#limits-and-next-steps) and [Yodha](projects/telugu-voice-assistant/README.md#limits-and-next-steps); Yodha's detailed plan is in its [implementation repository](https://github.com/SEVT-Logistics-Private-Limited/tiny-llm-jetson#roadmap).
 
+## Quality bar: zero failures
+
+Every project from now on, in simulation and on hardware, aims for **100%: not a single failure left unexplained or unfixed.** Since no test can prove "never fails", the bar is these five rules:
+
+1. **Zero failures on the release test set.** One failure blocks the release until it has a root cause, a fix and a regression test that reproduces it. "Rare" or "flaky" is not a root cause.
+2. **Enough trials to back the claim.** Zero failures in *n* runs bounds the true failure rate below 3/*n* (95% confidence). To claim under 1%, run 300 in a row with no failure; under 0.1%, 3,000. 199/200 is not a pass, and neither is 100/100 alone for a hardware claim.
+3. **No silent failures.** Every run ends as *success*, *recovered* (a check caught a problem and a retry fixed it) or *safe stop* (the system stops and says why). A wrong result reported as success must never happen. Safe stops count against the 100% and are fixed like failures.
+4. **Check every step, then recover.** Each step verifies its own result before the next one starts: plan checked, block seen, block in hand, block in zone. On a failed check the step re-observes and retries, then stops safely. A learned skill that cannot reach 100% ships behind a verified fallback. Today learned pick + scripted place is 100/100 from the camera; the fully learned 98% is not yet a release controller.
+5. **Every failure gets a label and a test.** Labels are `plan`, `perception`, `grasp`, `place` (robot), or the equivalent stage for Yodha (speech-to-text, retrieval, answer, speech). Each fixed failure becomes a test in CI, so it cannot come back.
+
+**Where we stand against it:**
+
+| Result | Meets the bar? | To close it |
+|---|---|---|
+| Learned pick + scripted place, camera: 100/100 | Yes on 100; needs 300 in a row | Run 300 held-out seeds |
+| Fully learned, camera: 98/100 | No | Place-step fixes (not released, toppled), plus a verified fallback |
+| Instructions: 199/200 | No | Grasp recovery: detect the pushed block, re-locate it, retry ([toward a real arm](#toward-a-real-arm), step 5) |
+| Rotated cube ±45°: 98% (2 toppled) | No | Turn the wrist to the cube's yaw before grasping |
+| Trained planner: 35/35 shared cases | Yes on 35; too few cases | A larger held-out planner set, plus the 200 instructions run through it |
+
+**Hardware adds one rule:** no collision, no dropped object, no motion outside the workspace, ever. These are safety limits enforced in code: joint and workspace limits, a speed cap and an emergency stop. They are not success rates.
+
 ## Done
 
 | Area | Work |
@@ -45,6 +67,8 @@ From reader feedback (December 2026): keep the split between the checked plan an
 | **4. Stress the simulation first** | Randomise lighting, block colour and texture, camera pose, image noise and latency (`perception`); friction, block mass and size, finger pad compliance (`grasp`, `place`). Report the 98% and 100% under each, by failure label |
 | **5. Grasp recovery** | Detect a pushed or slipped block (gripper width, the camera after lifting) and re-locate it before the retry, rather than retrying blind |
 | **6. On the arm** | The same held-out protocol and failure labels on the real setup, starting with fixed lighting, then varied lighting and surfaces; compare each label with the simulation to see where the gap is |
+
+Each stage is a gate under the [quality bar](#quality-bar-zero-failures). Every simulation stress condition reaches 300 runs in a row with no failure before hardware starts. On the arm, each condition (fixed lighting, then varied lighting, then varied surfaces) reaches 300 in a row before the next one starts.
 
 ### Learning topics
 
