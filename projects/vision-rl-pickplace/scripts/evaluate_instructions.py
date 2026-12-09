@@ -183,7 +183,7 @@ def main() -> None:
     ap.add_argument("--grasp-recovery", action=argparse.BooleanOptionalAction, default=None,
                     help="switch the executor's grasp recovery on or off (default: as in the config)")
     ap.add_argument("--list", action="store_true", help="print the instructions and exit")
-    ap.add_argument("--occlusion-check", choices=("largest_blob", "top_face"), default=None,
+    ap.add_argument("--occlusion-check", choices=("largest_blob", "expected_blob"), default=None,
                     help="perception.occlusion_check (default: as in the config)")
     ap.add_argument("--plan-only", action="store_true", help="check the plans only; the robot does not run")
     ap.add_argument("--out", type=Path, help="write every result as JSON")

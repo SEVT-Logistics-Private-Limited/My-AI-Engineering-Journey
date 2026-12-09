@@ -29,7 +29,7 @@ def _fake(monkeypatch, stdout, returncode=0, calls=None):
 def test_every_condition_runs_with_the_release_switches():
     names = [c.name for c in vr.CONDITIONS]
     assert len(names) == len(set(names))
-    assert vr.RELEASE == ["--align-wrist", "--pick-recovery", "--occlusion-check", "top_face"]
+    assert vr.RELEASE == ["--align-wrist", "--pick-recovery", "--occlusion-check", "expected_blob"]
     assert any(c.instructions for c in vr.CONDITIONS)
 
 
@@ -40,7 +40,7 @@ def test_a_shard_counts_successes_and_labels_failures_with_their_seed_and_stage(
     res = vr._shard(HYBRID, 30100, 3)
     assert (res.n, res.ok, res.error) == (3, 1, "")
     assert res.failures == [(30101, "toppled", "place"), (30102, "pick_failed", "grasp")]
-    assert calls[0][-8:] == ["--align-wrist", "--pick-recovery", "--occlusion-check", "top_face",
+    assert calls[0][-8:] == ["--align-wrist", "--pick-recovery", "--occlusion-check", "expected_blob",
                              "--episodes", "3", "--seed", "30100"]
 
 
@@ -65,12 +65,13 @@ def test_instructions_results_come_from_the_json(monkeypatch, tmp_path):
     def run(cmd):
         out = Path(cmd[cmd.index("--out") + 1])
         out.write_text(json.dumps({"n": 2, "ok": 1, "rows": [{"id": 0, "ok": True, "cause": None},
-                                                              {"id": 1, "ok": False, "cause": "grasp"}]}))
-        assert "--grasp-recovery" in cmd and "top_face" in cmd
+                                                              {"id": 1, "ok": False, "cause": "grasp",
+                                                               "message": "I couldn't pick up the red block."}]}))
+        assert "--grasp-recovery" in cmd and "expected_blob" in cmd
         return subprocess.CompletedProcess(cmd, 1, "", "")
     monkeypatch.setattr(vr, "_run", run)
     res = vr._instructions(2, 1, 60000)
-    assert (res.n, res.ok, res.failures) == (2, 1, [(1, "failed", "grasp")])
+    assert (res.n, res.ok, res.failures) == (2, 1, [(1, repr("I couldn't pick up the red block."), "grasp")])
 
 
 def test_shards_cover_every_seed_exactly_once(monkeypatch):

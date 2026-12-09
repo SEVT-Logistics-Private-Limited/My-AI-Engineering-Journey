@@ -350,7 +350,7 @@ def main() -> None:
     parser.add_argument("--pick-recovery", action=argparse.BooleanOptionalAction, default=None,
                         help="supervise the learned pick: recover from a missed grasp or a stall "
                              "(rl.pick_recovery; default: as configured)")
-    parser.add_argument("--occlusion-check", choices=("largest_blob", "top_face"), default=None,
+    parser.add_argument("--occlusion-check", choices=("largest_blob", "expected_blob"), default=None,
                         help="how the camera's estimator tells a partly hidden cube from a whole one "
                              "(perception.occlusion_check; default: as configured)")
     args = parser.parse_args()
