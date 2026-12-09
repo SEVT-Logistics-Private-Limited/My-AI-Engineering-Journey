@@ -76,18 +76,28 @@ def build_instructions(n: int = 100, seed: int = 0) -> list[dict]:
     return out
 
 
+@contextlib.contextmanager
+def event_loop():
+    """One event loop to run every request on (asyncio.Runner is Python 3.11+; this project supports 3.10)."""
+    loop = asyncio.new_event_loop()
+    try:
+        yield loop
+    finally:
+        loop.close()
+
+
 def check_refusals(client: PlannerClient, fixtures: Path) -> tuple[int, int]:
     """How many of the fixtures' unsupported / cannot_plan / bad_request cases the planner refuses as expected."""
     cases = [json.loads(line) for line in (fixtures / "plan_cases.jsonl").read_text().splitlines() if line.strip()]
     cases = [c for c in cases if "error" in c["expect"] and c["tier"] != "bad_request" and "request" in c]
     right = 0
-    with asyncio.Runner() as loop:     # one event loop for the client's connections (see work)
+    with event_loop() as loop:     # one event loop for the client's connections (see work)
         for case in cases:
             try:
-                loop.run(client.plan(PlanRequest.model_validate(case["request"])))
+                loop.run_until_complete(client.plan(PlanRequest.model_validate(case["request"])))
             except PlannerRejected as exc:
                 right += exc.code == case["expect"]["error"]
-        loop.run(client.aclose())
+        loop.run_until_complete(client.aclose())
     return right, len(cases)
 
 
@@ -100,13 +110,13 @@ def work(args: tuple) -> list[dict]:
     body = contextlib.nullcontext() if plan_only else HeadlessRobot(cfg, seed=seed, ground_truth=ground_truth)
     # One event loop for every request: the client's pooled connections belong to the loop that opened them,
     # so a fresh asyncio.run() per request fails on the second one ("Event loop is closed").
-    with asyncio.Runner() as loop, body as robot:
+    with event_loop() as loop, body as robot:
         for item in shard:
             row = {**item, "ok": False, "cause": None, "planner_s": None, "robot_s": None, "message": "", "source": None}
             req = PlanRequest(instruction=item["text"], objects=list(OBJECTS_V1), locations=list(LOCATIONS_V1))
             t0 = time.perf_counter()
             try:
-                result = loop.run(client.plan(req))
+                result = loop.run_until_complete(client.plan(req))
             except PlannerRejected as exc:
                 row.update(cause="plan", message=f"refused ({exc.code}): {exc.message}",
                            planner_s=time.perf_counter() - t0)
@@ -135,7 +145,7 @@ def work(args: tuple) -> list[dict]:
             else:
                 row.update(cause=run.stage or "place", message=run.message or "the block ended outside the zone")
             rows.append(row)
-        loop.run(client.aclose())
+        loop.run_until_complete(client.aclose())
     return rows
 
 
