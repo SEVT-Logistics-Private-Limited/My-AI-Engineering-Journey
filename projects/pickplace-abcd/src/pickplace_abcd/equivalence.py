@@ -120,6 +120,7 @@ class Condition:
     obs_source: str        # "perception" (release, camera) or "ground_truth"
     random_yaw: bool = False
     loop: str = "live"     # "live": the live hybrid loop; "abcd": release.ABCDRelease (pick and place checks, F2/F4)
+    station_world: bool = False   # draw the stations' drop zones (Phase 3); off: the bare live world, as in Phase 2
 
 
 def run_condition(cond: Condition, episodes: int, seed: int) -> dict:
@@ -160,7 +161,10 @@ def run_condition(cond: Condition, episodes: int, seed: int) -> dict:
     current = {}
 
     def make_env(cfg_, **kwargs):
-        env = Recording(cfg_, **kwargs) if cond.env == "live" else Recording(cfg_, station=cond.station, **kwargs)
+        if cond.env == "live":
+            env = Recording(cfg_, **kwargs)
+        else:
+            env = Recording(cfg_, station=cond.station, station_world=cond.station_world, **kwargs)
         current["env"] = env
         return env
 

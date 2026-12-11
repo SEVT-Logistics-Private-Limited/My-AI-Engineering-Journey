@@ -217,7 +217,7 @@ def test_camera_set_theta_follows_the_station(scene, cfg):
 @pytest.fixture(scope="module")
 def envs(cfg):
     live = PickPlaceEnv(cfg, obs_source="ground_truth")
-    st = StationPickPlaceEnv(cfg, obs_source="ground_truth")
+    st = StationPickPlaceEnv(cfg, obs_source="ground_truth", station_world=False)
     yield live, st
     live.close(), st.close()
 

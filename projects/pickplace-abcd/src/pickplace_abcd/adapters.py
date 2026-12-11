@@ -13,14 +13,18 @@ anything else raises, so a member added to the live ``Scene`` later cannot slip 
 
 from __future__ import annotations
 
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 
+import cv2
 import numpy as np
 import pybullet as p
 
-from pickplace.camera import RGBDCamera
+from pickplace.camera import RGBDCamera, RGBDFrame
 from pickplace.config import CameraConfig
+from pickplace.perception import world_to_pixel
 from pickplace.sim import ARM_JOINTS, ObjectState, Scene
+from pickplace.zones import Zone
 
 from .frames import quat_to_station, to_station, to_world, transform_to_station, yaw_to_station, yaw_to_world
 
@@ -30,7 +34,8 @@ class FramedScene:
 
     Converted: ``object_state``, ``object_velocity``, ``place_object``, ``randomize_object`` (draws in the station
     frame, places in the world), ``add_goal_marker``, ``reset`` / ``reset_robot`` (the arm starts at home turned to
-    face the station) and ``zones`` (none yet: the stations' drop zones arrive with the station world, Phase 3).
+    face the station; ``decorate`` redraws the station world after every rebuild) and ``zones`` (the zones given
+    with ``set_theta``: the active station's drop zone, in its frame).
     """
 
     # Members that mean the same in every frame: ids, settings, contacts, tilt, heights, stepping.
@@ -43,19 +48,23 @@ class FramedScene:
         "reset", "reset_robot", "zones",
     })
 
-    def __init__(self, scene: Scene, theta: float = 0.0):
+    def __init__(self, scene: Scene, theta: float = 0.0, decorate: Callable[[Scene], object] | None = None):
         if scene.zones:
             raise ValueError("FramedScene needs a scene built with zones=False: the live zones sit at the front box")
         self._scene = scene
+        self._decorate = decorate
         self.theta = float(theta)
+        self._zones: dict[str, Zone] = {}
 
     @property
     def world(self) -> Scene:
         """The live scene underneath, in world coordinates (for checks and the station world, never the skills)."""
         return self._scene
 
-    def set_theta(self, theta: float) -> None:
+    def set_theta(self, theta: float, zones: dict[str, Zone] | None = None) -> None:
+        """Face the station at ``theta``; ``zones`` (station frame) are the ones an instruction may target there."""
         self.theta = float(theta)
+        self._zones = dict(zones or {})
 
     def __getattr__(self, name: str):
         if name in FramedScene.FRAME_INVARIANT:
@@ -64,11 +73,13 @@ class FramedScene:
 
     # --------------------------------------------------------------- converted
     @property
-    def zones(self) -> dict:
-        return {}
+    def zones(self) -> dict[str, Zone]:
+        return dict(self._zones)
 
     def reset(self) -> None:
         self._scene.reset()
+        if self._decorate is not None:
+            self._decorate(self._scene)
         self._turn_arm()
 
     def reset_robot(self) -> None:
@@ -121,18 +132,43 @@ class FramedCamera:
 
     Same images as a live ``RGBDCamera`` placed at the turned pose; ``T_world_cam`` is replaced by
     ``R(-theta) . T_world_cam``, so every detection made with it comes out in the station frame. The name is kept
-    because the live env reads it: "world" is the frame the skills work in. Mutable (``set_station``), so the
+    because the live env reads it: "world" is the frame the skills work in. Mutable (``set_theta``), so the
     pipelines that hold a reference to it follow the station.
+
+    ``masks``: floor polygons (station frame) this camera must not see, the neighbouring stations' boxes grown by
+    the cube's reach (``stations.neighbour_masks``, decision D5a). Their pixels are blacked out of every RGB image
+    before anything reads it, so the unchanged live detector cannot find a block there. With no masks the images
+    are the live camera's, untouched.
     """
 
-    def __init__(self, cfg: CameraConfig, client: int, theta: float = 0.0):
+    def __init__(self, cfg: CameraConfig, client: int, theta: float = 0.0, masks: Sequence[np.ndarray] = (),
+                 mask_height: float = 0.0):
         self._live_cfg, self._client = cfg, client
-        self.set_theta(theta)
+        self.set_theta(theta, masks, mask_height)
 
-    def set_theta(self, theta: float) -> None:
+    def set_theta(self, theta: float, masks: Sequence[np.ndarray] = (), mask_height: float = 0.0) -> None:
+        """Move to the station at ``theta``. Each mask is drawn from the floor up to ``mask_height`` (a cube's
+        height: its top face sits further out in the image than its footprint)."""
         self.theta = float(theta)
         self.camera = RGBDCamera(turned_camera_config(self._live_cfg, self.theta), self._client)
         self.T_world_cam = transform_to_station(self.camera.T_world_cam, self.theta)
+        self.masks = tuple(np.asarray(m, float).reshape(-1, 2) for m in masks)
+        self.mask = self._rasterise(self.masks, mask_height) if self.masks else None
+
+    def _rasterise(self, polygons: Sequence[np.ndarray], height: float) -> np.ndarray:
+        """Pixels covered by the polygons between the floor and ``height``: the convex hull of their corners at both
+        heights, projected with the live detector's own camera model, grown by one pixel."""
+        K = self.camera.intrinsics
+        image = np.zeros((K.height, K.width), np.uint8)
+        for poly in polygons:
+            pixels = [world_to_pixel(np.r_[xy, z], K, self.T_world_cam) for z in (0.0, height) for xy in poly]
+            if any(px is None for px in pixels):
+                raise ValueError("a mask corner is behind the camera")
+            # world_to_pixel puts pixel i's centre at i + 0.5; fillPoly puts it at i. Fixed point: 1/16 pixel.
+            hull = cv2.convexHull((np.array(pixels, np.float64) - 0.5).astype(np.float32))
+            cv2.fillPoly(image, [np.round(hull * 16).astype(np.int32)], 1, lineType=cv2.LINE_8, shift=4)
+        image = cv2.dilate(image, np.ones((3, 3), np.uint8))
+        return image.astype(bool)
 
     @property
     def true_T_world_cam(self) -> np.ndarray:
@@ -151,5 +187,10 @@ class FramedCamera:
     def client(self) -> int:
         return self._client
 
-    def capture(self):
-        return self.camera.capture()
+    def capture(self) -> RGBDFrame:
+        frame = self.camera.capture()
+        if self.mask is None:
+            return frame
+        rgb = frame.rgb.copy()
+        rgb[self.mask] = 0
+        return RGBDFrame(rgb=rgb, depth=frame.depth, segmentation=frame.segmentation)

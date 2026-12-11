@@ -54,7 +54,7 @@ The live env, pipelines and supervisors reach the simulator through `scene` (15 
 
 | Adapter | Built as | Converts | Passes through (frame-invariant) |
 |---|---|---|---|
-| `FramedScene` | wraps the live `Scene` (composition) | `object_state`, `object_velocity`, `place_object`, `randomize_object` (the live draw, same numbers, in the station frame), `add_goal_marker`, `reset`/`reset_robot` (home turned to face the station), `zones` (none until Phase 3) | ids, `cfg`, `step`, contacts, `is_grasped`, tilt, bottom height. **Anything else raises** |
+| `FramedScene` | wraps the live `Scene` (composition) | `object_state`, `object_velocity`, `place_object`, `randomize_object` (the live draw, same numbers, in the station frame), `add_goal_marker`, `reset`/`reset_robot` (home turned to face the station), `zones` (this station's drop zone, Phase 3) | ids, `cfg`, `step`, contacts, `is_grasped`, tilt, bottom height. **Anything else raises** |
 | `StationController` | subclass of the live `PandaController` | `ee_pose`, `command_pose` (wrist yaw + θ), `solve_ik` (rest pose faces the station); `move_home` uses home with joint 1 + θ | `move_to`/`move_linear` call the converted methods; gripper; joint readings |
 | `FramedCamera` | wraps a live `RGBDCamera` built at the turned pose | `T_world_cam` → R(−θ)·T_world_cam | images, intrinsics |
 | `StationPickPlaceEnv` | subclass of the live `PickPlaceEnv` | swaps in the three adapters; `set_station(name)` | everything else is the live env |
@@ -169,6 +169,25 @@ The live supervisor's own recoveries fired as usual (diagonal 88 in each sweep; 
 
 Earlier runs, each stopped by one failure and rerun on fresh seeds after the fix: run 1 (seed 50000: F1, F2), run 2 (55000: F3), run 3 (56000: F4, and F5 inside E1's live loop).
 
+## Phase 3: four cameras and the station world
+
+- **Station world (`world.py`):** the four drop zones drawn on the floor, one colour per station. Visual only: no collision shape and no mass, so the physics is bit-identical with or without them (`test_station_world_leaves_the_physics_bit_identical`). E0 allows `world` for that reason.
+- **Station cameras (`cameras.StationCameras`):** one live camera per station, turned with it (eye, target and up). Built on first use; only the cameras a step needs are rendered.
+- **Neighbour masks (D5a):** each mask is the neighbour's box grown by the cube's reach, from the floor to the cube's height. `FramedCamera` projects it with the live detector's own camera model, fills it, grows it by one pixel and blacks those pixels out before anything reads the image. Each station masks 38 pixels: a sliver at one image corner. A test checks that no point of the station's own grown box, floor or cube height, is ever masked.
+- **FIND (`StationCameras.find`):** renders all four cameras and names the station only if exactly one camera sees the block. Otherwise it says why (`no block at any station` or `block seen at N stations`), which is a `perception` failure.
+
+### Phase 3 gate results
+
+`python scripts/perception_gate.py --seed 58000 --json docs/data/phase3_perception.json` (135 s on 4 cores; seeds 59000–62299, none used before):
+
+| Check | Criterion | Result |
+|---|---|---|
+| Detection | 300 spawns per station over the whole box, any yaw: mean ≤ 2 mm, max ≤ 5 mm, none missed | PASS at every station: 300/300, mean 1.652 mm, p95 2.663 mm, max 3.131 mm |
+| Search | 1,200 runs, block at a random station, arm at home facing a random station: exactly one block, at the right station | PASS: 1200/1200; error mean 1.633 mm, max 3.28 mm |
+| Empty | 300 runs, no block, arm reaching over a random station: no camera reports a block | PASS: 300/300 |
+
+The detection errors are the same at all four stations, to the micrometre: with the same seeds, each station's camera sees the same image of the same spawn (the cameras and spawns are the front's, turned), so the live detector returns the same answer.
+
 ## Deviations from the plan's letter (and why)
 
 | Plan says | Done | Why |
@@ -180,4 +199,4 @@ Earlier runs, each stopped by one failure and rerun on fresh seeds after the fix
 | Empty module stubs in Phase 0 | Each module is added in the phase that implements it | Empty files would only document intent. |
 | E2: station-frame paths within 1 mm | E2 gates on the same outcome for every seed (flat and rotated cubes) and reports path deviations; new E2-free holds the adapters to 1 mm | The live robot model's permanent wrist self-contact makes PyBullet's physics direction-dependent (D6). |
 | E2: same outcomes with the live release controller | E2 runs the ABCD release (the live controller plus a pick check and a place check with re-place) at the front and the stations, and also requires success on every seed | The live controller misses about 1 run in 2,000–3,000 from an imperfect hold (F2, F4, F5), at the front too. E1 still runs the pure live loop. |
-| FramedScene `zones`: this station's drop zone | No zones yet (`zones=True` is refused) | The drop zones are drawn with the station world (Phase 3) and used by the place (Phase 6). Phase 2's gates use the random goals, as the live evaluations do. |
+| FramedScene `zones`: this station's drop zone | Phase 3 draws every station's zone and gives `FramedScene` its own (`set_station`); the live `zones=True` (front-box zones) stays refused | The place uses the zones from Phase 6. Phase 2's gates use the random goals, as the live evaluations do. |
