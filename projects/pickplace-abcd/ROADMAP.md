@@ -25,8 +25,8 @@ The repository's [quality bar](../../ROADMAP.md#quality-bar-zero-failures) appli
 |---|---|---|---|
 | 0 | Project set-up and guardrails | Package imports `pickplace`; guard passes; live suite passes; CI runs only for this folder | Done |
 | 1 | Stations, frame maths, joint-limit audit | Frame tests; audit report; `validate()` passes the layout and rejects bad ones | Done ([design](docs/design.md)) |
-| 2 | Adapters + equivalence proof | E0 no bypass; E-IK 4 × 1,000; E1 300/300 bit-identical at 0°; E2 4 × 300 same outcomes | Next |
-| 3 | Four cameras + perception (with neighbour masks) | Detection 4 × 300; search 1,200/1,200; empty-station checks | |
+| 2 | Adapters + equivalence proof | E0 no bypass; E-IK 4 × 1,000; E1 300/300 bit-identical at 0°; E2 4 × 300 same outcomes (flat and turned cubes, every seed a success) | Done ([design](docs/design.md#phase-2-the-adapters), [F1, F2](docs/failures.md)) |
+| 3 | Four cameras + perception (with neighbour masks) | Detection 4 × 300; search 1,200/1,200; empty-station checks | Next |
 | 4 | Turn + pick at each station | 4 × 300, plus 4 × 300 with a rotated block | |
 | 5 | Swing between stations | 12 × 300 swings, 0 drops; margin, rebase and hand-over tests | |
 | 6 | Place at the target station | 12 × 300 full runs, plus 12 × 300 rotated | |

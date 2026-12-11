@@ -143,7 +143,7 @@ The first E2 run found one topple (50146@B, [failures.md F2](failures.md)). Its 
   - The live diagonal check is unchanged; the live project is not edited.
 - **Where it runs:** E2 runs it at the live front box and at every station, and requires success on every seed as well as the same outcome. E1 keeps the pure live loop, since it proves the env bit-identical to live.
 
-SWEEP_RESULTS
+- **Tuning sweep (fresh tuning seeds 11000–11299, ground truth, live front and A–D, flat and turned cubes):** 3,000/3,000 success. The narrow check fired 8 times (seed 11013 at A, B and D; 11024 and 11278 at D; 11278 at C; 11245 turned at A; 11083 at the live front), and each pick recovered. The live recoveries also fired as usual: diagonal 88, stalled 19, missed 5. A check firing on a good hold would cost only one extra pick, never a failure.
 
 ## Deviations from the plan's letter (and why)
 
