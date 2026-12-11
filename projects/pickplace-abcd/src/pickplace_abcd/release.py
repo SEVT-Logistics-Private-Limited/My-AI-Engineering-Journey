@@ -44,9 +44,10 @@ LET_GO_DEPTH = 0.002        # lowered past the release height, so the cube rests
 class LetGoController:
     """The env's controller for the planned place, with a check after the gripper opens (F10).
 
-    The live place lets go with the cube bottom ``place.place_z_offset`` above the floor and lets it drop. Rarely
-    (1 in 180 tuning episodes) one finger's collision hull keeps a pinching contact on the open cube: the cube
-    hangs on that finger, rises with the hand and falls wherever the arm happens to be. If a finger still touches
+    The live place lets go with the cube bottom ``place.place_z_offset`` above the floor and lets it drop. In
+    about 1.6% of places (118 of 7,200 in the first tuning sweep) one finger's collision hull keeps a pinching
+    contact on the open cube; left alone, the cube can hang on that finger, rise with the hand and fall wherever
+    the arm happens to be (seed 21203). If a finger still touches
     the cube once the gripper is open, close it again (centring the cube between the pads), lower the hand by
     ``place_z_offset + LET_GO_DEPTH`` (the cube now rests on the floor) and open again. Everything else passes
     through to the wrapped controller, so the live place runs unchanged when the cube falls free.

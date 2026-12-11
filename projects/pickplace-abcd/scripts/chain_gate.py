@@ -113,6 +113,7 @@ def summarise(records: list[dict]) -> dict:
                                         for r in records)},
         "replaced": sum(bool(r["replaces"]) for r in records),
         "let_go_retried": sum(r["let_go_retries"] > 0 for r in records),
+        "let_go_retries": dict(Counter(r["let_go_retries"] for r in records if r["let_go_retries"])),
         "reseat_retried": sum(bool(r["reseat"].get("retries")) for r in records),
         "place": {"distance_to_goal_mm": _stats([r["place"].get("distance_to_goal_mm") for r in ok], 2),
                   "tilt_deg": _stats([r["place"].get("tilt_deg") for r in ok], 3),

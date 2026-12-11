@@ -107,3 +107,46 @@ def test_reseat_pushes_over_a_block_left_on_an_edge(env, cfg):
     assert det is not None and det.position[2] - s / 2 > s / 2 + 0.006, det
     _push_over(env, det, np.array([0.0, 1.0]), None)
     assert env.scene.object_tilt() < math.radians(5), math.degrees(env.scene.object_tilt())
+
+
+def test_f11_rotated_block_at_a_back_box_edge_is_reseated_on_the_centre_line(env, cfg, monkeypatch):
+    """F11: a block rotated -29 deg at C's box edge (y = -0.205), held with the arm as the release pick left it
+    (joint 1 at -157.1 deg, joint 3 at 3 deg: injected). Picked again where it was, the IK (which starts from the
+    current joints, D7) ends with joint 1 at about -161 deg, past the swing's limit - margin. The re-seat sets it
+    down on the centre line instead: joint 1 comes back well inside, and the swing runs."""
+    sc = env.scene.world
+    q_pre = np.radians([-157.1, 19.6, 3.0, -134.9, -2.4, 154.3, 61.7])
+
+    def hold_at_the_edge():
+        env.set_station("STATION_C")
+        env.reset(seed=SEED)
+        env.scene.place_object(np.array([0.47, -0.205]), -0.5)
+        env.scene.step(20)
+        env.controller.move_linear(np.array([0.30, 0.0, 0.25]), 0.0)
+        assert env._picker.pick().success
+        env._gripper_closed = True
+        env.controller.set_gripper(closed=True)
+        p.setJointMotorControlArray(sc.robot_id, list(range(7)), p.POSITION_CONTROL, targetPositions=list(q_pre),
+                                    forces=[200.0] * 7, physicsClientId=sc.client)
+        for _ in range(60):
+            sc.step(cfg.sim.control_substeps)
+        assert sc.is_grasped()
+        env._wrist_yaw = -0.5
+
+    q_max = LAYOUT.limits.joint1_limit_deg - LAYOUT.limits.margin_deg
+    hold_at_the_edge()
+    r = reseat(env)
+    q1 = math.degrees(env.controller.joint_positions()[0])
+    assert r.ok and abs(q1) < q_max - 8.0, (r, q1)                      # was 160.8 picked where it was
+    pos = env.scene.object_state().position
+    assert np.linalg.norm(pos[:2] - np.asarray(LAYOUT.frame.drop_center)) < 0.01, pos
+    s = swing(env, "STATION_A", LAYOUT.swing, LAYOUT.limits.joint1_limit_deg, LAYOUT.limits.margin_deg)
+    assert s.ok, s.label()
+
+    # The mechanism, so the test cannot pass for another reason: re-seated where it was, joint 1 ends past the margin.
+    import pickplace_abcd.reseat as R
+    let_go = R._let_go
+    monkeypatch.setattr(R, "_let_go", lambda e, sync, xy=None: let_go(e, sync, None))
+    hold_at_the_edge()
+    assert reseat(env).ok
+    assert abs(math.degrees(env.controller.joint_positions()[0])) > q_max
