@@ -1,0 +1,59 @@
+{
+  "seed": 58000,
+  "seconds": 135.1,
+  "detection": {
+    "pass": true,
+    "mean_limit_mm": 2.0,
+    "max_limit_mm": 5.0,
+    "stations": [
+      {
+        "station": "STATION_A",
+        "spawns": 300,
+        "missed": [],
+        "mean_mm": 1.652,
+        "max_mm": 3.131,
+        "p95_mm": 2.663
+      },
+      {
+        "station": "STATION_B",
+        "spawns": 300,
+        "missed": [],
+        "mean_mm": 1.652,
+        "max_mm": 3.131,
+        "p95_mm": 2.663
+      },
+      {
+        "station": "STATION_C",
+        "spawns": 300,
+        "missed": [],
+        "mean_mm": 1.652,
+        "max_mm": 3.131,
+        "p95_mm": 2.663
+      },
+      {
+        "station": "STATION_D",
+        "spawns": 300,
+        "missed": [],
+        "mean_mm": 1.652,
+        "max_mm": 3.131,
+        "p95_mm": 2.663
+      }
+    ]
+  },
+  "search": {
+    "pass": true,
+    "runs": 1200,
+    "right": 1200,
+    "wrong": [],
+    "error_mm": {
+      "mean": 1.633,
+      "max": 3.28
+    }
+  },
+  "empty": {
+    "pass": true,
+    "runs": 300,
+    "false_hits": []
+  },
+  "pass": true
+}
