@@ -18,5 +18,15 @@ limits:
   # Largest |joint 1| of the release controller (learned pick + scripted place, camera, flat and rotated
   # cubes) at the front box: scripts/limit_audit.py, 300 + 300 episodes, tuning seeds 10000+ (docs/design.md).
   joint1_excursion_deg: 27.85
+  # The fully learned controller strays further (rotated cubes): 38.88 deg. At a back station that would pass
+  # 166, so it runs only at the stations in learned_stations (an extra, non-release condition; decision D5b).
+  learned_excursion_deg: 38.88
+
+learned_stations: [STATION_A, STATION_D]
+
+# Stations at 45 and 130 deg are 85 deg apart; with the live camera's 40 deg view, cameras closer than ~86.5 deg
+# see the edge of each other's box. Each camera therefore blanks the other stations' boxes (grown by the cube's
+# reach) before the unchanged live detector runs (decision D5a). validate() checks no mask touches the own box.
+mask_neighbours: true
 
 min_box_gap: 0.15               # metres between any two stations' boxes

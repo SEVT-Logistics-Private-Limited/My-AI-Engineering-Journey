@@ -8,7 +8,11 @@ start with a layout that would break that promise or a safety limit, and lists e
 * a station angle that, plus the audited joint-1 excursion and the margin, exceeds the joint-1 limit;
 * a drop zone that is not inside its box shrunk by the place tolerance (or narrower than twice it);
 * a zone colour the red-cube detector could take for the block;
-* one station's camera seeing another station's box (a search FIND must find exactly one block).
+* one station's camera seeing another station's box, unless that part of its image is masked (a search FIND
+  must find exactly one block). With ``mask_neighbours`` on, each camera blanks the floor area of every other
+  station's box (grown by the cube's reach) before the live detector runs; the mask must stay clear of the
+  station's own box;
+* a station listed for the fully learned controller where its larger audited excursion would pass the limit.
 """
 
 from __future__ import annotations
@@ -65,7 +69,8 @@ class StationFrame:
 class Limits:
     joint1_limit_deg: float         # the real Panda's joint 1: +-166 deg
     margin_deg: float               # kept free at every station
-    joint1_excursion_deg: float     # largest |joint 1| at the front box (scripts/limit_audit.py)
+    joint1_excursion_deg: float     # largest |joint 1| of the release controller at the front box (limit_audit.py)
+    learned_excursion_deg: float    # the same for the fully learned controller (an extra, non-release condition)
 
 
 @dataclass(frozen=True)
@@ -74,6 +79,8 @@ class Layout:
     frame: StationFrame
     limits: Limits
     min_box_gap: float
+    mask_neighbours: bool           # blank other stations' boxes in each camera image
+    learned_stations: tuple[str, ...]   # where the fully learned controller may run
 
     def station(self, name: str) -> Station:
         for s in self.stations:
@@ -102,8 +109,10 @@ def layout_from_dict(data: dict) -> Layout:
         frame = StationFrame(tuple(f["object_x"]), tuple(f["object_y"]),
                              tuple(f["drop_zone"]["center"]), tuple(f["drop_zone"]["size"]))
         lim = data["limits"]
-        limits = Limits(float(lim["joint1_limit_deg"]), float(lim["margin_deg"]), float(lim["joint1_excursion_deg"]))
-        return Layout(stations, frame, limits, float(data["min_box_gap"]))
+        limits = Limits(float(lim["joint1_limit_deg"]), float(lim["margin_deg"]), float(lim["joint1_excursion_deg"]),
+                        float(lim["learned_excursion_deg"]))
+        return Layout(stations, frame, limits, float(data["min_box_gap"]), bool(data["mask_neighbours"]),
+                      tuple(str(n) for n in data["learned_stations"]))
     except (KeyError, TypeError, ValueError) as exc:
         raise LayoutError(f"malformed layout: {exc!r}") from exc
 
@@ -158,6 +167,24 @@ def camera_footprint(cfg: Config) -> np.ndarray:
     return np.array(corners)
 
 
+def neighbour_masks(layout: Layout, station: Station, cfg: Config) -> list[np.ndarray]:
+    """Floor areas (station frame) that ``station``'s camera blanks: every other station's box grown by the cube's
+    reach, where it falls inside this camera's view. Empty unless ``layout.mask_neighbours``."""
+    if not layout.mask_neighbours:
+        return []
+    footprint, reach = camera_footprint(cfg), cfg.object.size * math.sqrt(2) / 2
+    (x0, x1), (y0, y1) = layout.frame.object_x, layout.frame.object_y
+    grown = np.array([[x0 - reach, y0 - reach], [x1 + reach, y0 - reach], [x1 + reach, y1 + reach],
+                      [x0 - reach, y1 + reach]])
+    masks = []
+    for other in layout.stations:
+        if other is not station:
+            poly = to_station(to_world(grown, other.theta), station.theta)
+            if polygon_distance(footprint, poly) == 0.0:
+                masks.append(poly)
+    return masks
+
+
 def _looks_red(rgb, cfg: Config) -> bool:
     """The live zone rule (hue at least RED_HUE_MARGIN from red, unless grey or dark), plus the detector's HSV ranges."""
     hue, sat, val = colorsys.rgb_to_hsv(*rgb)
@@ -201,9 +228,11 @@ def validate(layout: Layout, cfg: Config) -> list[str]:
     if np.any(half < tol):
         problems.append(f"drop zone must be at least twice the place tolerance ({2 * tol:g} m) wide")
 
-    # Boxes apart, and no camera seeing another station's box (a cube there reaches half its diagonal out).
+    # Boxes apart, and no camera seeing another station's box (a cube there reaches half its diagonal out)
+    # unless that area is masked; a mask must never cover the station's own box or a cube inside it.
     footprint = camera_footprint(cfg)
     reach = cfg.object.size * math.sqrt(2) / 2
+    own = fr.box() + np.array([[-1, -1], [1, -1], [1, 1], [-1, 1]]) * reach
     for i, a in enumerate(st):
         for b in st[i + 1:]:
             gap = polygon_distance(world_box(layout, a), world_box(layout, b))
@@ -213,8 +242,22 @@ def validate(layout: Layout, cfg: Config) -> list[str]:
             if b is a:
                 continue
             other = to_station(world_box(layout, b), a.theta)
-            if polygon_distance(footprint, other) <= reach:
-                problems.append(f"{a.name}'s camera can see {b.name}'s box")
+            if polygon_distance(footprint, other) <= reach and not layout.mask_neighbours:
+                problems.append(f"{a.name}'s camera can see {b.name}'s box (mask_neighbours is off)")
+        for mask in neighbour_masks(layout, a, cfg):
+            if polygon_distance(own, mask) == 0.0:
+                problems.append(f"{a.name}: a neighbour mask would hide part of its own box")
+
+    for name in layout.learned_stations:
+        if name not in names:
+            problems.append(f"learned_stations: no station {name}")
+            continue
+        s = layout.station(name)
+        reach_deg = abs(s.angle_deg) + lim.learned_excursion_deg + lim.margin_deg
+        if reach_deg > lim.joint1_limit_deg:
+            problems.append(f"learned_stations: {name} at {s.angle_deg:g} + {lim.learned_excursion_deg:g} + "
+                            f"{lim.margin_deg:g} = {reach_deg:g} deg exceeds the joint-1 limit for the fully learned "
+                            "controller")
     return problems
 
 
