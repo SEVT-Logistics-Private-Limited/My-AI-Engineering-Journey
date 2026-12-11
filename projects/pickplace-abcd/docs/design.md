@@ -98,10 +98,10 @@ The difference scales like sin 2θ: 1.9e-3 at 45°, 8.7e-5 at 90°, 2.1e-3 at 13
 
 - **E2 gates on the plan's hard criterion,** the same outcome for every seed at A–D. It runs flat and rotated cubes; a missed wrist-yaw conversion would show only with rotated cubes.
 - It reports the path and final-cube deviations as measured.
-- **E2-free (new) proves the adapters exact without that one physical effect:**
-  - Scripted `move_to`/`move_linear` motions at every station, with the pair filtered in that diagnostic world only.
-  - Must stay within 1 mm.
-  - The only remaining deviation is the IK solver stopping at its `residualThreshold` (1e-4). A nanometre state difference can flip the iteration count for one tick. It decays within a few ticks; elsewhere paths agree to about 10 nm.
+- **E2-free (new) proves the adapters exact once no contact is left:**
+  - Scripted `move_to`/`move_linear` motions at every station. In that diagnostic world only, the wrist pair and robot–floor contact are switched off (a full-force `move_to` to a low, far target can strike the floor with a fingertip: [F3](failures.md)).
+  - Counts the robot's contacts on every tick: any contact fails the gate.
+  - Must stay within 1 mm. Measured: about 0.0001 mm (100 nm) at every station.
 
 **Not changed:**
 

@@ -51,8 +51,26 @@ def test_records_compare_nan_as_equal():
     assert not E._same({"a": 1.0}, {"b": 1.0})
 
 
-def test_free_motion_is_exact_without_the_wrist_contact():
-    r = E.free_motion_equivalence([130.0, -45.0], 4, 10000, filter_wrist_contact=True)
-    for s in r["stations"].values():
-        assert s["ticks"] == r["ticks"]
-        assert s["max_hand_m"] <= E.E2_PATH_TOL
+def test_free_motion_is_exact_when_contact_free():
+    r = E.free_motion_equivalence([130.0, -45.0], 4, 10000, contact_free=True)
+    assert E.free_motion_passed(r), r
+
+
+def test_free_motion_f3_floor_strike_is_switched_off():
+    """F3: target 15 of gate seed 55000 (x 0.672, y -0.238, z 0.107, yaw 33.3 deg) makes the full-force move_to
+    strike the floor with a fingertip for one tick. Contact-free, that tick has no contact and the hand path is exact."""
+    cfg = __import__("pickplace.config", fromlist=["load_config"]).load_config()
+    target = E.reachable_targets(16, 55000, cfg)[15]
+    floor = E.free_motion_equivalence([45.0], 1, 0, contact_free=True, cfg=cfg, goals=[target], floor_contact=True)
+    off = E.free_motion_equivalence([45.0], 1, 0, contact_free=True, cfg=cfg, goals=[target])
+    assert floor["front_contact_ticks"] > 0 and not E.free_motion_passed(floor)      # the strike, as in run 2
+    assert E.free_motion_passed(off), off
+
+
+def test_free_motion_fails_on_any_contact():
+    r = {"contact_free": True, "ticks": 10, "front_contact_ticks": 0,
+         "stations": {"45": {"ticks": 10, "contact_ticks": 1, "max_hand_m": 0.0}}}
+    assert not E.free_motion_passed(r)
+    r["stations"]["45"]["contact_ticks"] = 0
+    assert E.free_motion_passed(r)
+    assert not E.free_motion_passed(dict(r, contact_free=False))

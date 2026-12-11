@@ -311,15 +311,21 @@ def reachable_targets(n: int, seed: int, cfg, min_hand_z: float = 0.05) -> list[
         scene.close()
 
 
-def free_motion_equivalence(angles_deg, targets: int, seed: int, filter_wrist_contact: bool, cfg=None) -> dict:
+def free_motion_equivalence(angles_deg, targets: int, seed: int, contact_free: bool, cfg=None,
+                            goals: list | None = None, floor_contact: bool = False) -> dict:
     """The controller's own motion at each station vs the front, with no cube contact (diagnostic).
 
     ``targets`` reachable hand targets (``reachable_targets``). For each: back home, ``move_to`` the target, then
     ``move_linear`` straight up (the motions the skills use), recording the station-frame hand position after every
     control tick. Starting each target from home keeps one target's ending from carrying into the next. The cube
-    is out of reach. With ``filter_wrist_contact`` the live model's permanent ``panda_link7``-``panda_hand``
-    self-contact is switched off (in this test's world only): its friction is resolved along world-aligned axes,
-    the one direction-dependent term in free motion (``docs/design.md``, D6).
+    is out of reach. PyBullet resolves contact friction along world-aligned axes, so any contact makes the physics
+    direction-dependent (``docs/design.md``, D6). With ``contact_free`` (in this test's world only) the two
+    contacts free motion meets are switched off: the live model's permanent ``panda_link7``-``panda_hand``
+    self-contact, and robot-floor contact (a full-force ``move_to`` to a low, far target can overshoot and strike
+    the floor with a fingertip: F3 in ``docs/failures.md``). Every tick counts the robot's remaining contacts, so a
+    contact the test did not switch off shows up in ``contact_ticks`` instead of hiding in the deviation.
+
+    ``goals`` replaces the random targets; ``floor_contact`` leaves robot-floor contact on (the F3 regression test).
     """
     import pybullet as p
 
@@ -330,41 +336,55 @@ def free_motion_equivalence(angles_deg, targets: int, seed: int, filter_wrist_co
     from .controller import StationController
 
     cfg = cfg or load_config()
-    goals = reachable_targets(targets, seed, cfg)
+    goals = reachable_targets(targets, seed, cfg) if goals is None else goals
     top = float(cfg.workspace.ee_high[2])
 
-    def run(theta: float) -> tuple[np.ndarray, int]:
+    def run(theta: float) -> tuple[np.ndarray, int, int]:
         scene = Scene(cfg, coupled_fingers=True)
         try:
-            if filter_wrist_contact:
+            if contact_free:
                 p.setCollisionFilterPair(scene.robot_id, scene.robot_id, WRIST_LINK, HAND_LINK, 0,
                                          physicsClientId=scene.client)
+            if contact_free and not floor_contact:
+                for link in range(-1, p.getNumJoints(scene.robot_id, physicsClientId=scene.client)):
+                    p.setCollisionFilterPair(scene.robot_id, scene.plane_id, link, -1, 0,
+                                             physicsClientId=scene.client)
             framed = FramedScene(scene, theta)
             framed.reset_robot()
             framed.place_object(np.array([-0.5, 0.0]), 0.0)            # behind the robot in every station frame
             ctl = StationController(framed, theta)
-            path, missed = [], 0
+            path, missed, touching = [], 0, 0
 
             def rec():
+                nonlocal touching
                 path.append(ctl.ee_position())
+                touching += bool(p.getContactPoints(bodyA=scene.robot_id, physicsClientId=scene.client))
 
             for target, yaw in goals:
                 ctl.move_home(on_step=rec)
                 missed += not ctl.move_to(target, yaw, on_step=rec)
                 ctl.move_linear(np.r_[target[:2], top], yaw, on_step=rec)
-            return np.array(path), missed
+            return np.array(path), missed, touching
         finally:
             scene.close()
 
-    front, front_missed = run(0.0)
-    out = {"filter_wrist_contact": filter_wrist_contact, "targets": targets, "ticks": len(front),
-           "front_unconverged": front_missed, "stations": {}}
+    front, front_missed, front_touching = run(0.0)
+    out = {"contact_free": contact_free, "targets": targets, "ticks": len(front),
+           "front_unconverged": front_missed, "front_contact_ticks": front_touching, "stations": {}}
     for angle in angles_deg:
-        path, missed = run(math.radians(angle))
+        path, missed, touching = run(math.radians(angle))
         n = min(len(path), len(front))
         dev = float(np.max(np.linalg.norm(path[:n] - front[:n], axis=1))) if n else math.inf
-        out["stations"][f"{angle:g}"] = {"ticks": len(path), "unconverged": missed, "max_hand_m": dev}
+        out["stations"][f"{angle:g}"] = {"ticks": len(path), "unconverged": missed, "contact_ticks": touching,
+                                         "max_hand_m": dev}
     return out
+
+
+def free_motion_passed(result: dict) -> bool:
+    """E2-free: contact-free in every run (front and stations), and every station within ``E2_PATH_TOL``."""
+    return result["contact_free"] and result["front_contact_ticks"] == 0 and all(
+        s["contact_ticks"] == 0 and s["ticks"] == result["ticks"] and s["max_hand_m"] <= E2_PATH_TOL
+        for s in result["stations"].values())
 
 
 WRIST_LINK, HAND_LINK = 6, 8         # panda_link7, panda_hand in pybullet_data's franka_panda/panda.urdf

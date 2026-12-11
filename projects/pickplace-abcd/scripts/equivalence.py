@@ -5,7 +5,7 @@
 
     E0       no reused live module calls PyBullet outside scene / controller / camera          0 found
     E-IK     1,000 reachable targets per station: joint 1 = front + theta, joints 2-7 equal     within 1e-4 rad
-    E2-free  the controller's own motion per station vs the front, no contact (diagnostic)      within 1 mm
+    E2-free  the controller's own motion per station vs the front, contact-free (diagnostic)    within 1 mm, 0 contacts
     E1       station env at 0 deg vs the live env, release controller (camera), same seeds      bit-identical
     E2       the same seeds at A-D vs the live front box (ground truth), cube flat and turned,   same outcome and success,
              ABCD pick (live supervised pick + narrow-hold check, docs/failures.md F2)           every seed
@@ -51,7 +51,7 @@ def _job(kind: str, arg, episodes: int, targets: int, seed: int, angles: list[fl
     if kind == "eik":
         return E.ik_equivalence(angles, targets, seed)
     if kind == "free":
-        return E.free_motion_equivalence(angles, max(1, targets // 10), seed, filter_wrist_contact=arg)
+        return E.free_motion_equivalence(angles, max(1, targets // 10), seed, contact_free=arg)
     raise ValueError(kind)
 
 
@@ -84,8 +84,8 @@ def main() -> int:
                    "own_bypasses": list(e0.own_bypasses)}
     gates["E-IK"] = {"pass": all(r.passed for r in eik), "tol_rad": E.E_IK_TOL,
                      "stations": [r.__dict__ for r in eik]}
-    gates["E2-free"] = {"pass": all(s["max_hand_m"] <= E.E2_PATH_TOL for s in free_on["stations"].values()),
-                        "tol_m": E.E2_PATH_TOL, "wrist_contact_off": free_on, "live_model_for_contrast": free_off}
+    gates["E2-free"] = {"pass": E.free_motion_passed(free_on), "tol_m": E.E2_PATH_TOL,
+                        "contact_free": free_on, "live_contacts_for_contrast": free_off}
     e1 = E.compare_identical(runs["e1-live"], runs["e1-front"])
     gates["E1"] = {"pass": e1["identical"] == args.episodes, **e1,
                    "outcomes": {k: E.outcomes(runs[k]) for k in ("e1-live", "e1-front")}}
@@ -114,9 +114,10 @@ def main() -> int:
               f"joints 2-7 err {r.max_other_error:.2e} rad")
     for name, s in free_on["stations"].items():
         off = free_off["stations"][name]["max_hand_m"]
-        print(f"E2-free  {'PASS' if s['max_hand_m'] <= E.E2_PATH_TOL else 'FAIL'}  {float(name):7.1f} deg  "
-              f"{free_on['ticks']} ticks  max hand deviation {1000 * s['max_hand_m']:.3f} mm "
-              f"(live model, wrist contact on: {1000 * off:.1f} mm)")
+        ok = s['max_hand_m'] <= E.E2_PATH_TOL and s['contact_ticks'] == 0 and s['ticks'] == free_on['ticks']
+        print(f"E2-free  {'PASS' if ok else 'FAIL'}  {float(name):7.1f} deg  {s['ticks']} ticks  "
+              f"contact ticks {s['contact_ticks']} (front {free_on['front_contact_ticks']})  "
+              f"max hand deviation {1000 * s['max_hand_m']:.3f} mm (contacts on: {1000 * off:.1f} mm)")
     print(f"E1       {'PASS' if gates['E1']['pass'] else 'FAIL'}  {e1['identical']}/{e1['episodes']} episodes "
           f"bit-identical  outcomes live {gates['E1']['outcomes']['e1-live']} station {gates['E1']['outcomes']['e1-front']}")
     for k, v in e2.items():
