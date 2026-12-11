@@ -133,3 +133,12 @@ def test_f4_regression_dropped_cube_is_picked_and_placed_again(station):
     assert run["recoveries"] == [["re-place dropped"]]
     assert record["outcome"] == "success"
     assert record["tilt"] < np.deg2rad(1)
+
+
+def test_f5_regression_off_centre_hold_is_placed_again():
+    """F5: gate seed 56044 (camera) holds the cube 27 mm off-centre; the live place lands it 33 mm off the goal. The
+    camera check must see that and place it again."""
+    run = E.run_condition(E.Condition("f5", "live", "FRONT", "perception", loop="abcd"), 1, 56044)
+    record = run["records"][0]
+    assert run["recoveries"] == [["re-place off goal"]]
+    assert record["outcome"] == "success"

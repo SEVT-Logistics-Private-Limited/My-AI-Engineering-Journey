@@ -126,24 +126,48 @@ The difference scales like sin 2θ: 1.9e-3 at 45°, 8.7e-5 at 90°, 2.1e-3 at 13
 
 Both findings are in the live project, which this project never edits. They are reported to its owner and not fixed here.
 
-## The ABCD pick: refusing an edge hold (failure F2)
+## The ABCD release: checking the pick and the place (failures F2, F4, F5)
 
-The first E2 run found one topple (50146@B, [failures.md F2](failures.md)). Its root cause is in the live release controller, not the frames:
+The gate runs found three rare misses of the live hybrid controller (learned pick, scripted place). Each happened **at the live front box too**, and none is a frame defect. All three start with a cube held imperfectly:
 
-- **What happens:** the descending fingers tip the cube about 11°. In about 1 pick in 300 they close on a cube tipped 36–45°, gripping two **edges** instead of two faces. Set down like that, the cube can land on a corner and stay balanced there.
-- **How it shows:** the fingers stand **narrower** than the cube. Over 3,000 tuning picks (seeds 10000–10299, live front and A–D, flat and turned cubes):
+| # | Seed | Hold | What went wrong |
+|---|---|---|---|
+| F2 | 50146@B, 10097@A | Edge to edge (fingers 28–36 mm on a 40 mm cube, cube tipped 39–41°) | Set down on a corner, stayed balanced there (toppled) |
+| F4 | 56169@C, @D | Wide and tilted (48.6 mm, 33.5°), under the live diagonal check (52 mm) | Its corner met the table on the way down and it slipped out (`dropped_in_transit`) |
+| F5 | 56044 (front, camera, the pure live loop in E1) | Normal width, but 27 mm off-centre and 15° tilted | The place carries the hand, not the cube, to the goal: it landed 33 mm off (tolerance 30 mm) |
 
-  | Hold | Picks | Finger width | Cube tilt in the hand |
-  |---|---|---|---|
-  | Edge to edge | 10 | 25.8–38.7 mm | 36–45° |
-  | Face to face | 2,990 | 39.5 mm and up | any (wide holds reach 41° too, and set down safely) |
+Width alone cannot tell a tilted hold: wide holds range from 0° to 41° at the same widths. So `release.ABCDRelease` checks twice, using only what a real arm knows:
 
-- **The fix (`pick.ABCDPick`):** a subclass of the live `SupervisedPick` that adds one check once the cube is lifted. Fingers under `NARROW_HOLD_FRACTION` = 0.975 × the cube (39.0 mm) mean an edge hold. The live supervisor's own recovery for a diagonal hold then runs: put the cube down, let go, back off, look, pick again (at most 3 times, each recorded).
-  - Uses only the gripper's width, as a real arm would.
-  - The live diagonal check is unchanged; the live project is not edited.
+- **Pick check (`pick.ABCDPick`):** the live `SupervisedPick` plus one rule once the cube is lifted. Fingers under `NARROW_HOLD_FRACTION` = 0.975 × the cube (39.0 mm) mean an edge hold, and the live recovery for a diagonal hold runs: put it down, let go, back off, look, pick again. Over 3,000 tuning picks, every edge hold measured 25.8–38.7 mm (tipped 36–45°), and every face-to-face hold 39.5 mm or more.
+- **Place check (`release.check_place`), after the live place:**
+  - the grasp was lost on the way (the live place's own `dropped_in_transit` abort);
+  - or the camera, with the arm home, sees no cube, sees it off the goal (more than the tolerance less the live `GOAL_MARGIN`, 5 mm), or sees its top more than `FLAT_Z_MARGIN` (6 mm) above a flat cube's.
+  - Any of these: back off, look, re-pick (with the pick check) and place again, at most 3 times, each recorded with its reason. `place_unreachable` stops at once, labelled.
+- **Never steered by simulator truth:** the success rule only scores the episode.
 - **Where it runs:** E2 runs it at the live front box and at every station, and requires success on every seed as well as the same outcome. E1 keeps the pure live loop, since it proves the env bit-identical to live.
 
-- **Tuning sweep (fresh tuning seeds 11000–11299, ground truth, live front and A–D, flat and turned cubes):** 3,000/3,000 success. The narrow check fired 8 times (seed 11013 at A, B and D; 11024 and 11278 at D; 11278 at C; 11245 turned at A; 11083 at the live front), and each pick recovered. The live recoveries also fired as usual: diagonal 88, stalled 19, missed 5. A check firing on a good hold would cost only one extra pick, never a failure.
+**Tuning sweeps** (ground truth, live front and A–D, flat and turned cubes, 3,000 runs each):
+
+| Seeds | Loop | Result | Checks that fired |
+|---|---|---|---|
+| 11000–11299 | ABCD pick, live place | 3,000/3,000 | narrow 8 |
+| 12000–12299 | ABCD release (both checks) | 3,000/3,000 | narrow 4, re-place (off goal) 1; the camera saw every placed cube's top at 19.99 mm (limit 26 mm) |
+
+The live supervisor's own recoveries fired as usual (diagonal 88 in each sweep; missed plus stalled 24 and 26). A check firing on a good hold costs one extra pick or place, never a failure.
+
+## Phase 2 gate results
+
+`python scripts/equivalence.py --seed 57000 --json docs/data/phase2_equivalence.json` (run 4, 566 s on 4 cores; full numbers in [data/phase2_equivalence.json](data/phase2_equivalence.json)):
+
+| Gate | Criterion | Result |
+|---|---|---|
+| E0 | No reused live module calls PyBullet outside scene / controller / camera | PASS: 17 live modules reached, 0 bypasses |
+| E-IK | 4 × 1,000 reachable targets: joint 1 = front + θ, joints 2–7 equal, within 1e-4 rad | PASS: max error 2.35e-08 rad |
+| E2-free | Contact-free motion per station vs the front: 0 contacts, within 1 mm | PASS: 0 contact ticks, max 0.000 mm over 2,586 ticks |
+| E1 | Station env at 0° vs the live env, camera, pure live loop: bit-identical | PASS: 300/300 bit-identical (both 300/300 success) |
+| E2 | A–D vs the live front, ground truth, flat and turned cubes, ABCD release: same outcome and success on every seed | PASS: 3,000/3,000 success, same outcome on all 2,400 station runs; final cube position vs front p95 ≤ 5.3 mm, max 19.8 mm (D6) |
+
+Earlier runs, each stopped by one failure and rerun on fresh seeds after the fix: run 1 (seed 50000: F1, F2), run 2 (55000: F3), run 3 (56000: F4, and F5 inside E1's live loop).
 
 ## Deviations from the plan's letter (and why)
 
@@ -155,5 +179,5 @@ The first E2 run found one topple (50146@B, [failures.md F2](failures.md)). Its 
 | A PR template | [PR_CHECKLIST.md](PR_CHECKLIST.md), pasted into each PR | A repository-wide template would apply to every project's PRs. |
 | Empty module stubs in Phase 0 | Each module is added in the phase that implements it | Empty files would only document intent. |
 | E2: station-frame paths within 1 mm | E2 gates on the same outcome for every seed (flat and rotated cubes) and reports path deviations; new E2-free holds the adapters to 1 mm | The live robot model's permanent wrist self-contact makes PyBullet's physics direction-dependent (D6). |
-| E2: same outcomes with the live release controller | E2 runs the ABCD pick (the live supervised pick plus a narrow-hold check) at the front and the stations, and also requires success on every seed | The live pick lets an edge hold through, which toppled 2 times in 6,000 measured runs (F2). E1 still runs the pure live loop. |
+| E2: same outcomes with the live release controller | E2 runs the ABCD release (the live controller plus a pick check and a place check with re-place) at the front and the stations, and also requires success on every seed | The live controller misses about 1 run in 2,000–3,000 from an imperfect hold (F2, F4, F5), at the front too. E1 still runs the pure live loop. |
 | FramedScene `zones`: this station's drop zone | No zones yet (`zones=True` is refused) | The drop zones are drawn with the station world (Phase 3) and used by the place (Phase 6). Phase 2's gates use the random goals, as the live evaluations do. |
