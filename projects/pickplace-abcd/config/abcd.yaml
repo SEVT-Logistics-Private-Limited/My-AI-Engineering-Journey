@@ -38,3 +38,20 @@ turn:
   home_tolerance_deg: 0.5       # joints 2-7 stay at home (measured drift during a 130 deg turn: 0.013 deg)
   arrive_tolerance_deg: 0.1
   settle_ticks: 24              # one second at 24 Hz to arrive and come to rest after the profile
+
+# motion.swing (Phase 5): carry the held block from one station to another and hand over to the place skill there.
+swing:
+  carry_height: 0.20            # hand height for the swing: inside the place skill's held_height_range [0.07, 0.22]
+  handover_height: 0.10         # hand height at the end, above the target's drop-zone centre (cube bottom 8 cm)
+  max_speed_deg_s: 45           # hard limits on joint 1, measured every tick (plan: peak <= 45 deg/s, <= 90 deg/s^2)
+  max_acc_deg_s2: 90
+  profile_fraction: 0.9         # the minimum-jerk profile peaks at 40.5 deg/s (and at most 81 deg/s^2)
+  arrive_tolerance_deg: 0.1
+  rotate_settle_ticks: 24       # one second at 24 Hz to arrive and come to rest after the profile
+  settle_ticks: 10              # held at the hand-over point before the rebase
+  max_slip: 0.01                # the block may move less than 1 cm in the hand
+  drift_tolerance_deg: 0.5      # joints 2-7 vs where they are held during the rotation
+  # The place skill's trained "above the goal" start (live env_place._reset_grasped(above_goal=True)): hand within
+  # place.goal_tolerance (0.03) of the goal along x and y, hand height object.size / 2 + [0.03, 0.13].
+  handover_hand_z: [0.05, 0.15]
+  handover_xy_tolerance: 0.03

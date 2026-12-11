@@ -225,6 +225,68 @@ The detection errors are the same at all four stations, to the micrometre: with 
 
 **Run time and the worker pool.** A turn-and-pick episode takes 1.10 s mean (p95 1.47 s, max 3.09 s) on one worker; 4 workers on 4 cores run 3.58 episodes/s. A 3,600-episode matrix of these takes 0.28 h here. The later matrices add the swing and the place; the Phase 2 release episodes (pick and place) ran at about the same cost per episode, so a full 3,600-run matrix is estimated at well under 1 h on these 4 cores: the laptop is enough, no Azure VM is needed. Phase 6 measures it again.
 
+## Phase 5: the swing
+
+`motion.swing(env, b)` carries the block the release pick holds at station a to station b and hands over to the place skill there. Before it, `reseat(env)` (the transport grasp, F9) makes the hold one that can be carried. Every step is scripted, so it is the same every time:
+
+| Step | What | Why |
+|---|---|---|
+| re-seat | `reseat.reseat`: set the block down where it is, let go, look with the arm out of view (push it over first if it rests on an edge, F8), pick it again with the live scripted pick (hand centred on the camera's estimate, wrist at the block's seen yaw, closed at its centre height); a hold outside the face-to-face widths is retried, at most twice, then refused `grasp` (`perception` if the block is not seen) | In the tuning sweep 3 learned holds in 4,200 were off-centre along the pads or wedged against the palm and turned or fell out when carried, and the robot cannot tell these holds apart (F9). The scripted pick gives a centred, shallow hold by construction (0.25–0.38 s) |
+| check | Block grasped and lifted ≥ 5 cm, else stop `grasp` (nothing moves); b = a is a `plan` refusal | No swing without a verified hold |
+| up | Straight up to a hand height of 0.20 m | Inside the place skill's trained hand-over range (0.07–0.22 m) |
+| centre | Straight, at 0.20 m, to above a's drop-zone centre (station frame (0.525, 0)) | Every station's zone is at this same station-frame point |
+| rotate | Joint 1 only, by θb − θa, minimum jerk, joints 2–7 held at the controller's IK for that pose | The hand moves on a circle at constant height and radius and ends exactly above b's zone centre. The plain difference is used, so B ↔ C goes the long way (260°, through the front) and never through the back (±180°, past the limit) |
+| rebase | `env.rebase(b)`: the env works in b's frame | Needed before any station-frame move at b |
+| lower | Straight down to 0.10 m | Inside the place skill's trained "above the goal" start |
+| hand-over | Hand within 3 cm of b's zone centre along x and y, height 0.05–0.15 m, else stop `transit` | The live `_reset_grasped(above_goal=True)` range (fix T2) |
+| settle | 10 ticks held, then `env.reprime()`: one camera update from b's camera, target at the hand | |
+
+**Checks on every control tick**, each with its label; a breach holds every joint where it is:
+
+| Check | Limit | Label |
+|---|---|---|
+| Block still grasped (both fingers on it) | — | `transit` "dropped" |
+| Block's movement in the hand since the swing began (simulator truth, standing in for a wrist camera or finger force sensing) | < 1 cm | `transit` "slip" |
+| Contacts other than gripper–block (palm and fingers, F7) and the live model's wrist self-contact (D6), of the arm or of the block | none | `transit` "contact" |
+| Joint 1 within 166° − 8° | 158° | `limit` |
+| Rotation: measured joint-1 speed and acceleration | 45°/s, 90°/s² (profile peaks at 0.9 of each: 40.5°/s) | `transit` |
+| Rotation: joints 2–7 drift from where they are held | 0.5° | `transit` |
+| Rotation: arrives within 0.1° and still, within 1 s after the profile | — | `transit` |
+
+**`rebase(b)`** switches the adapters (scene, controller, camera and its masks, zones) to b, and re-expresses the env's world-fixed positions (pick spot, goal, a free-standing object estimate) in b's frame. Positions carried with the arm need nothing: rotated together with the station frame, a held block's offset from the hand, the hand's target and the wrist yaw keep their station-frame values. The start height (`_object_z0`) is a height, which the rotation does not change. A rebase with a target zone set is refused: a's zone is not axis-aligned in b's frame (Phase 6 sets the target at b).
+
+`tests/test_swing.py` (19 tests) picks with the live scripted pick (the same hold on every machine, F6) and injects each fault: the gripper opening mid-swing, the block shoved 12 mm in the hand, an obstacle on the swing circle, a target past the joint limit, a 67.5°/s profile, an unbounded-acceleration profile, a hand-over below the trained range; and F7's palm hold (carried) against arm and floor contacts (stopped). `tests/test_reseat.py` (4 tests) injects F9's off-centre hold (re-seated within 6 mm, then carried), a block the camera cannot see, a scripted pick that keeps failing, and a block left on an edge.
+
+### Phase 5 gate results
+
+`python scripts/swing_gate.py --json docs/data/phase5_swing.json` at commit `e597530`, camera mode, release switches on, gate seeds 53000–54799 (pairs A>B … B>D) and 63000–64799 (C>A … D>C), each pair 300 seeds of its own; the margin runs reuse the B>C and C>B seeds. 4,200 episodes in 32.1 min on 4 cores. [Data](data/phase5_swing.json).
+
+| Test | Pass rule | Result |
+|---|---|---|
+| Swing: 12 pairs × 300 | 3,600/3,600, 0 drops, 0 limit stops | **PASS** 3,600/3,600 (every pair 300/300), 0 drops, 0 limit stops |
+| Margin: B↔C × 300 at 1.5 × speed | 0 drops | **PASS** 600/600, 0 drops |
+| Rebase: env positions vs ground truth | < 1 mm | **PASS** 4,200/4,200: pick spot, goal, hand and hand target 0.000 mm; held estimate changed by mean 0.50 mm, max 3.11 mm (inside its slip + 1 mm) |
+| Hand-over: hand inside the trained start | 100% | **PASS** 4,200/4,200: hand height 0.1018–0.1019 m above b's zone centre |
+
+Measured along the way (swing test; margin in brackets):
+
+- **Rotation:** peak speed 40.48°/s (60.61°/s), limit 45°/s (67.5°/s). Peak acceleration max 39.6°/s² (39.3°/s²), limit 90°/s² (135°/s²). Joints 2–7 drift at most 0.133°, limit 0.5°.
+- **The block in the hand:** slip mean 0.68 mm, max 3.09 mm (3.14 mm), limit 10 mm. Held estimate error mean 2.33 mm before the swing, 2.38 mm after.
+- **Recoveries before the swing:** 0 re-seat retries. Pick recoveries: diagonal 117, missed 41, stalled 3, narrow 3, F8 push-over 3. Each is logged per pair in the JSON.
+- **Time:** 1.79 s per swing episode (pick, re-seat and swing), 2.18 episodes/s on 4 workers.
+
+### Phase 5 tuning
+
+Three full sweeps of the gate on tuning seeds (15000+ and 17000+, 3,600 swings + 600 margin runs each), each failure root-caused before the next:
+
+| Sweep | Swing | Margin | Failures | Fixed by |
+|---|---|---|---|---|
+| 1 | 3,509/3,600 | 590/600 | 100 `transit` "contact: robot link 8" (the palm on the held block, present before the swing moved); 1 `grasp` (15981 B>A) | F7: palm + fingers touching the block are the hold; F8: push over a block left on an edge |
+| 2 (F7) | 3,596/3,600 | 600/600 | 2 `transit` slip 10.1 mm, 1 `transit` dropped (off-centre and palm-wedged holds); 15981 again (its workers predated F8) | F9: the transport grasp (`reseat`) |
+| 3 (F7–F9) | 3,600/3,600 | 600/600 | none; rebase 4,200/4,200, hand-over 4,200/4,200 | |
+
+Sweep 3: slip mean 0.69 mm, max 3.11 mm (was up to 9.04 mm without the re-seat); the held block's estimate error mean 2.35 mm, max 6.62 mm before the swing (was up to 27 mm); 9 F8 push-overs, 0 re-seat retries; 1.78 s per episode (4 workers).
+
 ## Deviations from the plan's letter (and why)
 
 | Plan says | Done | Why |
@@ -238,4 +300,9 @@ The detection errors are the same at all four stations, to the micrometre: with 
 | E2: same outcomes with the live release controller | E2 runs the ABCD release (the live controller plus a pick check and a place check with re-place) at the front and the stations, and also requires success on every seed | The live controller misses about 1 run in 2,000–3,000 from an imperfect hold (F2, F4, F5), at the front too. E1 still runs the pure live loop. |
 | Phase 4: `turn_to` at most 60°/s | The profile peaks at 54°/s; 60°/s is the hard limit on the measured speed, checked every tick | A profile peaking at 60°/s measured 59.65°/s: a hard check at the limit would have no margin. |
 | Phase 4: turn "from the tucked home pose" | Each gate episode starts at home facing the front or another station (cycled by seed) | Covers every turn the executor can ask for, including B ↔ C (260°, through the front), not only turns from the front. |
+| Phase 5 step 7: settle, then rebase | Rebase right after the rotation, before lowering; the estimator is re-primed after the settle | Lowering is a station-frame move at b, so the frame must be b's first. The rebase itself does not depend on the settle. |
+| Phase 5: "block offset in the hand < 1 cm" | The block's movement in the hand since the swing began < 1 cm (simulator truth) | The re-seat centres the hold first (within about 6 mm, camera error); what must not happen after it is the block moving in the hand. A real arm would watch this with a wrist camera or finger force sensing. |
+| Phase 5 swing test: "block held from a verified grasp" | The release pick, then the transport grasp (`reseat`: set down, look, scripted pick) before every swing | No robot-side signal tells a hold that will turn in the hand from a good one (F9: the overhead camera sees none of a held block; width, hand height and the estimate at contact do not separate them), so the hold is made good instead of checked. |
+| Phase 5 margin test: 1.5 × nominal speed | The rotation's profile and its speed and acceleration limits are all scaled by 1.5 (peak 60.75°/s) | The test proves grip margin; with the 45°/s limit unscaled, it would only prove that the speed check fires. |
+| Phase 5 rebase test: env positions vs ground truth < 1 mm | Pick spot, goal, hand and hand target < 1 mm; the held block's estimate changes by less than the measured slip + 1 mm | The held estimate carries the live estimator's own error (centring on the hand, F5: up to about 17 mm for an off-centre hold) before and after the swing; the rebase must not add to it. |
 | FramedScene `zones`: this station's drop zone | Phase 3 draws every station's zone and gives `FramedScene` its own (`set_station`); the live `zones=True` (front-box zones) stays refused | The place uses the zones from Phase 6. Phase 2's gates use the random goals, as the live evaluations do. |

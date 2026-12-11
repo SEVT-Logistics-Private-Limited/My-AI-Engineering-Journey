@@ -30,7 +30,7 @@ from pickplace.config import RED_HUE_MARGIN, Config
 from pickplace.utils import look_at_rotation
 
 from .frames import deg, to_station, to_world
-from .motion import TurnLimits
+from .motion import SwingLimits, TurnLimits
 
 DEFAULT_LAYOUT_PATH = Path(__file__).resolve().parents[2] / "config" / "abcd.yaml"
 STATION_NAME = re.compile(r"STATION_[A-Z]")
@@ -83,6 +83,7 @@ class Layout:
     mask_neighbours: bool           # blank other stations' boxes in each camera image
     learned_stations: tuple[str, ...]   # where the fully learned controller may run
     turn: TurnLimits                # motion.turn_to's limits
+    swing: SwingLimits              # motion.swing's limits
 
     def station(self, name: str) -> Station:
         for s in self.stations:
@@ -114,7 +115,8 @@ def layout_from_dict(data: dict) -> Layout:
         limits = Limits(float(lim["joint1_limit_deg"]), float(lim["margin_deg"]), float(lim["joint1_excursion_deg"]),
                         float(lim["learned_excursion_deg"]))
         return Layout(stations, frame, limits, float(data["min_box_gap"]), bool(data["mask_neighbours"]),
-                      tuple(str(n) for n in data["learned_stations"]), TurnLimits.from_dict(data["turn"]))
+                      tuple(str(n) for n in data["learned_stations"]), TurnLimits.from_dict(data["turn"]),
+                      SwingLimits.from_dict(data["swing"]))
     except (KeyError, TypeError, ValueError) as exc:
         raise LayoutError(f"malformed layout: {exc!r}") from exc
 
