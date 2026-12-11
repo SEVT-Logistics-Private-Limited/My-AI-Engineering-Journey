@@ -33,6 +33,7 @@ scripts/check_live_untouched.sh     # guard: no live file changed, live tests pa
 | [src/pickplace_abcd/adapters.py](src/pickplace_abcd/adapters.py) | `FramedScene`, `FramedCamera`: the simulator seen from a station |
 | [src/pickplace_abcd/controller.py](src/pickplace_abcd/controller.py) | `StationController`: the live arm controller in a station's frame |
 | [src/pickplace_abcd/env.py](src/pickplace_abcd/env.py) | `StationPickPlaceEnv`: the live env at any station (`set_station`) |
+| [src/pickplace_abcd/pick.py](src/pickplace_abcd/pick.py) | `ABCDPick`: the live supervised pick plus a narrow-hold check (failure F2) |
 | [src/pickplace_abcd/boundary.py](src/pickplace_abcd/boundary.py), [equivalence.py](src/pickplace_abcd/equivalence.py) | Equivalence tests E0, E-IK, E2-free, E1, E2 |
 | [docs/design.md](docs/design.md) | Joint-limit audit, layout decisions, adapters, findings, deviations from the plan |
 | [docs/failures.md](docs/failures.md) | Every gate failure: root cause, fix, regression test |

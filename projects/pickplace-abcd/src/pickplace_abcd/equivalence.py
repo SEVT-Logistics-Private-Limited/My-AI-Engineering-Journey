@@ -119,14 +119,19 @@ class Condition:
     station: str           # station name for env="station" ("FRONT" = 0 deg)
     obs_source: str        # "perception" (release, camera) or "ground_truth"
     random_yaw: bool = False
+    pick: str = "live"     # "live": the live supervised pick; "abcd": plus the narrow-hold check (pick.ABCDPick, F2)
 
 
 def run_condition(cond: Condition, episodes: int, seed: int) -> dict:
-    """Run the live release loop on ``cond``'s env; per episode: the record, a digest and the path.
+    """Run the live release loop on ``cond``'s env; per episode: the record, a digest, the path and the pick
+    recoveries.
 
-    digest: SHA-256 over the reset observation and every (action, observation) pair, in order, as raw bytes.
-    path:   (ticks, 6) hand and cube positions in the frame the skills see, after every control tick.
+    digest:     SHA-256 over the reset observation and every (action, observation) pair, in order, as raw bytes.
+    path:       (ticks, 6) hand and cube positions in the frame the skills see, after every control tick.
+    recoveries: the ABCD pick's recovery reasons (``pick="abcd"`` only; always empty for the live pick).
     """
+    if cond.pick not in ("live", "abcd"):
+        raise ValueError(f"{cond.name}: unknown pick {cond.pick!r}")
     from pickplace.config import load_config, project_path
     from pickplace.env_place import PickPlaceEnv
 
@@ -170,6 +175,16 @@ def run_condition(cond: Condition, episodes: int, seed: int) -> dict:
             pass
 
     ev.PickPlaceEnv, ev.FrameRecorder = make_env, Sampler
+    recoveries: list[list[str]] = []
+    if cond.pick == "abcd":
+        from .pick import abcd_pick_run
+
+        def learned_pick(env, model, obs, info, rec, max_steps):     # same contract as the live _learned_pick
+            run = abcd_pick_run(env, model, obs, info, rec, max_steps)
+            recoveries.append(list(run.recoveries) + ([f"gave up: {run.gave_up}"] if run.gave_up else []))
+            return run.obs, run.info, run.steps
+
+        ev._learned_pick = learned_pick
     lift = str(project_path(ev.DEFAULT_MODELS["lift"]))
     t0 = time.time()
     with contextlib.redirect_stdout(io.StringIO()):          # the live evaluator prints per-episode notes
@@ -181,6 +196,7 @@ def run_condition(cond: Condition, episodes: int, seed: int) -> dict:
         "records": [{k: v for k, v in r.items() if k not in RECORD_SKIP} for r in records],
         "digests": [e["hash"].hexdigest() for e in episodes_log],
         "paths": [np.array(e["path"], float).reshape(-1, 6) for e in episodes_log],
+        "recoveries": recoveries if cond.pick == "abcd" else [[] for _ in range(episodes)],
     }
 
 
@@ -189,6 +205,15 @@ def outcomes(run: dict) -> dict[str, int]:
     for r in run["records"]:
         counts[r["outcome"]] = counts.get(r["outcome"], 0) + 1
     return counts
+
+
+def recovery_counts(run: dict) -> dict[str, list[int]]:
+    """Pick recoveries by reason, with the seeds they happened on (so none goes unseen)."""
+    seen: dict[str, list[int]] = {}
+    for i, reasons in enumerate(run["recoveries"]):
+        for reason in reasons:
+            seen.setdefault(reason, []).append(run["seed"] + i)
+    return seen
 
 
 def _same(a, b) -> bool:

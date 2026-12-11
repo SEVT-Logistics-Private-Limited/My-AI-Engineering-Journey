@@ -7,7 +7,8 @@
     E-IK     1,000 reachable targets per station: joint 1 = front + theta, joints 2-7 equal     within 1e-4 rad
     E2-free  the controller's own motion per station vs the front, no contact (diagnostic)      within 1 mm
     E1       station env at 0 deg vs the live env, release controller (camera), same seeds      bit-identical
-    E2       the same seeds at A-D vs the live front box (ground truth), cube flat and turned   same outcome, every seed
+    E2       the same seeds at A-D vs the live front box (ground truth), cube flat and turned,   same outcome and success,
+             ABCD pick (live supervised pick + narrow-hold check, docs/failures.md F2)           every seed
 
 E2 also reports how far the station-frame motion strays (path and final cube position): the live robot model's
 wrist rubs on itself (a permanent panda_link7 - panda_hand contact) and PyBullet resolves that friction along
@@ -39,8 +40,8 @@ def conditions(layout) -> list[E.Condition]:
              E.Condition("e1-front", "station", "FRONT", "perception")]
     for rot in (False, True):
         sfx = "-rotated" if rot else ""
-        conds.append(E.Condition(f"e2-front{sfx}", "live", "FRONT", "ground_truth", rot))
-        conds += [E.Condition(f"e2-{n}{sfx}", "station", n, "ground_truth", rot) for n in layout.names]
+        conds.append(E.Condition(f"e2-front{sfx}", "live", "FRONT", "ground_truth", rot, pick="abcd"))
+        conds += [E.Condition(f"e2-{n}{sfx}", "station", n, "ground_truth", rot, pick="abcd") for n in layout.names]
     return conds
 
 
@@ -91,10 +92,15 @@ def main() -> int:
     e2 = {}
     for rot in ("", "-rotated"):
         ref = runs[f"e2-front{rot}"]
-        e2[f"front{rot}"] = {"outcomes": E.outcomes(ref)}
+        e2[f"front{rot}"] = {"outcomes": E.outcomes(ref), "recoveries": E.recovery_counts(ref)}
         for n in layout.names:
-            e2[f"{n}{rot}"] = {"outcomes": E.outcomes(runs[f"e2-{n}{rot}"]), **E.compare_rotated(ref, runs[f"e2-{n}{rot}"])}
-    gates["E2"] = {"pass": all(v.get("same_outcome", args.episodes) == args.episodes for v in e2.values()), "runs": e2}
+            run = runs[f"e2-{n}{rot}"]
+            e2[f"{n}{rot}"] = {"outcomes": E.outcomes(run), "recoveries": E.recovery_counts(run),
+                               **E.compare_rotated(ref, run)}
+    for v in e2.values():
+        v["pass"] = v["outcomes"].get("success", 0) == args.episodes and \
+            v.get("same_outcome", args.episodes) == args.episodes
+    gates["E2"] = {"pass": all(v["pass"] for v in e2.values()), "runs": e2}
     summary["seconds"] = round(time.time() - t0, 1)
     summary["run_seconds"] = {k: r["seconds"] for k, r in runs.items()}
     summary["pass"] = all(g["pass"] for g in gates.values())
@@ -114,11 +120,12 @@ def main() -> int:
     print(f"E1       {'PASS' if gates['E1']['pass'] else 'FAIL'}  {e1['identical']}/{e1['episodes']} episodes "
           f"bit-identical  outcomes live {gates['E1']['outcomes']['e1-live']} station {gates['E1']['outcomes']['e1-front']}")
     for k, v in e2.items():
+        verdict = 'PASS' if v['pass'] else 'FAIL'
         if "same_outcome" not in v:
-            print(f"E2       ref   {k:20s} outcomes {v['outcomes']}")
+            print(f"E2       {verdict}  {k:20s} (reference) outcomes {v['outcomes']}  pick recoveries {v['recoveries']}")
             continue
-        print(f"E2       {'PASS' if v['same_outcome'] == args.episodes else 'FAIL'}  {k:20s} same outcome "
-              f"{v['same_outcome']}/{v['episodes']}  outcomes {v['outcomes']}  final cube dev mm {v['final_cube_mm']}  "
+        print(f"E2       {verdict}  {k:20s} same outcome {v['same_outcome']}/{v['episodes']}  outcomes {v['outcomes']}  "
+              f"pick recoveries {v['recoveries']}  final cube dev mm {v['final_cube_mm']}  "
               f"cube path dev mm {v['cube_path_mm']}")
     print(f"overall  {'PASS' if summary['pass'] else 'FAIL'}  ({summary['seconds']} s)")
     if args.json:

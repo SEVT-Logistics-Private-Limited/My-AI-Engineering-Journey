@@ -126,6 +126,25 @@ The difference scales like sin 2θ: 1.9e-3 at 45°, 8.7e-5 at 90°, 2.1e-3 at 13
 
 Both findings are in the live project, which this project never edits. They are reported to its owner and not fixed here.
 
+## The ABCD pick: refusing an edge hold (failure F2)
+
+The first E2 run found one topple (50146@B, [failures.md F2](failures.md)). Its root cause is in the live release controller, not the frames:
+
+- **What happens:** the descending fingers tip the cube about 11°. In about 1 pick in 300 they close on a cube tipped 36–45°, gripping two **edges** instead of two faces. Set down like that, the cube can land on a corner and stay balanced there.
+- **How it shows:** the fingers stand **narrower** than the cube. Over 3,000 tuning picks (seeds 10000–10299, live front and A–D, flat and turned cubes):
+
+  | Hold | Picks | Finger width | Cube tilt in the hand |
+  |---|---|---|---|
+  | Edge to edge | 10 | 25.8–38.7 mm | 36–45° |
+  | Face to face | 2,990 | 39.5 mm and up | any (wide holds reach 41° too, and set down safely) |
+
+- **The fix (`pick.ABCDPick`):** a subclass of the live `SupervisedPick` that adds one check once the cube is lifted. Fingers under `NARROW_HOLD_FRACTION` = 0.975 × the cube (39.0 mm) mean an edge hold. The live supervisor's own recovery for a diagonal hold then runs: put the cube down, let go, back off, look, pick again (at most 3 times, each recorded).
+  - Uses only the gripper's width, as a real arm would.
+  - The live diagonal check is unchanged; the live project is not edited.
+- **Where it runs:** E2 runs it at the live front box and at every station, and requires success on every seed as well as the same outcome. E1 keeps the pure live loop, since it proves the env bit-identical to live.
+
+SWEEP_RESULTS
+
 ## Deviations from the plan's letter (and why)
 
 | Plan says | Done | Why |
@@ -136,4 +155,5 @@ Both findings are in the live project, which this project never edits. They are 
 | A PR template | [PR_CHECKLIST.md](PR_CHECKLIST.md), pasted into each PR | A repository-wide template would apply to every project's PRs. |
 | Empty module stubs in Phase 0 | Each module is added in the phase that implements it | Empty files would only document intent. |
 | E2: station-frame paths within 1 mm | E2 gates on the same outcome for every seed (flat and rotated cubes) and reports path deviations; new E2-free holds the adapters to 1 mm | The live robot model's permanent wrist self-contact makes PyBullet's physics direction-dependent (D6). |
+| E2: same outcomes with the live release controller | E2 runs the ABCD pick (the live supervised pick plus a narrow-hold check) at the front and the stations, and also requires success on every seed | The live pick lets an edge hold through, which toppled 2 times in 6,000 measured runs (F2). E1 still runs the pure live loop. |
 | FramedScene `zones`: this station's drop zone | No zones yet (`zones=True` is refused) | The drop zones are drawn with the station world (Phase 3) and used by the place (Phase 6). Phase 2's gates use the random goals, as the live evaluations do. |
