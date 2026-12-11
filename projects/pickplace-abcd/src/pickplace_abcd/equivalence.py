@@ -255,14 +255,46 @@ def compare_rotated(ref: dict, run: dict, tol: float = E2_PATH_TOL) -> dict:
 
 
 # -------------------------------------------------------------------- E2-free
+def reachable_targets(n: int, seed: int, cfg, min_hand_z: float = 0.05) -> list[tuple[np.ndarray, float]]:
+    """``n`` random hand targets (station frame) that the front arm reaches from home: positions uniform in the
+    workspace box with the hand at least ``min_hand_z`` above the floor, wrist yaws in +-45 deg. Reachable: the
+    live IK, started at home, puts the hand within 1 cm and 3 deg of the target (the E-IK rule)."""
+    import pybullet as p
+
+    from pickplace.kinematics import PandaController, orientation_error, top_down_orientation
+    from pickplace.sim import ARM_JOINTS, Scene
+
+    scene = Scene(cfg, coupled_fingers=True)
+    try:
+        live = PandaController(scene)
+        rng = np.random.default_rng(seed)
+        lo, hi = np.array(cfg.workspace.ee_low), np.array(cfg.workspace.ee_high)
+        lo[2] = max(lo[2], min_hand_z)
+        out = []
+        while len(out) < n:
+            pos, yaw = rng.uniform(lo, hi), float(rng.uniform(-math.pi / 4, math.pi / 4))
+            for j, v in zip(ARM_JOINTS, cfg.robot.home_joints):
+                p.resetJointState(scene.robot_id, j, v, physicsClientId=scene.client)
+            q = live.solve_ik(pos, top_down_orientation(yaw), yaw)
+            for j, v in zip(ARM_JOINTS, q):
+                p.resetJointState(scene.robot_id, j, float(v), physicsClientId=scene.client)
+            ee, orn = live.ee_pose()
+            if np.linalg.norm(ee - pos) <= 0.01 and orientation_error(orn, top_down_orientation(yaw)) <= math.radians(3):
+                out.append((pos, yaw))
+        return out
+    finally:
+        scene.close()
+
+
 def free_motion_equivalence(angles_deg, targets: int, seed: int, filter_wrist_contact: bool, cfg=None) -> dict:
     """The controller's own motion at each station vs the front, with no cube contact (diagnostic).
 
-    From home, ``targets`` random hand targets in the workspace box, each reached with ``move_to`` then
-    ``move_linear`` back up (the two motions the skills use), recording the station-frame hand position after
-    every control tick. The cube is out of reach. With ``filter_wrist_contact`` the live model's permanent
-    ``panda_link7``-``panda_hand`` self-contact is switched off (in this test's world only): its friction is
-    resolved along world-aligned axes, the one direction-dependent term in free motion (``docs/design.md``).
+    ``targets`` reachable hand targets (``reachable_targets``). For each: back home, ``move_to`` the target, then
+    ``move_linear`` straight up (the motions the skills use), recording the station-frame hand position after every
+    control tick. Starting each target from home keeps one target's ending from carrying into the next. The cube
+    is out of reach. With ``filter_wrist_contact`` the live model's permanent ``panda_link7``-``panda_hand``
+    self-contact is switched off (in this test's world only): its friction is resolved along world-aligned axes,
+    the one direction-dependent term in free motion (``docs/design.md``, D6).
     """
     import pybullet as p
 
@@ -273,8 +305,10 @@ def free_motion_equivalence(angles_deg, targets: int, seed: int, filter_wrist_co
     from .controller import StationController
 
     cfg = cfg or load_config()
+    goals = reachable_targets(targets, seed, cfg)
+    top = float(cfg.workspace.ee_high[2])
 
-    def run(theta: float) -> np.ndarray:
+    def run(theta: float) -> tuple[np.ndarray, int]:
         scene = Scene(cfg, coupled_fingers=True)
         try:
             if filter_wrist_contact:
@@ -284,28 +318,27 @@ def free_motion_equivalence(angles_deg, targets: int, seed: int, filter_wrist_co
             framed.reset_robot()
             framed.place_object(np.array([-0.5, 0.0]), 0.0)            # behind the robot in every station frame
             ctl = StationController(framed, theta)
-            rng = np.random.default_rng(seed)
-            lo, hi = np.array(cfg.workspace.ee_low), np.array(cfg.workspace.ee_high)
-            path = []
+            path, missed = [], 0
 
             def rec():
                 path.append(ctl.ee_position())
 
-            for _ in range(targets):
-                target, yaw = rng.uniform(lo, hi), float(rng.uniform(-math.pi / 4, math.pi / 4))
-                ctl.move_to(target, yaw, max_steps=60, on_step=rec)
-                ctl.move_linear(np.r_[target[:2], hi[2]], yaw, on_step=rec)
-            return np.array(path)
+            for target, yaw in goals:
+                ctl.move_home(on_step=rec)
+                missed += not ctl.move_to(target, yaw, on_step=rec)
+                ctl.move_linear(np.r_[target[:2], top], yaw, on_step=rec)
+            return np.array(path), missed
         finally:
             scene.close()
 
-    front = run(0.0)
-    out = {"filter_wrist_contact": filter_wrist_contact, "targets": targets, "ticks": len(front), "stations": {}}
+    front, front_missed = run(0.0)
+    out = {"filter_wrist_contact": filter_wrist_contact, "targets": targets, "ticks": len(front),
+           "front_unconverged": front_missed, "stations": {}}
     for angle in angles_deg:
-        path = run(math.radians(angle))
+        path, missed = run(math.radians(angle))
         n = min(len(path), len(front))
         dev = float(np.max(np.linalg.norm(path[:n] - front[:n], axis=1))) if n else math.inf
-        out["stations"][f"{angle:g}"] = {"ticks": len(path), "max_hand_m": dev}
+        out["stations"][f"{angle:g}"] = {"ticks": len(path), "unconverged": missed, "max_hand_m": dev}
     return out
 
 
