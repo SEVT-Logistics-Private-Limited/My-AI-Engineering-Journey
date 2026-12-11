@@ -1,0 +1,648 @@
+{
+  "seed": 57000,
+  "episodes": 300,
+  "ik_targets": 1000,
+  "stations": {
+    "STATION_A": 45.0,
+    "STATION_B": 130.0,
+    "STATION_C": -130.0,
+    "STATION_D": -45.0
+  },
+  "gates": {
+    "E0": {
+      "pass": true,
+      "reached": [
+        "agent",
+        "camera",
+        "config",
+        "env",
+        "env_place",
+        "failures",
+        "kinematics",
+        "perception",
+        "pick_recovery",
+        "pipeline",
+        "place_recovery",
+        "rewards",
+        "sim",
+        "task",
+        "utils",
+        "video",
+        "zones"
+      ],
+      "bypasses": [],
+      "own_bypasses": []
+    },
+    "E-IK": {
+      "pass": true,
+      "tol_rad": 0.0001,
+      "stations": [
+        {
+          "angle_deg": 45.0,
+          "targets": 1000,
+          "unreachable_skipped": 62,
+          "max_joint1_error": 1.772457736137767e-10,
+          "max_other_error": 2.6513044017184573e-10
+        },
+        {
+          "angle_deg": 130.0,
+          "targets": 1000,
+          "unreachable_skipped": 54,
+          "max_joint1_error": 4.760458693908731e-11,
+          "max_other_error": 1.7104673233347967e-10
+        },
+        {
+          "angle_deg": -130.0,
+          "targets": 1000,
+          "unreachable_skipped": 64,
+          "max_joint1_error": 1.896519696842347e-08,
+          "max_other_error": 2.3538390899607853e-08
+        },
+        {
+          "angle_deg": -45.0,
+          "targets": 1000,
+          "unreachable_skipped": 50,
+          "max_joint1_error": 3.2934543980900344e-11,
+          "max_other_error": 8.83143098581729e-11
+        }
+      ]
+    },
+    "E2-free": {
+      "pass": true,
+      "tol_m": 0.001,
+      "contact_free": {
+        "contact_free": true,
+        "targets": 100,
+        "ticks": 2586,
+        "front_unconverged": 0,
+        "front_contact_ticks": 0,
+        "stations": {
+          "45": {
+            "ticks": 2586,
+            "unconverged": 0,
+            "contact_ticks": 0,
+            "max_hand_m": 6.887424752550731e-08
+          },
+          "130": {
+            "ticks": 2586,
+            "unconverged": 0,
+            "contact_ticks": 0,
+            "max_hand_m": 7.012820325127183e-08
+          },
+          "-130": {
+            "ticks": 2586,
+            "unconverged": 0,
+            "contact_ticks": 0,
+            "max_hand_m": 6.555003622563634e-08
+          },
+          "-45": {
+            "ticks": 2586,
+            "unconverged": 0,
+            "contact_ticks": 0,
+            "max_hand_m": 6.88742475717002e-08
+          }
+        }
+      },
+      "live_contacts_for_contrast": {
+        "contact_free": false,
+        "targets": 100,
+        "ticks": 2559,
+        "front_unconverged": 0,
+        "front_contact_ticks": 2559,
+        "stations": {
+          "45": {
+            "ticks": 2562,
+            "unconverged": 0,
+            "contact_ticks": 2562,
+            "max_hand_m": 0.45998686441559034
+          },
+          "130": {
+            "ticks": 2562,
+            "unconverged": 0,
+            "contact_ticks": 2562,
+            "max_hand_m": 0.4599884167136385
+          },
+          "-130": {
+            "ticks": 2561,
+            "unconverged": 0,
+            "contact_ticks": 2561,
+            "max_hand_m": 0.41596733114881146
+          },
+          "-45": {
+            "ticks": 2562,
+            "unconverged": 0,
+            "contact_ticks": 2562,
+            "max_hand_m": 0.45998673272577534
+          }
+        }
+      }
+    },
+    "E1": {
+      "pass": true,
+      "identical": 300,
+      "episodes": 300,
+      "mismatches": [],
+      "outcomes": {
+        "e1-live": {
+          "success": 300
+        },
+        "e1-front": {
+          "success": 300
+        }
+      }
+    },
+    "E2": {
+      "pass": true,
+      "runs": {
+        "front": {
+          "outcomes": {
+            "success": 300
+          },
+          "recoveries": {
+            "stalled": [
+              57019,
+              57233
+            ],
+            "diagonal": [
+              57027,
+              57030,
+              57035,
+              57053,
+              57099,
+              57225,
+              57235,
+              57235,
+              57256,
+              57266,
+              57285,
+              57288,
+              57294
+            ],
+            "missed": [
+              57132
+            ],
+            "narrow": [
+              57179,
+              57267
+            ]
+          },
+          "pass": true
+        },
+        "STATION_A": {
+          "outcomes": {
+            "success": 300
+          },
+          "recoveries": {
+            "stalled": [
+              57008,
+              57069,
+              57267,
+              57268
+            ],
+            "narrow": [
+              57019,
+              57179,
+              57184,
+              57264
+            ],
+            "diagonal": [
+              57019,
+              57030,
+              57035,
+              57044,
+              57051,
+              57053,
+              57099,
+              57176,
+              57225,
+              57233,
+              57256,
+              57266,
+              57285,
+              57288,
+              57294
+            ],
+            "missed": [
+              57115,
+              57132
+            ],
+            "re-place off goal": [
+              57235
+            ]
+          },
+          "same_outcome": 300,
+          "episodes": 300,
+          "outcome_mismatches": [],
+          "seeds_over_path_tol": 276,
+          "path_tol_mm": 1.0,
+          "hand_path_mm": {
+            "median": 3.141,
+            "p95": 288.421,
+            "max": 491.678
+          },
+          "cube_path_mm": {
+            "median": 3.851,
+            "p95": 70.715,
+            "max": 308.088
+          },
+          "final_cube_mm": {
+            "median": 0.7,
+            "p95": 3.944,
+            "max": 14.782
+          },
+          "tick_count_diff": {
+            "median": 0.0,
+            "p95": 2.0,
+            "max": 62.0
+          },
+          "pass": true
+        },
+        "STATION_B": {
+          "outcomes": {
+            "success": 300
+          },
+          "recoveries": {
+            "diagonal": [
+              57017,
+              57030,
+              57035,
+              57044,
+              57051,
+              57053,
+              57099,
+              57144,
+              57176,
+              57225,
+              57256,
+              57266,
+              57281,
+              57285,
+              57288,
+              57294
+            ],
+            "stalled": [
+              57019,
+              57248,
+              57264
+            ],
+            "missed": [
+              57132,
+              57179
+            ],
+            "re-place off goal": [
+              57235
+            ]
+          },
+          "same_outcome": 300,
+          "episodes": 300,
+          "outcome_mismatches": [],
+          "seeds_over_path_tol": 277,
+          "path_tol_mm": 1.0,
+          "hand_path_mm": {
+            "median": 3.154,
+            "p95": 359.754,
+            "max": 476.17
+          },
+          "cube_path_mm": {
+            "median": 3.933,
+            "p95": 94.361,
+            "max": 315.221
+          },
+          "final_cube_mm": {
+            "median": 0.706,
+            "p95": 5.311,
+            "max": 14.431
+          },
+          "tick_count_diff": {
+            "median": 0.0,
+            "p95": 8.05,
+            "max": 62.0
+          },
+          "pass": true
+        },
+        "STATION_C": {
+          "outcomes": {
+            "success": 300
+          },
+          "recoveries": {
+            "stalled": [
+              57008,
+              57061,
+              57069
+            ],
+            "narrow": [
+              57019,
+              57179,
+              57233
+            ],
+            "diagonal": [
+              57030,
+              57035,
+              57051,
+              57053,
+              57099,
+              57176,
+              57225,
+              57235,
+              57256,
+              57266,
+              57285,
+              57288,
+              57294
+            ],
+            "missed": [
+              57132
+            ]
+          },
+          "same_outcome": 300,
+          "episodes": 300,
+          "outcome_mismatches": [],
+          "seeds_over_path_tol": 276,
+          "path_tol_mm": 1.0,
+          "hand_path_mm": {
+            "median": 3.024,
+            "p95": 312.704,
+            "max": 442.744
+          },
+          "cube_path_mm": {
+            "median": 4.01,
+            "p95": 80.67,
+            "max": 325.847
+          },
+          "final_cube_mm": {
+            "median": 0.671,
+            "p95": 3.279,
+            "max": 19.779
+          },
+          "tick_count_diff": {
+            "median": 0.0,
+            "p95": 3.05,
+            "max": 33.0
+          },
+          "pass": true
+        },
+        "STATION_D": {
+          "outcomes": {
+            "success": 300
+          },
+          "recoveries": {
+            "stalled": [
+              57008,
+              57019,
+              57069,
+              57268
+            ],
+            "diagonal": [
+              57030,
+              57035,
+              57051,
+              57053,
+              57099,
+              57176,
+              57225,
+              57256,
+              57266,
+              57285,
+              57288,
+              57294
+            ],
+            "missed": [
+              57132,
+              57264
+            ],
+            "narrow": [
+              57179,
+              57184
+            ],
+            "re-place off goal": [
+              57235
+            ]
+          },
+          "same_outcome": 300,
+          "episodes": 300,
+          "outcome_mismatches": [],
+          "seeds_over_path_tol": 273,
+          "path_tol_mm": 1.0,
+          "hand_path_mm": {
+            "median": 3.224,
+            "p95": 287.995,
+            "max": 450.134
+          },
+          "cube_path_mm": {
+            "median": 3.892,
+            "p95": 49.393,
+            "max": 277.884
+          },
+          "final_cube_mm": {
+            "median": 0.704,
+            "p95": 3.058,
+            "max": 17.727
+          },
+          "tick_count_diff": {
+            "median": 0.0,
+            "p95": 2.0,
+            "max": 62.0
+          },
+          "pass": true
+        },
+        "front-rotated": {
+          "outcomes": {
+            "success": 300
+          },
+          "recoveries": {
+            "diagonal": [
+              57035
+            ]
+          },
+          "pass": true
+        },
+        "STATION_A-rotated": {
+          "outcomes": {
+            "success": 300
+          },
+          "recoveries": {
+            "stalled": [
+              57008,
+              57264,
+              57268
+            ],
+            "diagonal": [
+              57035
+            ]
+          },
+          "same_outcome": 300,
+          "episodes": 300,
+          "outcome_mismatches": [],
+          "seeds_over_path_tol": 261,
+          "path_tol_mm": 1.0,
+          "hand_path_mm": {
+            "median": 2.116,
+            "p95": 204.84,
+            "max": 419.619
+          },
+          "cube_path_mm": {
+            "median": 2.642,
+            "p95": 12.269,
+            "max": 215.916
+          },
+          "final_cube_mm": {
+            "median": 0.632,
+            "p95": 2.018,
+            "max": 8.277
+          },
+          "tick_count_diff": {
+            "median": 0.0,
+            "p95": 1.0,
+            "max": 31.0
+          },
+          "pass": true
+        },
+        "STATION_B-rotated": {
+          "outcomes": {
+            "success": 300
+          },
+          "recoveries": {
+            "stalled": [
+              57008,
+              57268
+            ],
+            "diagonal": [
+              57035
+            ],
+            "re-place off goal": [
+              57137
+            ],
+            "narrow": [
+              57264
+            ]
+          },
+          "same_outcome": 300,
+          "episodes": 300,
+          "outcome_mismatches": [],
+          "seeds_over_path_tol": 249,
+          "path_tol_mm": 1.0,
+          "hand_path_mm": {
+            "median": 1.812,
+            "p95": 206.343,
+            "max": 455.404
+          },
+          "cube_path_mm": {
+            "median": 2.324,
+            "p95": 12.132,
+            "max": 228.582
+          },
+          "final_cube_mm": {
+            "median": 0.631,
+            "p95": 1.823,
+            "max": 12.801
+          },
+          "tick_count_diff": {
+            "median": 0.0,
+            "p95": 1.0,
+            "max": 91.0
+          },
+          "pass": true
+        },
+        "STATION_C-rotated": {
+          "outcomes": {
+            "success": 300
+          },
+          "recoveries": {
+            "stalled": [
+              57008,
+              57264
+            ],
+            "diagonal": [
+              57035
+            ]
+          },
+          "same_outcome": 300,
+          "episodes": 300,
+          "outcome_mismatches": [],
+          "seeds_over_path_tol": 262,
+          "path_tol_mm": 1.0,
+          "hand_path_mm": {
+            "median": 1.881,
+            "p95": 202.46,
+            "max": 419.618
+          },
+          "cube_path_mm": {
+            "median": 2.413,
+            "p95": 11.819,
+            "max": 204.039
+          },
+          "final_cube_mm": {
+            "median": 0.611,
+            "p95": 1.692,
+            "max": 8.516
+          },
+          "tick_count_diff": {
+            "median": 0.0,
+            "p95": 1.0,
+            "max": 29.0
+          },
+          "pass": true
+        },
+        "STATION_D-rotated": {
+          "outcomes": {
+            "success": 300
+          },
+          "recoveries": {
+            "stalled": [
+              57008,
+              57268
+            ],
+            "diagonal": [
+              57035
+            ],
+            "narrow": [
+              57264
+            ]
+          },
+          "same_outcome": 300,
+          "episodes": 300,
+          "outcome_mismatches": [],
+          "seeds_over_path_tol": 259,
+          "path_tol_mm": 1.0,
+          "hand_path_mm": {
+            "median": 1.888,
+            "p95": 204.84,
+            "max": 419.63
+          },
+          "cube_path_mm": {
+            "median": 2.47,
+            "p95": 12.116,
+            "max": 218.666
+          },
+          "final_cube_mm": {
+            "median": 0.678,
+            "p95": 1.936,
+            "max": 8.277
+          },
+          "tick_count_diff": {
+            "median": 0.0,
+            "p95": 1.0,
+            "max": 28.0
+          },
+          "pass": true
+        }
+      }
+    }
+  },
+  "seconds": 566.3,
+  "run_seconds": {
+    "e1-live": 348.8,
+    "e1-front": 351.7,
+    "e2-front": 138.5,
+    "e2-STATION_A": 142.0,
+    "e2-STATION_B": 140.1,
+    "e2-STATION_C": 138.7,
+    "e2-STATION_D": 146.4,
+    "e2-front-rotated": 144.1,
+    "e2-STATION_A-rotated": 151.1,
+    "e2-STATION_B-rotated": 147.5,
+    "e2-STATION_C-rotated": 121.4,
+    "e2-STATION_D-rotated": 119.5
+  },
+  "pass": true
+}

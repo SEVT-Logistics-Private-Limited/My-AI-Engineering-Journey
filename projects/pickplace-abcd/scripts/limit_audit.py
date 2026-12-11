@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import argparse
 import contextlib
-import importlib.util
 import io
 import json
 import math
@@ -28,7 +27,8 @@ import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-LIVE = Path(__file__).resolve().parents[2] / "vision-rl-pickplace"
+from pickplace_abcd.equivalence import live_evaluate
+
 TUNING_SEED = 10000
 PANDA_LIMIT_DEG = 166.0             # the real Franka Panda's joint 1 and joint 7 (+-2.8973 rad); PyBullet's URDF allows 170
 LIMIT_MARGIN_DEG = 8.0
@@ -39,14 +39,6 @@ CONDITIONS = {                       # name: (controller, random_yaw)
     "learned-camera": ("learned", False),
     "learned-camera-rotated": ("learned", True),
 }
-
-
-def _live_evaluate():
-    """The live evaluation script, imported as a module (it is a script, not part of the package)."""
-    spec = importlib.util.spec_from_file_location("live_evaluate", LIVE / "scripts" / "evaluate.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def run_condition(name: str, episodes: int, seed: int) -> dict:
@@ -69,7 +61,7 @@ def run_condition(name: str, episodes: int, seed: int) -> dict:
         stats["ticks"] += 1
 
     sim.Scene.step = recording_step
-    ev = _live_evaluate()
+    ev = live_evaluate()
     cfg = load_config()
     lift, place = str(project_path(ev.DEFAULT_MODELS["lift"])), str(project_path(ev.DEFAULT_MODELS["place_skill"]))
     t0 = time.time()
