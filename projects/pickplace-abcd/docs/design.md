@@ -188,6 +188,25 @@ Earlier runs, each stopped by one failure and rerun on fresh seeds after the fix
 
 The detection errors are the same at all four stations, to the micrometre: with the same seeds, each station's camera sees the same image of the same spawn (the cameras and spawns are the front's, turned), so the live detector returns the same answer.
 
+## Phase 4: turn, then pick
+
+- **`motion.turn_to`:** from the tucked home pose, empty-handed, joint 1 only. Minimum-jerk profile (zero speed and acceleration at both ends) peaking at 54°/s: 0.9 × the 60°/s limit, because the measured speed lags the command slightly (a profile peaking at 60°/s measured 59.65°/s, too close to the limit). Joints 2–7 are commanded to home throughout. The limits live in `config/abcd.yaml` (`turn:`).
+- **Checks, in code, every control tick** (24 Hz), each with its stage label:
+
+  | When | Check | On a breach |
+  |---|---|---|
+  | Before moving | Joints 2–7 within 0.5° of home, joint 1 still | `turn` "not at home", nothing moves |
+  | Before moving | Target within the joint-1 limit − margin (166° − 8°) | `limit`, nothing moves |
+  | Every tick | Joint 1 (measured) within 158° | `limit` |
+  | Every tick | Joint-1 speed (measured) ≤ 60°/s | `turn` "speed" |
+  | Every tick | Joints 2–7 within 0.5° of home | `turn` "drift" |
+  | Every tick | No contact with anything except the live model's permanent wrist self-contact (D6) | `turn` "contact" |
+  | At the end | Joint 1 within 0.1° of the target and still, within 1 s after the profile | `turn` "did not arrive" |
+
+  A breach commands every joint to hold where it is. `tests/test_motion.py` injects each breach (an obstacle on the hand's path, a 90°/s profile, a knocked elbow, a start past the limit, an unreachable tolerance) and checks the label and the hold.
+- **In the episode:** `env.reset(seed, options={"turn_from": station})` builds the world with the cube in the pick station's box and the arm at home facing `turn_from`, turns, then lets the live reset continue (camera primed, wrist aligned, hand to its start). The turn draws nothing from the seed's generator, so the cube, the goal and the hand's start are the same as without it. A stopped turn raises `TurnError`; `pick.turn_and_pick` turns it into a labelled episode. B ↔ C turns go the long way, through the front (260°), because joint 1 cannot pass ±166°.
+- **The pick** is the Phase 2 release pick (`pick.ABCDPick`): the learned pick with `pick_recovery`, `align_wrist`, the occlusion check and the narrow-hold check. The gate script refuses to run if any of the live release switches is off.
+
 ## Deviations from the plan's letter (and why)
 
 | Plan says | Done | Why |
