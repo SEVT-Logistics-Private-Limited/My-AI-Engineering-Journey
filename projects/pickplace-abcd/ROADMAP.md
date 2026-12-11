@@ -29,7 +29,7 @@ The repository's [quality bar](../../ROADMAP.md#quality-bar-zero-failures) appli
 | 3 | Four cameras + perception (with neighbour masks) | Detection 4 × 300; search 1,200/1,200; empty-station checks | Done ([results](docs/design.md#phase-3-gate-results)) |
 | 4 | Turn + pick at each station | 4 × 300, plus 4 × 300 with a rotated block | Done ([results](docs/design.md#phase-4-gate-results)) |
 | 5 | Swing between stations | 12 × 300 swings, 0 drops; margin, rebase and hand-over tests | Done ([results](docs/design.md#phase-5-gate-results), [F7–F9](docs/failures.md)) |
-| 6 | Place at the target station | 12 × 300 full runs, plus 12 × 300 rotated | In progress (gate running; [F10–F11](docs/failures.md)) |
+| 6 | Place at the target station | 12 × 300 full runs, plus 12 × 300 rotated | Done ([results](docs/design.md#phase-6-gate-results), [F10–F11](docs/failures.md)) |
 | 7 | Executor, spec v2, rule planner | Shared cases 100%; 12 × 300 through the executor | Next |
 | 8 | Release verification | Full matrix plus 3,000 mixed in a row | |
 | 9 | Real planner (with Person A) | 1,200/1,200 end to end | |

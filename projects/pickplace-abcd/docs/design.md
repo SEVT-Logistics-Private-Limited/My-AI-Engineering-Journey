@@ -304,7 +304,20 @@ Sweep 3: slip mean 0.69 mm, max 3.11 mm (was up to 9.04 mm without the re-seat);
 
 ### Phase 6 gate results
 
-Gate running on seeds 65000–72199; results follow.
+`python scripts/chain_gate.py --seeds 65000-72199 --learned --json docs/data/phase6_chain.json` at commit `c567efc`, camera mode, release switches on, planned place. Gate seeds 65000–68599 flat (each pair 300 seeds of its own), 68600–72199 rotated block (random yaw in the live `object.yaw_range`); the learned place reuses the flat seeds of the 6 pairs ending at A or D. 9,000 episodes in 72.5 min on 4 cores. [Data](data/phase6_chain.json).
+
+| Test | Pass rule | Result |
+|---|---|---|
+| Full chain, planned place: 12 pairs × 300 | 3,600/3,600 | **PASS** 3,600/3,600 (every pair 300/300); at b only 3,600, seen at b only 3,600 |
+| Full chain, planned place, rotated block: 12 pairs × 300 | 3,600/3,600 | **PASS** 3,600/3,600 (every pair 300/300); at b only 3,600, seen at b only 3,600 |
+| Extra (not gated): learned place, 6 pairs × 300 ending at A or D | measured | 1,800/1,800 (every pair 300/300); at b only 1,800, seen at b only 1,800 |
+
+Measured along the way (flat; rotated; learned):
+
+- **Place:** distance from b's zone centre mean 3.95 mm, max 18.12 mm; mean 3.83 mm, max 17.32 mm; mean 2.00 mm, max 8.88 mm (zone half-width 50 mm). The camera's estimate of that distance (planned place) agrees within about 1 mm on average: mean 3.29 mm, max 18.43 mm (flat); mean 3.27 mm, max 17.87 mm (rotated). Tilt at rest at most 0.012°.
+- **Recoveries:** let-go retries (F10) in 86 flat places (84 once, 2 twice) and 65 rotated (64 once, 1 twice), 0 learned; 0 re-places, 0 re-seat retries. Pick recoveries: flat diagonal 110, missed 33, stalled 5, tip after diagonal 2; rotated diagonal 18, missed 8, stalled 1. Each is logged per pair in the JSON.
+- **The block in the hand:** slip during the swing max 2.66 mm; 3.06 mm; 2.31 mm (limit 10 mm).
+- **Time:** 1.86 s; 1.83 s; 2.22 s per full-chain episode (pick, re-seat, swing, place, check), 2.07 episodes/s on 4 workers.
 
 ### Phase 6 tuning
 
@@ -339,6 +352,6 @@ Sweep 2: let-go retries in 57 flat and 55 rotated places (1.6%), 0 learned; 0 re
 | FramedScene `zones`: this station's drop zone | Phase 3 draws every station's zone and gives `FramedScene` its own (`set_station`); the live `zones=True` (front-box zones) stays refused | The place uses the zones from Phase 6. Phase 2's gates use the random goals, as the live evaluations do. |
 | Phase 6: "success rule unchanged (task.py) … inside the zone" | The planned place keeps the live rule's goal tolerance around the zone centre (which lies inside the zone); the learned place uses the env's zone rule; the final check adds simulator truth that the centre is in b's zone | The live hybrid place scores against a goal point, not a zone; a tolerance circle inside the zone is the stricter of the two. |
 | Phase 6: the fully learned place for every pair | Measured on the 6 pairs ending at A or D | Decision D5b: the learned controllers run only at the front stations. |
-| Phase 6: the live planned place unchanged | Unchanged, behind a controller wrapper that, after the open, re-closes, lowers and re-opens when a finger still touches the cube (F10) | A cube snagged on a finger was carried off and lost (1 in 72 in the quick look); 1.6% of places now take this retry. |
+| Phase 6: the live planned place unchanged | Unchanged, behind a controller wrapper that, after the open, re-closes, lowers and re-opens when a finger still touches the cube (F10) | A cube snagged on a finger was carried off and lost (1 in 72 in the quick look); about 2% of planned places now take this retry (151 of 7,200 in the gate). |
 | Phase 5's re-seat: set down where the block is | Set down on the station's centre line (drop-zone centre), then re-picked (F11) | A rotated block at a back box's edge drove joint 1 past the swing limit. Phase 5's results predate this change; Phase 6's gate covers the swing with it. |
 | Gate seeds 50000–64999 | 50000–89999; Phase 6 uses 65000–72199 | Phases 2–5 used most of the original range; extended with the user. |
