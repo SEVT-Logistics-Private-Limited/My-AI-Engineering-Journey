@@ -1,0 +1,7 @@
+# Working in pickplace-abcd
+
+- **Edit only inside `projects/pickplace-abcd/`** (plus its one CI workflow, `.github/workflows/pickplace-abcd.yml`).
+- **Never edit, move or reformat anything in `projects/vision-rl-pickplace/`**: it is the live v10 project. Import `pickplace`; don't copy its code. Never run its deploy script.
+- Before every PR: `scripts/check_live_untouched.sh` must pass, and the PR description pastes the gate results ([docs/PR_CHECKLIST.md](docs/PR_CHECKLIST.md)).
+- The zero-failure quality bar ([ROADMAP.md](ROADMAP.md)) applies to every phase: a single failure stops the gate until it has a root cause in [docs/failures.md](docs/failures.md), a fix and a regression test.
+- Seeds: tuning 10000–49999, gates 50000–64999, final mixed run 90000+. Never tune on gate seeds; never reuse a gate seed after a failure.

@@ -1,0 +1,22 @@
+# Pick & Place ABCD: four stations around the arm. Each is today's front box turned about the base joint;
+# in its own frame (src/pickplace_abcd/frames.py) everything is identical to the live project.
+# Angles: degrees, counter-clockwise from the front, seen from above. Checked by stations.validate().
+stations:
+  - {name: STATION_A, angle_deg:   45, rgba: [0.12, 0.62, 0.28, 1.0]}   # front-left,  green
+  - {name: STATION_B, angle_deg:  130, rgba: [0.15, 0.36, 0.85, 1.0]}   # back-left,   blue   (joint-limit audit)
+  - {name: STATION_C, angle_deg: -130, rgba: [0.55, 0.25, 0.80, 1.0]}   # back-right,  purple (joint-limit audit)
+  - {name: STATION_D, angle_deg:  -45, rgba: [0.92, 0.78, 0.10, 1.0]}   # front-right, yellow
+
+station_frame:                  # identical for every station = today's front box (live workspace.object_x/y)
+  object_x: [0.40, 0.65]
+  object_y: [-0.20, 0.20]
+  drop_zone: {center: [0.525, 0.0], size: [0.10, 0.10]}
+
+limits:
+  joint1_limit_deg: 166         # the real Franka Panda (PyBullet's URDF allows 170)
+  margin_deg: 8
+  # Largest |joint 1| of the release controller (learned pick + scripted place, camera, flat and rotated
+  # cubes) at the front box: scripts/limit_audit.py, 300 + 300 episodes, tuning seeds 10000+ (docs/design.md).
+  joint1_excursion_deg: 27.85
+
+min_box_gap: 0.15               # metres between any two stations' boxes

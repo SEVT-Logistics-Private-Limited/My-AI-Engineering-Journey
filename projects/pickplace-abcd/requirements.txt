@@ -1,0 +1,4 @@
+# The live project first (its RL and test extras), then this package. CPU-only PyTorch:
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+-e ../vision-rl-pickplace[rl,dev]
+-e .[dev]

@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pickplace-abcd"
+version = "0.1.0"
+description = "Pick the block at any of four stations around the arm and place it at any other, reusing the live pick-and-place skills unchanged."
+requires-python = ">=3.10"
+# The live project, imported as a library and never edited. Install it first, from this checkout
+# (pip install -e ../vision-rl-pickplace[rl,dev]) or from the pinned tag pickplace-v10.
+dependencies = ["pickplace"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
