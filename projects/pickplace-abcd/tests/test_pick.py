@@ -1,4 +1,4 @@
-"""The ABCD pick: the narrow-hold check (failure F2, docs/failures.md) and its regression seeds."""
+"""The ABCD pick's narrow-hold check and the place check, as units (the episodes: test_release.py)."""
 
 from types import SimpleNamespace
 
@@ -53,24 +53,6 @@ def test_unknown_loop_is_refused():
         E.run_condition(E.Condition("x", "live", "FRONT", "ground_truth", loop="other"), 1, 10000)
 
 
-@pytest.mark.parametrize("station, seed", [("STATION_B", 50146), ("STATION_A", 10097)])
-def test_f2_regression_edge_hold_is_put_down_and_repicked(station, seed):
-    """F2: the live pick lifts the cube by two edges here and it topples on release; the ABCD pick must catch the
-    narrow hold, put the cube down, pick it again and place it upright."""
-    run = E.run_condition(E.Condition("f2", "station", station, "ground_truth", loop="abcd"), 1, seed)
-    record = run["records"][0]
-    assert run["recoveries"] == [[NARROW]]
-    assert record["outcome"] == "success"
-    assert record["tilt"] < np.deg2rad(1)
-
-
-def test_f2_still_present_in_the_live_pick():
-    """Keeps the regression honest: without the check, 10097@A still topples (if the live pick changes, revisit F2)."""
-    run = E.run_condition(E.Condition("f2-live", "station", "STATION_A", "ground_truth"), 1, 10097)
-    assert run["records"][0]["outcome"] == "toppled"
-    assert run["recoveries"] == [[]]
-
-
 # ---------------------------------------------------------------- the place check (release.check_place)
 def _result(outcome="success", cam=(0.5, 0.0, 0.02), goal=(0.5, 0.0)):
     from pickplace.pipeline import Outcome, PickPlaceResult, PickResult
@@ -122,23 +104,3 @@ def test_place_check_uses_only_robot_side_signals(cfg):
 
     assert check_place(_result(outcome="toppled"), cfg) is None
     assert check_place(_result(outcome="missed_goal"), cfg) is None
-
-
-@pytest.mark.parametrize("station", ["STATION_C", "STATION_D"])
-def test_f4_regression_dropped_cube_is_picked_and_placed_again(station):
-    """F4: gate seed 56169 lifts the cube in a wide, tilted hold (48.6 mm, 33.5 deg); lowered onto the goal, its
-    corner meets the table and it slips out (dropped_in_transit). The release must pick it up and place it again."""
-    run = E.run_condition(E.Condition("f4", "station", station, "ground_truth", loop="abcd"), 1, 56169)
-    record = run["records"][0]
-    assert run["recoveries"] == [["re-place dropped"]]
-    assert record["outcome"] == "success"
-    assert record["tilt"] < np.deg2rad(1)
-
-
-def test_f5_regression_off_centre_hold_is_placed_again():
-    """F5: gate seed 56044 (camera) holds the cube 27 mm off-centre; the live place lands it 33 mm off the goal. The
-    camera check must see that and place it again."""
-    run = E.run_condition(E.Condition("f5", "live", "FRONT", "perception", loop="abcd"), 1, 56044)
-    record = run["records"][0]
-    assert run["recoveries"] == [["re-place off goal"]]
-    assert record["outcome"] == "success"
