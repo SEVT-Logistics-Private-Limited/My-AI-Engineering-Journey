@@ -35,7 +35,7 @@ from pathlib import Path
 
 import numpy as np
 
-GATE_SEEDS = (50000, 65000)
+GATE_SEEDS = (50000, 90000)
 TUNING_SEEDS = (10000, 50000)
 CHUNK = 50
 REBASE_TOL = 1e-3
@@ -203,7 +203,7 @@ def main() -> int:
         parser.error("--blocks takes two base seeds")
     for base in blocks:
         if not any(lo <= base and base + 6 * 300 <= hi for lo, hi in (GATE_SEEDS, TUNING_SEEDS)):
-            parser.error("seeds must lie inside the gate range (50000-64999) or the tuning range (10000-49999)")
+            parser.error("seeds must lie inside the gate range (50000-89999) or the tuning range (10000-49999)")
 
     from pickplace_abcd.stations import load_layout
 

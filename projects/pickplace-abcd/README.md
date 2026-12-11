@@ -25,6 +25,7 @@ python scripts/equivalence.py       # Phase 2 gate: E0, E-IK, E2-free, E1, E2 (a
 python scripts/perception_gate.py   # Phase 3 gate: detection, four-camera search, empty stations (about 2 min)
 python scripts/pick_gate.py         # Phase 4 gate: turn to each station, then pick, 2,400 episodes (about 11 min on 4 cores)
 python scripts/swing_gate.py        # Phase 5 gate: 12 swings x 300, margin, rebase, hand-over, 4,200 episodes (about 32 min on 4 cores)
+python scripts/chain_gate.py --learned  # Phase 6 gate: full chain a->b, 12 x 300 flat + 12 x 300 rotated, plus the learned place (about 75 min on 4 cores)
 scripts/check_live_untouched.sh     # guard: no live file changed, live tests pass
 ```
 
@@ -37,8 +38,9 @@ scripts/check_live_untouched.sh     # guard: no live file changed, live tests pa
 | [src/pickplace_abcd/controller.py](src/pickplace_abcd/controller.py) | `StationController`: the live arm controller in a station's frame |
 | [src/pickplace_abcd/env.py](src/pickplace_abcd/env.py) | `StationPickPlaceEnv`: the live env at any station (`set_station`) |
 | [src/pickplace_abcd/world.py](src/pickplace_abcd/world.py), [cameras.py](src/pickplace_abcd/cameras.py) | The station world (drop zones) and the four masked station cameras with the search FIND |
-| [src/pickplace_abcd/pick.py](src/pickplace_abcd/pick.py), [release.py](src/pickplace_abcd/release.py) | `ABCDRelease`: the live hybrid controller plus a pick check (and a push-over for a block left on an edge, F8) and a place check with re-place (F2, F4, F5) |
-| [src/pickplace_abcd/reseat.py](src/pickplace_abcd/reseat.py) | `reseat`: the transport grasp before a swing (set down, look, scripted pick: a centred hold, F9) |
+| [src/pickplace_abcd/pick.py](src/pickplace_abcd/pick.py), [release.py](src/pickplace_abcd/release.py) | `ABCDRelease`: the live hybrid controller plus a pick check (and a push-over for a block left on an edge, F8) and a place check with re-place (F2, F4, F5) and a let-go check (F10) |
+| [src/pickplace_abcd/reseat.py](src/pickplace_abcd/reseat.py) | `reseat`: the transport grasp before a swing (set down on the centre line, look, scripted pick: a centred hold, F9, F11) |
+| [src/pickplace_abcd/chain.py](src/pickplace_abcd/chain.py) | `ABCDChain`: the full chain, pick at a, re-seat, swing, place in b's zone, and the final check (at b only) |
 | [src/pickplace_abcd/motion.py](src/pickplace_abcd/motion.py) | `turn_to` and `swing`: the scripted joint-1 moves (minimum jerk), with their limits checked every tick |
 | [src/pickplace_abcd/boundary.py](src/pickplace_abcd/boundary.py), [equivalence.py](src/pickplace_abcd/equivalence.py) | Equivalence tests E0, E-IK, E2-free, E1, E2 |
 | [docs/design.md](docs/design.md) | Joint-limit audit, layout decisions, adapters, findings, deviations from the plan |

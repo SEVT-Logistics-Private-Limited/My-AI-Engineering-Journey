@@ -8,11 +8,16 @@ out (tuning seeds 15633 A>D, 16731 B>D, 17757 C>D). The robot cannot tell these 
 sees nothing of a held block (the hand hides all of it), and width, hand height and the estimate at first
 contact do not separate them (docs/failures.md, F9).
 
-So the grasp is made good by construction instead of checked: the block is set down where it is, let go, looked
-at with the arm out of view (pushed over first if it rests on an edge, F8), and picked again by the live scripted
+So the grasp is made good by construction instead of checked: the block is carried to the station's centre line
+(its drop-zone centre, where the swing starts) and set down there, let go, looked at with the arm out of view (pushed over first if it rests on an edge, F8), and picked again by the live scripted
 pick (``pipeline.PickPipeline``), which centres the hand on the camera's estimate, turns the wrist to the block's
 seen yaw and closes at the block's centre height: a centred, shallow, face-to-face hold. The new hold's width is
 checked; anything wrong is retried, at most ``RESEAT_TRIES`` times, each logged, then refused with its label.
+
+Why the centre line (F11): picked again where it was, a rotated block near a back station's box edge left joint 1
+at 160-161 degrees: the live IK starts from the current joints and shares the wrist turn between joints 1 and 3
+(D7), past the swing's limit - margin (158) before the swing moved. On the centre line the pick needs joint 1 near
+the station angle.
 """
 
 from __future__ import annotations
@@ -67,7 +72,7 @@ def reseat(env, size: float | None = None) -> Reseat:
             env.estimator.update(None, ctl.ee_position(), ctl.gripper_width(), env._gripper_closed)
     res = Reseat()
     for attempt in range(RESEAT_TRIES + 1):
-        _let_go(env, sync)
+        _let_go(env, sync, np.asarray(env.layout.frame.drop_center, float))
         det = picker.perceive()
         if det is None:
             return _refuse(env, res, Stage.PERCEPTION, "the block is not seen after letting go")
@@ -98,11 +103,15 @@ def reseat(env, size: float | None = None) -> Reseat:
     return _refuse(env, res, Stage.GRASP, f"{res.retries[-1]} after {RESEAT_TRIES} re-seats")
 
 
-def _let_go(env, sync) -> None:
-    """Lower whatever is held until a flat block would rest on the floor, open, rise, and leave the camera's view."""
+def _let_go(env, sync, set_down_xy: np.ndarray | None = None) -> None:
+    """Carry whatever is held to ``set_down_xy`` (station frame; None: where it is) at its height, lower it until a
+    flat block would rest on the floor, open, rise, and leave the camera's view."""
     ctl, yaw = env.controller, env.wrist_yaw
     hand = ctl.ee_position()
     if env._gripper_closed:
+        if set_down_xy is not None:
+            hand = np.r_[set_down_xy, hand[2]]
+            ctl.move_linear(hand, yaw, on_step=sync)
         ctl.move_linear(np.r_[hand[:2], env.cfg.object.size / 2 + SET_DOWN_CLEARANCE], yaw, on_step=sync)
     env._gripper_closed = False
     ctl.actuate_gripper(closed=False, steps=OPEN_STEPS, on_step=sync)

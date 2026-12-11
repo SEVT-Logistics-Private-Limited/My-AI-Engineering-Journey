@@ -31,7 +31,7 @@ from pickplace_abcd import equivalence as E
 from pickplace_abcd.boundary import scan
 from pickplace_abcd.stations import load_layout
 
-GATE_SEEDS = (50000, 65000)
+GATE_SEEDS = (50000, 90000)
 TUNING_SEEDS = (10000, 50000)
 
 
@@ -59,13 +59,13 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--episodes", type=int, default=300)
     parser.add_argument("--targets", type=int, default=1000, help="E-IK targets per station (E2-free uses a tenth)")
-    parser.add_argument("--seed", type=int, default=GATE_SEEDS[0], help="first seed (gates 50000-64999)")
+    parser.add_argument("--seed", type=int, default=GATE_SEEDS[0], help="first seed (gates 50000-89999)")
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--json", type=Path, help="also write the summary here")
     args = parser.parse_args()
     in_range = [lo <= args.seed and args.seed + args.episodes <= hi for lo, hi in (GATE_SEEDS, TUNING_SEEDS)]
     if not any(in_range):
-        parser.error("seeds must lie inside the gate range (50000-64999) or the tuning range (10000-49999)")
+        parser.error("seeds must lie inside the gate range (50000-89999) or the tuning range (10000-49999)")
 
     layout = load_layout()
     angles = [s.angle_deg for s in layout.stations]

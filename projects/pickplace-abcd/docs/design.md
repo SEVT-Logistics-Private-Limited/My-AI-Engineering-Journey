@@ -287,6 +287,50 @@ Three full sweeps of the gate on tuning seeds (15000+ and 17000+, 3,600 swings +
 
 Sweep 3: slip mean 0.69 mm, max 3.11 mm (was up to 9.04 mm without the re-seat); the held block's estimate error mean 2.35 mm, max 6.62 mm before the swing (was up to 27 mm); 9 F8 push-overs, 0 re-seat retries; 1.78 s per episode (4 workers).
 
+## Phase 6: place at the target station
+
+`chain.ABCDChain(env, lift_model).run(a, b, seed)` runs the full chain: *move the block from a to b*. Every step is a skill from the earlier phases, except the final check:
+
+| Step | What | Failure label |
+|---|---|---|
+| pick | The release pick at a (`ABCDRelease.picker`: the learned pick and its recoveries, F2, F8) | `perception` if it lost sight of the block, else `grasp` |
+| re-seat | The transport grasp (`reseat`, F9); since F11 the block is set down on a's centre line first | its own (`grasp` / `perception`) |
+| swing | `motion.swing` to b, rebase to b's frame, hand-over above b's zone (Phase 5) | `transit` / `limit` / `plan` |
+| place (release) | The live hybrid controller's planned place, goal = b's drop-zone centre, checked by the robot (camera, arm home) and redone at most 3 times (`ABCDRelease.place`: F4, F5); a finger that does not let go is closed, lowered and opened again (F10). It starts from wherever the hand is, so it needs no trained start range | `place` |
+| place (extra, not release) | The live learned place skill and its supervisor (`place_recovery`) from the hand-over; the env scores it against b's zone. Only at A and D (D5b) | `place` |
+| check | The live success rule (released low, fingers clear, at rest, upright, inside the zone; the planned place scores against `place.goal_tolerance` around the zone centre, which lies inside the zone), plus: simulator truth puts the block's centre in b's zone and in no other station's box, and a search over all four cameras sees it at b only | `place` (not at b only), `perception` (not seen at b only) |
+
+`tests/test_chain.py` (10 tests) runs the planned place (A>C) and the learned place (B>D) end to end, refuses the learned place at a back station and an unknown mode, labels an injected place failure `place`, catches a block that ends in the wrong station's zone (`place`) and a block the cameras do not see (`perception`), and covers F10 (below). `tests/test_reseat.py` adds F11's regression test.
+
+### Phase 6 gate results
+
+`python scripts/chain_gate.py --seeds 65000-72199 --learned --json docs/data/phase6_chain.json` at commit `c567efc`, camera mode, release switches on, planned place. Gate seeds 65000–68599 flat (each pair 300 seeds of its own), 68600–72199 rotated block (random yaw in the live `object.yaw_range`); the learned place reuses the flat seeds of the 6 pairs ending at A or D. 9,000 episodes in 72.5 min on 4 cores. [Data](data/phase6_chain.json).
+
+| Test | Pass rule | Result |
+|---|---|---|
+| Full chain, planned place: 12 pairs × 300 | 3,600/3,600 | **PASS** 3,600/3,600 (every pair 300/300); at b only 3,600, seen at b only 3,600 |
+| Full chain, planned place, rotated block: 12 pairs × 300 | 3,600/3,600 | **PASS** 3,600/3,600 (every pair 300/300); at b only 3,600, seen at b only 3,600 |
+| Extra (not gated): learned place, 6 pairs × 300 ending at A or D | measured | 1,800/1,800 (every pair 300/300); at b only 1,800, seen at b only 1,800 |
+
+Measured along the way (flat; rotated; learned):
+
+- **Place:** distance from b's zone centre mean 3.95 mm, max 18.12 mm; mean 3.83 mm, max 17.32 mm; mean 2.00 mm, max 8.88 mm (zone half-width 50 mm). The camera's estimate of that distance (planned place) agrees within about 1 mm on average: mean 3.29 mm, max 18.43 mm (flat); mean 3.27 mm, max 17.87 mm (rotated). Tilt at rest at most 0.012°.
+- **Recoveries:** let-go retries (F10) in 86 flat places (84 once, 2 twice) and 65 rotated (64 once, 1 twice), 0 learned; 0 re-places, 0 re-seat retries. Pick recoveries: flat diagonal 110, missed 33, stalled 5, tip after diagonal 2; rotated diagonal 18, missed 8, stalled 1. Each is logged per pair in the JSON.
+- **The block in the hand:** slip during the swing max 2.66 mm; 3.06 mm; 2.31 mm (limit 10 mm).
+- **Time:** 1.86 s; 1.83 s; 2.22 s per full-chain episode (pick, re-seat, swing, place, check), 2.07 episodes/s on 4 workers.
+
+### Phase 6 tuning
+
+Before the gate, a quick look at 2% of the gate's size, then two full sweeps of the gate on tuning seeds (12 pairs × 300 flat, 12 × 300 rotated, and the learned place on the 6 pairs ending at A or D), each failure root-caused before the next:
+
+| Run | Seeds | Flat | Rotated | Learned (extra) | Failures | Fixed by |
+|---|---|---|---|---|---|---|
+| Quick look | 20000+ | 71/72 | 72/72 | 36/36 | 1 `place` (21203 B>C: the cube hung on a finger after the open, then fell out of view) | F10: the let-go check |
+| Sweep 1 (F10) | 20000–27199 | 3,600/3,600 | 3,588/3,600 | 1,800/1,800 | 12 `limit` in swing *up*, all rotated blocks from B or C (joint 1 at 160.3–160.9° after the re-seat) | F11: re-seat on the centre line |
+| Sweep 2 (F10, F11) | 27200–34399 | 3,600/3,600 | 3,600/3,600 | 1,800/1,800 | none | |
+
+Sweep 2: let-go retries in 57 flat and 55 rotated places (1.6%), 0 learned; 0 re-places, 0 re-seat retries. Planned place distance from the zone centre mean 3.95 mm, max 18.43 mm (flat), mean 3.86 mm, max 21.43 mm (rotated); learned mean 1.99 mm, max 9.02 mm. Slip in the hand max 3.05 mm. 1.84–2.24 s per episode, 2.05 episodes/s on 4 workers (9,000 episodes in 73 min): the full matrix runs on these 4 cores, no Azure VM needed.
+
 ## Deviations from the plan's letter (and why)
 
 | Plan says | Done | Why |
@@ -306,3 +350,8 @@ Sweep 3: slip mean 0.69 mm, max 3.11 mm (was up to 9.04 mm without the re-seat);
 | Phase 5 margin test: 1.5 × nominal speed | The rotation's profile and its speed and acceleration limits are all scaled by 1.5 (peak 60.75°/s) | The test proves grip margin; with the 45°/s limit unscaled, it would only prove that the speed check fires. |
 | Phase 5 rebase test: env positions vs ground truth < 1 mm | Pick spot, goal, hand and hand target < 1 mm; the held block's estimate changes by less than the measured slip + 1 mm | The held estimate carries the live estimator's own error (centring on the hand, F5: up to about 17 mm for an off-centre hold) before and after the swing; the rebase must not add to it. |
 | FramedScene `zones`: this station's drop zone | Phase 3 draws every station's zone and gives `FramedScene` its own (`set_station`); the live `zones=True` (front-box zones) stays refused | The place uses the zones from Phase 6. Phase 2's gates use the random goals, as the live evaluations do. |
+| Phase 6: "success rule unchanged (task.py) … inside the zone" | The planned place keeps the live rule's goal tolerance around the zone centre (which lies inside the zone); the learned place uses the env's zone rule; the final check adds simulator truth that the centre is in b's zone | The live hybrid place scores against a goal point, not a zone; a tolerance circle inside the zone is the stricter of the two. |
+| Phase 6: the fully learned place for every pair | Measured on the 6 pairs ending at A or D | Decision D5b: the learned controllers run only at the front stations. |
+| Phase 6: the live planned place unchanged | Unchanged, behind a controller wrapper that, after the open, re-closes, lowers and re-opens when a finger still touches the cube (F10) | A cube snagged on a finger was carried off and lost (1 in 72 in the quick look); about 2% of planned places now take this retry (151 of 7,200 in the gate). |
+| Phase 5's re-seat: set down where the block is | Set down on the station's centre line (drop-zone centre), then re-picked (F11) | A rotated block at a back box's edge drove joint 1 past the swing limit. Phase 5's results predate this change; Phase 6's gate covers the swing with it. |
+| Gate seeds 50000–64999 | 50000–89999; Phase 6 uses 65000–72199 | Phases 2–5 used most of the original range; extended with the user. |
