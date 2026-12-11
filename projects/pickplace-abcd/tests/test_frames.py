@@ -83,3 +83,66 @@ def test_yaw_shift_wraps_across_pi():
 def test_wrap_arrays():
     a = F.wrap(np.array([math.pi, -3 * math.pi, 0.5]))
     assert np.allclose(a, [-math.pi, -math.pi, 0.5])
+
+
+# ---------------------------------------------------------------- orientations and poses
+def _quat_yaw(yaw):
+    return np.array([0.0, 0.0, math.sin(yaw / 2), math.cos(yaw / 2)])
+
+
+def _quat_rpy(roll, pitch, yaw):
+    """Quaternion (x, y, z, w) of the ZYX Euler angles, the convention PyBullet uses."""
+    cr, sr, cp, sp = math.cos(roll / 2), math.sin(roll / 2), math.cos(pitch / 2), math.sin(pitch / 2)
+    cy, sy = math.cos(yaw / 2), math.sin(yaw / 2)
+    return np.array([sr * cp * cy - cr * sp * sy, cr * sp * cy + sr * cp * sy,
+                     cr * cp * sy - sr * sp * cy, cr * cp * cy + sr * sp * sy])
+
+
+@pytest.mark.parametrize("theta", ANGLES)
+def test_quaternion_turn_adds_theta_to_yaw(theta):
+    # The top-down grasp orientation (roll pi) at yaw y, turned by theta, is the same grasp at yaw y + theta.
+    for yaw in (-0.7, 0.0, 0.3):
+        q = F.quat_to_world(_quat_rpy(math.pi, 0.0, yaw), theta)
+        expected = _quat_rpy(math.pi, 0.0, yaw + theta)
+        assert min(np.abs(q - expected).max(), np.abs(q + expected).max()) < 1e-12   # q and -q: same rotation
+
+
+@pytest.mark.parametrize("theta", ANGLES)
+def test_quaternion_round_trip_and_unit_norm(theta):
+    rng = np.random.default_rng(1)
+    for _ in range(100):
+        q = rng.normal(size=4)
+        q /= np.linalg.norm(q)
+        w = F.quat_to_world(q, theta)
+        assert abs(np.linalg.norm(w) - 1.0) < 1e-12
+        assert np.abs(F.quat_to_station(w, theta) - q).max() < 1e-12
+
+
+def test_quaternion_identity_at_zero_is_bit_exact():
+    q = np.array([0.1, -0.2, 0.3, 0.9])
+    q /= np.linalg.norm(q)
+    assert F.quat_to_station(q, 0.0).tobytes() == q.tobytes()
+
+
+@pytest.mark.parametrize("theta", ANGLES)
+def test_transform_to_station_matches_points(theta):
+    rng = np.random.default_rng(2)
+    yaw = 0.4
+    R = np.array([[math.cos(yaw), -math.sin(yaw), 0], [math.sin(yaw), math.cos(yaw), 0], [0, 0, 1.0]])
+    T = np.eye(4)
+    T[:3, :3], T[:3, 3] = R, rng.uniform(-1, 1, 3)
+    Ts = F.transform_to_station(T, theta)
+    pts = rng.uniform(-1, 1, size=(50, 3))                       # points in the posed frame
+    world = (T[:3, :3] @ pts.T).T + T[:3, 3]
+    station = (Ts[:3, :3] @ pts.T).T + Ts[:3, 3]
+    assert np.abs(station - F.to_station(world, theta)).max() < 1e-12
+    assert np.abs(Ts[:3, :3] @ Ts[:3, :3].T - np.eye(3)).max() < 1e-12
+    assert np.array_equal(Ts[3], [0, 0, 0, 1])
+
+
+def test_transform_identity_at_zero_and_bad_shape():
+    T = np.eye(4)
+    T[:3, 3] = [0.525, 0.0, 0.75]
+    assert F.transform_to_station(T, 0.0).tobytes() == T.tobytes()
+    with pytest.raises(ValueError):
+        F.transform_to_station(np.eye(3), 0.1)

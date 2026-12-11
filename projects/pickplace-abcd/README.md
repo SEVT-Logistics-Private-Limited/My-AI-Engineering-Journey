@@ -21,6 +21,7 @@ pip install torch --index-url https://download.pytorch.org/whl/cpu
 pip install -r requirements.txt     # the live project (editable), then this package
 pytest -q
 python scripts/limit_audit.py       # joint-limit audit: sets the back stations' angle
+python scripts/equivalence.py       # Phase 2 gate: E0, E-IK, E2-free, E1, E2 (about 15 min on 4 cores)
 scripts/check_live_untouched.sh     # guard: no live file changed, live tests pass
 ```
 
@@ -29,5 +30,9 @@ scripts/check_live_untouched.sh     # guard: no live file changed, live tests pa
 | [config/abcd.yaml](config/abcd.yaml) | Stations, station frame, joint limits, camera masks |
 | [src/pickplace_abcd/frames.py](src/pickplace_abcd/frames.py) | World ↔ station rotation for points, yaws and actions |
 | [src/pickplace_abcd/stations.py](src/pickplace_abcd/stations.py) | Layout loading and `validate()` |
-| [docs/design.md](docs/design.md) | Joint-limit audit, layout decisions, deviations from the plan |
+| [src/pickplace_abcd/adapters.py](src/pickplace_abcd/adapters.py) | `FramedScene`, `FramedCamera`: the simulator seen from a station |
+| [src/pickplace_abcd/controller.py](src/pickplace_abcd/controller.py) | `StationController`: the live arm controller in a station's frame |
+| [src/pickplace_abcd/env.py](src/pickplace_abcd/env.py) | `StationPickPlaceEnv`: the live env at any station (`set_station`) |
+| [src/pickplace_abcd/boundary.py](src/pickplace_abcd/boundary.py), [equivalence.py](src/pickplace_abcd/equivalence.py) | Equivalence tests E0, E-IK, E2-free, E1, E2 |
+| [docs/design.md](docs/design.md) | Joint-limit audit, layout decisions, adapters, findings, deviations from the plan |
 | [docs/failures.md](docs/failures.md) | Every gate failure: root cause, fix, regression test |

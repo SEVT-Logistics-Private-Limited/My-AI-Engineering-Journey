@@ -76,6 +76,32 @@ def action_to_station(action, theta: float) -> np.ndarray:
     return action_to_world(action, -theta)
 
 
+def quat_to_world(q, theta: float) -> np.ndarray:
+    """A station-frame orientation (quaternion x, y, z, w) in the world frame: turned by ``theta`` about z.
+
+    Left-multiplies by the rotation about z; at ``theta == 0`` that is the identity, exactly.
+    """
+    x, y, z, w = (float(v) for v in q)
+    s, c = math.sin(theta / 2), math.cos(theta / 2)
+    return np.array([c * x - s * y, c * y + s * x, c * z + s * w, c * w - s * z])
+
+
+def quat_to_station(q, theta: float) -> np.ndarray:
+    """A world orientation (quaternion x, y, z, w) seen from the station at ``theta``."""
+    return quat_to_world(q, -theta)
+
+
+def transform_to_station(T, theta: float) -> np.ndarray:
+    """A 4x4 world pose (``T_world_x``) as a pose in the station frame: ``R(-theta) . T``."""
+    T = np.asarray(T, dtype=float)
+    if T.shape != (4, 4):
+        raise ValueError(f"expected a 4x4 transform, got shape {T.shape}")
+    out = T.copy()
+    out[:3, :3] = to_station(T[:3, :3].T, theta).T      # each column (an axis direction) turns
+    out[:3, 3] = to_station(T[:3, 3], theta)
+    return out
+
+
 def deg(theta_deg: float) -> float:
     """Degrees to radians (station angles are configured in degrees)."""
     return math.radians(theta_deg)
