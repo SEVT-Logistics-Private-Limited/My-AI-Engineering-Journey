@@ -4,9 +4,10 @@
     python scripts/swing_gate.py --scale 0.05 --blocks 15000,17000                 # a quick look on tuning seeds
 
 Each episode: the cube spawns at station a (the live draw, in a's frame), the release pick lifts it (``ABCDPick``:
-learned pick + pick_recovery + align_wrist + occlusion check + narrow-hold check), and ``motion.swing`` carries it
-to station b: up to the carry height, across to above a's drop-zone centre, joint 1 only to b, down to the
-hand-over height, settle, rebase to b's frame.
+learned pick + pick_recovery + align_wrist + occlusion check + narrow-hold check), the transport grasp re-seats it
+(``reseat``: set down, look, scripted pick: a centred hold, F9), and ``motion.swing`` carries it to station b:
+up to the carry height, across to above a's drop-zone centre, joint 1 only to b, down to the hand-over height,
+settle, rebase to b's frame.
 
     swing     all 12 pairs x 300 (3,600): 0 drops, 0 limit stops, every check inside its limit
     margin    B -> C and C -> B (the longest swings, 260 deg) x 300 at 1.5 x the nominal rotation speed (and 1.5 x
@@ -56,6 +57,7 @@ def run_chunk(a: str, b: str, seed: int, n: int, speed_factor: float) -> list[di
     from pickplace_abcd.frames import to_station, to_world
     from pickplace_abcd.motion import swing
     from pickplace_abcd.pick import LOST_SIGHT, ABCDPick
+    from pickplace_abcd.reseat import reseat
 
     cfg = load_config()
     if not (cfg.rl.pick_recovery and cfg.rl.align_wrist and cfg.perception.occlusion_check):
@@ -78,6 +80,12 @@ def run_chunk(a: str, b: str, seed: int, n: int, speed_factor: float) -> list[di
                 reason = run.gave_up or "not held up"
                 rec.update(outcome=str(Stage.PERCEPTION if reason == LOST_SIGHT else Stage.GRASP), reason=reason,
                            seconds=time.perf_counter() - t0)
+                out.append(rec)
+                continue
+            rs = reseat(env)
+            rec["reseat"] = {"retries": rs.retries, "tips": rs.tips, "width_mm": 1000 * rs.width}
+            if not rs.ok:
+                rec.update(outcome=str(rs.stage), reason=rs.reason, phase="reseat", seconds=time.perf_counter() - t0)
                 out.append(rec)
                 continue
             # Ground truth before the swing, in the world: what the rebased env must agree with.
@@ -153,6 +161,7 @@ def summarise_test(records: list[dict], layout) -> dict:
         per_pair[k] = {"episodes": len(rs), "success": good,
                        "failures_by_stage": dict(Counter(r["outcome"] for r in rs if r["outcome"] != "success")),
                        "pick_recoveries": dict(Counter(x for r in rs for x in r["recoveries"])),
+                       "reseat_retries": dict(Counter(x for r in rs for x in r.get("reseat", {}).get("retries", []))),
                        "rotate_deg": rs[0].get("rotate_deg")}
     rebased = [r for r in ok if "rebase_mm" in r]
     return {
@@ -162,6 +171,8 @@ def summarise_test(records: list[dict], layout) -> dict:
         "failures_by_stage": dict(Counter(r["outcome"] for r in records if r["outcome"] != "success")),
         "failures": [r for r in records if r["outcome"] != "success"],
         "rebase_pass": sum(rebase_ok(r) for r in ok), "handover_pass": sum(handover_ok(r, layout) for r in ok),
+        "rebase_failures": [r for r in ok if not rebase_ok(r)],
+        "handover_failures": [r for r in ok if not handover_ok(r, layout)],
         "still_held": sum(bool(r.get("still_held")) for r in ok),
         "pairs": per_pair,
         "rotation": {"peak_speed_deg_s": _stats([r["peak_speed_deg_s"] for r in ok], 2),
@@ -224,7 +235,7 @@ def main() -> int:
     for k, c in sw["pairs"].items():
         print(f"{'PASS' if c['success'] == c['episodes'] else 'FAIL'}  swing {k}  {c['success']}/{c['episodes']}  "
               f"rotate {c['rotate_deg']:+.0f} deg  failures {c['failures_by_stage'] or '-'}  "
-              f"pick recoveries {c['pick_recoveries'] or '-'}")
+              f"pick recoveries {c['pick_recoveries'] or '-'}  re-seat retries {c['reseat_retries'] or '-'}")
     for k, c in mg["pairs"].items():
         print(f"{'PASS' if c['success'] == c['episodes'] else 'FAIL'}  margin x{MARGIN_FACTOR} {k}  "
               f"{c['success']}/{c['episodes']}  failures {c['failures_by_stage'] or '-'}")
@@ -238,6 +249,11 @@ def main() -> int:
     for f in sw["failures"] + mg["failures"]:
         print(f"  failure {f['pair']} seed {f['seed']} x{f['speed_factor']}: {f['outcome']}: {f['reason']} "
               f"({f.get('phase', 'pick')})  {f.get('contacts', '')}")
+    for f in sw["rebase_failures"] + mg["rebase_failures"]:
+        print(f"  rebase failure {f['pair']} seed {f['seed']} x{f['speed_factor']}: {f['rebase_mm']} "
+              f"slip {f['max_slip_mm']:.2f} mm")
+    for f in sw["handover_failures"] + mg["handover_failures"]:
+        print(f"  hand-over failure {f['pair']} seed {f['seed']} x{f['speed_factor']}: {f['handover_hand']}")
     print(f"tests     {tests}")
     print(f"timing    {summary['timing']}")
     print(f"overall   {'PASS' if summary['pass'] else 'FAIL'}")
