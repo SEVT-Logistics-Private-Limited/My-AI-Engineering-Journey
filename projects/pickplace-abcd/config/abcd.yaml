@@ -30,3 +30,11 @@ learned_stations: [STATION_A, STATION_D]
 mask_neighbours: true
 
 min_box_gap: 0.15               # metres between any two stations' boxes
+
+# motion.turn_to (Phase 4): from the tucked home pose, joint 1 only, minimum-jerk profile. Checked every control tick.
+turn:
+  max_speed_deg_s: 60           # hard limit on the measured joint-1 speed (plan: at most 60 deg/s)
+  profile_fraction: 0.9         # the profile peaks at 54 deg/s; the measured speed lags it (60 deg/s profile: 59.65)
+  home_tolerance_deg: 0.5       # joints 2-7 stay at home (measured drift during a 130 deg turn: 0.013 deg)
+  arrive_tolerance_deg: 0.1
+  settle_ticks: 24              # one second at 24 Hz to arrive and come to rest after the profile

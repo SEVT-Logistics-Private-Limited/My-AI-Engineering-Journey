@@ -14,6 +14,13 @@ bit-identical to the live one (equivalence test E1).
 The station world (``station_world=True``, the default) draws the four stations' drop zones on the floor; each
 station's camera masks out its neighbours' boxes (decision D5a); ``env.cameras.find()`` searches all four cameras;
 ``reset(options={"target_zone": station})`` targets the active station's drop zone.
+
+Turn, then pick (Phase 4): ``reset(seed=..., options={"turn_from": "STATION_A"})`` builds the world with the cube in
+the active station's box and the arm at home facing ``turn_from`` (a station or ``"FRONT"``), then turns joint 1 to
+the active station with ``motion.turn_to`` before the live reset continues (perception primed, wrist aligned, hand
+to its start above the box). The turn draws nothing from the seed's generator, so the cube, the goal and the hand's
+start are the same as without it. ``env.last_turn`` holds the turn's result; a stopped turn raises ``TurnError``
+(stage ``turn`` or ``limit``) with the arm held where it stopped.
 """
 
 from __future__ import annotations
@@ -27,10 +34,19 @@ from pickplace.pipeline import PickPipeline
 from .adapters import FramedCamera, FramedScene
 from .cameras import StationCameras
 from .controller import StationController
+from .motion import TurnResult, turn_to
 from .stations import Layout, load_layout, neighbour_masks
 from .world import draw_stations, drop_zone
 
 FRONT = "FRONT"
+
+
+class TurnError(RuntimeError):
+    """The turn to the station stopped (``result.stage`` is ``turn`` or ``limit``); the arm holds where it stopped."""
+
+    def __init__(self, result: TurnResult):
+        super().__init__(f"turn {result.start_deg:.1f} -> {result.target_deg:.1f} deg stopped: {result.label()}")
+        self.result = result
 
 
 class StationPickPlaceEnv(PickPlaceEnv):
@@ -51,6 +67,8 @@ class StationPickPlaceEnv(PickPlaceEnv):
         # The only live object that captured the old references in __init__.
         self._picker = PickPipeline(self.scene, self.camera, controller=self.controller)
         self.station = FRONT
+        self.last_turn: TurnResult | None = None
+        self._turn_pending = False
         self.set_station(station)
 
     def _draw_world(self, scene) -> None:
@@ -64,6 +82,40 @@ class StationPickPlaceEnv(PickPlaceEnv):
     def theta(self) -> float:
         """The current station's angle about the robot base, radians."""
         return self.scene.theta
+
+    def station_theta(self, name: str) -> float:
+        if name == FRONT:
+            return 0.0
+        if name in self.layout.names:
+            return self.layout.station(name).theta
+        raise ValueError(f"unknown station {name!r}; use one of {self.stations}")
+
+    def reset(self, *, seed: int | None = None, options: dict | None = None):
+        options = dict(options or {})
+        turn_from = options.pop("turn_from", None)
+        if turn_from is not None and self.start != "scratch":
+            raise ValueError(f"turn_from needs start='scratch' (the arm starts at home); this env has {self.start!r}")
+        self.last_turn = None
+        self._turn_pending = turn_from is not None
+        self.scene.arm_theta = self.station_theta(turn_from) if turn_from is not None else None
+        try:
+            return super().reset(seed=seed, options=options or None)
+        finally:
+            self.scene.arm_theta, self._turn_pending = None, False
+
+    def _reset_arm(self) -> None:
+        if self._turn_pending:
+            self._turn_pending = False
+            self.last_turn = self.turn_to_station()
+            if not self.last_turn.ok:
+                raise TurnError(self.last_turn)
+        super()._reset_arm()
+
+    def turn_to_station(self, on_step=None) -> TurnResult:
+        """``motion.turn_to`` from the home pose (at any joint-1 angle) to face the active station."""
+        lim, home = self.layout.limits, self.cfg.robot.home_joints
+        return turn_to(self.scene.world, home, home[0] + self.theta, self.layout.turn, lim.joint1_limit_deg,
+                       lim.margin_deg, on_step)
 
     def set_station(self, name: str) -> None:
         """Work at another station from the next ``reset`` on (the arm is put at home facing it).

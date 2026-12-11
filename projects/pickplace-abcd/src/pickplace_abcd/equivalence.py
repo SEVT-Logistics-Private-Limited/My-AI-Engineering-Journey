@@ -24,6 +24,7 @@ from pathlib import Path
 import numpy as np
 
 from .boundary import LIVE_PROJECT
+from .motion import HAND_LINK, WRIST_LINK
 
 E_IK_TOL = 1e-4          # rad
 E2_PATH_TOL = 1e-3       # m
@@ -391,5 +392,3 @@ def free_motion_passed(result: dict) -> bool:
         s["contact_ticks"] == 0 and s["ticks"] == result["ticks"] and s["max_hand_m"] <= E2_PATH_TOL
         for s in result["stations"].values())
 
-
-WRIST_LINK, HAND_LINK = 6, 8         # panda_link7, panda_hand in pybullet_data's franka_panda/panda.urdf

@@ -27,8 +27,9 @@ LIVE_SCRIPTS = (LIVE_PROJECT / "scripts" / "evaluate.py",)
 # This project's own modules that may call PyBullet: the adapters themselves, and the equivalence harness (it sets
 # joint states to seed the IK comparison and switches one contact off for the E2-free diagnostic; no skill or
 # environment imports it), and the station world (it draws the drop zones as visual-only bodies with no collision
-# shape and no mass, so they cannot touch the physics: test_world.py checks both).
-OWN_ALLOWED = frozenset({"adapters", "equivalence", "world"})
+# shape and no mass, so they cannot touch the physics: test_world.py checks both), and the scripted joint-1 moves
+# (motion.turn_to commands joint positions directly; the live controller only commands hand poses).
+OWN_ALLOWED = frozenset({"adapters", "equivalence", "motion", "world"})
 SIM_MODULES = frozenset({"pybullet", "pybullet_data", "pybullet_utils", "pybullet_envs"})
 
 

@@ -55,6 +55,7 @@ class FramedScene:
         self._decorate = decorate
         self.theta = float(theta)
         self._zones: dict[str, Zone] = {}
+        self.arm_theta: float | None = None     # where reset puts the arm at home, if not facing the station
 
     @property
     def world(self) -> Scene:
@@ -87,10 +88,12 @@ class FramedScene:
         self._turn_arm()
 
     def _turn_arm(self) -> None:
-        """The live reset puts the arm at home facing the front; turn joint 1 to face the station."""
-        if not self.theta:
+        """The live reset puts the arm at home facing the front; turn joint 1 to face the station (or ``arm_theta``,
+        where a turn to the station starts: ``env.reset(options={"turn_from": ...})``)."""
+        theta = self.theta if self.arm_theta is None else self.arm_theta
+        if not theta:
             return
-        q1 = self._scene.cfg.robot.home_joints[0] + self.theta
+        q1 = self._scene.cfg.robot.home_joints[0] + theta
         sc = self._scene
         p.resetJointState(sc.robot_id, ARM_JOINTS[0], q1, physicsClientId=sc.client)
         p.setJointMotorControl2(sc.robot_id, ARM_JOINTS[0], p.POSITION_CONTROL, targetPosition=q1,
