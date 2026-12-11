@@ -257,6 +257,18 @@ The detection errors are the same at all four stations, to the micrometre: with 
 
 `tests/test_swing.py` (19 tests) picks with the live scripted pick (the same hold on every machine, F6) and injects each fault: the gripper opening mid-swing, the block shoved 12 mm in the hand, an obstacle on the swing circle, a target past the joint limit, a 67.5°/s profile, an unbounded-acceleration profile, a hand-over below the trained range; and F7's palm hold (carried) against arm and floor contacts (stopped). `tests/test_reseat.py` (4 tests) injects F9's off-centre hold (re-seated within 6 mm, then carried), a block the camera cannot see, a scripted pick that keeps failing, and a block left on an edge.
 
+### Phase 5 tuning
+
+Three full sweeps of the gate on tuning seeds (15000+ and 17000+, 3,600 swings + 600 margin runs each), each failure root-caused before the next:
+
+| Sweep | Swing | Margin | Failures | Fixed by |
+|---|---|---|---|---|
+| 1 | 3,509/3,600 | 590/600 | 100 `transit` "contact: robot link 8" (the palm on the held block, present before the swing moved); 1 `grasp` (15981 B>A) | F7: palm + fingers touching the block are the hold; F8: push over a block left on an edge |
+| 2 (F7) | 3,596/3,600 | 600/600 | 2 `transit` slip 10.1 mm, 1 `transit` dropped (off-centre and palm-wedged holds); 15981 again (its workers predated F8) | F9: the transport grasp (`reseat`) |
+| 3 (F7–F9) | 3,600/3,600 | 600/600 | none; rebase 4,200/4,200, hand-over 4,200/4,200 | |
+
+Sweep 3: slip mean 0.69 mm, max 3.11 mm (was up to 9.04 mm without the re-seat); the held block's estimate error mean 2.35 mm, max 6.62 mm before the swing (was up to 27 mm); 9 F8 push-overs, 0 re-seat retries; 1.78 s per episode (4 workers).
+
 ## Deviations from the plan's letter (and why)
 
 | Plan says | Done | Why |
