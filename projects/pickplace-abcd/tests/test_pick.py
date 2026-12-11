@@ -7,7 +7,8 @@ import pytest
 
 from pickplace.pick_recovery import DIAGONAL_HOLD_FRACTION, PickRun
 from pickplace_abcd import equivalence as E
-from pickplace_abcd.pick import NARROW, NARROW_HOLD_FRACTION, ABCDPick, abcd_learned_pick
+from pickplace_abcd.pick import NARROW, NARROW_HOLD_FRACTION, ABCDPick
+from pickplace_abcd.release import ABCDRelease
 
 SIZE = 0.04
 
@@ -44,19 +45,19 @@ def test_threshold_sits_between_the_measured_groups():
 def test_requires_the_live_supervised_pick():
     env = SimpleNamespace(cfg=SimpleNamespace(rl=SimpleNamespace(pick_recovery=False)))
     with pytest.raises(ValueError, match="pick_recovery"):
-        abcd_learned_pick(env, None, None, None, lambda: None, 10)
+        ABCDRelease(env, model=None)
 
 
-def test_unknown_pick_is_refused():
-    with pytest.raises(ValueError, match="unknown pick"):
-        E.run_condition(E.Condition("x", "live", "FRONT", "ground_truth", pick="other"), 1, 10000)
+def test_unknown_loop_is_refused():
+    with pytest.raises(ValueError, match="unknown loop"):
+        E.run_condition(E.Condition("x", "live", "FRONT", "ground_truth", loop="other"), 1, 10000)
 
 
 @pytest.mark.parametrize("station, seed", [("STATION_B", 50146), ("STATION_A", 10097)])
 def test_f2_regression_edge_hold_is_put_down_and_repicked(station, seed):
     """F2: the live pick lifts the cube by two edges here and it topples on release; the ABCD pick must catch the
     narrow hold, put the cube down, pick it again and place it upright."""
-    run = E.run_condition(E.Condition("f2", "station", station, "ground_truth", pick="abcd"), 1, seed)
+    run = E.run_condition(E.Condition("f2", "station", station, "ground_truth", loop="abcd"), 1, seed)
     record = run["records"][0]
     assert run["recoveries"] == [[NARROW]]
     assert record["outcome"] == "success"
@@ -68,3 +69,67 @@ def test_f2_still_present_in_the_live_pick():
     run = E.run_condition(E.Condition("f2-live", "station", "STATION_A", "ground_truth"), 1, 10097)
     assert run["records"][0]["outcome"] == "toppled"
     assert run["recoveries"] == [[]]
+
+
+# ---------------------------------------------------------------- the place check (release.check_place)
+def _result(outcome="success", cam=(0.5, 0.0, 0.02), goal=(0.5, 0.0)):
+    from pickplace.pipeline import Outcome, PickPlaceResult, PickResult
+
+    r = PickPlaceResult(Outcome(outcome), PickResult(Outcome.SUCCESS), np.array(goal), np.array([0.4, 0.0]))
+    if cam is not None:
+        r.camera_position = np.array(cam)
+        r.camera_goal_error = float(np.linalg.norm(r.camera_position[:2] - r.goal_xy))
+    return r
+
+
+@pytest.fixture(scope="module")
+def cfg():
+    from pickplace.config import load_config
+
+    return load_config()
+
+
+def test_place_check_accepts_a_flat_cube_on_the_goal(cfg):
+    from pickplace_abcd.release import check_place
+
+    assert check_place(_result(), cfg) is None
+
+
+@pytest.mark.parametrize("kwargs, expected", [
+    ({"outcome": "dropped_in_transit"}, "dropped"),
+    ({"outcome": "place_unreachable"}, "place_unreachable"),
+    ({"cam": None}, "not seen"),
+    ({"cam": (0.5, 0.0, 0.035)}, "not flat"),            # on an edge: top about 17 mm high
+])
+def test_place_check_reasons(cfg, kwargs, expected):
+    from pickplace_abcd.release import check_place
+
+    assert check_place(_result(**kwargs), cfg) == expected
+
+
+def test_place_check_judges_the_goal_with_the_camera_margin(cfg):
+    from pickplace.place_recovery import GOAL_MARGIN
+    from pickplace_abcd.release import check_place
+
+    edge = float(cfg.place.goal_tolerance) - GOAL_MARGIN
+    assert check_place(_result(cam=(0.5 + edge - 1e-4, 0.0, 0.02)), cfg) is None
+    assert check_place(_result(cam=(0.5 + edge + 1e-4, 0.0, 0.02)), cfg) == "off goal"
+
+
+def test_place_check_uses_only_robot_side_signals(cfg):
+    """Toppled / missed_goal (simulator truth) do not steer the check: only the camera does."""
+    from pickplace_abcd.release import check_place
+
+    assert check_place(_result(outcome="toppled"), cfg) is None
+    assert check_place(_result(outcome="missed_goal"), cfg) is None
+
+
+@pytest.mark.parametrize("station", ["STATION_C", "STATION_D"])
+def test_f4_regression_dropped_cube_is_picked_and_placed_again(station):
+    """F4: gate seed 56169 lifts the cube in a wide, tilted hold (48.6 mm, 33.5 deg); lowered onto the goal, its
+    corner meets the table and it slips out (dropped_in_transit). The release must pick it up and place it again."""
+    run = E.run_condition(E.Condition("f4", "station", station, "ground_truth", loop="abcd"), 1, 56169)
+    record = run["records"][0]
+    assert run["recoveries"] == [["re-place dropped"]]
+    assert record["outcome"] == "success"
+    assert record["tilt"] < np.deg2rad(1)

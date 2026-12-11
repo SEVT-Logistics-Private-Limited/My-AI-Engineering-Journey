@@ -14,9 +14,7 @@ one for a diagonal hold: lower the cube back onto the table, let go, back off, l
 
 from __future__ import annotations
 
-from typing import Any, Callable
-
-from pickplace.pick_recovery import PickRun, Steps, SupervisedPick, held_up
+from pickplace.pick_recovery import PickRun, Steps, SupervisedPick
 
 # Face to face the fingers stand at least 0.987 of the cube apart (39.5 mm of 40, 3000 tuning picks); gripping two
 # edges of a cube tipped 36-45 degrees, at most 0.968 (38.7 mm).
@@ -39,18 +37,3 @@ class ABCDPick(SupervisedPick):
             yield from self._set_down(run)
         return (yield from super().back_off_and_look(run))
 
-
-def abcd_pick_run(env, model, obs, info, rec: Callable[[], None], max_steps: int) -> PickRun:
-    """Run ``ABCDPick`` with the pick-and-lift ``model`` until the cube is held up. Requires ``rl.pick_recovery``."""
-    if not env.cfg.rl.pick_recovery:
-        raise ValueError("the ABCD pick extends the live supervised pick: set rl.pick_recovery")
-    return ABCDPick(env, lambda o: model.predict(o, deterministic=True)[0], held_up(env), max_steps, rec).run(obs, info)
-
-
-def abcd_learned_pick(env, model, obs, info, rec: Callable[[], None], max_steps: int) -> tuple[Any, dict, int]:
-    """Drop-in for the live ``evaluate._learned_pick`` (same arguments and result) that runs ``ABCDPick``."""
-    run = abcd_pick_run(env, model, obs, info, rec, max_steps)
-    if run.recoveries or run.gave_up:
-        print(f"  pick recovered from: {', '.join(run.recoveries) or '-'}"
-              + (f"; gave up: {run.gave_up}" if run.gave_up else ""))
-    return run.obs, run.info, run.steps

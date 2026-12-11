@@ -40,8 +40,8 @@ def conditions(layout) -> list[E.Condition]:
              E.Condition("e1-front", "station", "FRONT", "perception")]
     for rot in (False, True):
         sfx = "-rotated" if rot else ""
-        conds.append(E.Condition(f"e2-front{sfx}", "live", "FRONT", "ground_truth", rot, pick="abcd"))
-        conds += [E.Condition(f"e2-{n}{sfx}", "station", n, "ground_truth", rot, pick="abcd") for n in layout.names]
+        conds.append(E.Condition(f"e2-front{sfx}", "live", "FRONT", "ground_truth", rot, loop="abcd"))
+        conds += [E.Condition(f"e2-{n}{sfx}", "station", n, "ground_truth", rot, loop="abcd") for n in layout.names]
     return conds
 
 
