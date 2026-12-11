@@ -1,0 +1,33 @@
+# Pick & Place ABCD
+
+**Move the block between four stations around the arm**: *"move the block from A to C"*. The robot finds the block, picks it, swings it and places it, for all 12 station pairs, with 0 failures in every gate. In development: see the [roadmap](ROADMAP.md).
+
+```
+          A (+45°)        D (−45°)
+              \              /
+                 [ PANDA ]
+              /              \
+          B (+130°)       C (−130°)
+```
+
+**How:** each station is the live project's front box turned about the base joint. Thin adapters put the simulator into the station's own frame, so the live pick and place skills (3,600/3,600 in v10) run unchanged, without retraining. Turning to a station and swinging between stations are scripted joint-1 moves: maths, not learning.
+
+**Never touches the live project:** [`vision-rl-pickplace`](../vision-rl-pickplace) is imported as a library, never edited and never redeployed. [`scripts/check_live_untouched.sh`](scripts/check_live_untouched.sh) enforces this on every PR.
+
+## Run it
+
+```bash
+pip install torch --index-url https://download.pytorch.org/whl/cpu
+pip install -r requirements.txt     # the live project (editable), then this package
+pytest -q
+python scripts/limit_audit.py       # joint-limit audit: sets the back stations' angle
+scripts/check_live_untouched.sh     # guard: no live file changed, live tests pass
+```
+
+| File | What it holds |
+|---|---|
+| [config/abcd.yaml](config/abcd.yaml) | Stations, station frame, joint limits, camera masks |
+| [src/pickplace_abcd/frames.py](src/pickplace_abcd/frames.py) | World ↔ station rotation for points, yaws and actions |
+| [src/pickplace_abcd/stations.py](src/pickplace_abcd/stations.py) | Layout loading and `validate()` |
+| [docs/design.md](docs/design.md) | Joint-limit audit, layout decisions, deviations from the plan |
+| [docs/failures.md](docs/failures.md) | Every gate failure: root cause, fix, regression test |

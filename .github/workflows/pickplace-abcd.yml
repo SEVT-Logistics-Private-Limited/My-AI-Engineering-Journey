@@ -1,0 +1,46 @@
+name: pickplace-abcd
+
+# Runs only when the new project (or this file) changes. It never builds an image and never deploys:
+# pickplace-abcd is evaluated in CI and from the command line only.
+on:
+  push:
+    branches: [main]
+    paths: ["projects/pickplace-abcd/**", ".github/workflows/pickplace-abcd.yml"]
+  pull_request:
+    paths: ["projects/pickplace-abcd/**", ".github/workflows/pickplace-abcd.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: projects/pickplace-abcd
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0          # the guard compares this branch with origin/main
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Install (CPU-only torch; the live project as a library, then this package)
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt
+      - name: Guard - the live project is untouched
+        run: scripts/check_live_untouched.sh --diff-only
+      - name: Unit tests
+        run: pytest -q

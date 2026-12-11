@@ -1,0 +1,75 @@
+{
+  "results": [
+    {
+      "condition": "hybrid-camera",
+      "episodes": 300,
+      "seed": 10000,
+      "seconds": 277.8,
+      "ticks": 34807,
+      "outcomes": {
+        "success": 300
+      },
+      "j1_min": -23.324,
+      "j1_max": 21.926,
+      "j7_min": 11.238,
+      "j7_max": 93.777,
+      "j1_excursion": 23.324
+    },
+    {
+      "condition": "hybrid-camera-rotated",
+      "episodes": 300,
+      "seed": 10000,
+      "seconds": 271.4,
+      "ticks": 34457,
+      "outcomes": {
+        "success": 300
+      },
+      "j1_min": -26.309,
+      "j1_max": 27.849,
+      "j7_min": -26.845,
+      "j7_max": 120.172,
+      "j1_excursion": 27.849
+    },
+    {
+      "condition": "learned-camera",
+      "episodes": 300,
+      "seed": 10000,
+      "seconds": 401.7,
+      "ticks": 10799,
+      "outcomes": {
+        "success": 300
+      },
+      "j1_min": -25.142,
+      "j1_max": 22.477,
+      "j7_min": 11.238,
+      "j7_max": 93.777,
+      "j1_excursion": 25.142
+    },
+    {
+      "condition": "learned-camera-rotated",
+      "episodes": 300,
+      "seed": 10000,
+      "seconds": 395.1,
+      "ticks": 10451,
+      "outcomes": {
+        "success": 300
+      },
+      "j1_min": -37.407,
+      "j1_max": 38.881,
+      "j7_min": -26.845,
+      "j7_max": 120.172,
+      "j1_excursion": 38.881
+    }
+  ],
+  "j1_limit_deg": [
+    -170.00230739326656,
+    170.00230739326656
+  ],
+  "j7_limit_deg": [
+    -166.0,
+    166.0
+  ],
+  "limit_used_deg": 166.0,
+  "j1_excursion_deg": 38.881,
+  "back_station_angle_deg": 115.0
+}

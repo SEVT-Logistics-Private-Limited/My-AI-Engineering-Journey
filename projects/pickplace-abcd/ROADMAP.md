@@ -1,0 +1,36 @@
+# Roadmap: Pick & Place ABCD
+
+Goal: "move the block from A to C". Find it, pick it, swing it and place it, for all 12 station pairs, with 0 failures in every gate. The live `vision-rl-pickplace` (v10) is imported, never edited.
+
+## Quality bar: zero failures
+
+The repository's [quality bar](../../ROADMAP.md#quality-bar-zero-failures) applies to every phase:
+
+| Runs in a row with 0 failures | What it proves (95% confidence) |
+|---|---|
+| 300 | true failure rate below 1% |
+| 3,000 | below 0.1% |
+
+1. **Reuse, don't retrain:** the pick and place skills that passed 3,600/3,600 are reused as they are.
+2. **New parts are maths, not learning:** the station frame is a rotation, and the swing is a scripted joint move.
+3. **Prove equivalence:** before any gate, tests prove the skills see exactly the front box at every station.
+4. **Check every step:** recoveries run before anything counts as a failure.
+5. **No silent failures:** every run ends as success, recovered or a labelled safe stop. A safe stop counts as a failure.
+6. **300 in a row, fresh seeds:** tuning seeds 10000–49999, gates 50000–64999, final mixed run 90000+.
+7. **A failure resets the count:** stop, label it (`plan` · `perception` · `turn` · `grasp` · `transit` · `limit` · `place`), reproduce it by seed, find the root cause ([docs/failures.md](docs/failures.md)), fix it, add a regression test, rerun the whole gate from 0.
+
+## Phases
+
+| # | Phase | Gate (0 failures) | Status |
+|---|---|---|---|
+| 0 | Project set-up and guardrails | Package imports `pickplace`; guard passes; live suite passes; CI runs only for this folder | Done |
+| 1 | Stations, frame maths, joint-limit audit | Frame tests; audit report; `validate()` passes the layout and rejects bad ones | Done ([design](docs/design.md)) |
+| 2 | Adapters + equivalence proof | E0 no bypass; E-IK 4 × 1,000; E1 300/300 bit-identical at 0°; E2 4 × 300 same outcomes | Next |
+| 3 | Four cameras + perception (with neighbour masks) | Detection 4 × 300; search 1,200/1,200; empty-station checks | |
+| 4 | Turn + pick at each station | 4 × 300, plus 4 × 300 with a rotated block | |
+| 5 | Swing between stations | 12 × 300 swings, 0 drops; margin, rebase and hand-over tests | |
+| 6 | Place at the target station | 12 × 300 full runs, plus 12 × 300 rotated | |
+| 7 | Executor, spec v2, rule planner | Shared cases 100%; 12 × 300 through the executor | |
+| 8 | Release verification | Full matrix plus 3,000 mixed in a row | |
+| 9 | Real planner (with Person A) | 1,200/1,200 end to end | |
+| 10 | (Optional) web demo, own Azure app | Smoke tests; live app untouched | |
