@@ -257,6 +257,24 @@ The detection errors are the same at all four stations, to the micrometre: with 
 
 `tests/test_swing.py` (19 tests) picks with the live scripted pick (the same hold on every machine, F6) and injects each fault: the gripper opening mid-swing, the block shoved 12 mm in the hand, an obstacle on the swing circle, a target past the joint limit, a 67.5°/s profile, an unbounded-acceleration profile, a hand-over below the trained range; and F7's palm hold (carried) against arm and floor contacts (stopped). `tests/test_reseat.py` (4 tests) injects F9's off-centre hold (re-seated within 6 mm, then carried), a block the camera cannot see, a scripted pick that keeps failing, and a block left on an edge.
 
+### Phase 5 gate results
+
+`python scripts/swing_gate.py --json docs/data/phase5_swing.json` at commit `e597530`, camera mode, release switches on, gate seeds 53000–54799 (pairs A>B … B>D) and 63000–64799 (C>A … D>C), each pair 300 seeds of its own; the margin runs reuse the B>C and C>B seeds. 4,200 episodes in 32.1 min on 4 cores. [Data](data/phase5_swing.json).
+
+| Test | Pass rule | Result |
+|---|---|---|
+| Swing: 12 pairs × 300 | 3,600/3,600, 0 drops, 0 limit stops | **PASS** 3,600/3,600 (every pair 300/300), 0 drops, 0 limit stops |
+| Margin: B↔C × 300 at 1.5 × speed | 0 drops | **PASS** 600/600, 0 drops |
+| Rebase: env positions vs ground truth | < 1 mm | **PASS** 4,200/4,200: pick spot, goal, hand and hand target 0.000 mm; held estimate changed by mean 0.50 mm, max 3.11 mm (inside its slip + 1 mm) |
+| Hand-over: hand inside the trained start | 100% | **PASS** 4,200/4,200: hand height 0.1018–0.1019 m above b's zone centre |
+
+Measured along the way (swing test; margin in brackets):
+
+- **Rotation:** peak speed 40.48°/s (60.61°/s), limit 45°/s (67.5°/s). Peak acceleration max 39.6°/s² (39.3°/s²), limit 90°/s² (135°/s²). Joints 2–7 drift at most 0.133°, limit 0.5°.
+- **The block in the hand:** slip mean 0.68 mm, max 3.09 mm (3.14 mm), limit 10 mm. Held estimate error mean 2.33 mm before the swing, 2.38 mm after.
+- **Recoveries before the swing:** 0 re-seat retries. Pick recoveries: diagonal 117, missed 41, stalled 3, narrow 3, F8 push-over 3. Each is logged per pair in the JSON.
+- **Time:** 1.79 s per swing episode (pick, re-seat and swing), 2.18 episodes/s on 4 workers.
+
 ### Phase 5 tuning
 
 Three full sweeps of the gate on tuning seeds (15000+ and 17000+, 3,600 swings + 600 margin runs each), each failure root-caused before the next:

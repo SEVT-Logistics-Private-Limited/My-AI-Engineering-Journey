@@ -1,0 +1,412 @@
+{
+  "blocks": [
+    53000,
+    63000
+  ],
+  "seeds": {
+    "A>B": [
+      53000,
+      53299
+    ],
+    "A>C": [
+      53300,
+      53599
+    ],
+    "A>D": [
+      53600,
+      53899
+    ],
+    "B>A": [
+      53900,
+      54199
+    ],
+    "B>C": [
+      54200,
+      54499
+    ],
+    "B>D": [
+      54500,
+      54799
+    ],
+    "C>A": [
+      63000,
+      63299
+    ],
+    "C>B": [
+      63300,
+      63599
+    ],
+    "C>D": [
+      63600,
+      63899
+    ],
+    "D>A": [
+      63900,
+      64199
+    ],
+    "D>B": [
+      64200,
+      64499
+    ],
+    "D>C": [
+      64500,
+      64799
+    ]
+  },
+  "pass": true,
+  "tests": {
+    "swing": true,
+    "margin": true,
+    "rebase": true,
+    "handover": true
+  },
+  "swing": {
+    "episodes": 3600,
+    "success": 3600,
+    "drops": 0,
+    "limit_stops": 0,
+    "failures_by_stage": {},
+    "failures": [],
+    "rebase_pass": 3600,
+    "handover_pass": 3600,
+    "rebase_failures": [],
+    "handover_failures": [],
+    "still_held": 3600,
+    "pairs": {
+      "A>B": {
+        "episodes": 300,
+        "success": 300,
+        "failures_by_stage": {},
+        "pick_recoveries": {
+          "diagonal": 15,
+          "stalled": 1,
+          "tip after diagonal": 1,
+          "missed": 4
+        },
+        "reseat_retries": {},
+        "rotate_deg": 85.0
+      },
+      "A>C": {
+        "episodes": 300,
+        "success": 300,
+        "failures_by_stage": {},
+        "pick_recoveries": {
+          "missed": 1,
+          "diagonal": 8,
+          "narrow": 1
+        },
+        "reseat_retries": {},
+        "rotate_deg": -175.0
+      },
+      "A>D": {
+        "episodes": 300,
+        "success": 300,
+        "failures_by_stage": {},
+        "pick_recoveries": {
+          "diagonal": 7,
+          "missed": 3,
+          "tip after diagonal": 1
+        },
+        "reseat_retries": {},
+        "rotate_deg": -90.0
+      },
+      "B>A": {
+        "episodes": 300,
+        "success": 300,
+        "failures_by_stage": {},
+        "pick_recoveries": {
+          "diagonal": 8,
+          "missed": 4
+        },
+        "reseat_retries": {},
+        "rotate_deg": -85.0
+      },
+      "B>C": {
+        "episodes": 300,
+        "success": 300,
+        "failures_by_stage": {},
+        "pick_recoveries": {
+          "diagonal": 7,
+          "stalled": 1
+        },
+        "reseat_retries": {},
+        "rotate_deg": -260.0
+      },
+      "B>D": {
+        "episodes": 300,
+        "success": 300,
+        "failures_by_stage": {},
+        "pick_recoveries": {
+          "missed": 5,
+          "diagonal": 10,
+          "tip after diagonal": 1,
+          "stalled": 1
+        },
+        "reseat_retries": {},
+        "rotate_deg": -175.0
+      },
+      "C>A": {
+        "episodes": 300,
+        "success": 300,
+        "failures_by_stage": {},
+        "pick_recoveries": {
+          "diagonal": 12,
+          "missed": 2
+        },
+        "reseat_retries": {},
+        "rotate_deg": 175.0
+      },
+      "C>B": {
+        "episodes": 300,
+        "success": 300,
+        "failures_by_stage": {},
+        "pick_recoveries": {
+          "diagonal": 8,
+          "missed": 2
+        },
+        "reseat_retries": {},
+        "rotate_deg": 260.0
+      },
+      "C>D": {
+        "episodes": 300,
+        "success": 300,
+        "failures_by_stage": {},
+        "pick_recoveries": {
+          "diagonal": 13,
+          "missed": 2
+        },
+        "reseat_retries": {},
+        "rotate_deg": 85.0
+      },
+      "D>A": {
+        "episodes": 300,
+        "success": 300,
+        "failures_by_stage": {},
+        "pick_recoveries": {
+          "missed": 6,
+          "diagonal": 11
+        },
+        "reseat_retries": {},
+        "rotate_deg": 90.0
+      },
+      "D>B": {
+        "episodes": 300,
+        "success": 300,
+        "failures_by_stage": {},
+        "pick_recoveries": {
+          "missed": 8,
+          "diagonal": 5,
+          "narrow": 2
+        },
+        "reseat_retries": {},
+        "rotate_deg": 175.0
+      },
+      "D>C": {
+        "episodes": 300,
+        "success": 300,
+        "failures_by_stage": {},
+        "pick_recoveries": {
+          "diagonal": 13,
+          "missed": 4
+        },
+        "reseat_retries": {},
+        "rotate_deg": -85.0
+      }
+    },
+    "rotation": {
+      "peak_speed_deg_s": {
+        "mean": 40.36,
+        "p95": 40.48,
+        "max": 40.48
+      },
+      "peak_acc_deg_s2": {
+        "mean": 30.7,
+        "p95": 38.0,
+        "max": 39.6
+      },
+      "max_lag_deg": {
+        "mean": 0.9,
+        "p95": 0.903,
+        "max": 0.903
+      },
+      "max_drift_deg": {
+        "mean": 0.0813,
+        "p95": 0.1218,
+        "max": 0.1329
+      }
+    },
+    "slip_mm": {
+      "mean": 0.68,
+      "p95": 1.28,
+      "max": 3.09
+    },
+    "rebase_mm": {
+      "pick_xy": {
+        "mean": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "goal": {
+        "mean": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "hand": {
+        "mean": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "target": {
+        "mean": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "estimate_change": {
+        "mean": 0.49854,
+        "p95": 1.119201,
+        "max": 3.081911
+      }
+    },
+    "estimate_error_mm": {
+      "before": {
+        "mean": 2.33,
+        "p95": 4.13,
+        "max": 6.53
+      },
+      "after": {
+        "mean": 2.38,
+        "p95": 4.4,
+        "max": 6.92
+      }
+    },
+    "handover_hand_z_m": {
+      "mean": 0.1018,
+      "p95": 0.1019,
+      "max": 0.1019
+    },
+    "seconds_per_episode": {
+      "mean": 1.79,
+      "p95": 2.42,
+      "max": 5.62
+    }
+  },
+  "margin": {
+    "episodes": 600,
+    "success": 600,
+    "drops": 0,
+    "limit_stops": 0,
+    "failures_by_stage": {},
+    "failures": [],
+    "rebase_pass": 600,
+    "handover_pass": 600,
+    "rebase_failures": [],
+    "handover_failures": [],
+    "still_held": 600,
+    "pairs": {
+      "B>C": {
+        "episodes": 300,
+        "success": 300,
+        "failures_by_stage": {},
+        "pick_recoveries": {
+          "diagonal": 7,
+          "stalled": 1
+        },
+        "reseat_retries": {},
+        "rotate_deg": -260.0
+      },
+      "C>B": {
+        "episodes": 300,
+        "success": 300,
+        "failures_by_stage": {},
+        "pick_recoveries": {
+          "diagonal": 8,
+          "missed": 2
+        },
+        "reseat_retries": {},
+        "rotate_deg": 260.0
+      }
+    },
+    "rotation": {
+      "peak_speed_deg_s": {
+        "mean": 60.61,
+        "p95": 60.61,
+        "max": 60.61
+      },
+      "peak_acc_deg_s2": {
+        "mean": 30.3,
+        "p95": 38.1,
+        "max": 39.3
+      },
+      "max_lag_deg": {
+        "mean": 1.352,
+        "p95": 1.352,
+        "max": 1.352
+      },
+      "max_drift_deg": {
+        "mean": 0.0821,
+        "p95": 0.1213,
+        "max": 0.1322
+      }
+    },
+    "slip_mm": {
+      "mean": 0.94,
+      "p95": 1.71,
+      "max": 3.14
+    },
+    "rebase_mm": {
+      "pick_xy": {
+        "mean": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "goal": {
+        "mean": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "hand": {
+        "mean": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "target": {
+        "mean": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "estimate_change": {
+        "mean": 0.704177,
+        "p95": 1.519284,
+        "max": 3.105239
+      }
+    },
+    "estimate_error_mm": {
+      "before": {
+        "mean": 2.41,
+        "p95": 4.45,
+        "max": 6.53
+      },
+      "after": {
+        "mean": 2.6,
+        "p95": 5.07,
+        "max": 8.0
+      }
+    },
+    "handover_hand_z_m": {
+      "mean": 0.1018,
+      "p95": 0.1019,
+      "max": 0.1019
+    },
+    "seconds_per_episode": {
+      "mean": 1.96,
+      "p95": 2.55,
+      "max": 4.71
+    }
+  },
+  "timing": {
+    "wall_s": 1928.8,
+    "workers": 4,
+    "cpus": 4,
+    "episodes_per_s": 2.177
+  }
+}

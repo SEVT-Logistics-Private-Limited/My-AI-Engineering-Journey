@@ -24,7 +24,7 @@ python scripts/limit_audit.py       # joint-limit audit: sets the back stations'
 python scripts/equivalence.py       # Phase 2 gate: E0, E-IK, E2-free, E1, E2 (about 15 min on 4 cores)
 python scripts/perception_gate.py   # Phase 3 gate: detection, four-camera search, empty stations (about 2 min)
 python scripts/pick_gate.py         # Phase 4 gate: turn to each station, then pick, 2,400 episodes (about 11 min on 4 cores)
-python scripts/swing_gate.py        # Phase 5 gate: 12 swings x 300, margin, rebase, hand-over (TIME)
+python scripts/swing_gate.py        # Phase 5 gate: 12 swings x 300, margin, rebase, hand-over, 4,200 episodes (about 32 min on 4 cores)
 scripts/check_live_untouched.sh     # guard: no live file changed, live tests pass
 ```
 
