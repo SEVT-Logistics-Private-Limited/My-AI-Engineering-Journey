@@ -21,12 +21,16 @@ the active station with ``motion.turn_to`` before the live reset continues (perc
 to its start above the box). The turn draws nothing from the seed's generator, so the cube, the goal and the hand's
 start are the same as without it. ``env.last_turn`` holds the turn's result; a stopped turn raises ``TurnError``
 (stage ``turn`` or ``limit``) with the arm held where it stopped.
+
+Swing (Phase 5): ``motion.swing`` carries the held block to another station and calls ``rebase(name)`` there: the
+env's frame becomes that station's mid-episode (see ``rebase``).
 """
 
 from __future__ import annotations
 
 import math
 
+import numpy as np
 from pickplace.config import Config
 from pickplace.env_place import PickPlaceEnv
 from pickplace.pipeline import PickPipeline
@@ -34,6 +38,7 @@ from pickplace.pipeline import PickPipeline
 from .adapters import FramedCamera, FramedScene
 from .cameras import StationCameras
 from .controller import StationController
+from .frames import to_station, to_world
 from .motion import TurnResult, turn_to
 from .stations import Layout, load_layout, neighbour_masks
 from .world import draw_stations, drop_zone
@@ -117,10 +122,49 @@ class StationPickPlaceEnv(PickPlaceEnv):
         return turn_to(self.scene.world, home, home[0] + self.theta, self.layout.turn, lim.joint1_limit_deg,
                        lim.margin_deg, on_step)
 
+    def rebase(self, name: str) -> None:
+        """The arm has been turned about joint 1 from the current station to ``name`` (the swing): work in
+        ``name``'s frame from now on.
+
+        The adapters (scene, controller, camera with its masks, zones) switch to ``name``. Of the env's stored
+        positions, the ones fixed in the world (pick spot, goal, a free-standing object estimate) are re-expressed
+        in the new frame. The ones carried with the arm need nothing: turned with the station frame, a held
+        block's offset from the hand, the hand's target and the wrist yaw keep their station-frame values. The
+        commanded target is then the hand's measured position. ``reprime`` refreshes the estimate from the new
+        station's camera once the arm has settled.
+        """
+        if self._zone is not None:
+            raise ValueError("rebase with a target zone: the zone of the old station is not axis-aligned in the new "
+                             "frame; set the target at the new station instead (Phase 6)")
+        old = self.theta
+        self.set_station(name)
+        new = self.theta
+
+        def move(v: np.ndarray) -> np.ndarray:
+            v = np.asarray(v, float)
+            out = to_station(to_world(np.r_[v, 0.0] if v.shape == (2,) else v, old), new)
+            return out[:2] if v.shape == (2,) else out
+
+        self._pick_xy = move(self._pick_xy)
+        self._goal = move(self._goal)
+        est = self.estimator
+        if not est.attached:
+            if est.position is not None:
+                est.position = move(est.position)
+            self._object_estimate = move(self._object_estimate)
+        self._target = self.controller.ee_position()
+
+    def reprime(self) -> None:
+        """After a rebase, with the arm settled: one camera update from the new station (a held block's estimate
+        follows the hand), and the commanded target at the hand."""
+        if self.obs_source == "perception":
+            self._update_estimate()
+        self._target = self.controller.ee_position()
+
     def set_station(self, name: str) -> None:
         """Work at another station from the next ``reset`` on (the arm is put at home facing it).
 
-        Between episodes only: moving to a station mid-task, with the cube in hand, is the swing (Phase 5).
+        Between episodes. Mid-episode, after the swing has carried the arm there, use ``rebase``.
         """
         if name == FRONT:
             theta, masks, zones = 0.0, [], {}
