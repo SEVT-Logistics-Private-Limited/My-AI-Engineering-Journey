@@ -28,7 +28,7 @@ from pathlib import Path
 import numpy as np
 
 DETECT_MEAN_MM, DETECT_MAX_MM = 2.0, 5.0
-GATE_SEEDS = (50000, 65000)
+GATE_SEEDS = (50000, 90000)
 TUNING_SEEDS = (10000, 50000)
 # Seed offsets inside a range, one block per check (Phase 2 used the first 300 gate seeds).
 OFFSETS = {"detection": 1000, "search": 2000, "empty": 4000}
@@ -126,7 +126,7 @@ def main() -> int:
     n_det, n_search, n_empty = (max(1, round(k * args.scale)) for k in (300, 1200, 300))
     top = args.seed + OFFSETS["empty"] + n_empty
     if not any(lo <= args.seed and top <= hi for lo, hi in (GATE_SEEDS, TUNING_SEEDS)):
-        parser.error("seeds must lie inside the gate range (50000-64999) or the tuning range (10000-49999)")
+        parser.error("seeds must lie inside the gate range (50000-89999) or the tuning range (10000-49999)")
 
     from pickplace_abcd.stations import load_layout
 

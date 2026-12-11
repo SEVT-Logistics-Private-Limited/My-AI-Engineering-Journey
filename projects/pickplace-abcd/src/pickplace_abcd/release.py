@@ -14,6 +14,10 @@ the goal. This episode adds:
     than a flat cube's (``FLAT_Z_MARGIN``): it is resting on an edge or a corner.
 * **Recovery**: back off, look, pick it up again (with the pick check) and place it again, at most
   ``MAX_REPLACES`` times. Each re-place is recorded with its reason, so nothing fails silently.
+* **Let-go check** (``LetGoController``, F10): a finger still touching the cube once the gripper has opened means
+  the cube hangs on it (it would be lifted and carried away). Close again, lower it onto the floor, open again, at
+  most ``LET_GO_TRIES`` times. The signal is the gripper's contact sensing, the one the live place already uses
+  to detect a lost grasp.
 
 The success rule (simulator truth, as in every live evaluation) only scores the episode; it never steers it.
 """
@@ -33,6 +37,45 @@ from pickplace.place_recovery import GOAL_MARGIN, MAX_REPLACES
 from .pick import FLAT_Z_MARGIN, ABCDPick   # FLAT_Z_MARGIN: a cube on an edge or a corner (pick.py)
 
 DROPPED, NOT_SEEN, OFF_GOAL, NOT_FLAT = "dropped", "not seen", "off goal", "not flat"
+LET_GO_TRIES = 2
+LET_GO_DEPTH = 0.002        # lowered past the release height, so the cube rests on the floor before the re-open
+
+
+class LetGoController:
+    """The env's controller for the planned place, with a check after the gripper opens (F10).
+
+    The live place lets go with the cube bottom ``place.place_z_offset`` above the floor and lets it drop. Rarely
+    (1 in 180 tuning episodes) one finger's collision hull keeps a pinching contact on the open cube: the cube
+    hangs on that finger, rises with the hand and falls wherever the arm happens to be. If a finger still touches
+    the cube once the gripper is open, close it again (centring the cube between the pads), lower the hand by
+    ``place_z_offset + LET_GO_DEPTH`` (the cube now rests on the floor) and open again. Everything else passes
+    through to the wrapped controller, so the live place runs unchanged when the cube falls free.
+    """
+
+    def __init__(self, controller, scene, cfg):
+        self._ctl, self._scene, self._cfg = controller, scene, cfg
+        self.let_go_retries = 0          # per place; ``ABCDRelease.place`` resets and reads it
+        self._yaw = 0.0                  # the yaw of the last linear move: the place's carry yaw
+
+    def __getattr__(self, name: str):
+        return getattr(self._ctl, name)
+
+    def move_linear(self, position: np.ndarray, yaw: float = 0.0, *args, **kwargs) -> bool:
+        self._yaw = yaw
+        return self._ctl.move_linear(position, yaw, *args, **kwargs)
+
+    def actuate_gripper(self, closed: bool, steps: int | None = None, on_step=None) -> None:
+        self._ctl.actuate_gripper(closed, steps, on_step)
+        if closed:
+            return
+        down = np.array([0.0, 0.0, float(self._cfg.place.place_z_offset) + LET_GO_DEPTH])
+        for _ in range(LET_GO_TRIES):
+            if not any(self._scene.finger_contacts()):
+                return
+            self.let_go_retries += 1
+            self._ctl.actuate_gripper(True, steps, on_step)
+            self._ctl.move_linear(self._ctl.ee_position() - down, self._yaw, on_step=on_step)
+            self._ctl.actuate_gripper(False, steps, on_step)
 
 
 def check_place(result: PickPlaceResult, cfg) -> str | None:
@@ -59,6 +102,7 @@ class Episode:
     replaces: list[str] = field(default_factory=list)         # why each re-place happened
     gave_up: str = ""
     steps: int = 0
+    let_go_retries: int = 0                                     # F10: re-opens after a finger kept the cube
 
 
 class ABCDRelease:
@@ -72,7 +116,8 @@ class ABCDRelease:
         policy = lambda o: model.predict(o, deterministic=True)[0]       # noqa: E731
         steps = max_steps or env.cfg.rl.max_episode_steps
         self.picker = ABCDPick(env, policy, held_up(env), steps, self.on_step)
-        self.placer = PickPlacePipeline(env.scene, env.camera, on_step=self.on_step, controller=env.controller)
+        self.let_go = LetGoController(env.controller, env.scene, env.cfg)
+        self.placer = PickPlacePipeline(env.scene, env.camera, on_step=self.on_step, controller=self.let_go)
 
     def run(self, obs: np.ndarray, info: dict) -> Episode:
         run = self.picker.run(obs, info)
@@ -81,9 +126,16 @@ class ABCDRelease:
             ep.gave_up = run.gave_up or "not held up"
             return ep
         goal, pick_xy = np.asarray(info["goal"][:2], float), np.asarray(run.info["pick_xy"], float)
+        return self.place(run, goal, pick_xy, ep)
+
+    def place(self, run: PickRun, goal: np.ndarray, pick_xy: np.ndarray, ep: Episode) -> Episode:
+        """The planned place of the held cube at ``goal`` (env frame), checked by the robot and redone (re-pick,
+        re-place) at most ``MAX_REPLACES`` times. ``run`` is the pick that holds it (its state feeds a re-pick)."""
         while True:
             result = PickPlaceResult(Outcome.SUCCESS, PickResult(Outcome.SUCCESS), goal, pick_xy)
+            self.let_go.let_go_retries = 0
             result = self.placer.place(goal, result, yaw=self.env.wrist_yaw)    # carry at the yaw it picked with
+            ep.let_go_retries += self.let_go.let_go_retries
             ep.result, ep.outcome = result, result.outcome.value
             reason = check_place(result, self.cfg)
             if reason is None:

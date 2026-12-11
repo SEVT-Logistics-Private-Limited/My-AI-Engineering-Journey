@@ -16,7 +16,7 @@ The repository's [quality bar](../../ROADMAP.md#quality-bar-zero-failures) appli
 3. **Prove equivalence:** before any gate, tests prove the skills see exactly the front box at every station.
 4. **Check every step:** recoveries run before anything counts as a failure.
 5. **No silent failures:** every run ends as success, recovered or a labelled safe stop. A safe stop counts as a failure.
-6. **300 in a row, fresh seeds:** tuning seeds 10000–49999, gates 50000–64999, final mixed run 90000+.
+6. **300 in a row, fresh seeds:** tuning seeds 10000–49999, gates 50000–89999 (65000–89999 added for Phase 6, chosen with the user), final mixed run 90000+.
 7. **A failure resets the count:** stop, label it (`plan` · `perception` · `turn` · `grasp` · `transit` · `limit` · `place`), reproduce it by seed, find the root cause ([docs/failures.md](docs/failures.md)), fix it, add a regression test, rerun the whole gate from 0.
 
 ## Phases

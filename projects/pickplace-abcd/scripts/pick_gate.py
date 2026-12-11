@@ -31,7 +31,7 @@ from pathlib import Path
 
 import numpy as np
 
-GATE_SEEDS = (50000, 65000)
+GATE_SEEDS = (50000, 90000)
 TUNING_SEEDS = (10000, 50000)
 OFFSETS = {"flat": 0, "rotated": 1000}
 CHUNK = 50
@@ -126,7 +126,7 @@ def main() -> int:
     n = max(1, round(300 * args.scale))
     top = args.seed + OFFSETS["rotated"] + n
     if not any(lo <= args.seed and top <= hi for lo, hi in (GATE_SEEDS, TUNING_SEEDS)):
-        parser.error("seeds must lie inside the gate range (50000-64999) or the tuning range (10000-49999)")
+        parser.error("seeds must lie inside the gate range (50000-89999) or the tuning range (10000-49999)")
 
     from pickplace_abcd.stations import load_layout
 
