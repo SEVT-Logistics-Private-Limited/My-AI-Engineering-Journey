@@ -1,0 +1,186 @@
+{
+  "seed": 51000,
+  "episodes": 2400,
+  "success": 2400,
+  "pass": true,
+  "failures_by_stage": {},
+  "failures": [],
+  "conditions": {
+    "STATION_A flat": {
+      "episodes": 300,
+      "success": 300,
+      "pass": true,
+      "failures_by_stage": {},
+      "recoveries": {
+        "diagonal": 14,
+        "missed": 3
+      },
+      "turn_from": {
+        "FRONT": 75,
+        "STATION_B": 75,
+        "STATION_C": 75,
+        "STATION_D": 75
+      }
+    },
+    "STATION_A rotated": {
+      "episodes": 300,
+      "success": 300,
+      "pass": true,
+      "failures_by_stage": {},
+      "recoveries": {
+        "diagonal": 2
+      },
+      "turn_from": {
+        "FRONT": 75,
+        "STATION_B": 75,
+        "STATION_C": 75,
+        "STATION_D": 75
+      }
+    },
+    "STATION_B flat": {
+      "episodes": 300,
+      "success": 300,
+      "pass": true,
+      "failures_by_stage": {},
+      "recoveries": {
+        "diagonal": 12,
+        "missed": 3
+      },
+      "turn_from": {
+        "FRONT": 75,
+        "STATION_A": 75,
+        "STATION_C": 75,
+        "STATION_D": 75
+      }
+    },
+    "STATION_B rotated": {
+      "episodes": 300,
+      "success": 300,
+      "pass": true,
+      "failures_by_stage": {},
+      "recoveries": {
+        "diagonal": 1
+      },
+      "turn_from": {
+        "FRONT": 75,
+        "STATION_A": 75,
+        "STATION_C": 75,
+        "STATION_D": 75
+      }
+    },
+    "STATION_C flat": {
+      "episodes": 300,
+      "success": 300,
+      "pass": true,
+      "failures_by_stage": {},
+      "recoveries": {
+        "diagonal": 12,
+        "missed": 4
+      },
+      "turn_from": {
+        "FRONT": 75,
+        "STATION_A": 75,
+        "STATION_B": 75,
+        "STATION_D": 75
+      }
+    },
+    "STATION_C rotated": {
+      "episodes": 300,
+      "success": 300,
+      "pass": true,
+      "failures_by_stage": {},
+      "recoveries": {
+        "diagonal": 1
+      },
+      "turn_from": {
+        "FRONT": 75,
+        "STATION_A": 75,
+        "STATION_B": 75,
+        "STATION_D": 75
+      }
+    },
+    "STATION_D flat": {
+      "episodes": 300,
+      "success": 300,
+      "pass": true,
+      "failures_by_stage": {},
+      "recoveries": {
+        "diagonal": 14,
+        "missed": 4
+      },
+      "turn_from": {
+        "FRONT": 75,
+        "STATION_A": 75,
+        "STATION_B": 75,
+        "STATION_C": 75
+      }
+    },
+    "STATION_D rotated": {
+      "episodes": 300,
+      "success": 300,
+      "pass": true,
+      "failures_by_stage": {},
+      "recoveries": {
+        "diagonal": 1
+      },
+      "turn_from": {
+        "FRONT": 75,
+        "STATION_A": 75,
+        "STATION_B": 75,
+        "STATION_C": 75
+      }
+    }
+  },
+  "turn": {
+    "turns": 2400,
+    "peak_speed_deg_s": {
+      "mean": 53.73,
+      "p95": 53.92,
+      "max": 53.92
+    },
+    "max_lag_deg": {
+      "mean": 1.198,
+      "p95": 1.203,
+      "max": 1.203
+    },
+    "max_drift_deg": {
+      "mean": 0.0108,
+      "p95": 0.0116,
+      "max": 0.0116
+    },
+    "ticks": {
+      "min": 39,
+      "max": 217
+    }
+  },
+  "hold": {
+    "width_mm": {
+      "mean": 40.98,
+      "p95": 44.71,
+      "max": 51.91
+    },
+    "lift_mm": {
+      "mean": 63.3,
+      "p95": 69.1,
+      "max": 77.6
+    },
+    "tilt_deg": {
+      "mean": 2.42,
+      "p95": 7.74,
+      "max": 31.26
+    }
+  },
+  "timing": {
+    "wall_s": 671.3,
+    "workers": 4,
+    "cpus": 4,
+    "seconds_per_episode": {
+      "mean": 1.1,
+      "p95": 1.47,
+      "max": 3.09
+    },
+    "episodes_per_s": 3.575,
+    "matrix_3600_h_at_this_pool": 0.28,
+    "matrix_3600_h_per_worker": 1.1
+  }
+}

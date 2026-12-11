@@ -207,6 +207,24 @@ The detection errors are the same at all four stations, to the micrometre: with 
 - **In the episode:** `env.reset(seed, options={"turn_from": station})` builds the world with the cube in the pick station's box and the arm at home facing `turn_from`, turns, then lets the live reset continue (camera primed, wrist aligned, hand to its start). The turn draws nothing from the seed's generator, so the cube, the goal and the hand's start are the same as without it. A stopped turn raises `TurnError`; `pick.turn_and_pick` turns it into a labelled episode. B ↔ C turns go the long way, through the front (260°), because joint 1 cannot pass ±166°.
 - **The pick** is the Phase 2 release pick (`pick.ABCDPick`): the learned pick with `pick_recovery`, `align_wrist`, the occlusion check and the narrow-hold check. The gate script refuses to run if any of the live release switches is off.
 
+### Phase 4 gate results
+
+`python scripts/pick_gate.py --seed 51000 --json docs/data/phase4_pick.json` at commit `f296f8b` (671 s on 4 cores; seeds 51000–51299 flat and 52000–52299 rotated, at every station; none used before). Camera mode, release switches on. Each episode starts with the arm at home facing the front or one of the other three stations, 75 times each per condition, so every turn of the layout is covered (39–217 ticks, 45°–260°).
+
+| Condition | Result | Pick recoveries (all recovered) |
+|---|---|---|
+| A flat / rotated | PASS 300/300 · 300/300 | diagonal 14, missed 3 · diagonal 2 |
+| B flat / rotated | PASS 300/300 · 300/300 | diagonal 12, missed 3 · diagonal 1 |
+| C flat / rotated | PASS 300/300 · 300/300 | diagonal 12, missed 4 · diagonal 1 |
+| D flat / rotated | PASS 300/300 · 300/300 | diagonal 14, missed 4 · diagonal 1 |
+| **All** | **PASS 2,400/2,400**, 0 failures (0 `turn`, 0 `limit`, 0 `perception`, 0 `grasp`) | |
+
+- **Turns:** 2,400, 0 stops. Measured peak speed 53.73°/s mean, 53.92°/s max (limit 60); joint 1 lags the profile by at most 1.20°; joints 2–7 drift at most 0.0116° (limit 0.5°); 0 contacts.
+- **Holds** (simulator truth, scoring only): fingers 40.98 mm mean, p95 44.71 mm, max 51.91 mm; lift 63.3 mm mean (min check 50 mm); tilt in the hand 2.42° mean, p95 7.74°, max 31.26°. The widest, most tilted holds (about 52 mm, 31°) pass the live diagonal check (52 mm) and are the F4 kind: the ABCD place check recovers them at the place. Phase 5's per-tick swing checks (block offset in the hand < 1 cm) must decide what to do with them before the swing.
+- **Tuning sweep first** (seeds 13000–13299 and 14000–14299, same script): 2,400/2,400, the same turn statistics, recoveries diagonal 66, missed 23, narrow 2, stalled 1.
+
+**Run time and the worker pool.** A turn-and-pick episode takes 1.10 s mean (p95 1.47 s, max 3.09 s) on one worker; 4 workers on 4 cores run 3.58 episodes/s. A 3,600-episode matrix of these takes 0.28 h here. The later matrices add the swing and the place; the Phase 2 release episodes (pick and place) ran at about the same cost per episode, so a full 3,600-run matrix is estimated at well under 1 h on these 4 cores: the laptop is enough, no Azure VM is needed. Phase 6 measures it again.
+
 ## Deviations from the plan's letter (and why)
 
 | Plan says | Done | Why |
@@ -218,4 +236,6 @@ The detection errors are the same at all four stations, to the micrometre: with 
 | Empty module stubs in Phase 0 | Each module is added in the phase that implements it | Empty files would only document intent. |
 | E2: station-frame paths within 1 mm | E2 gates on the same outcome for every seed (flat and rotated cubes) and reports path deviations; new E2-free holds the adapters to 1 mm | The live robot model's permanent wrist self-contact makes PyBullet's physics direction-dependent (D6). |
 | E2: same outcomes with the live release controller | E2 runs the ABCD release (the live controller plus a pick check and a place check with re-place) at the front and the stations, and also requires success on every seed | The live controller misses about 1 run in 2,000–3,000 from an imperfect hold (F2, F4, F5), at the front too. E1 still runs the pure live loop. |
+| Phase 4: `turn_to` at most 60°/s | The profile peaks at 54°/s; 60°/s is the hard limit on the measured speed, checked every tick | A profile peaking at 60°/s measured 59.65°/s: a hard check at the limit would have no margin. |
+| Phase 4: turn "from the tucked home pose" | Each gate episode starts at home facing the front or another station (cycled by seed) | Covers every turn the executor can ask for, including B ↔ C (260°, through the front), not only turns from the front. |
 | FramedScene `zones`: this station's drop zone | Phase 3 draws every station's zone and gives `FramedScene` its own (`set_station`); the live `zones=True` (front-box zones) stays refused | The place uses the zones from Phase 6. Phase 2's gates use the random goals, as the live evaluations do. |
