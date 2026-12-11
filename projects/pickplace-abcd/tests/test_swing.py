@@ -16,9 +16,12 @@ from pickplace_abcd.env import StationPickPlaceEnv
 from pickplace_abcd.failures import Stage
 from pickplace_abcd.frames import to_station, to_world
 from pickplace_abcd.motion import (
+    GRIPPER_LINKS,
+    HAND_LINK,
     Joint1Stats,
     SwingLimits,
     block_in_hand,
+    carry_contacts,
     read_joints,
     rotate_joint1,
     swing,
@@ -172,6 +175,46 @@ def test_contact_on_the_swing_circle_stops_the_rotation(env):
     r = do_swing(env, "STATION_B")
     assert not r.ok and r.stage is Stage.TRANSIT and r.phase == "rotate" and r.reason.startswith("contact")
     assert any(f"body {obstacle}" in c for c in r.contacts)
+
+
+def _seat(env, dz):
+    """Move the held block ``dz`` metres up in the hand (top-down grasp: towards the palm) and refresh contacts."""
+    sc = env.scene.world
+    pos, orn = p.getBasePositionAndOrientation(sc.object_id, physicsClientId=sc.client)
+    p.resetBasePositionAndOrientation(sc.object_id, np.r_[pos[:2], pos[2] + dz], orn, physicsClientId=sc.client)
+    p.performCollisionDetection(physicsClientId=sc.client)
+    return {c[3] for c in p.getContactPoints(bodyA=sc.robot_id, bodyB=sc.object_id, physicsClientId=sc.client)}
+
+
+def test_f7_block_seated_against_the_palm_is_the_grasp_not_a_collision(env):
+    """F7: a deep hold seats the block against the palm (link 8) as well as the fingers; the swing must carry it.
+    The block is pushed up into the palm by hand, so the hold is the same on every machine (F6)."""
+    held(env, "STATION_A")
+    links = _seat(env, 0.0)
+    for _ in range(20):                                              # up until it touches the palm
+        if HAND_LINK in links:
+            break
+        links = _seat(env, 0.002)
+    assert HAND_LINK in links and links <= GRIPPER_LINKS, links
+    sc = env.scene.world
+    assert carry_contacts(sc.robot_id, sc.object_id, sc.client) == []
+    r = do_swing(env, "STATION_B")
+    assert r.ok, r.label()
+
+
+def test_f7_other_contacts_are_still_violations(env):
+    """The F7 allowance is the gripper only: the block against the forearm or wrist, or on the floor, is not."""
+    held(env, "STATION_A")
+    sc = env.scene.world
+    for link in (4, 6):                                              # at panda_link5 and panda_link7
+        at = p.getLinkState(sc.robot_id, link, physicsClientId=sc.client)[4]
+        p.resetBasePositionAndOrientation(sc.object_id, at, [0, 0, 0, 1], physicsClientId=sc.client)
+        p.performCollisionDetection(physicsClientId=sc.client)
+        arm = [c for c in carry_contacts(sc.robot_id, sc.object_id, sc.client) if c.startswith("robot link")]
+        assert arm and all(int(c.split()[2]) not in GRIPPER_LINKS for c in arm), arm
+    p.resetBasePositionAndOrientation(sc.object_id, [0.5, 0.5, 0.019], [0, 0, 0, 1], physicsClientId=sc.client)
+    p.performCollisionDetection(physicsClientId=sc.client)
+    assert any(c.startswith("block - body") for c in carry_contacts(sc.robot_id, sc.object_id, sc.client))
 
 
 def test_target_past_the_joint_limit_is_refused_before_rotating(env):

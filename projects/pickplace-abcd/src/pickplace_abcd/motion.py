@@ -279,13 +279,20 @@ class SwingResult(Joint1Stats):
         return "ok" if self.ok else f"{self.stage}: {self.reason} ({self.phase})"
 
 
+GRIPPER_LINKS = frozenset({HAND_LINK, *FINGER_JOINTS})   # palm + fingers: the hold itself (F7)
+
+
 def carry_contacts(robot: int, cube: int, client: int) -> list[str]:
-    """Contacts of the arm and the held block other than finger-block and the wrist self-contact."""
+    """Contacts of the arm and the held block other than gripper-block (the hold) and the wrist self-contact.
+
+    A deep but valid hold seats the block against the palm (link 8) as well as the fingers (F7), so palm-block
+    contact is the grasp, not a collision. Every other arm link touching anything, and the block touching any
+    other body, is a violation."""
     out = []
     for c in p.getContactPoints(bodyA=robot, physicsClientId=client):
         if c[2] == robot and frozenset({c[3], c[4]}) in ALLOWED_SELF_CONTACT:
             continue
-        if c[2] == cube and c[3] in FINGER_JOINTS:
+        if c[2] == cube and c[3] in GRIPPER_LINKS:
             continue
         out.append(f"robot link {c[3]} - body {c[2]} link {c[4]}")
     for c in p.getContactPoints(bodyA=cube, physicsClientId=client):

@@ -73,7 +73,7 @@ def run_chunk(a: str, b: str, seed: int, n: int, speed_factor: float) -> list[di
             obs, info = env.reset(seed=s)
             rec = {"pair": f"{a[-1]}>{b[-1]}", "seed": s, "speed_factor": speed_factor}
             run = picker.run(obs, info)
-            rec["recoveries"] = list(run.recoveries)
+            rec["recoveries"] = list(run.recoveries) + list(picker.tips)       # tips: F8 push-overs
             if run.gave_up or not picker.done(run.info):
                 reason = run.gave_up or "not held up"
                 rec.update(outcome=str(Stage.PERCEPTION if reason == LOST_SIGHT else Stage.GRASP), reason=reason,
@@ -160,7 +160,7 @@ def summarise_test(records: list[dict], layout) -> dict:
         "drops": sum(r["outcome"] == "transit" and r["reason"].startswith("dropped") for r in records),
         "limit_stops": sum(r["outcome"] == "limit" for r in records),
         "failures_by_stage": dict(Counter(r["outcome"] for r in records if r["outcome"] != "success")),
-        "failures": [r for r in records if r["outcome"] != "success"][:30],
+        "failures": [r for r in records if r["outcome"] != "success"],
         "rebase_pass": sum(rebase_ok(r) for r in ok), "handover_pass": sum(handover_ok(r, layout) for r in ok),
         "still_held": sum(bool(r.get("still_held")) for r in ok),
         "pairs": per_pair,
@@ -235,7 +235,7 @@ def main() -> int:
               f"{s['estimate_error_mm']}")
         print(f"        hand-over {s['handover_pass']}/{s['episodes']} hand z {s['handover_hand_z_m']} m  "
               f"still held {s['still_held']}  s/episode {s['seconds_per_episode']}")
-    for f in (sw["failures"] + mg["failures"])[:10]:
+    for f in sw["failures"] + mg["failures"]:
         print(f"  failure {f['pair']} seed {f['seed']} x{f['speed_factor']}: {f['outcome']}: {f['reason']} "
               f"({f.get('phase', 'pick')})  {f.get('contacts', '')}")
     print(f"tests     {tests}")

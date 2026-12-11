@@ -30,11 +30,7 @@ from pickplace.pick_recovery import PickRun, drive, held_up
 from pickplace.pipeline import Outcome, PickPlacePipeline, PickPlaceResult, PickResult
 from pickplace.place_recovery import GOAL_MARGIN, MAX_REPLACES
 
-from .pick import ABCDPick
-
-# A flat cube's top is seen at its size (centre estimate size/2, camera error about 2 mm); on an edge or a corner
-# it stands at least 8 mm higher (a 40 mm cube at 15 degrees: 9 mm; on an edge: 17 mm).
-FLAT_Z_MARGIN = 0.006
+from .pick import FLAT_Z_MARGIN, ABCDPick   # FLAT_Z_MARGIN: a cube on an edge or a corner (pick.py)
 
 DROPPED, NOT_SEEN, OFF_GOAL, NOT_FLAT = "dropped", "not seen", "off goal", "not flat"
 

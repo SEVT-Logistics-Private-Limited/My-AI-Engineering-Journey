@@ -1,4 +1,4 @@
-"""Regression tests for failures F2, F4 and F5 (docs/failures.md): the ABCD release recovers from each.
+"""Regression tests for failures F2, F4, F5 and F8 (docs/failures.md): the ABCD release recovers from each.
 
 The gate seeds that first showed these failures do not replay the same way on every machine: PyBullet's contact
 physics is chaotic, and builds that differ only in compiler or numpy patch level round differently (CI did not
@@ -12,15 +12,15 @@ import math
 import numpy as np
 import pybullet as p
 import pytest
-
 from pickplace.config import load_config, project_path
-from pickplace.pick_recovery import SET_DOWN, PickRun
+from pickplace.pick_recovery import SET_DOWN, PickRun, drive
 from pickplace.pipeline import Outcome, PickPlaceResult, PickResult
 from pickplace.planning.executor import UNSTICK
+
 from pickplace_abcd import equivalence as E
 from pickplace_abcd.env import StationPickPlaceEnv
 from pickplace_abcd.frames import quat_to_world, to_world
-from pickplace_abcd.pick import NARROW, ABCDPick
+from pickplace_abcd.pick import DIAGONAL, NARROW, TIP_HAND_Z, ABCDPick
 from pickplace_abcd.release import FLAT_Z_MARGIN, NOT_FLAT, ABCDRelease, check_place
 
 SEED = 10001          # tuning seed with a clean first pick and place
@@ -124,8 +124,10 @@ def test_f2_narrow_hold_is_set_down_then_backed_off_and_picked_again():
     again. Driven step by step with scripted observations, so it is the same on every machine."""
     from types import SimpleNamespace
 
-    env = SimpleNamespace(cfg=SimpleNamespace(object=SimpleNamespace(size=0.04)), obs_source="ground_truth")
+    env = SimpleNamespace(cfg=SimpleNamespace(object=SimpleNamespace(size=0.04)), obs_source="ground_truth",
+                          object_estimate=np.array([0.5, 0.0, 0.02]))                     # set down flat
     picker = ABCDPick(env, policy=lambda o: np.zeros(4), done=lambda info: info["held"], steps_per_try=5)
+    picker.tips = []
 
     def obs(hand_z, width):
         o = np.zeros(10)
@@ -148,6 +150,76 @@ def test_f2_narrow_hold_is_set_down_then_backed_off_and_picked_again():
     np.testing.assert_array_equal(actions[1], SET_DOWN)
     for a in actions[2:6]:
         np.testing.assert_array_equal(a, UNSTICK)
+
+
+def test_f8_cube_left_standing_after_a_diagonal_hold_is_pushed_over_then_picked():
+    """F8's cause: a diagonal hold set down comes to rest on an edge. Once the camera sees it standing, the
+    supervisor must sweep the closed fingers into it (low, sideways), back off, look, and only then pick again.
+    Scripted observations: the same on every machine."""
+    from types import SimpleNamespace
+
+    env = SimpleNamespace(cfg=SimpleNamespace(object=SimpleNamespace(size=0.04), rl=SimpleNamespace(action_scale=0.03)),
+                          obs_source="ground_truth", object_estimate=np.array([0.55, 0.0, 0.031]), wrist_yaw=0.0)
+    picker = ABCDPick(env, policy=lambda o: np.zeros(4), done=lambda info: info["held"], steps_per_try=5)
+    picker.tips = []
+    hand = np.array([0.55, 0.0, 0.10])
+
+    def obs(width=0.08):
+        o = np.zeros(10)
+        o[:3], o[3] = hand, width
+        return o
+
+    run = PickRun(obs(0.056), {"held": True})                          # lifted across the diagonal (56 mm)
+    steps, actions, flat_at = picker.steps(run), [], None
+    action = next(steps)
+    try:
+        for k in range(400):
+            actions.append(action)
+            hand = hand + np.asarray(action[:3]) * 0.03                     # the env: the hand follows the action
+            if flat_at is None and action[3] > 0 and action[1] > 0.1 and hand[2] < 0.06 and hand[1] >= -0.021:
+                env.object_estimate, flat_at = np.array([0.55, 0.02, 0.02]), k      # the sweep knocked it flat
+            held = flat_at is not None and k > flat_at + 4                  # backed off, then picked face to face
+            action = steps.send((obs(0.040 if held else 0.08), {"held": held}))
+    except StopIteration:
+        pass
+    assert run.recoveries == [DIAGONAL] and not run.gave_up, (run.recoveries, run.gave_up)
+    assert picker.tips == ["tip after diagonal"]
+    sweep = [a for a in actions if a[3] > 0 and a[1] > 0.1 and abs(a[2]) < 0.1]   # closed fingers moving +y, level
+    assert sweep, "no sideways sweep"
+    k = next(i for i, a in enumerate(actions) if a[3] > 0 and a[1] > 0.1)
+    for a in actions[k + 1:k + 5]:
+        if a[3] < 0:                                                       # then back off before picking again
+            np.testing.assert_array_equal(a, UNSTICK)
+
+
+def test_f8_sweep_pushes_a_cube_balanced_on_an_edge_flat(cfg):
+    """The push itself, on the real arm: a cube balanced on an edge (tipped 45 degrees, as it rested after the
+    set-down at 15981@B) is seen standing, the sweep knocks it flat, and the camera then sees it flat. No policy
+    runs, so this is the same on every machine."""
+    env = StationPickPlaceEnv(cfg, station="STATION_B", obs_source="perception")
+    try:
+        env.reset(seed=SEED)
+        s = cfg.object.size
+        xy = to_world(np.array([0.58, -0.15]), env.theta)
+        q = quat_to_world(p.getQuaternionFromEuler([math.pi / 4, 0.0, 0.0]), env.theta)
+        p.resetBasePositionAndOrientation(env.scene.object_id, [float(xy[0]), float(xy[1]), s / math.sqrt(2)], q,
+                                          physicsClientId=env.scene.client)
+        picker = ABCDPick(env, policy=lambda o: np.zeros(4), done=lambda info: False, steps_per_try=1)
+        picker.tips = []
+        run = PickRun(np.asarray(env.step(np.zeros(4, dtype=np.float32))[0]), {})
+        drive(env, picker.back_off_and_look(PickRun(run.obs, {})))          # look: arm out of view
+        assert env.scene.object_tilt() > math.radians(40), "the cube did not stay balanced on its edge"
+        assert picker.standing(), env.object_estimate
+        run = PickRun(np.asarray(env.step(np.zeros(4, dtype=np.float32))[0]), {})
+        drive(env, picker._tip(run, np.array([0.0, 1.0])))
+        assert abs(float(run.obs[2]) - TIP_HAND_Z) < 0.01
+        for _ in range(5):
+            run.obs = np.asarray(env.step(np.array([0, 0, 1, -1], dtype=np.float32))[0])
+        assert drive(env, picker.back_off_and_look(run))
+        assert env.scene.object_tilt() < math.radians(5), math.degrees(env.scene.object_tilt())
+        assert not picker.standing(), env.object_estimate
+    finally:
+        env.close()
 
 
 @pytest.mark.parametrize("env_kind, station, obs_source, seed", [
