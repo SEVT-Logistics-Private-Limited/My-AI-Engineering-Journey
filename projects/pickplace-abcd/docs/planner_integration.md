@@ -62,6 +62,27 @@ python scripts/executor_gate.py --seeds 35000-38599 --scale 0.05 --planner-url h
 `python scripts/run_task.py --to C --planner-url http://127.0.0.1:8000` runs single commands. `planning/server.py`
 is the robot side's rule planner behind the same endpoints, for comparison.
 
+### Measured: the planner side's own server, end to end
+
+The planner side's `api_v2` at commit `3e0af66`, served with `uvicorn api_v2:app --port 8000` from inside
+`spec_v2/`, on the same machine as the robot. Tuning seeds; this is a smoke test, not a gate:
+
+```bash
+python scripts/executor_gate.py --seeds 39000-42599 --scale 0.02 --workers 1 --planner-url http://127.0.0.1:8000
+```
+
+| Test | Result |
+|---|---|
+| Health | `{"status": "ok", "spec_version": "2"}`: healthy |
+| Contract: 60 shared cases over HTTP | 60/60 (every category full); answer 1.61 ms mean, 6.3 ms max |
+| Stops: error answers stop the robot before motion | 34/34; max joint/pose change 2.37e-07 |
+| Matrix: 12 pairs x 6 commands through the executor | 72/72; every plan from the planner (no fallback); block at b only and seen at b only 72/72 |
+| Place error / swing slip | 4.37 mm mean, 15.27 mm max / 1.55 mm max |
+| Plan time inside a command | 2.96 ms mean, 7.26 ms max; 2.31 s per command |
+
+The full Phase 9 gate (1,200 commands end to end, on gate seeds) runs once the planner is deployed and the spec is
+approved.
+
 ## Notes on the draft for the planner side
 
 Checked on the planner side's commit `3e0af66`: its tests pass (22/22), and its planner answers all 60 shared
