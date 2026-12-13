@@ -34,11 +34,12 @@ import numpy as np
 
 GATE_SEEDS = (50000, 90000)
 TUNING_SEEDS = (10000, 50000)
+MIXED_SEEDS = (90000, 1_000_000)     # the final mixed run (Phase 8) only
 PER_PAIR = 300
 CHUNK = 50
 
 
-def parse_seeds(spec: str) -> list[int]:
+def parse_seeds(spec: str, allow_mixed: bool = False) -> list[int]:
     out: list[int] = []
     for part in spec.split(","):
         lo, _, hi = part.strip().partition("-")
@@ -48,13 +49,14 @@ def parse_seeds(spec: str) -> list[int]:
         out.extend(range(lo, hi + 1))
     if len(set(out)) != len(out):
         raise ValueError("--seeds repeats a seed")
-    for lo, hi in (TUNING_SEEDS, GATE_SEEDS):
+    for lo, hi in (TUNING_SEEDS, GATE_SEEDS, *([MIXED_SEEDS] if allow_mixed else [])):
         inside = [lo <= s < hi for s in out]
         if all(inside):
             return out
         if any(inside):
             break
-    raise ValueError("every seed must lie in one range: tuning 10000-49999 or gate 50000-89999")
+    raise ValueError("every seed must lie in one range: tuning 10000-49999 or gate 50000-89999"
+                     + (" or mixed 90000+" if allow_mixed else ""))
 
 
 def run_chunk(a: str, b: str, seeds: list[int], rotated: bool, place: str) -> list[dict]:
