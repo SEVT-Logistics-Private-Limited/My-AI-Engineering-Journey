@@ -74,6 +74,7 @@ class StationPickPlaceEnv(PickPlaceEnv):
         self.station = FRONT
         self.last_turn: TurnResult | None = None
         self._turn_pending = False
+        self._keep_object = False
         self.set_station(station)
 
     def _draw_world(self, scene) -> None:
@@ -98,15 +99,28 @@ class StationPickPlaceEnv(PickPlaceEnv):
     def reset(self, *, seed: int | None = None, options: dict | None = None):
         options = dict(options or {})
         turn_from = options.pop("turn_from", None)
+        keep = bool(options.pop("keep_object", False))
         if turn_from is not None and self.start != "scratch":
             raise ValueError(f"turn_from needs start='scratch' (the arm starts at home); this env has {self.start!r}")
+        if keep and (self.start != "scratch" or options.get("target_zone") is not None):
+            raise ValueError("keep_object starts a pick from the world as it is: start='scratch', no target_zone")
         self.last_turn = None
         self._turn_pending = turn_from is not None
+        self._keep_object = keep
         self.scene.arm_theta = self.station_theta(turn_from) if turn_from is not None else None
         try:
             return super().reset(seed=seed, options=options or None)
         finally:
-            self.scene.arm_theta, self._turn_pending = None, False
+            self.scene.arm_theta, self._turn_pending, self._keep_object = None, False, False
+
+    def _reset_object(self, yaw_range: list[float] | None = None) -> None:
+        """The live draw, or with ``keep_object`` (Phase 7: each command starts from the world the last one left)
+        the world as it is: nothing rebuilt or moved, the arm wherever it stands (a ``turn_from`` turn first
+        checks that it is at home), the block's start height taken where it rests now."""
+        if not getattr(self, "_keep_object", False):
+            super()._reset_object(yaw_range)
+            return
+        self._object_z0 = float(self.scene.object_state().position[2])
 
     def _reset_arm(self) -> None:
         if self._turn_pending:

@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "request_schema_v2.json",
+  "title": "Robot Planner V2 Request",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "spec_version",
+    "instruction",
+    "scene",
+    "destination_station"
+  ],
+  "properties": {
+    "spec_version": {
+      "const": "2"
+    },
+    "instruction": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "object_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "scene": {
+      "$ref": "scene_schema_v2.json"
+    },
+    "destination_station": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Requested destination station. Valid station names: STATION_A, STATION_B, STATION_C, STATION_D. Unknown names map to INVALID_STATION."
+    }
+  }
+}

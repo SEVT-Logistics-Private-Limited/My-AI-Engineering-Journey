@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "scene_schema_v2.json",
+  "title": "Robot Planner V2 Scene",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "objects",
+    "stations"
+  ],
+  "properties": {
+    "objects": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "type",
+          "current_station"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "current_station": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Station name. Unsupported names must map to INVALID_STATION."
+          }
+        }
+      }
+    },
+    "stations": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "reachable",
+          "occupant_ids"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Station name. Unsupported names must map to INVALID_STATION."
+          },
+          "reachable": {
+            "type": "boolean"
+          },
+          "occupant_ids": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    }
+  }
+}
