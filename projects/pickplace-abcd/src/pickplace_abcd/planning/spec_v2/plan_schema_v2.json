@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "plan_schema_v2.json",
+  "title": "Robot Planner V2 Successful Response",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "spec_version",
+    "steps",
+    "confidence"
+  ],
+  "properties": {
+    "spec_version": {
+      "const": "2"
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "prefixItems": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "object",
+            "object_id"
+          ],
+          "properties": {
+            "action": {
+              "const": "FIND"
+            },
+            "object": {
+              "const": "RED_BLOCK"
+            },
+            "object_id": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "object",
+            "object_id"
+          ],
+          "properties": {
+            "action": {
+              "const": "PICK"
+            },
+            "object": {
+              "const": "RED_BLOCK"
+            },
+            "object_id": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "station"
+          ],
+          "properties": {
+            "action": {
+              "const": "PLACE"
+            },
+            "station": {
+              "type": "string",
+              "enum": [
+                "STATION_A",
+                "STATION_B",
+                "STATION_C",
+                "STATION_D"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action"
+          ],
+          "properties": {
+            "action": {
+              "const": "END"
+            }
+          }
+        }
+      ],
+      "items": false
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0.9,
+      "maximum": 1.0
+    }
+  }
+}

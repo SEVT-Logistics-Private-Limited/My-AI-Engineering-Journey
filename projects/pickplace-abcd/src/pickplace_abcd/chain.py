@@ -82,9 +82,15 @@ class ABCDChain:
             ep.seconds = time.perf_counter() - t0
 
     def _run(self, ep: ChainEpisode, a: str, b: str, seed: int, place: str) -> ChainEpisode:
+        self.env.set_station(a)
+        obs, info = self.env.reset(seed=seed)
+        return self.carry(ep, obs, info, b, place)
+
+    def carry(self, ep: ChainEpisode, obs, info, b: str, place: str = "planned") -> ChainEpisode:
+        """Everything after the env's reset at the pick station: pick, re-seat, swing to ``b``, place, check.
+
+        The executor (Phase 7) calls this after its own reset (the world kept, a turn to the pick station)."""
         env, lay = self.env, self.layout
-        env.set_station(a)
-        obs, info = env.reset(seed=seed)
         picker = self.release.picker
         run = picker.run(obs, info)
         ep.pick_recoveries = list(run.recoveries) + list(picker.tips)

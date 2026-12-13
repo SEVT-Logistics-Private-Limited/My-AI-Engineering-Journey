@@ -9,13 +9,17 @@ description = "Pick the block at any of four stations around the arm and place i
 requires-python = ">=3.10"
 # The live project, imported as a library and never edited. Install it first, from this checkout
 # (pip install -e ../vision-rl-pickplace[rl,dev]) or from the pinned tag pickplace-v10.
-dependencies = ["pickplace"]
+# jsonschema and httpx: the Plan Spec v2 contract and the planner client (Phase 7).
+dependencies = ["pickplace", "jsonschema>=4.18", "httpx>=0.27"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0"]
+dev = ["pytest>=8.0", "fastapi>=0.110", "uvicorn>=0.29"]   # the rule planner's HTTP app (tests, executor gate)
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+"pickplace_abcd.planning" = ["spec_v2/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

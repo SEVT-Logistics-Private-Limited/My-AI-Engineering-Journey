@@ -331,6 +331,42 @@ Before the gate, a quick look at 2% of the gate's size, then two full sweeps of 
 
 Sweep 2: let-go retries in 57 flat and 55 rotated places (1.6%), 0 learned; 0 re-places, 0 re-seat retries. Planned place distance from the zone centre mean 3.95 mm, max 18.43 mm (flat), mean 3.86 mm, max 21.43 mm (rotated); learned mean 1.99 mm, max 9.02 mm. Slip in the hand max 3.05 mm. 1.84–2.24 s per episode, 2.05 episodes/s on 4 workers (9,000 episodes in 73 min): the full matrix runs on these 4 cores, no Azure VM needed.
 
+## Phase 7: executor, Plan Spec v2, rule planner
+
+A typed instruction in, the block moved, or a labelled stop before any motion. The contract is the planner side's **Plan Spec v2** (DRAFT), vendored byte for byte with its source commit and hashes ([spec_v2/](../src/pickplace_abcd/planning/spec_v2/README.md)); how the robot and the planner talk, and the notes for the planner side, are in [planner_integration.md](planner_integration.md).
+
+| Module | What |
+|---|---|
+| `planning/spec.py` | Loads the v2 schemas. `check_plan` adds what a schema cannot say: FIND and PICK name the same object, and the plan answers *this* request (PLACE = the requested destination, the requested object) |
+| `planning/rules.py` | The rule planner. `parse_instruction`: exact phrases to a destination ("from A to C", "station d", "STATION_C", "the back-left station", "the blue zone"), refusing what it cannot read. `plan`: the v2 planning rules, in the planner side's check order, so both answer every shared case alike |
+| `planning/client.py` | `POST /plan`, at most 5 s in total; a checked plan or refusal is the answer; anything else (down, slow, a body outside the contract, a plan for another request) falls back to the rule planner, recorded as `fallback` with the reason |
+| `planning/server.py` | The rule planner behind the same HTTP endpoints and status codes as the planner service |
+| `executor.py` | `ABCDExecutor`: sessions and commands (below) |
+
+A command, each step checked, each failure labelled:
+
+| Phase | What | Failure | Arm moves? |
+|---|---|---|---|
+| parse | The rule reading: destination, and "from X" if said | `plan` (v2 code) | no |
+| find | Four-camera search, 3 looks 5 ticks apart: the block at exactly one station, the same each time | `perception` | no |
+| check | "from X" is where the block is | `plan` | no |
+| plan | v2 request (the scene from the search) to the planner; the answer checked against the request | `plan` (v2 code) | no |
+| turn | PICK: turn joint 1 from where the arm faces to the block's station (Phase 4), the world kept | `turn` / `limit` | yes |
+| pick … check | PICK and PLACE: the Phase 6 chain from the pick on (`ABCDChain.carry`): pick, re-seat, swing, planned place at the PLACE station's zone, final check (at b only, seen at b only) | its own stages | yes |
+| end | END: arm home (the place ends there), both fingers clear of the block | `place` | yes |
+
+**The world persists** (the start-and-reset rule): `new_session(seed, start_station=None)` puts the block at a random station (A–D with equal chance from the seed, or the one given), at a random spot and yaw in its box (the env's draw), and the arm at home facing the front; each command starts from the world the last one left (`env.reset(options={"keep_object": True, "turn_from": ...})`: nothing rebuilt or moved, the turn first checks the arm is at home). After a failed command, start a new session.
+
+`tests/test_executor.py` (40 tests) runs commands end to end (A>C, then C>B in the same world) through the rule planner over HTTP, and injects every way to stop: each of the 25 shared error answers, 4 plans that do not answer the request, 5 refusals of the robot's own, no block seen, a search that disagrees with itself, an arm not at home. Each refusal must leave the arm and the block where they were. `tests/test_planning_*.py` hold the spec files to their recorded hashes, the rule planner and the client to the 60 shared cases (in process and over HTTP), the phrases to their readings, and the client's fallbacks to their reasons.
+
+### Phase 7 gate results
+
+GATE_RESULTS
+
+### Phase 7 tuning
+
+TUNING_RESULTS
+
 ## Deviations from the plan's letter (and why)
 
 | Plan says | Done | Why |
@@ -355,3 +391,9 @@ Sweep 2: let-go retries in 57 flat and 55 rotated places (1.6%), 0 learned; 0 re
 | Phase 6: the live planned place unchanged | Unchanged, behind a controller wrapper that, after the open, re-closes, lowers and re-opens when a finger still touches the cube (F10) | A cube snagged on a finger was carried off and lost (1 in 72 in the quick look); about 2% of planned places now take this retry (151 of 7,200 in the gate). |
 | Phase 5's re-seat: set down where the block is | Set down on the station's centre line (drop-zone centre), then re-picked (F11) | A rotated block at a back box's edge drove joint 1 past the swing limit. Phase 5's results predate this change; Phase 6's gate covers the swing with it. |
 | Gate seeds 50000–64999 | 50000–89999; Phase 6 uses 65000–72199 | Phases 2–5 used most of the original range; extended with the user. |
+| Phase 7: a v2 executor that reuses the live `PlanExecutor`'s step checks by import | The executor runs the ABCD skills (Phases 4–6), whose own checks and recoveries replace the live ones | The live executor is a per-tick state machine for the front-box learned pick and place; the ABCD chain is the scripted turn, release pick, re-seat, swing and planned place, each already checked. |
+| Phase 7: low-confidence plans (< 0.90) wait for confirmation | A plan below 0.90 is not used (it breaks the v2 plan schema); the rule planner answers instead | Plan Spec v2 makes the planner refuse below 0.90 (`PLAN_NOT_POSSIBLE`), so no low-confidence plan reaches the robot. |
+| Phase 7: the rule planner turns phrases into plans | It turns phrases into the v2 request's `destination_station`; the planner (or the rule planner's v2 rules) plans from that | v2 makes `destination_station` authoritative and the planner does not read the instruction. Who reads language is open with the planner side ([planner_integration.md](planner_integration.md)). |
+| Phase 7: "same POST /plan contract" (v1) | The v2 contract: 200 with a plan, 400/422 with a v2 error | The planner side's Plan Spec v2. |
+| Phase 7: FIND "3 frames in a row" | 3 four-camera searches, 5 physics ticks apart, that must agree | A static scene renders the same image twice; ticks in between make the looks separate observations. |
+| Phase 7 matrix: "12 pairs × 300 through the executor" | Each command in a new session with the block at a, at any yaw (the start rule), phrased in one of 6 ways | Every command starts from a known pair; the persistent world (several commands in one session) is covered by the tests and by `run_task.py`. |

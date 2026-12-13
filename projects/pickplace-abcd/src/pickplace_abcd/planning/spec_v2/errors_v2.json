@@ -1,0 +1,21 @@
+{
+  "spec_version": "2",
+  "errors": [
+    {
+      "code": "INVALID_REQUEST",
+      "description": "Request or scene structure is malformed or inconsistent."
+    },
+    {
+      "code": "UNSUPPORTED_OBJECT",
+      "description": "The requested object type is not RED_BLOCK."
+    },
+    {
+      "code": "INVALID_STATION",
+      "description": "A referenced station is not one of the four supported stations."
+    },
+    {
+      "code": "PLAN_NOT_POSSIBLE",
+      "description": "The request is valid but cannot be safely planned."
+    }
+  ]
+}

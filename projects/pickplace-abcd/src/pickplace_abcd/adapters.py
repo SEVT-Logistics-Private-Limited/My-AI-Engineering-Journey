@@ -56,6 +56,7 @@ class FramedScene:
         self.theta = float(theta)
         self._zones: dict[str, Zone] = {}
         self.arm_theta: float | None = None     # where reset puts the arm at home, if not facing the station
+        self._marker: int | None = None         # the goal marker's body id, while the world is not rebuilt
 
     @property
     def world(self) -> Scene:
@@ -79,6 +80,7 @@ class FramedScene:
 
     def reset(self) -> None:
         self._scene.reset()
+        self._marker = None                     # the rebuild removed it
         if self._decorate is not None:
             self._decorate(self._scene)
         self._turn_arm()
@@ -120,7 +122,12 @@ class FramedScene:
         return self.object_state()
 
     def add_goal_marker(self, xy: np.ndarray, radius: float | None = None) -> int:
-        return self._scene.add_goal_marker(to_world(np.asarray(xy, float)[:2], self.theta), radius)
+        """The live marker, in the world. A world kept across episodes (``env.reset(options={"keep_object":
+        True})``) is not rebuilt, so the previous marker is removed first: one marker at a time."""
+        if self._marker is not None:
+            p.removeBody(self._marker, physicsClientId=self._scene.client)
+        self._marker = self._scene.add_goal_marker(to_world(np.asarray(xy, float)[:2], self.theta), radius)
+        return self._marker
 
 
 def turned_camera_config(cam: CameraConfig, theta: float) -> CameraConfig:
