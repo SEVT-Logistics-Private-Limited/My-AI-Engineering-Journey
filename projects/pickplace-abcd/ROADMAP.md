@@ -31,6 +31,6 @@ The repository's [quality bar](../../ROADMAP.md#quality-bar-zero-failures) appli
 | 5 | Swing between stations | 12 × 300 swings, 0 drops; margin, rebase and hand-over tests | Done ([results](docs/design.md#phase-5-gate-results), [F7–F9](docs/failures.md)) |
 | 6 | Place at the target station | 12 × 300 full runs, plus 12 × 300 rotated | Done ([results](docs/design.md#phase-6-gate-results), [F10–F11](docs/failures.md)) |
 | 7 | Executor, spec v2, rule planner | Shared cases 100%; 12 × 300 through the executor | Done ([results](docs/design.md#phase-7-gate-results), [F12](docs/failures.md)) |
-| 8 | Release verification | Full matrix plus 3,000 mixed in a row | Next |
-| 9 | Real planner (with Person A) | 1,200/1,200 end to end | |
+| 8 | Release verification | Full matrix plus 3,000 mixed in a row | Done ([results](docs/results.md#phase-8-release-verification)) |
+| 9 | Real planner (with Person A) | 1,200/1,200 end to end | Next: waits on the planner side's deployed service and spec approval ([integration](docs/planner_integration.md)) |
 | 10 | (Optional) web demo, own Azure app | Smoke tests; live app untouched | |
