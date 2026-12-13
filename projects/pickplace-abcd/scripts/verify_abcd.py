@@ -185,7 +185,7 @@ def main() -> int:
                 spec = getattr(args, need[t])
                 if not spec:
                     parser.error(f"--tests {t} needs --{need[t].replace('_', '-')}")
-                seeds[need[t]] = parse_seeds(spec)
+                seeds[need[t]] = parse_seeds(spec, allow_mixed=need[t] == "mixed_seeds")
     except ValueError as e:
         parser.error(str(e))
     given = [set(v) for v in seeds.values()]

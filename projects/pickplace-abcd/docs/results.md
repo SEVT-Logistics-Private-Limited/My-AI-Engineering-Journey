@@ -29,3 +29,14 @@ The whole robot side again, at one commit, on fresh seeds, through the executor 
 A move succeeds when the block ends at its destination only, is seen there only, and the plan came from the planner (no fallback). A refusal succeeds when it stops in the expected phase with the expected error code and the arm and block have not moved (max change < 1e-4). 0 failures in 3,000 in a row bounds the failure rate below 0.1% (95% confidence); the matrices, below 0.1% per condition too (3,600 each).
 
 RELEASE_RESULTS
+
+### Tuning
+
+Before the release run, on tuning seeds at the same code: a 10% look at contract, stops and both matrices, then the full mixed run.
+
+| Run | Seeds | Contract | Stops | Rotated | Flat | Mixed | Failures |
+|---|---|---|---|---|---|---|---|
+| 10% look | 10000–17199 | 60/60 | 34/34 | 360/360 | 360/360 | | none |
+| Mixed, full | 17200–20199 | | | | | 3,000/3,000 (longest run 3,000) | none |
+
+The mixed tuning run: moves 2,399/2,399 and refusals 601/601 (already there 148, wrong "from" 120, other object 121, no such station 112, no single destination 100); 2,547 plans, all from the planner; the most a refusal moved anything was 6.16e-07; place distance mean 4.01 mm, max 18.44 mm; 1.90 commands/s on 4 workers (a refusal costs well under a second).

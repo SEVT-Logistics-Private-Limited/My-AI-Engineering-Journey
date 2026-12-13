@@ -61,3 +61,15 @@ def test_judge():
     assert "moved" in v.judge(stop | {"moved": True}, refuse, "STATION_A", 0.0)
     assert "expected PLAN_NOT_POSSIBLE" in v.judge(stop | {"error_code": "INVALID_STATION"}, refuse, "STATION_A", 0)
     assert "refusal" in v.judge(_rec(), refuse, "STATION_A", 0.0)        # moved instead of refusing
+
+
+def test_only_the_mixed_run_takes_seeds_from_90000():
+    from chain_gate import parse_seeds
+
+    assert parse_seeds("90000-90002", allow_mixed=True) == [90000, 90001, 90002]
+    assert parse_seeds("17200-17201", allow_mixed=True) == [17200, 17201]
+    for spec in ("90000-90002", "89999-90000"):
+        with pytest.raises(ValueError):
+            parse_seeds(spec)
+    with pytest.raises(ValueError):
+        parse_seeds("89999-90000", allow_mixed=True)          # one range only
