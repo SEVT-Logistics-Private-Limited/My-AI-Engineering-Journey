@@ -1,0 +1,637 @@
+{
+  "planner": "rule planner (planning.server) over local HTTP",
+  "seeds": {
+    "A>B": [
+      72200,
+      72499
+    ],
+    "A>C": [
+      72500,
+      72799
+    ],
+    "A>D": [
+      72800,
+      73099
+    ],
+    "B>A": [
+      73100,
+      73399
+    ],
+    "B>C": [
+      73400,
+      73699
+    ],
+    "B>D": [
+      73700,
+      73999
+    ],
+    "C>A": [
+      74000,
+      74299
+    ],
+    "C>B": [
+      74300,
+      74599
+    ],
+    "C>D": [
+      74600,
+      74899
+    ],
+    "D>A": [
+      74900,
+      75199
+    ],
+    "D>B": [
+      75200,
+      75499
+    ],
+    "D>C": [
+      75500,
+      75799
+    ]
+  },
+  "pass": false,
+  "tests": {
+    "contract": true,
+    "stops": true,
+    "matrix": false
+  },
+  "contract": {
+    "healthy": true,
+    "cases": 60,
+    "pass_count": 60,
+    "pass": true,
+    "by_category": {
+      "different_instruction_wording": "10/10",
+      "impossible_plan": "10/10",
+      "invalid_request": "10/10",
+      "station_variation": "10/10",
+      "unsupported_object": "5/5",
+      "valid_instruction": "15/15"
+    },
+    "answer_ms": {
+      "mean": 1.71,
+      "p95": 2.1,
+      "max": 3.35
+    },
+    "failures": []
+  },
+  "stops": {
+    "cases": 34,
+    "pass_count": 34,
+    "pass": true,
+    "results": [
+      {
+        "case": "V2-INVALID-01",
+        "outcome": "plan",
+        "phase": "plan",
+        "error_code": "INVALID_REQUEST",
+        "reason": "INVALID_REQUEST: Expected V2 error for test case V2-INVALID-01.",
+        "max_change": 2.3481587435216628e-09,
+        "ok": true
+      },
+      {
+        "case": "V2-INVALID-02",
+        "outcome": "plan",
+        "phase": "plan",
+        "error_code": "INVALID_REQUEST",
+        "reason": "INVALID_REQUEST: Expected V2 error for test case V2-INVALID-02.",
+        "max_change": 2.3481587435216628e-09,
+        "ok": true
+      },
+      {
+        "case": "V2-INVALID-03",
+        "outcome": "plan",
+        "phase": "plan",
+        "error_code": "INVALID_REQUEST",
+        "reason": "INVALID_REQUEST: Expected V2 error for test case V2-INVALID-03.",
+        "max_change": 2.3481587435216628e-09,
+        "ok": true
+      },
+      {
+        "case": "V2-INVALID-04",
+        "outcome": "plan",
+        "phase": "plan",
+        "error_code": "INVALID_REQUEST",
+        "reason": "INVALID_REQUEST: Expected V2 error for test case V2-INVALID-04.",
+        "max_change": 2.3481587435216628e-09,
+        "ok": true
+      },
+      {
+        "case": "V2-INVALID-05",
+        "outcome": "plan",
+        "phase": "plan",
+        "error_code": "INVALID_REQUEST",
+        "reason": "INVALID_REQUEST: Expected V2 error for test case V2-INVALID-05.",
+        "max_change": 2.3481587435216628e-09,
+        "ok": true
+      },
+      {
+        "case": "V2-INVALID-06",
+        "outcome": "plan",
+        "phase": "plan",
+        "error_code": "INVALID_REQUEST",
+        "reason": "INVALID_REQUEST: Expected V2 error for test case V2-INVALID-06.",
+        "max_change": 2.3481587435216628e-09,
+        "ok": true
+      },
+      {
+        "case": "V2-INVALID-07",
+        "outcome": "plan",
+        "phase": "plan",
+        "error_code": "INVALID_REQUEST",
+        "reason": "INVALID_REQUEST: Expected V2 error for test case V2-INVALID-07.",
+        "max_change": 2.3481587435216628e-09,
+        "ok": true
+      },
+      {
+        "case": "V2-INVALID-08",
+        "outcome": "plan",
+        "phase": "plan",
+        "error_code": "INVALID_REQUEST",
+        "reason": "INVALID_REQUEST: Expected V2 error for test case V2-INVALID-08.",
+        "max_change": 2.3481587435216628e-09,
+        "ok": true
+      },
+      {
+        "case": "V2-INVALID-09",
+        "outcome": "plan",
+        "phase": "plan",
+        "error_code": "INVALID_STATION",
+        "reason": "INVALID_STATION: Expected V2 error for test case V2-INVALID-09.",
+        "max_change": 2.3481587435216628e-09,
+        "ok": true
+      },
+      {
+        "case": "V2-INVALID-10",
+        "outcome": "plan",
+        "phase": "plan",
+        "error_code": "INVALID_STATION",
+        "reason": "INVALID_STATION: Expected V2 error for test case V2-INVALID-10.",
+        "max_change": 2.3481587435216628e-09,
+        "ok": true
+      },
+      {
+        "case": "V2-UNSUPPORTED-01",
+        "outcome": "plan",
+        "phase": "plan",
+        "error_code": "UNSUPPORTED_OBJECT",
+        "reason": "UNSUPPORTED_OBJECT: Expected V2 error for test case V2-UNSUPPORTED-01.",
+        "max_change": 2.3481587435216628e-09,
+        "ok": true
+      },
+      {
+        "case": "V2-UNSUPPORTED-02",
+        "outcome": "plan",
+        "phase": "plan",
+        "error_code": "UNSUPPORTED_OBJECT",
+        "reason": "UNSUPPORTED_OBJECT: Expected V2 error for test case V2-UNSUPPORTED-02.",
+        "max_change": 2.3481587435216628e-09,
+        "ok": true
+      },
+      {
+        "case": "V2-UNSUPPORTED-03",
+        "outcome": "plan",
+        "phase": "plan",
+        "error_code": "UNSUPPORTED_OBJECT",
+        "reason": "UNSUPPORTED_OBJECT: Expected V2 error for test case V2-UNSUPPORTED-03.",
+        "max_change": 2.3481587435216628e-09,
+        "ok": true
+      },
+      {
+        "case": "V2-UNSUPPORTED-04",
+        "outcome": "plan",
+        "phase": "plan",
+        "error_code": "UNSUPPORTED_OBJECT",
+        "reason": "UNSUPPORTED_OBJECT: Expected V2 error for test case V2-UNSUPPORTED-04.",
+        "max_change": 2.3481587435216628e-09,
+        "ok": true
+      },
+      {
+        "case": "V2-UNSUPPORTED-05",
+        "outcome": "plan",
+        "phase": "plan",
+        "error_code": "UNSUPPORTED_OBJECT",
+        "reason": "UNSUPPORTED_OBJECT: Expected V2 error for test case V2-UNSUPPORTED-05.",
+        "max_change": 2.3481587435216628e-09,
+        "ok": true
+      },
+      {
+        "case": "V2-IMPOSSIBLE-01",
+        "outcome": "plan",
+        "phase": "plan",
+        "error_code": "PLAN_NOT_POSSIBLE",
+        "reason": "PLAN_NOT_POSSIBLE: Expected V2 error for test case V2-IMPOSSIBLE-01.",
+        "max_change": 2.3481587435216628e-09,
+        "ok": true
+      },
+      {
+        "case": "V2-IMPOSSIBLE-02",
+        "outcome": "plan",
+        "phase": "plan",
+        "error_code": "PLAN_NOT_POSSIBLE",
+        "reason": "PLAN_NOT_POSSIBLE: Expected V2 error for test case V2-IMPOSSIBLE-02.",
+        "max_change": 2.3481587435216628e-09,
+        "ok": true
+      },
+      {
+        "case": "V2-IMPOSSIBLE-03",
+        "outcome": "plan",
+        "phase": "plan",
+        "error_code": "PLAN_NOT_POSSIBLE",
+        "reason": "PLAN_NOT_POSSIBLE: Expected V2 error for test case V2-IMPOSSIBLE-03.",
+        "max_change": 2.3481587435216628e-09,
+        "ok": true
+      },
+      {
+        "case": "V2-IMPOSSIBLE-04",
+        "outcome": "plan",
+        "phase": "plan",
+        "error_code": "PLAN_NOT_POSSIBLE",
+        "reason": "PLAN_NOT_POSSIBLE: Expected V2 error for test case V2-IMPOSSIBLE-04.",
+        "max_change": 2.3481587435216628e-09,
+        "ok": true
+      },
+      {
+        "case": "V2-IMPOSSIBLE-05",
+        "outcome": "plan",
+        "phase": "plan",
+        "error_code": "PLAN_NOT_POSSIBLE",
+        "reason": "PLAN_NOT_POSSIBLE: Expected V2 error for test case V2-IMPOSSIBLE-05.",
+        "max_change": 2.3481587435216628e-09,
+        "ok": true
+      },
+      {
+        "case": "V2-IMPOSSIBLE-06",
+        "outcome": "plan",
+        "phase": "plan",
+        "error_code": "PLAN_NOT_POSSIBLE",
+        "reason": "PLAN_NOT_POSSIBLE: Expected V2 error for test case V2-IMPOSSIBLE-06.",
+        "max_change": 2.3481587435216628e-09,
+        "ok": true
+      },
+      {
+        "case": "V2-IMPOSSIBLE-07",
+        "outcome": "plan",
+        "phase": "plan",
+        "error_code": "PLAN_NOT_POSSIBLE",
+        "reason": "PLAN_NOT_POSSIBLE: Expected V2 error for test case V2-IMPOSSIBLE-07.",
+        "max_change": 2.3481587435216628e-09,
+        "ok": true
+      },
+      {
+        "case": "V2-IMPOSSIBLE-08",
+        "outcome": "plan",
+        "phase": "plan",
+        "error_code": "PLAN_NOT_POSSIBLE",
+        "reason": "PLAN_NOT_POSSIBLE: Expected V2 error for test case V2-IMPOSSIBLE-08.",
+        "max_change": 2.3481587435216628e-09,
+        "ok": true
+      },
+      {
+        "case": "V2-IMPOSSIBLE-09",
+        "outcome": "plan",
+        "phase": "plan",
+        "error_code": "UNSUPPORTED_OBJECT",
+        "reason": "UNSUPPORTED_OBJECT: Expected V2 error for test case V2-IMPOSSIBLE-09.",
+        "max_change": 2.3481587435216628e-09,
+        "ok": true
+      },
+      {
+        "case": "V2-IMPOSSIBLE-10",
+        "outcome": "plan",
+        "phase": "plan",
+        "error_code": "PLAN_NOT_POSSIBLE",
+        "reason": "PLAN_NOT_POSSIBLE: Expected V2 error for test case V2-IMPOSSIBLE-10.",
+        "max_change": 2.3481587435216628e-09,
+        "ok": true
+      },
+      {
+        "case": "plan for another destination",
+        "outcome": "plan",
+        "phase": "plan",
+        "error_code": null,
+        "reason": "the plan places at STATION_D, the request asked for STATION_C",
+        "max_change": 2.3481587435216628e-09,
+        "ok": true
+      },
+      {
+        "case": "plan for another object",
+        "outcome": "plan",
+        "phase": "plan",
+        "error_code": null,
+        "reason": "the plan moves RED_BLOCK_02, the request selected RED_BLOCK_01",
+        "max_change": 2.3481587435216628e-09,
+        "ok": true
+      },
+      {
+        "case": "plan below 0.90",
+        "outcome": "plan",
+        "phase": "plan",
+        "error_code": null,
+        "reason": "plan does not follow the v2 schema: confidence: 0.5 is less than the minimum of 0.9",
+        "max_change": 2.3481587435216628e-09,
+        "ok": true
+      },
+      {
+        "case": "plan with one step",
+        "outcome": "plan",
+        "phase": "plan",
+        "error_code": null,
+        "reason": "plan does not follow the v2 schema: steps: [{'action': 'END'}] is too short; steps/0: 'object' is a required property; steps/0: 'object_id' is a required property; steps/0/action: 'FIND' was expected",
+        "max_change": 2.3481587435216628e-09,
+        "ok": true
+      },
+      {
+        "case": "robot refuses: move the blue block to C",
+        "outcome": "plan",
+        "phase": "parse",
+        "error_code": "UNSUPPORTED_OBJECT",
+        "reason": "only the red block can be moved, not a blue block",
+        "max_change": 0.0,
+        "ok": true
+      },
+      {
+        "case": "robot refuses: move the block to station e",
+        "outcome": "plan",
+        "phase": "parse",
+        "error_code": "INVALID_STATION",
+        "reason": "there is no station E; the stations are A, B, C and D",
+        "max_change": 0.0,
+        "ok": true
+      },
+      {
+        "case": "robot refuses: move it",
+        "outcome": "plan",
+        "phase": "parse",
+        "error_code": "INVALID_REQUEST",
+        "reason": "no destination station named (say A, B, C or D)",
+        "max_change": 0.0,
+        "ok": true
+      },
+      {
+        "case": "robot refuses: move the block from A to C",
+        "outcome": "plan",
+        "phase": "check",
+        "error_code": null,
+        "reason": "the block is at STATION_B, not STATION_A",
+        "max_change": 2.3481587435216628e-09,
+        "ok": true
+      },
+      {
+        "case": "robot refuses: move the block to station B",
+        "outcome": "plan",
+        "phase": "plan",
+        "error_code": "PLAN_NOT_POSSIBLE",
+        "reason": "PLAN_NOT_POSSIBLE: the block is already at STATION_B",
+        "max_change": 2.3481587435216628e-09,
+        "ok": true
+      }
+    ]
+  },
+  "matrix": {
+    "episodes": 3600,
+    "success": 3599,
+    "failures_by_stage": {
+      "success": 1
+    },
+    "failures_by_phase": {
+      "done": 1
+    },
+    "answer_sources": {
+      "planner": 3599,
+      "fallback": 1
+    },
+    "failures": [
+      {
+        "instruction": "move the block to station c",
+        "seed": 73477,
+        "outcome": "success",
+        "reason": "",
+        "phase": "done",
+        "found_at": "STATION_B",
+        "destination": "STATION_C",
+        "named_source": null,
+        "answer_source": "fallback",
+        "answer_detail": "RemoteProtocolError: Server disconnected without sending a response.",
+        "error_code": null,
+        "confidence": 1.0,
+        "plan_seconds": 0.0016577970000071218,
+        "moved": true,
+        "chain": {
+          "pair": "B>C",
+          "seed": 73477,
+          "place_mode": "planned",
+          "outcome": "success",
+          "reason": "",
+          "phase": "done",
+          "pick_recoveries": [],
+          "reseat": {
+            "retries": [],
+            "tips": 0,
+            "width_mm": 39.83787665310694
+          },
+          "swing": {
+            "rotate_deg": -260.0,
+            "max_slip_mm": 0.6565874065853299,
+            "phase": "done",
+            "peak_speed_deg_s": 40.48016252405082
+          },
+          "place": {
+            "outcome": "success",
+            "distance_to_goal_mm": 2.151217271559837,
+            "tilt_deg": 0.004386358889407341,
+            "release_height_mm": -0.7092711300778591,
+            "camera_goal_error_mm": 1.1333112035467294
+          },
+          "replaces": [],
+          "let_go_retries": 0,
+          "at_stations": [
+            "STATION_C"
+          ],
+          "seen_at": [
+            "STATION_C"
+          ],
+          "seconds": 0.0
+        },
+        "seconds": 3.6396242539995,
+        "pair": "B>C"
+      }
+    ],
+    "pairs": {
+      "A>B": {
+        "episodes": 300,
+        "success": 300,
+        "failures_by_stage": {},
+        "phrases": {
+          "Put": 50,
+          "move": 150,
+          "send": 50,
+          "Can": 50
+        }
+      },
+      "A>C": {
+        "episodes": 300,
+        "success": 300,
+        "failures_by_stage": {},
+        "phrases": {
+          "Put": 50,
+          "move": 150,
+          "send": 50,
+          "Can": 50
+        }
+      },
+      "A>D": {
+        "episodes": 300,
+        "success": 300,
+        "failures_by_stage": {},
+        "phrases": {
+          "Put": 50,
+          "move": 150,
+          "send": 50,
+          "Can": 50
+        }
+      },
+      "B>A": {
+        "episodes": 300,
+        "success": 300,
+        "failures_by_stage": {},
+        "phrases": {
+          "Put": 50,
+          "move": 150,
+          "send": 50,
+          "Can": 50
+        }
+      },
+      "B>C": {
+        "episodes": 300,
+        "success": 299,
+        "failures_by_stage": {
+          "success": 1
+        },
+        "phrases": {
+          "Put": 50,
+          "move": 150,
+          "send": 50,
+          "Can": 50
+        }
+      },
+      "B>D": {
+        "episodes": 300,
+        "success": 300,
+        "failures_by_stage": {},
+        "phrases": {
+          "Put": 50,
+          "move": 150,
+          "send": 50,
+          "Can": 50
+        }
+      },
+      "C>A": {
+        "episodes": 300,
+        "success": 300,
+        "failures_by_stage": {},
+        "phrases": {
+          "Put": 50,
+          "move": 150,
+          "send": 50,
+          "Can": 50
+        }
+      },
+      "C>B": {
+        "episodes": 300,
+        "success": 300,
+        "failures_by_stage": {},
+        "phrases": {
+          "Put": 50,
+          "move": 150,
+          "send": 50,
+          "Can": 50
+        }
+      },
+      "C>D": {
+        "episodes": 300,
+        "success": 300,
+        "failures_by_stage": {},
+        "phrases": {
+          "Put": 50,
+          "move": 150,
+          "send": 50,
+          "Can": 50
+        }
+      },
+      "D>A": {
+        "episodes": 300,
+        "success": 300,
+        "failures_by_stage": {},
+        "phrases": {
+          "Put": 50,
+          "move": 150,
+          "send": 50,
+          "Can": 50
+        }
+      },
+      "D>B": {
+        "episodes": 300,
+        "success": 300,
+        "failures_by_stage": {},
+        "phrases": {
+          "Put": 50,
+          "move": 150,
+          "send": 50,
+          "Can": 50
+        }
+      },
+      "D>C": {
+        "episodes": 300,
+        "success": 300,
+        "failures_by_stage": {},
+        "phrases": {
+          "Put": 50,
+          "move": 150,
+          "send": 50,
+          "Can": 50
+        }
+      }
+    },
+    "check": {
+      "at_b_only": 3600,
+      "seen_at_b_only": 3600
+    },
+    "pick_recoveries": {
+      "diagonal": 15,
+      "missed": 12,
+      "stalled": 1
+    },
+    "replaced": 0,
+    "let_go_retried": 58,
+    "reseat_retried": 0,
+    "place_distance_mm": {
+      "mean": 3.83,
+      "p95": 10.17,
+      "max": 18.52
+    },
+    "swing_slip_mm": {
+      "mean": 0.68,
+      "p95": 1.29,
+      "max": 2.72
+    },
+    "plan_ms": {
+      "mean": 3.31,
+      "p95": 6.85,
+      "max": 16.3
+    },
+    "seconds_per_command": {
+      "mean": 2.83,
+      "p95": 3.53,
+      "max": 5.62
+    }
+  },
+  "timing": {
+    "wall_s": 2744.7,
+    "workers": 4,
+    "cpus": 4,
+    "commands": 3600,
+    "commands_per_s": 1.312
+  }
+}

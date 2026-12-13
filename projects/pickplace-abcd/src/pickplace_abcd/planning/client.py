@@ -6,6 +6,9 @@ plan's fallback time) in total. The answer is one of:
 * a plan (HTTP 200) that passes ``spec.check_plan`` against the request it answers: ``Answer.plan``;
 * a refusal (HTTP 400 or 422) with a valid v2 error body: ``Answer.error_code``. A refusal is an answer, not an
   outage: the robot stops before any motion and says why;
+* a connection that fails before an answer arrives (e.g. the server closed an idle keep-alive connection just
+  as the request went out, F12) is retried once on a new connection, inside the same total time; ``/plan`` is a
+  pure function of the request, so asking twice is safe. A retried answer says so in ``detail``;
 * anything else (no planner configured, down, slow, a status or body outside the contract, a plan that does not
   answer this request): the rule planner answers instead (``source == "fallback"`` with the reason in
   ``detail``), so every request gets an answer and the record says whose it was.
@@ -31,6 +34,9 @@ log = logging.getLogger("pickplace_abcd.planning")
 DEFAULT_TIMEOUT_S = 5.0
 MAX_REPLY_BYTES = 65_536        # a plan is a few hundred bytes; a bigger body is not read into memory
 REFUSAL_STATUS = (400, 422)     # the planner's mapping of the four v2 error codes
+KEEPALIVE_EXPIRY_S = 1.0        # drop idle connections before common server idle timeouts (uvicorn 5 s, gunicorn 2 s)
+# Failures where the connection broke before an answer: retry once (F12). Timeouts are not retried (the deadline).
+RETRY_ERRORS = (httpx.ConnectError, httpx.RemoteProtocolError, httpx.ReadError, httpx.WriteError)
 
 
 @dataclass(frozen=True)
@@ -38,7 +44,7 @@ class Answer:
     body: dict                                   # the v2 plan or error body
     source: Literal["planner", "fallback", "rules"]
     seconds: float                               # from asking to having a checked answer
-    detail: str = ""                             # fallback: why the planner's answer was not used
+    detail: str = ""                             # fallback: why the planner's answer was not used; or a retry
 
     @property
     def plan(self) -> dict | None:
@@ -65,7 +71,9 @@ class PlannerClient:
         # timeout_s, and _read_json checks the total while the body arrives.
         if http is not None and not self.url:
             raise ValueError("an http client needs the planner's url")
-        self._http = http or (httpx.Client(timeout=timeout_s / 3, transport=transport) if self.url else None)
+        self._http = http or (httpx.Client(timeout=timeout_s / 3, transport=transport,
+                                           limits=httpx.Limits(keepalive_expiry=KEEPALIVE_EXPIRY_S))
+                               if self.url else None)
 
     def close(self) -> None:
         if self._http is not None:
@@ -81,15 +89,23 @@ class PlannerClient:
         t0 = time.perf_counter()
         if self._http is None:
             return Answer(rules.plan(request), "rules", time.perf_counter() - t0)
+        deadline, retried = t0 + self.timeout_s, ""
         try:
-            body = self._ask(request, t0 + self.timeout_s)
-            return Answer(body, "planner", time.perf_counter() - t0)
+            try:
+                body = self._ask(request, deadline)
+            except RETRY_ERRORS as exc:
+                if time.perf_counter() >= deadline:
+                    raise
+                retried = f"retried once after {type(exc).__name__}: {str(exc)[:120]}"
+                log.info("planner connection failed (%s): asking again on a new connection", retried)
+                body = self._ask(request, deadline)
+            return Answer(body, "planner", time.perf_counter() - t0, retried)
         except _Unusable as exc:
             detail = str(exc)
         except httpx.TimeoutException:
             detail = f"no answer within {self.timeout_s:g} s"
         except httpx.HTTPError as exc:
-            detail = f"{type(exc).__name__}: {str(exc)[:200]}"
+            detail = f"{type(exc).__name__}: {str(exc)[:200]}" + (f" ({retried})" if retried else "")
         log.warning("planner answer not used (%s): the rule planner answers", detail)
         return Answer(rules.plan(request), "fallback", time.perf_counter() - t0, detail)
 
@@ -139,4 +155,4 @@ def _read_json(res: httpx.Response, deadline: float) -> Any:
         raise _Unusable(f"HTTP {res.status_code}: the body is not JSON") from None
 
 
-__all__ = ["DEFAULT_TIMEOUT_S", "MAX_REPLY_BYTES", "Answer", "PlannerClient"]
+__all__ = ["DEFAULT_TIMEOUT_S", "KEEPALIVE_EXPIRY_S", "MAX_REPLY_BYTES", "Answer", "PlannerClient"]

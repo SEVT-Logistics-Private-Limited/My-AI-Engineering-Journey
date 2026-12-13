@@ -102,3 +102,70 @@ def test_a_slow_planner_is_not_waited_for():
         ans = client.plan(request())
     # MockTransport calls the handler inline, so the wait is the handler's; the check is that the answer is not used
     assert ans.source == "fallback" and "0.6" in ans.detail and time.perf_counter() - t0 < 3
+
+
+# ---------------------------------------------------------------------- F12: a connection broken before the answer
+def _flaky(errors):
+    """A planner whose first ``len(errors)`` requests fail with those errors; then it answers."""
+    calls = []
+
+    def handler(r):
+        calls.append(r)
+        if len(calls) <= len(errors):
+            raise errors[len(calls) - 1]
+        return httpx.Response(200, json=rules.plan(json.loads(r.content)))
+    return handler, calls
+
+
+@pytest.mark.parametrize("error", [httpx.RemoteProtocolError("Server disconnected without sending a response."),
+                                   httpx.ConnectError("refused"), httpx.ReadError("reset")])
+def test_a_broken_connection_is_asked_again_once(error):
+    handler, calls = _flaky([error])
+    with answering(handler) as client:
+        ans = client.plan(request())
+    assert len(calls) == 2 and ans.source == "planner" and ans.plan == rules.plan(request())
+    assert ans.detail.startswith(f"retried once after {type(error).__name__}")
+
+
+def test_two_broken_connections_fall_back():
+    handler, calls = _flaky([httpx.RemoteProtocolError("closed")] * 2)
+    with answering(handler) as client:
+        ans = client.plan(request())
+    assert len(calls) == 2 and ans.source == "fallback" and "retried once" in ans.detail
+
+
+def test_a_timeout_is_not_asked_again():
+    handler, calls = _flaky([httpx.ReadTimeout("slow")])
+    with answering(handler) as client:
+        ans = client.plan(request())
+    assert len(calls) == 1 and ans.source == "fallback"
+
+
+def test_keep_alive_race_with_a_real_server():
+    """F12 as it happened: the server closes an idle keep-alive connection as the next request goes out. A server
+    keep-alive (0.3 s) shorter than the client's (KEEPALIVE_EXPIRY_S) and gaps around it: every answer is the
+    planner's."""
+    import socket
+    import threading
+
+    import uvicorn
+
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    server = uvicorn.Server(uvicorn.Config(create_app(), host="127.0.0.1", port=port, log_level="error",
+                                           timeout_keep_alive=0.3))
+    threading.Thread(target=server.run, daemon=True).start()
+    try:
+        for _ in range(100):
+            if server.started:
+                break
+            time.sleep(0.05)
+        sources = []
+        with PlannerClient(f"http://127.0.0.1:{port}") as client:
+            for i in range(25):
+                sources.append(client.plan(request()).source)
+                time.sleep(0.3 + (i % 5 - 2) * 0.005)
+    finally:
+        server.should_exit = True
+    assert sources == ["planner"] * 25

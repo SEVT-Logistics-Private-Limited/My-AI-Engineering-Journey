@@ -125,8 +125,8 @@ def _executor(planner_url: str | None, rotated: bool = True):
     return ABCDExecutor(env, lift, PlannerClient(planner_url))
 
 
-def run_chunk(a: str, b: str, seeds: list[int], planner_url: str) -> list[dict]:
-    ex = _executor(planner_url)
+def run_chunk(a: str, b: str, seeds: list[int], planner_url: str, rotated: bool = True) -> list[dict]:
+    ex = _executor(planner_url, rotated)
     out = []
     try:
         for s in seeds:
@@ -213,6 +213,8 @@ def summarise(records: list[dict]) -> dict:
         "failures_by_stage": dict(Counter(r["outcome"] for r in fails)),
         "failures_by_phase": dict(Counter(r["phase"] for r in fails)),
         "answer_sources": dict(Counter(r["answer_source"] for r in records)),
+        "planner_retries": sum(r["answer_source"] == "planner" and r["answer_detail"].startswith("retried")
+                               for r in records),
         "failures": fails,
         "pairs": {k: {"episodes": len(rs), "success": sum(good(r) for r in rs),
                       "failures_by_stage": dict(Counter(r["outcome"] for r in rs if not good(r))),
@@ -292,7 +294,8 @@ def main() -> int:
               f"failures {p['failures_by_stage'] or '-'}")
     m = matrix
     print(f"matrix    {m['success']}/{m['episodes']}  by stage {m['failures_by_stage'] or '-'}  by phase "
-          f"{m['failures_by_phase'] or '-'}  sources {m['answer_sources']}  check {m['check']}")
+          f"{m['failures_by_phase'] or '-'}  sources {m['answer_sources']} (retried {m['planner_retries']})  "
+          f"check {m['check']}")
     print(f"          pick recoveries {m['pick_recoveries']}  re-placed {m['replaced']}  let-go retried "
           f"{m['let_go_retried']}  re-seat retried {m['reseat_retried']}")
     print(f"          place {m['place_distance_mm']} mm  slip {m['swing_slip_mm']} mm  plan {m['plan_ms']} ms  "
