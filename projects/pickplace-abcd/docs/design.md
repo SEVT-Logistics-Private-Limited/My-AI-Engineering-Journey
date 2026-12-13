@@ -365,7 +365,18 @@ GATE_RESULTS
 
 ### Phase 7 tuning
 
-TUNING_RESULTS
+Before the gate, a quick look at 2% of the gate's size, then one full sweep of the gate on tuning seeds, with the rule planner served over local HTTP:
+
+| Run | Seeds | Contract | Stops | Matrix | Failures |
+|---|---|---|---|---|---|
+| Quick look | 35000+ (2%) | 60/60 | 34/34 | 72/72 | none |
+| Sweep 1 | 35000–38599 | 60/60 | 34/34 | 3,600/3,600 | none |
+
+Sweep 1: every plan from the planner (3,600, no fallback); at b only 3,600, seen at b only 3,600. Pick recoveries: diagonal 19, missed 8, stalled 2, narrow 1; let-go retries 51; 0 re-places, 0 re-seat retries. Place distance from b's zone centre mean 3.89 mm, max 25.61 mm (half-width 50 mm); slip in the hand max 2.72 mm. Plan time inside a command mean 3.33 ms, max 22.01 ms; 2.78 s per command, 1.33 commands/s on 4 workers (45 min).
+
+Found while writing the tests, not by a gate: "move the block to A and B" read as A (a bare letter after "and" was not a station). An upper-case letter after "and", "or" or "then" now counts as a station, so it is refused as two destinations; the article "a" is unaffected. Regression cases in `tests/test_planning_rules.py`.
+
+**The planner side's own server**, run through the same gate as a smoke test (72 commands, tuning seeds 39000+): contract 60/60, stops 34/34, matrix 72/72 with every plan from it ([planner_integration.md](planner_integration.md#measured-the-planner-sides-own-server-end-to-end)).
 
 ## Deviations from the plan's letter (and why)
 
