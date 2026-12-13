@@ -43,9 +43,10 @@ OTHER_OBJECTS = frozenset({"ball", "sphere", "cylinder", "box", "bottle", "cup",
 STATION_NOUNS = frozenset({"station", "zone", "area", "spot", "pad", "corner", "side", "place"})
 TO_WORDS = frozenset({"to", "into", "onto", "at", "in", "on", "toward", "towards"})
 FROM_WORDS = frozenset({"from", "off"})
+LIST_WORDS = frozenset({"and", "or", "then"})      # "to A and B": a second station (an upper-case letter only)
 MAX_INSTRUCTION_CHARS = 1000          # the request schema's limit
 
-_TOKEN = re.compile(r"[a-z]+(?:_[a-z0-9]+)*|[0-9]+")
+_TOKEN = re.compile(r"[A-Za-z]+(?:_[A-Za-z0-9]+)*|[0-9]+")
 
 
 class Refused(Exception):
@@ -62,8 +63,9 @@ class Parsed:
     source: str | None = None          # "from X": checked against where the cameras see the block
 
 
-def _station_at(words: list[str], i: int) -> tuple[str | None, int]:
-    """The station named at ``words[i]`` (and how many words it takes), or (None, 0)."""
+def _station_at(words: list[str], i: int, capitals: frozenset[int] = frozenset()) -> tuple[str | None, int]:
+    """The station named at ``words[i]`` (and how many words it takes), or (None, 0). ``capitals``: the indices
+    of words written as one upper-case letter (so "and A" is a station, "and a" is not)."""
     w = words[i]
     nxt = words[i + 1] if i + 1 < len(words) else ""
     if re.fullmatch(r"station_[a-z]", w):
@@ -80,7 +82,8 @@ def _station_at(words: list[str], i: int) -> tuple[str | None, int]:
         return CORNERS[(w, nxt)], 2
     if w in COLOURS and nxt in STATION_NOUNS:
         return COLOURS[w], 2
-    if re.fullmatch(r"[a-d]", w) and (i == 0 or words[i - 1] in TO_WORDS | FROM_WORDS | {"the"}):
+    if re.fullmatch(r"[a-d]", w) and (i == 0 or words[i - 1] in TO_WORDS | FROM_WORDS | {"the"}
+                                      or (i in capitals and words[i - 1] in LIST_WORDS)):
         if w == "a" and i > 0 and words[i - 1] == "the":
             return None, 0
         return f"STATION_{w.upper()}", 1
@@ -93,7 +96,9 @@ def parse_instruction(text: str) -> Parsed:
         raise Refused("INVALID_REQUEST", "the instruction is empty")
     if len(text) > MAX_INSTRUCTION_CHARS:
         raise Refused("INVALID_REQUEST", f"the instruction is longer than {MAX_INSTRUCTION_CHARS} characters")
-    words = _TOKEN.findall(text.lower().replace("-", " "))
+    tokens = _TOKEN.findall(text.replace("-", " "))
+    words = [t.lower() for t in tokens]
+    capitals = frozenset(k for k, t in enumerate(tokens) if len(t) == 1 and t.isupper())
     other = sorted(set(words) & OTHER_OBJECTS)
     if other:
         raise Refused("UNSUPPORTED_OBJECT", f"only the red block can be moved, not {other[0].replace('_', ' ')}")
@@ -105,7 +110,7 @@ def parse_instruction(text: str) -> Parsed:
     mentions: list[tuple[int, str]] = []
     i = 0
     while i < len(words):
-        name, n = _station_at(words, i)
+        name, n = _station_at(words, i, capitals)
         if name:
             mentions.append((i, name))
             i += n

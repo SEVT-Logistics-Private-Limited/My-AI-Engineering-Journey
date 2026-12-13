@@ -39,6 +39,8 @@ def test_shared_instruction_names_the_request_destination(case):
     ("move the cube to the blue station", "STATION_B", None),
     ("send the red block to the purple zone", "STATION_C", None),
     ("Can you place RED_BLOCK at STATION_C?", "STATION_C", None),
+    ("move the block and a cube to C", "STATION_C", None),      # "and a": the article, not station A
+    ("move it to C and a bit left", "STATION_C", None),
 ])
 def test_parse_reads_exact_phrases(text, dest, src):
     assert rules.parse_instruction(text) == rules.Parsed(dest, src)
@@ -48,6 +50,9 @@ def test_parse_reads_exact_phrases(text, dest, src):
     ("", "INVALID_REQUEST"),
     ("move it", "INVALID_REQUEST"),                        # no destination
     ("from A to B to C", "INVALID_REQUEST"),               # two destinations
+    ("move the block to A and B", "INVALID_REQUEST"),      # read as A alone before the LIST_WORDS fix
+    ("move the block to B or D", "INVALID_REQUEST"),
+    ("move the block to C then A", "INVALID_REQUEST"),
     ("move the block to station e", "INVALID_STATION"),
     ("move the block to STATION_X", "INVALID_STATION"),
     ("move the blue block to C", "UNSUPPORTED_OBJECT"),
