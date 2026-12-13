@@ -361,7 +361,22 @@ A command, each step checked, each failure labelled:
 
 ### Phase 7 gate results
 
-GATE_RESULTS
+`python scripts/executor_gate.py --seeds 75800-79399 --json docs/data/phase7_executor.json` at commit `ece7d9d`, camera mode, release switches on, the rule planner served over local HTTP. Gate seeds 75800–79399, each pair 300 seeds of its own; the block at any yaw (the live `object.yaw_range`), each command a new session with the block at a; the six phrasings cycle by seed. 3,600 commands in 41.7 min on 4 cores. [Data](data/phase7_executor.json).
+
+| Test | Pass rule | Result |
+|---|---|---|
+| Contract: the 60 shared cases, fixtures checked and answered over HTTP | 60/60, healthy | **PASS** 60/60 (every category full); answer 1.88 ms mean, 3.32 ms max |
+| Stops: 25 shared error answers, 4 plans that do not answer the request, 5 robot refusals | 34/34, nothing moves | **PASS** 34/34; max joint/pose change 1.91e-07 |
+| Matrix: 12 pairs × 300 commands through the executor | 3,600/3,600, every plan from the planner | **PASS** 3,600/3,600 (every pair 300/300); 3,600 from the planner, 0 retried, 0 fallback; at b only 3,600, seen at b only 3,600 |
+
+Measured along the way:
+
+- **Place:** distance from b's zone centre mean 3.81 mm, max 22.74 mm (half-width 50 mm).
+- **Recoveries:** pick diagonal 19, missed 9; let-go retries 62; 0 re-places, 0 re-seat retries.
+- **The block in the hand:** slip during the swing max 4.08 mm (limit 10 mm).
+- **Time:** the plan inside a command 3.44 ms mean, 19.0 ms max; 2.58 s per command (parse, 3 looks, plan, turn, pick, re-seat, swing, place, check), 1.44 commands/s on 4 workers.
+
+**The first gate run failed** (seeds 72200–75799, commit `46f8144`): 3,599/3,600. B>C 73477 moved the block correctly but on the rule planner's plan, because the planner closed an idle keep-alive connection as the request went out (F12, [failures.md](failures.md)). Fixed in the client (one retry on a new connection, idle connections dropped after 1 s), with regression tests; the gate was rerun from 0 on fresh seeds (above). Those seeds are not reused. [Data of the failed run](data/phase7_executor_run1_f12.json). A run before it, on the same seeds, was stopped by the session's 30-minute limit on background jobs before it printed or saved anything; no result of it was seen.
 
 ### Phase 7 tuning
 
