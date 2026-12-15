@@ -22,6 +22,13 @@ pick ... the full chain (``ABCDChain.carry``): pick, re-seat, swing,     its own
 end      END: arm home, both fingers clear of the block                  ``place``             yes
 ======== =============================================================== ===================== =========
 
+**Who reads the instruction** (``reader``). ``"robot"`` (Phases 7-8, the default): the rule reading above fills
+the request's ``destination_station`` and checks "from X". ``"planner"`` (Phase 9, spec v2.1): the robot sends the
+instruction without ``destination_station``; the planner reads it (and checks "from X" against the scene) and its
+checked plan's PLACE is the destination. The robot's own reading is still recorded (``robot_reading``), for the
+record only: it never overrides the planner's. Only the parse and check phases differ; a refusal still stops the
+robot before any motion.
+
 The world persists between commands (the plan's start-and-reset rule): ``new_session`` puts the block at a random
 station (or ``start_station``), at a random spot in its box (the env's draw, with its yaw range), and the arm at
 home facing the front; after a command the block stays where it was placed and the next command starts from there
@@ -32,6 +39,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import asdict, dataclass, field
+from typing import Literal
 
 import numpy as np
 
@@ -56,8 +64,10 @@ class CommandResult:
     reason: str = ""
     phase: str = ""                      # where it ended (see the module table); "done" on success
     found_at: str | None = None          # where the search saw the block
-    destination: str | None = None       # from the instruction
-    named_source: str | None = None      # "from X", if said
+    destination: str | None = None       # from the instruction (reader "planner": the plan's PLACE)
+    named_source: str | None = None      # "from X", if said (reader "robot")
+    reader: str = "robot"                # who read the instruction: robot | planner
+    robot_reading: str | None = None     # reader "planner": the robot's own reading, for the record (dest or code)
     answer_source: str = ""              # planner | fallback | rules
     answer_detail: str = ""              # fallback: why the planner's answer was not used
     error_code: str | None = None        # the planner's (or the rule reading's) v2 error code
@@ -96,9 +106,13 @@ class Look:
 
 
 class ABCDExecutor:
-    def __init__(self, env, lift_model, planner: PlannerClient | None = None, on_step=None):
+    def __init__(self, env, lift_model, planner: PlannerClient | None = None, on_step=None,
+                 reader: Literal["robot", "planner"] = "robot"):
         if tuple(env.layout.names) != STATIONS:
             raise ValueError(f"the layout's stations {env.layout.names} are not Plan Spec v2's {STATIONS}")
+        if reader not in ("robot", "planner"):
+            raise ValueError(f"reader must be 'robot' or 'planner', not {reader!r}")
+        self.reader = reader
         self.env = env
         self.chain = ABCDChain(env, lift_model, on_step=on_step)
         self.planner = planner or PlannerClient()
@@ -145,9 +159,9 @@ class ABCDExecutor:
     # ------------------------------------------------------------------ one command
     def command(self, instruction: str, seed: int) -> CommandResult:
         t0 = time.perf_counter()
-        res = CommandResult(instruction, seed)
+        res = CommandResult(instruction, seed, reader=self.reader)
         try:
-            return self._command(res)
+            return self._command(res) if self.reader == "robot" else self._command_planner_reads(res)
         finally:
             res.seconds = time.perf_counter() - t0
 
@@ -181,6 +195,37 @@ class ABCDExecutor:
             check_plan(plan, request)
         except ContractError as exc:
             return res.fail(Stage.PLAN, str(exc), "plan")
+        res.confidence = float(plan["confidence"])
+        return self._execute(res, plan, seen.station)
+
+    def _command_planner_reads(self, res: CommandResult) -> CommandResult:
+        """Phase 9: the planner reads the instruction (an instruction-only request, spec v2.1)."""
+        try:
+            res.robot_reading = rules.parse_instruction(res.instruction).destination
+        except rules.Refused as exc:
+            res.robot_reading = exc.code
+        seen = self.look()
+        if seen.problem:
+            return res.fail(Stage.PERCEPTION, seen.problem, "find")
+        res.found_at = seen.station
+        try:
+            request = rules.build_request(res.instruction, scene_for(seen.station), None, BLOCK_ID)
+        except rules.Refused as exc:
+            res.error_code = exc.code
+            return res.fail(Stage.PLAN, exc.message, "plan")
+        answer = self.planner.plan(request)
+        res.answer_source, res.answer_detail, res.plan_seconds = answer.source, answer.detail, answer.seconds
+        if answer.error_code is not None:
+            res.error_code = answer.error_code
+            return res.fail(Stage.PLAN, f"{answer.error_code}: {answer.body['error']['message']}", "plan")
+        plan = answer.plan
+        try:
+            check_plan(plan, request)
+        except ContractError as exc:
+            return res.fail(Stage.PLAN, str(exc), "plan")
+        res.destination = plan["steps"][2]["station"]
+        if res.destination == seen.station:     # a plan to where the block already is would pick and put it back
+            return res.fail(Stage.PLAN, f"the plan places at {res.destination}, where the block already is", "plan")
         res.confidence = float(plan["confidence"])
         return self._execute(res, plan, seen.station)
 
