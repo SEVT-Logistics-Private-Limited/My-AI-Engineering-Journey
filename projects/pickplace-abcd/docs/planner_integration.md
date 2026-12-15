@@ -80,14 +80,65 @@ python scripts/executor_gate.py --seeds 39000-42599 --scale 0.02 --workers 1 --p
 | Place error / swing slip | 4.37 mm mean, 15.27 mm max / 1.55 mm max |
 | Plan time inside a command | 2.96 ms mean, 7.26 ms max; 2.31 s per command |
 
-The full Phase 9 gate (1,200 commands end to end, on gate seeds) runs once the planner is deployed and the spec is
-approved.
+The full Phase 9 gate is below.
+
+## Phase 9: the planner reads the instruction
+
+In Phases 7-8 the robot reads the typed instruction itself and sends `destination_station`; the planner never
+reads the sentence. Phase 9 tests the full path from a typed sentence to the block at the right station, so the
+planner reads it. The planner side's implementation plan (14 Dec 2026, steps S0-S9) asks for exactly this as
+**spec v2.1**: `destination_station` becomes optional; when it is absent the planner reads the destination (and
+an optional "from X") from `instruction`, with the same phrase grammar as the robot's rule reading.
+
+**What changes on the robot (`reader="planner"` in `ABCDExecutor`).** The same request as above, without
+`destination_station`. The robot still looks first (the scene comes from its cameras) and still checks every
+answer: a plan must follow the plan schema and move the requested object, and must not place where the block
+already is; a refusal stops the robot before any motion. The plan's PLACE is the destination. The robot's own
+reading is recorded beside it (`robot_reading`) but never overrides the planner. Phases 7-8 (`reader="robot"`,
+the default) are unchanged.
+
+**The contract until v2.1 is vendored.** The vendored v2 schema still requires `destination_station`.
+`spec.check_request` checks a request without it against the same schema with only that requirement dropped (the
+v2.1 amendment; a no-op once v2.1 is vendored). The rule planner (`rules.plan`, `planning/server.py`) reads such
+requests the way the planner side's reference does (read the sentence, then the scene, then "from X" against
+where the block is), so the gate runs end to end before the planner side's release.
+
+**The sentences (`planning/wordings.py`).** 12 pairs x 100 move sentences, and 6 refusal categories x 24 (wrong
+"from", already there, two destinations, no destination, unknown station, other object), each with its start
+station and expected destination or error code. They are drawn from the agreed grammar (letter, `station x`,
+`STATION_X`, corner, colour zone; verbs, objects, "from X", politeness) by a generator seeded with a **key**. For
+the gate the key is the planner side's frozen release commit, so no sentence exists before the release is
+frozen and neither side can tune on them; anyone can regenerate the set from the key, and its SHA-256 is
+recorded. The planner side's own development sentences are excluded from the draw (`--exclude`). Every sentence
+is checked against the robot's rule reading as it is drawn. Cross-check: the planner side's prototype reader
+(the code in its implementation plan) and the robot's rule reading agree on all 6,720 sentences of five keys.
+
+**The gate (`scripts/phase9_gate.py`).** Health, the 60 shared v2 cases (v2.1 must still answer every v2
+request), 1,200 moves and 144 refusals through the executor, camera mode, release switches on, block at any yaw,
+each sentence a new session with the block at its start station. A move passes only if the plan came from the
+planner (no fallback), places at the expected station, and the block ends there only, seen there only; a refusal
+only if the planner gives the expected code and nothing moves. Seeds **86600-87943** (gate range, unused) are
+reserved for it; if it fails, the rerun after the fix takes **87944-89287**.
+
+```bash
+python scripts/phase9_gate.py --key <planner release commit> --seeds 86600-87943 \
+    --planner-url http://127.0.0.1:8000 --exclude <planner dev cases .jsonl> --json docs/data/phase9.json
+```
+
+The planner runs locally from its tagged commit (`uvicorn --app-dir spec_v2 api_v2:app --port 8000`), as in the
+measurement above; no cloud deployment is needed for Phase 9.
+
+### Dry runs (tuning seeds; not the gate)
+
+DRYRUN_TABLE
 
 ## Notes on the draft for the planner side
 
 Checked on the planner side's commit `3e0af66`: its tests pass (22/22), and its planner answers all 60 shared
 cases with the expected plan or error code (the 25 error fixtures carry placeholder messages, so codes are
-compared, not messages). Points to settle before approval:
+compared, not messages). Points raised then; the planner side's implementation plan (steps S1-S8) now settles
+1-3 and 5 (the planner reads the instruction when `destination_station` is absent; health adds
+`planner_version` and `reader`; pinned requirements, CI and `--app-dir` packaging), and 4 is kept as is:
 
 1. **Who reads the instruction.** The request requires `destination_station` and the planner does not read
    `instruction`. The robot fills the field from its own rule reading of exact phrases, so a trained planner's

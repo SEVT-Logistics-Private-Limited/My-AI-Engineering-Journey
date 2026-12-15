@@ -27,6 +27,7 @@ python scripts/pick_gate.py         # Phase 4 gate: turn to each station, then p
 python scripts/swing_gate.py        # Phase 5 gate: 12 swings x 300, margin, rebase, hand-over, 4,200 episodes (about 32 min on 4 cores)
 python scripts/run_task.py --from A --to C                     # one command; --instruct "..." (repeatable), --planner-url URL
 python scripts/executor_gate.py --seeds 35000-38599 --scale 0.1  # Phase 7 gate: shared cases, stops before motion, 12 x 300 commands
+python scripts/phase9_gate.py --key prep-smoke --seeds 43000-44343 --scale 0.05  # Phase 9: the planner reads typed sentences (see docs/planner_integration.md)
 python scripts/verify_abcd.py --tests mixed --mixed-seeds 17200-20199 --scale 0.1  # Phase 8: release run (see docs/results.md)
 python scripts/chain_gate.py --learned  # Phase 6 gate: full chain a->b, 12 x 300 flat + 12 x 300 rotated, plus the learned place (about 75 min on 4 cores)
 scripts/check_live_untouched.sh     # guard: no live file changed, live tests pass
