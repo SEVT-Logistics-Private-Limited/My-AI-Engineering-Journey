@@ -130,7 +130,28 @@ measurement above; no cloud deployment is needed for Phase 9.
 
 ### Dry runs (tuning seeds; not the gate)
 
-DRYRUN_TABLE
+Code at commit `f6ecc9a`, camera mode, release switches on, block at any yaw, 4 workers.
+
+| Planner | Command | Result |
+|---|---|---|
+| The robot side's rule planner (local HTTP) | `--key prep-smoke --seeds 43000-44343 --scale 0.05` | **PASS**: health; contract 60/60; moves 60/60; refusals 6/6 |
+| The planner side's prototype: its `3e0af66` plus the S4 code from its implementation plan, served with `uvicorn --app-dir spec_v2 api_v2:app` | `--key prep-dryrun-rk-prototype --seeds 44400-45743` (full size) | **PASS**: health; contract 60/60; moves **1,200/1,200** (every pair 100/100; every naming full); refusals **144/144** (every category 24/24, nothing moved) |
+
+Full-size run against the prototype ([data](data/phase9_dryrun_prototype.json)), sentence set SHA-256
+`5a973b6e...` (key `prep-dryrun-rk-prototype`):
+
+| Measure | Value |
+|---|---|
+| Plans from the planner | 1,344/1,344 (0 fallbacks, 0 retries) |
+| Block at b only / seen at b only | 1,200 / 1,200 |
+| Robot's own reading agrees with the planner | 1,200/1,200 |
+| Place error | 3.87 mm mean, 10.11 mm p95, 16.89 mm max (zone half-width 50 mm) |
+| Plan time inside a command | 3.36 ms mean, 11.7 ms max |
+| Time | 2.11 s per command; 1,344 commands in 11.8 min on 4 cores |
+
+This shows the robot side, the sentence set and the gate work end to end with a planner built to the
+implementation plan. It is not the Phase 9 result: that needs the planner side's own frozen release, a key
+drawn from it, and the reserved gate seeds.
 
 ## Notes on the draft for the planner side
 

@@ -230,8 +230,13 @@ def test_planner_refusals_stop_before_any_motion(planner_reads, text, code):
     assert_nothing_moved(ex.env, before)
 
 
+def _place_at(body, station):
+    body["steps"][2]["station"] = station
+    return body
+
+
 @pytest.mark.parametrize("body, why", [
-    (_plan_to("STATION_B"), "where the block already is"),           # a plan that would put it back
+    (_place_at(_plan_to("STATION_C"), "STATION_B"), "where the block already is"),   # would put it back
     (_plan_to("STATION_C", "RED_BLOCK_02"), "request selected"),       # another object
     (_plan_to("STATION_C", confidence=0.5), "schema"),                # below 0.90
 ])

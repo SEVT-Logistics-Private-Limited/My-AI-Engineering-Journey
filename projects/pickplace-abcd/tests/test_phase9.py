@@ -141,16 +141,16 @@ def test_the_gate_reads_the_planner_sides_dev_cases_to_exclude(tmp_path):
 
 
 @pytest.mark.parametrize("rec, ok", [
-    (dict(category="move", answer_source="planner", outcome="success", destination="STATION_C"), True),
-    (dict(category="move", answer_source="fallback", outcome="success", destination="STATION_C"), False),
-    (dict(category="move", answer_source="planner", outcome="success", destination="STATION_D"), False),
-    (dict(category="move", answer_source="planner", outcome="grasp", destination="STATION_C"), False),
-    (dict(category="other_object", answer_source="planner", outcome="plan", phase="plan",
-          error_code="UNSUPPORTED_OBJECT", moved=False), True),
-    (dict(category="other_object", answer_source="planner", outcome="plan", phase="plan",
-          error_code="INVALID_REQUEST", moved=False), False),
-    (dict(category="other_object", answer_source="fallback", outcome="plan", phase="plan",
-          error_code="UNSUPPORTED_OBJECT", moved=False), False),
+    ({"category": "move", "answer_source": "planner", "outcome": "success", "destination": "STATION_C"}, True),
+    ({"category": "move", "answer_source": "fallback", "outcome": "success", "destination": "STATION_C"}, False),
+    ({"category": "move", "answer_source": "planner", "outcome": "success", "destination": "STATION_D"}, False),
+    ({"category": "move", "answer_source": "planner", "outcome": "grasp", "destination": "STATION_C"}, False),
+    ({"category": "other_object", "answer_source": "planner", "outcome": "plan", "phase": "plan",
+          "error_code": "UNSUPPORTED_OBJECT", "moved": False}, True),
+    ({"category": "other_object", "answer_source": "planner", "outcome": "plan", "phase": "plan",
+          "error_code": "INVALID_REQUEST", "moved": False}, False),
+    ({"category": "other_object", "answer_source": "fallback", "outcome": "plan", "phase": "plan",
+          "error_code": "UNSUPPORTED_OBJECT", "moved": False}, False),
 ])
 def test_what_the_gate_counts_as_a_pass(rec, ok):
     expect = "STATION_C" if rec["category"] == "move" else "UNSUPPORTED_OBJECT"
