@@ -6,7 +6,8 @@ Two parts, used together offline and as the fallback when the planner service is
   from A to C"``, ``"put it at station d"``, ``"to the back-left station"``, ``"to the blue station"``): a station
   is named by its letter, its ``STATION_X`` name, its corner or its colour. Anything it cannot read is refused,
   never guessed. The v2 request's ``destination_station`` is filled from it (the planner treats that field as
-  authoritative and does not read the instruction).
+  authoritative). In an instruction-only request (Phase 9, v2.1: no ``destination_station``) the planner reads
+  the instruction instead, and ``plan`` does the same with this reading, as the planner side's reference does.
 * ``plan``: the planning rules of Plan Spec v2 (sections 5-9), checked in the same order as the planner side's
   reference implementation, so both give the same answer (and the same error code) for every shared case.
   ``tests/test_planning_rules.py`` holds the two to the 60 shared cases.
@@ -133,10 +134,12 @@ def parse_instruction(text: str) -> Parsed:
     return Parsed(dests[0], source)
 
 
-def build_request(instruction: str, scene: dict, destination: str, object_id: str | None = None) -> dict:
-    """A v2 request, checked against the request schema before it leaves the robot."""
-    req = {"spec_version": SPEC_VERSION, "instruction": instruction, "scene": scene,
-           "destination_station": destination}
+def build_request(instruction: str, scene: dict, destination: str | None, object_id: str | None = None) -> dict:
+    """A v2 request, checked against the request schema before it leaves the robot. ``destination`` None: an
+    instruction-only request (v2.1), the planner reads the destination from the instruction."""
+    req = {"spec_version": SPEC_VERSION, "instruction": instruction, "scene": scene}
+    if destination is not None:
+        req["destination_station"] = destination
     if object_id is not None:
         req["object_id"] = object_id
     try:
@@ -202,9 +205,15 @@ def create_plan(request: dict) -> dict:
         check_request(request)
     except ContractError as exc:
         raise Refused("INVALID_REQUEST", str(exc)) from None
-    scene, dest = request["scene"], request["destination_station"]
+    scene, dest, named_source = request["scene"], request.get("destination_station"), None
+    if dest is None:                    # instruction-only (v2.1): read it, before the scene (the reference's order)
+        parsed = parse_instruction(request["instruction"])
+        dest, named_source = parsed.destination, parsed.source
     _check_scene(scene)
     obj = _select(scene, request.get("object_id"))
+    if named_source is not None and named_source != obj["current_station"]:
+        raise Refused("PLAN_NOT_POSSIBLE", f"the instruction says from {named_source}, but {obj['id']} is at "
+                                           f"{obj['current_station']}")
     if dest not in STATIONS:
         raise Refused("INVALID_STATION", f"unknown destination station {dest!r}")
     source = obj["current_station"]
