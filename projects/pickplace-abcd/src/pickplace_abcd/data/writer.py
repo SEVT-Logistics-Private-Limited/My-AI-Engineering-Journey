@@ -3,7 +3,7 @@
     root/
       meta/info.json              format, fps, features, path templates, totals
       meta/tasks.jsonl            {"task_index", "task"}
-      meta/episodes.jsonl         {"episode_index", "tasks", "length", ...our episode metadata}
+      meta/episodes.jsonl         {"episode_index", "tasks", "length", EPISODE_FIELDS..., "details"}
       meta/episodes_stats.jsonl   per-episode min / max / mean / std / count of every feature
       data/chunk-000/episode_000000.parquet
       videos/chunk-000/observation.images.wrist/episode_000000.mp4      (H.264, yuv420p)
@@ -12,6 +12,12 @@
 ``validate`` reads a dataset back and checks it against the schema: every column, shape and dtype, contiguous
 frame and global indices, timestamps = frame_index / fps, video frame counts and sizes, and the totals. It is
 the acceptance check for every dataset we write; it does not need the ``lerobot`` package.
+
+Every ``episodes.jsonl`` row has the same flat fields (``EPISODE_FIELDS``); anything else an episode's metadata
+carries (attempts, operator reports, the fault injection, ...) goes into ``details`` as one JSON string. LeRobot's
+v2.1 -> v3.0 converter turns these rows into one Arrow table and needs one schema for all of them: rows with
+different fields made it fail on datasets that mix expert and takeover episodes (F14). ``replay/`` is ours: the
+converter does not carry it, so keep the v2.1 dataset as the master copy.
 """
 
 from __future__ import annotations
@@ -25,6 +31,24 @@ import numpy as np
 from . import schema
 from .recorder import Episode
 from .tap import save_log
+
+EPISODE_FIELDS = {"seed": int, "start_station": str, "instruction": str, "source": str, "outcome": str,
+                  "interventions": int, "final_state_sha256": str}
+EPISODE_KEYS = ("episode_index", "tasks", "length", *EPISODE_FIELDS, "details")
+
+
+def episode_row(idx: int, task: str, length: int, meta: dict[str, Any]) -> dict[str, Any]:
+    """One ``episodes.jsonl`` row: the same flat fields for every episode, the rest as JSON in ``details``."""
+    row: dict[str, Any] = {"episode_index": idx, "tasks": [task], "length": length}
+    for k, t in EPISODE_FIELDS.items():
+        v = meta.get(k)
+        if v is not None and not isinstance(v, t):
+            raise schema.SchemaError(f"episode metadata {k!r} is {type(v).__name__}, expected {t.__name__}")
+        row[k] = v
+    rest = {k: v for k, v in meta.items() if k not in EPISODE_FIELDS}
+    row["details"] = json.dumps(rest, sort_keys=True, allow_nan=False, default=str)
+    return row
+
 
 DATA_PATH = "data/chunk-{episode_chunk:03d}/episode_{episode_index:06d}.parquet"
 VIDEO_PATH = "videos/chunk-{episode_chunk:03d}/{video_key}/episode_{episode_index:06d}.mp4"
@@ -121,7 +145,7 @@ class LeRobotWriter:
                          frames, self.fps)
             stats[key] = _image_stats(frames)
         save_log(ep.log, self.root / REPLAY_PATH.format(episode_chunk=chunk, episode_index=idx))
-        self.episodes.append({"episode_index": idx, "tasks": [ep.task], "length": n, **ep.meta})
+        self.episodes.append(episode_row(idx, ep.task, n, ep.meta))
         self.stats.append({"episode_index": idx, "stats": stats})
         self.total_frames += n
         return idx
@@ -182,6 +206,9 @@ def validate(root: str | Path) -> dict[str, Any]:
     episodes = read_jsonl(root / "meta" / "episodes.jsonl")
     tasks = {t["task_index"]: t["task"] for t in read_jsonl(root / "meta" / "tasks.jsonl")}
     stats = read_jsonl(root / "meta" / "episodes_stats.jsonl")
+    odd = [e.get("episode_index") for e in episodes if tuple(e) != EPISODE_KEYS]
+    if odd:
+        problems.append(f"episodes {odd[:5]}: fields differ from {list(EPISODE_KEYS)}")
     if len(episodes) != info["total_episodes"] or len(stats) != len(episodes):
         problems.append("episode count differs between info, episodes and stats")
     total = 0
