@@ -30,6 +30,9 @@ python scripts/executor_gate.py --seeds 35000-38599 --scale 0.1  # Phase 7 gate:
 python scripts/phase9_gate.py --key prep-smoke --seeds 43000-44343 --scale 0.05  # Phase 9: the planner reads typed sentences (see docs/planner_integration.md)
 python scripts/verify_abcd.py --tests mixed --mixed-seeds 17200-20199 --scale 0.1  # Phase 8: release run (see docs/results.md)
 python scripts/chain_gate.py --learned  # Phase 6 gate: full chain a->b, 12 x 300 flat + 12 x 300 rotated, plus the learned place (about 75 min on 4 cores)
+python scripts/record_gate.py --seeds 34200-34499 --scale 0.1 --out /tmp/rec   # Stage 2.2: recording changes nothing, replays exactly
+python scripts/takeover_gate.py --seeds 34500-34799 --scale 0.1 --out /tmp/to  # Stage 2.3: fault -> safe stop -> filtered takeover -> success
+python scripts/make_dataset.py --seeds 28000-28143 --out /tmp/abcd_expert_v1  # Stage 2.4: small LeRobot v2.1 dataset (tuning seeds)
 scripts/check_live_untouched.sh     # guard: no live file changed, live tests pass
 ```
 
@@ -49,7 +52,9 @@ scripts/check_live_untouched.sh     # guard: no live file changed, live tests pa
 | [src/pickplace_abcd/boundary.py](src/pickplace_abcd/boundary.py), [equivalence.py](src/pickplace_abcd/equivalence.py) | Equivalence tests E0, E-IK, E2-free, E1, E2 |
 | [src/pickplace_abcd/executor.py](src/pickplace_abcd/executor.py) | `ABCDExecutor`: sessions (the block kept between commands) and commands: read, look, plan, then FIND, PICK, PLACE, END |
 | [src/pickplace_abcd/planning/](src/pickplace_abcd/planning/) | Plan Spec v2 (vendored from the planner side), the rule planner, the planner client (5 s, checked, fallback) and the rule planner's HTTP app |
+| [src/pickplace_abcd/data/](src/pickplace_abcd/data/) | Stage 2: LeRobot v2.1 schema, command tap and recorder, writer and validator, takeover switch with its safety filter ([docs/stage2_data.md](docs/stage2_data.md)) |
 | [docs/planner_integration.md](docs/planner_integration.md) | What the robot sends the planner and expects back, how to test a planner against it, notes on the v2 draft |
 | [docs/results.md](docs/results.md) | The release verification (Phase 8): every gate's result at one commit, and 3,000 mixed commands in a row |
 | [docs/design.md](docs/design.md) | Joint-limit audit, layout decisions, adapters, findings, deviations from the plan |
 | [docs/failures.md](docs/failures.md) | Every gate failure: root cause, fix, regression test |
+| [docs/physical_ai_direction.md](docs/physical_ai_direction.md), [docs/stage1_decision_record.md](docs/stage1_decision_record.md) | The next direction (learned Physical AI stack) and the Stage 1 decisions (proposed, for the lead's sign-off) |

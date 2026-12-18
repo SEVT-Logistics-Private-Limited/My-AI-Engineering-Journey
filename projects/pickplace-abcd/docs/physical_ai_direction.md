@@ -1,7 +1,10 @@
 # Next direction: Physical AI (lead's input, 16 Dec 2026)
 
-Status: **proposed, not started**. Nothing here changes the release path. Stage 0 is done: Phase 9 passed on
-18 Dec 2026 ([results](results.md#phase-9-the-planner-sides-release)); Stage 1 (the decision record with the lead) is next.
+Status: **Stage 0 done, Stage 1 proposed, Stage 2 in progress.** Nothing here changes the release path. Phase 9 passed on
+18 Dec 2026 ([results](results.md#phase-9-the-planner-sides-release)). Stage 1: the
+[decision record](stage1_decision_record.md) is drafted with our recommended answers and waits for the lead's
+sign-off. Stage 2 (no cost) was started ahead of that sign-off at the user's request; it fixes none of the Stage 1
+decisions ([stage2_data.md](stage2_data.md)).
 Full plan with steps and exit gates: *Physical_AI_Staged_Plan.pdf* (16 Dec 2026, draft for discussion with the lead).
 
 ## What the lead asked for
@@ -43,8 +46,8 @@ Full plan with steps and exit gates: *Physical_AI_Staged_Plan.pdf* (16 Dec 2026,
 | Stage | Goal | Needs |
 |---|---|---|
 | 0 | Close Phase 9 (**done**, 18 Dec 2026) | Planner release |
-| 1 | Decision record with the lead: goal, robot, compute, navigation stack, success measures, budget | Lead sign-off |
-| 2 | Simulator-independent foundations, proven in PyBullet. 2.1 LeRobot schema, mobile-ready; 2.2 recorder (300/300 bit-identical on vs off, replay 300/300, wrist camera); 2.3 takeover switch, safety-filtered; 2.4 small expert dataset | No cost, ~2 weeks |
+| 1 | Decision record with the lead: goal, robot, compute, navigation stack, success measures, budget (**drafted, proposed**: [record](stage1_decision_record.md)) | Lead sign-off |
+| 2 | Simulator-independent foundations, proven in PyBullet. 2.1 LeRobot schema, mobile-ready; 2.2 recorder (300/300 bit-identical on vs off, replay 300/300, wrist camera); 2.3 takeover switch, safety-filtered; 2.4 small expert dataset (**in progress**: [stage2_data.md](stage2_data.md)) | No cost, ~2 weeks |
 | 3 | Isaac Lab bring-up on ABCD (known task): 12 × 300 parity gate, recorder and takeover adapters, throughput | RTX machine |
 | 4 | Mobile use case: robot, two-room scene, obstacle spawner, labelled triggers, scripted-expert gate, 50–100 assisted episodes, Mimic | RTX machine |
 | 5 | Learned policy (start small: SmolVLA / Diffusion Policy / ACT): DAgger rounds, measured against the expert | Training GPUs |
@@ -65,4 +68,4 @@ Principles:
 4. Navigation: Nav2 from day one, or a simple planner first?
 5. Success measures for learned parts, and the budget per stage.
 
-Next step when work starts: **Stage 2.1**, a draft of the mobile-ready dataset schema for the lead's review (design only).
+Next step: the lead signs the [Stage 1 record](stage1_decision_record.md) (or changes it). Stage 3 needs an RTX machine and starts only after that sign-off.

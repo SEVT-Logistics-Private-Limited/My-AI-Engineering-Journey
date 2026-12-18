@@ -34,3 +34,14 @@ The repository's [quality bar](../../ROADMAP.md#quality-bar-zero-failures) appli
 | 8 | Release verification | Full matrix plus 3,000 mixed in a row | Done ([results](docs/results.md#phase-8-release-verification)) |
 | 9 | Real planner (with Person A) | 1,200/1,200 end to end (held-out sentences, the planner reads them), plus 144/144 refusals | Done: 1,200/1,200 and 144/144 against `planner-v2.1.0`, spec v2.1 approved and vendored ([results](docs/results.md#phase-9-the-planner-sides-release)) |
 | 10 | (Optional) web demo, own Azure app | Smoke tests; live app untouched | |
+
+## After Phase 9: Physical AI stages
+
+The lead's next direction ([docs/physical_ai_direction.md](docs/physical_ai_direction.md)). Same zero-failure bar; no money spent before the previous stage's gate passes.
+
+| Stage | What | Gate (0 failures) | Status |
+|---|---|---|---|
+| 0 | Close Phase 9 | Phase 9 gate | Done (18 Dec 2026) |
+| 1 | Decision record with the lead | Lead sign-off | Proposed ([record](docs/stage1_decision_record.md)); waiting for the lead |
+| 2 | Data foundations in PyBullet: LeRobot schema, recorder, takeover switch, small dataset | Record 300/300 (on = off, replay exact); takeover 300/300 (safe stop, safety limits, hand-back, success, labels, replay) | STAGE2_STATUS |
+| 3–6 | Isaac Lab bring-up, mobile use case, learned policy, digital twin and real pilot | See the direction doc | Not started (needs Stage 1 sign-off and an RTX machine) |
