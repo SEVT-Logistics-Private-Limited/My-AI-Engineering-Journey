@@ -77,7 +77,10 @@ projects/pickplace-abcd/deploy/deploy_abcd.sh deploy
 
 `deploy` clones the planner release with your own git access, checks it is commit `2d93d7d`, stages only the
 files the image needs, builds the image in the registry (`az acr build`), creates the app and prints the link
-(keep it private: it carries the token). Then:
+(keep it private: it carries the token). GitHub refuses account passwords for git; in Cloud Shell, sign in first
+with `gh auth login -h github.com -p https -w` (browser code, no token to type) and `gh auth setup-git`, and
+`gh auth logout -h github.com` afterwards. Don't paste the printed link anywhere you would not paste a password;
+if it leaks, `rotate-token`. Then:
 
 | Command | What |
 |---|---|
@@ -90,3 +93,23 @@ files the image needs, builds the image in the registry (`az acr build`), create
 **Smoke test after deploying:** open the link; the status reads "Ready"; the footer says the planner service
 v2.1.0 reads sentences; send "move the block to station C" (it ends "Done: the block is at C") and "make me tea"
 (refused, nothing moves); `deploy_abcd.sh logs` shows `answer_source: planner` for both.
+
+## Deployed (18 Dec 2026)
+
+Deployed by the user from Azure Cloud Shell with `deploy_abcd.sh deploy` from `main` at `fe42440`: image `abcd:v1`
+(digest `sha256:cbaac345…`) built in the registry in 1 min 39 s; app `abcd` in `cae-teleop` (Central India),
+revision `abcd--0000001`. The live apps `teleop` and `planner` were not touched.
+
+- `/healthz`: `ok`, planner `mode: service`, `healthy: true`, `version: 2.1.0`; the page loaded in 0.96 s (warm).
+- Browser smoke test, from the app's own log (one line per command):
+
+| # | Result | Answer source | Robot time |
+|---|---|---|---|
+| 1 | Refused, `INVALID_REQUEST` (no station named); block did not move | planner | – |
+| 2 | Done, C → A | planner | 22.9 s |
+| 3 | Done, A → B | planner | 13.6 s |
+| 4 | Done, B → D | planner | 17.6 s |
+| 5 | Refused, `INVALID_REQUEST` (no station named); block did not move | planner | – |
+
+3/3 moves and 2/2 refusals as expected; 0 fallbacks, 0 errors. This is a smoke test, not a gate: the release claim
+stays the 300/300 Phase 10 gate above. The token was rotated after the deploy.

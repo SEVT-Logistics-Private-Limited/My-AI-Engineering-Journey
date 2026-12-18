@@ -2,7 +2,7 @@
 
 **Move the block between four stations around the arm**: *"move the block from A to C"*. The robot finds the block, picks it, swings it and places it, for all 12 station pairs, with 0 failures in every gate, including end to end with the planner side's service reading typed sentences (Phase 9). See the [roadmap](ROADMAP.md).
 
-**Web demo (Phase 10):** type an instruction in a browser and watch it run in 3D; its own Azure app, separate from the live one. 300/300 commands in a row through the demo's code path. See [docs/web_demo.md](docs/web_demo.md).
+**Web demo (Phase 10):** type an instruction in a browser and watch it run in 3D; its own Azure app, separate from the live one, deployed 18 Dec 2026. 300/300 commands in a row through the demo's code path. See [docs/web_demo.md](docs/web_demo.md).
 
 ```
           A (+45°)        D (−45°)
