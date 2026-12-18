@@ -33,6 +33,42 @@ flowchart LR
 
 *NLP helps the computer understand, process and work with human language.*
 
+## Runnable example
+
+Rule-based NLP in a few lines: find the intent and the information it needs, and answer "unsupported" for anything else instead of guessing.
+
+Standard library only · [how to run the examples](README.md#running-the-examples)
+
+```python
+import re
+
+def understand(request):
+    """Rule-based NLP: find the action wanted (intent) and the information it needs."""
+    text = request.lower()
+    if match := re.search(r"\bbook (?:a )?ticket to (\w+)", text):
+        return {"intent": "book_ticket", "destination": match.group(1).title()}
+    if match := re.search(r"\bput the (\w+) block in the (\w+) zone", text):
+        colour, zone = (word.upper() for word in match.groups())
+        return {"intent": "move_block", "plan": [f"FIND {colour}_BLOCK", f"PICK {colour}_BLOCK", f"PLACE {zone}_ZONE", "END"]}
+    return {"intent": "unsupported"}               # never guess what was meant
+
+for request in ["Book a ticket to Hyderabad", "Put the red block in the blue zone", "Make me a cup of tea"]:
+    print(f"{request!r}\n  -> {understand(request)}")
+```
+
+Output:
+
+```text
+'Book a ticket to Hyderabad'
+  -> {'intent': 'book_ticket', 'destination': 'Hyderabad'}
+'Put the red block in the blue zone'
+  -> {'intent': 'move_block', 'plan': ['FIND RED_BLOCK', 'PICK RED_BLOCK', 'PLACE BLUE_ZONE', 'END']}
+'Make me a cup of tea'
+  -> {'intent': 'unsupported'}
+```
+
+Rules are predictable but brittle: "Place the red cube into the blue area" would come back unsupported. An [LLM](12-llm.md) copes with that variety, at the cost of needing its output checked.
+
 ## Real-world use cases
 
 - Google Translate

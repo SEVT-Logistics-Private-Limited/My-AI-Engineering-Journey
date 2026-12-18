@@ -70,6 +70,39 @@ flowchart LR
     D --> E["K groups<br/>(low / medium / high spenders)"]
 ```
 
+## Runnable example
+
+The supermarket customers above, grouped by K-Means with K = 3.
+
+Needs NumPy and scikit-learn · [how to run the examples](README.md#running-the-examples)
+
+```python
+import numpy as np
+from sklearn.cluster import KMeans
+
+# Monthly spend (rupees) of nine supermarket customers. No labels.
+spend = np.array([500, 600, 700, 5000, 5500, 5600, 10500, 11000, 11500]).reshape(-1, 1)
+kmeans = KMeans(n_clusters=3, n_init=10, random_state=0).fit(spend)
+
+order = np.argsort(kmeans.cluster_centers_[:, 0])               # name groups from low to high centre
+names = {cluster: name for cluster, name in zip(order, ["Low", "Medium", "High"])}
+for cluster in order:
+    members = spend[kmeans.labels_ == cluster, 0].tolist()
+    print(f"{names[cluster]:6} centre {kmeans.cluster_centers_[cluster, 0]:>8,.0f}: {members}")
+print("a new customer spending 6,000 joins:", names[kmeans.predict([[6000]])[0]])
+```
+
+Output:
+
+```text
+Low    centre      600: [500, 600, 700]
+Medium centre    5,367: [5000, 5500, 5600]
+High   centre   11,000: [10500, 11000, 11500]
+a new customer spending 6,000 joins: Medium
+```
+
+The groups match the table above. K-Means numbers its groups in no particular order, so the code names them by sorting their centres.
+
 ## Real-world use cases
 
 - Customer segmentation

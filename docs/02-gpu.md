@@ -35,7 +35,7 @@ Every number in an AI model is stored in binary, and **how many bits each number
 |---|---|---|---|
 | fp32 (standard) | 32 bits | 4 bytes | ~12 GB |
 | **bf16** (half size) | 16 bits | 2 bytes | **~6 GB** |
-| Ternary (-1, 0, +1) | ~2 bits | 1/4 byte | ~1 GB (compressed) |
+| Ternary (-1, 0, +1) | ~2 bits | 1/4 byte | ~0.75 GB |
 
 Fewer bits per number means a bigger model fits on the same GPU.
 
@@ -69,6 +69,38 @@ flowchart LR
     C -- yes --> D["Train"]
     C -- no --> E["Use bf16, a smaller batch,<br/>or a bigger GPU"]
 ```
+
+## Runnable example
+
+The number of bits per number decides how much GPU memory a model needs. This computes the weights of a 3-billion-parameter model in three formats, then the training state of three of our models as a share of their GPU's memory.
+
+Standard library only · [how to run the examples](README.md#running-the-examples)
+
+```python
+# Memory for the weights depends on the bits per number.
+params = 3e9                                                 # a 3-billion-parameter model
+for name, bits in {"fp32": 32, "bf16": 16, "ternary": 2}.items():
+    print(f"{name:>7}: {params * bits / 8 / 1e9:5.2f} GB of weights")
+
+# Training needs about 16 bytes per parameter: weights, gradients and optimizer values.
+memory_gb = {"Jetson Orin Nano": 8, "A100": 80}
+for name, n, gpu in [("Rung 3", 151e6, "Jetson Orin Nano"), ("Telugu model", 25e6, "A100"), ("Rung 8", 3.07e9, "A100")]:
+    need = n * 16 / 1e9
+    print(f"{name} on {gpu}: {need:.1f} GB of training state = {need / memory_gb[gpu]:.1%} of its memory")
+```
+
+Output:
+
+```text
+   fp32: 12.00 GB of weights
+   bf16:  6.00 GB of weights
+ternary:  0.75 GB of weights
+Rung 3 on Jetson Orin Nano: 2.4 GB of training state = 30.2% of its memory
+Telugu model on A100: 0.4 GB of training state = 0.5% of its memory
+Rung 8 on A100: 49.1 GB of training state = 61.4% of its memory
+```
+
+The last three lines match the training-memory table in [In our project](#in-our-project).
 
 ## Real-world use cases
 

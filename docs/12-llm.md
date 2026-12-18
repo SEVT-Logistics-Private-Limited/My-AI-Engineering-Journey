@@ -63,6 +63,48 @@ flowchart LR
     D -- repeat --> B
 ```
 
+## Runnable example
+
+An LLM chooses the next token from a probability distribution. This applies three temperatures to four candidate tokens and samples 20 answers at each.
+
+Standard library only · [how to run the examples](README.md#running-the-examples)
+
+```python
+import math
+import random
+from collections import Counter
+
+# The model's scores (logits) for the next token after "The capital of Telangana is".
+logits = {"Hyderabad": 3.0, "Warangal": 1.5, "Chennai": 1.0, "banana": -1.0}
+
+def probabilities(logits, temperature):
+    scaled = {token: score / temperature for token, score in logits.items()}
+    top = max(scaled.values())
+    exp = {token: math.exp(s - top) for token, s in scaled.items()}      # softmax
+    total = sum(exp.values())
+    return {token: e / total for token, e in exp.items()}
+
+for temperature in (0.2, 1.0, 2.0):
+    probs = probabilities(logits, temperature)
+    rng = random.Random(7)
+    samples = Counter(rng.choices(list(probs), weights=list(probs.values()), k=20))   # 20 answers
+    print(f"T={temperature}: " + ", ".join(f"{t} {p:.0%}" for t, p in probs.items()))
+    print("       20 samples: " + ", ".join(f"{t} x{n}" for t, n in samples.most_common()))
+```
+
+Output:
+
+```text
+T=0.2: Hyderabad 100%, Warangal 0%, Chennai 0%, banana 0%
+       20 samples: Hyderabad x20
+T=1.0: Hyderabad 73%, Warangal 16%, Chennai 10%, banana 1%
+       20 samples: Hyderabad x18, Warangal x1, Chennai x1
+T=2.0: Hyderabad 51%, Warangal 24%, Chennai 19%, banana 7%
+       20 samples: Hyderabad x13, Warangal x5, Chennai x1, banana x1
+```
+
+Low temperature makes the answer almost fixed; high temperature gives unlikely tokens a real chance, including wrong ones such as "banana".
+
 ## Real-world use cases
 
 - Chat assistants (ChatGPT, Claude, Gemini)

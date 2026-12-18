@@ -50,6 +50,41 @@ flowchart LR
     A["Image"] --> B["Vision encoder"] --> C["Projector / connector"] --> D["Multimodal LLM"] --> E["Answer"]
 ```
 
+## Runnable example
+
+The first step of a VLM's vision encoder: cut the image into patches and turn each patch into a vector. This does it with NumPy for a 224 × 224 image.
+
+Needs NumPy · [how to run the examples](README.md#running-the-examples)
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(0)
+image = rng.integers(0, 256, size=(224, 224, 3)) / 255      # a resized image, pixel values normalised to 0-1
+
+patch = 16
+grid = 224 // patch                                          # 14 patches across and 14 down
+patches = image.reshape(grid, patch, grid, patch, 3).swapaxes(1, 2).reshape(grid * grid, -1)
+print("patches:", patches.shape)                             # 196 patches of 16 x 16 x 3 = 768 numbers
+print("first patch = top-left 16 x 16 pixels:", np.array_equal(patches[0], image[:16, :16].reshape(-1)))
+
+# The vision encoder's first layer maps every patch to an embedding (random weights here, learned in a real VLM).
+d_model = 64
+W = rng.normal(0, 0.02, size=(patches.shape[1], d_model))
+image_tokens = patches @ W
+print("image tokens:", image_tokens.shape)                   # 196 "words" the language model can attend to
+```
+
+Output:
+
+```text
+patches: (196, 768)
+first patch = top-left 16 x 16 pixels: True
+image tokens: (196, 64)
+```
+
+The 196 vectors play the role of words: the language model attends to them alongside the text tokens.
+
 ## Real-world use cases
 
 1. Self-driving cars

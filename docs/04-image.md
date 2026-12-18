@@ -55,6 +55,46 @@ flowchart LR
     A["Image input"] --> B["Image decoding"] --> C["Pixel representation"] --> D["Image as an array"] --> E["Image processing"] --> F["Processed image"]
 ```
 
+## Runnable example
+
+An image is a grid of numbers. This builds a tiny 6 × 8 colour image with NumPy, reads one pixel, and finds a red block the way the robot's perception does: a colour mask, then the centre of the matching pixels.
+
+Needs NumPy · [how to run the examples](README.md#running-the-examples)
+
+```python
+import numpy as np
+
+# A 6 x 8 image: 6 rows, 8 columns, 3 numbers (R, G, B) per pixel, each 0-255.
+image = np.full((6, 8, 3), 255, dtype=np.uint8)     # white everywhere
+image[2:4, 5:7] = (255, 0, 0)                       # a red 2 x 2 block
+
+print("shape:", image.shape, "->", image.size, "numbers")
+print("pixel at row 2, column 5:", image[2, 5].tolist())
+
+# Find the red pixels. The robot does this in HSV with OpenCV; a plain RGB rule is enough here.
+r, g, b = (image[..., i].astype(int) for i in range(3))
+mask = (r > 150) & (g < 100) & (b < 100)
+rows, cols = np.nonzero(mask)
+print("red pixels:", int(mask.sum()), "| centre (row, column):", (float(rows.mean()), float(cols.mean())))
+print(mask.astype(int))
+```
+
+Output:
+
+```text
+shape: (6, 8, 3) -> 144 numbers
+pixel at row 2, column 5: [255, 0, 0]
+red pixels: 4 | centre (row, column): (2.5, 5.5)
+[[0 0 0 0 0 0 0 0]
+ [0 0 0 0 0 0 0 0]
+ [0 0 0 0 0 1 1 0]
+ [0 0 0 0 0 1 1 0]
+ [0 0 0 0 0 0 0 0]
+ [0 0 0 0 0 0 0 0]]
+```
+
+The robot does the same on its 320 × 240 camera image, using HSV colours and the depth image (see [In our project](#in-our-project)).
+
 ## Real-world use cases
 
 - Photo editing and filters

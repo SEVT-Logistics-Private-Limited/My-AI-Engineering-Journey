@@ -58,6 +58,38 @@ flowchart LR
     A["New email"] --> B["Words in the email"] --> C["How often do these words appear<br/>in spam / not-spam emails?"] --> D["Probability of<br/>each category"] --> E["Choose the category with<br/>the highest probability"]
 ```
 
+## Runnable example
+
+Naive Bayes on six short emails: count the words, then compare how often they appear in spam and in not-spam emails.
+
+Needs scikit-learn · [how to run the examples](README.md#running-the-examples)
+
+```python
+from sklearn.feature_extraction.text import CountVectorizer
+from sklearn.naive_bayes import MultinomialNB
+
+emails = ["win a free offer now", "free prize claim now", "limited offer win cash",
+          "meeting at 10 tomorrow", "project report attached", "lunch meeting with the team"]
+labels = ["spam", "spam", "spam", "not spam", "not spam", "not spam"]
+
+vectorizer = CountVectorizer()                       # turns each email into word counts
+model = MultinomialNB().fit(vectorizer.fit_transform(emails), labels)
+
+for email in ("claim your free cash offer", "team meeting moved to 11"):
+    probabilities = model.predict_proba(vectorizer.transform([email]))[0]
+    detail = ", ".join(f"{label} {p:.2f}" for label, p in zip(model.classes_, probabilities))
+    print(f"{email!r}: {detail} -> {model.predict(vectorizer.transform([email]))[0]}")
+```
+
+Output:
+
+```text
+'claim your free cash offer': not spam 0.03, spam 0.97 -> spam
+'team meeting moved to 11': not spam 0.86, spam 0.14 -> not spam
+```
+
+Words the model never saw in training are ignored. Smoothing (scikit-learn's default `alpha=1`) stops a word that was seen in only one category from making the other category's probability exactly zero.
+
 ## Real-world use cases
 
 - Spam filtering

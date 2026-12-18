@@ -50,6 +50,65 @@ flowchart LR
     A["Camera sees the bottle"] --> B["ROS"] --> C["VLA decides<br/>“pick it up”"] --> D["ROS"] --> E["Arm moves"]
 ```
 
+Inside ROS, nodes publish and subscribe to named **topics**; no node calls another directly. The runnable example below builds this graph:
+
+```mermaid
+flowchart LR
+    CAM["Camera node"] -->|"/camera/image"| PER["Perception node"]
+    PER -->|"/cube/pose"| POL["Policy node"]
+    POL -->|"/arm/cmd"| ARM["Arm driver node"]
+```
+
+## Runnable example
+
+ROS nodes talk through named topics, not to each other directly. This is a tiny in-process version of that idea: camera → perception → policy → arm driver.
+
+Standard library only · [how to run the examples](README.md#running-the-examples)
+
+```python
+from collections import defaultdict
+
+class Bus:
+    """A tiny message bus: nodes publish to named topics and subscribe to them, as in ROS."""
+    def __init__(self):
+        self.subscribers = defaultdict(list)
+
+    def subscribe(self, topic, callback):
+        self.subscribers[topic].append(callback)
+
+    def publish(self, topic, message):
+        print(f"[{topic}] {message}")
+        for callback in self.subscribers[topic]:
+            callback(message)
+
+bus = Bus()
+
+def perception_node(image):                                  # camera image in, cube position out
+    bus.publish("/cube/pose", {"x": 0.62, "y": 0.12, "z": 0.02})
+
+def policy_node(pose):                                       # cube position in, hand move out
+    bus.publish("/arm/cmd", {"dx": round(pose["x"] - 0.60, 2), "dy": round(pose["y"] - 0.10, 2), "gripper": "open"})
+
+def arm_driver_node(cmd):
+    print("arm driver moves the motors:", cmd)
+
+bus.subscribe("/camera/image", perception_node)              # nodes know topic names, not each other
+bus.subscribe("/cube/pose", policy_node)
+bus.subscribe("/arm/cmd", arm_driver_node)
+bus.publish("/camera/image", "320 x 240 colour + depth frame")
+```
+
+Output:
+
+```text
+[/camera/image] 320 x 240 colour + depth frame
+[/cube/pose] {'x': 0.62, 'y': 0.12, 'z': 0.02}
+[/arm/cmd] {'dx': 0.02, 'dy': 0.02, 'gripper': 'open'}
+arm driver moves the motors: {'dx': 0.02, 'dy': 0.02, 'gripper': 'open'}
+```
+
+Real ROS adds what this leaves out: separate processes, typed messages with timestamps, and transport over the network.
+
 ## Real-world use cases
 
 - Research and university robots
@@ -97,7 +156,7 @@ Real robot arm
 Why not ROS yet:
 - **No hardware yet.** In simulation, one program is simpler and faster. ROS earns its place when real cameras and motors need connecting.
 - **Exactly repeatable results.** One program steps the simulator in lockstep, so the same seed always gives the same result. Separate ROS nodes run on their own timing, which makes exact repeats harder.
-- **Simple setup and testing.** The project installs with `pip` and runs its 122 automated tests on every change, with no ROS installation.
+- **Simple setup and testing.** The project installs with `pip` and runs its 770 automated tests on every change, with no ROS installation.
 
 Already ROS-ready:
 - The computer vision needs only colour, depth, the camera's intrinsics (`K`), and where the camera is and which way it points (`T_world_cam`): exactly what a ROS camera driver provides (`Image`, `CameraInfo` and a `tf` transform).

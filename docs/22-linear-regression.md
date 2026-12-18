@@ -61,6 +61,42 @@ flowchart LR
     C["New input<br/>(6 years)"] --> B --> D["Predicted number<br/>(8 LPA)"]
 ```
 
+## Runnable example
+
+The salary example above, fitted with scikit-learn, then the same data with noise added.
+
+Needs NumPy and scikit-learn · [how to run the examples](README.md#running-the-examples)
+
+```python
+import numpy as np
+from sklearn.linear_model import LinearRegression
+
+experience = np.array([[1], [2], [3], [4], [5]])            # years
+salary = np.array([3, 4, 5, 6, 7])                          # lakh per year (LPA)
+
+model = LinearRegression().fit(experience, salary)          # finds the best-fitting straight line
+print(f"Salary = {model.coef_[0]:.1f} × Experience + {model.intercept_:.1f}")
+print(f"6 years of experience -> {model.predict([[6]])[0]:.1f} LPA")
+
+# Real data is noisy: the line no longer passes through every point, so we measure the error.
+rng = np.random.default_rng(0)
+noisy = salary + rng.normal(0, 0.3, size=5)
+model = LinearRegression().fit(experience, noisy)
+errors = noisy - model.predict(experience)
+print(f"noisy data: Salary = {model.coef_[0]:.2f} × Experience + {model.intercept_:.2f}, "
+      f"mean squared error {np.mean(errors ** 2):.3f}")
+```
+
+Output:
+
+```text
+Salary = 1.0 × Experience + 2.0
+6 years of experience -> 8.0 LPA
+noisy data: Salary = 0.97 × Experience + 2.11, mean squared error 0.011
+```
+
+On perfect data the line is exact (1.0 and 2.0). Real data is noisy, so the fitted line is close but not exact, and the error is measured.
+
 ## Real-world use cases
 
 - Predicting salary from years of experience

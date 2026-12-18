@@ -57,6 +57,44 @@ flowchart LR
     A["Data"] --> T1["Tree 1"] --> E["Find errors"] --> T2["Tree 2<br/>(improves on errors)"] --> T3["Tree 3<br/>(improves further)"] --> N["..."] --> F["Final prediction"]
 ```
 
+## Runnable example
+
+Gradient boosting with scikit-learn on a curved pattern: the error on new data after 1, 5, 20, 100 and 200 trees.
+
+Needs NumPy and scikit-learn · [how to run the examples](README.md#running-the-examples)
+
+```python
+import numpy as np
+from sklearn.ensemble import GradientBoostingRegressor
+from sklearn.metrics import mean_absolute_error
+from sklearn.model_selection import train_test_split
+
+rng = np.random.default_rng(0)
+X = rng.uniform(0, 10, size=(500, 1))
+y = 3 * np.sin(X[:, 0]) + 0.5 * X[:, 0] + rng.normal(0, 0.3, size=500)   # a curvy pattern + noise
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=0)
+
+model = GradientBoostingRegressor(n_estimators=200, learning_rate=0.1, max_depth=2, random_state=0)
+model.fit(X_train, y_train)
+
+# Each new tree corrects the errors left by the trees before it.
+for trees, prediction in enumerate(model.staged_predict(X_test), start=1):
+    if trees in (1, 5, 20, 100, 200):
+        print(f"after {trees:3} trees: average error on new data {mean_absolute_error(y_test, prediction):.2f}")
+```
+
+Output:
+
+```text
+after   1 trees: average error on new data 1.90
+after   5 trees: average error on new data 1.39
+after  20 trees: average error on new data 0.66
+after 100 trees: average error on new data 0.28
+after 200 trees: average error on new data 0.28
+```
+
+Each tree corrects what the trees before it got wrong, so the error falls fast, then levels off near the noise in the data (random noise with a spread of 0.3 alone gives an average error of about 0.24). XGBoost applies the same idea with a faster, regularised implementation.
+
 ## Real-world use cases
 
 - Credit scoring and fraud detection

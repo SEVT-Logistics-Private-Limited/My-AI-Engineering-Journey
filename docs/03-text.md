@@ -82,6 +82,42 @@ flowchart LR
     A["Text (“AI”)"] --> B["Characters<br/>A, I"] --> C["Numbers<br/>65, 73"] --> D["Binary<br/>01000001 01001001"]
 ```
 
+## Runnable example
+
+Text is stored as numbers. This shows the number and the UTF-8 bytes behind English and Telugu characters, then counts the Telugu characters in a mixed line, the check our voice assistant uses.
+
+Standard library only · [how to run the examples](README.md#running-the-examples)
+
+```python
+for ch in "AI అ":
+    utf8 = ch.encode("utf-8")                          # how the character is stored: 1 to 4 bytes
+    bits = " ".join(f"{byte:08b}" for byte in utf8)
+    print(f"{ch!r}: number {ord(ch)}, {len(utf8)} byte(s): {bits}")
+
+word = "నమస్కారం"                                         # "hello" in Telugu
+print(len(word), "characters,", len(word.encode("utf-8")), "bytes in UTF-8")
+print("back to text:", chr(65) + chr(73))
+
+# Telugu detection, as the voice assistant does it: count characters in the Telugu block (U+0C00-U+0C7F).
+line = "Engine oil ని ప్రతి 10,000 km కి మార్చండి"
+telugu = sum("\u0c00" <= ch <= "\u0c7f" for ch in line)
+print(f"{telugu} of {len(line)} characters are Telugu")
+```
+
+Output:
+
+```text
+'A': number 65, 1 byte(s): 01000001
+'I': number 73, 1 byte(s): 01001001
+' ': number 32, 1 byte(s): 00100000
+'అ': number 3077, 3 byte(s): 11100000 10110000 10000101
+8 characters, 24 bytes in UTF-8
+back to text: AI
+17 of 41 characters are Telugu
+```
+
+An English letter takes 1 byte in UTF-8; a Telugu letter takes 3.
+
 ## Real-world use cases
 
 - Messages, documents and web pages

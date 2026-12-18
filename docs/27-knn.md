@@ -56,6 +56,39 @@ flowchart LR
     A["New item<br/>(movie F: Action)"] --> B["Find the K most similar<br/>existing examples (A, C, E)"] --> C["Look at their results<br/>(Liked, Liked, Liked)"] --> D["Prediction: Liked"]
 ```
 
+## Runnable example
+
+The movie example above with three scores per movie (action, comedy, romance) and K = 3.
+
+Needs scikit-learn · [how to run the examples](README.md#running-the-examples)
+
+```python
+from sklearn.neighbors import KNeighborsClassifier
+
+# Each movie: [action, comedy, romance] scores out of 10, and whether you liked it.
+movies = {"A": [9, 1, 1], "B": [1, 9, 2], "C": [7, 2, 1], "D": [1, 2, 9], "E": [8, 3, 2]}
+liked = {"A": "liked", "B": "not liked", "C": "liked", "D": "not liked", "E": "liked"}
+
+knn = KNeighborsClassifier(n_neighbors=3).fit(list(movies.values()), list(liked.values()))
+new_movie = [8, 1, 1]
+distances, indexes = knn.kneighbors([new_movie])        # the 3 most similar movies
+names = list(movies)
+for distance, i in zip(distances[0], indexes[0]):
+    print(f"neighbour {names[i]} {movies[names[i]]}: distance {distance:.2f}, {liked[names[i]]}")
+print("prediction for the new movie:", knn.predict([new_movie])[0])
+```
+
+Output:
+
+```text
+neighbour A [9, 1, 1]: distance 1.00, liked
+neighbour C [7, 2, 1]: distance 1.41, liked
+neighbour E [8, 3, 2]: distance 2.24, liked
+prediction for the new movie: liked
+```
+
+The three nearest movies are A, C and E, all liked, so KNN predicts you'll like the new movie: the same answer as above, now with the distances.
+
 ## Real-world use cases
 
 - Movie and product recommendations

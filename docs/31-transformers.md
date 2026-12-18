@@ -130,6 +130,53 @@ flowchart TD
     H1 & H2 & H3 --> C["Combine"] --> O["Output"]
 ```
 
+## Runnable example
+
+Scaled dot-product self-attention with a causal mask, in NumPy, on the sentence above. Toy embeddings make "Artificial" and "Intelligence" similar, so the pattern is easy to read.
+
+Needs NumPy · [how to run the examples](README.md#running-the-examples)
+
+```python
+import numpy as np
+
+tokens = ["I", "love", "Artificial", "Intelligence"]
+# Toy 4-number embeddings; "Artificial" and "Intelligence" get similar vectors, as a trained model's would.
+X = np.array([[1.0, 0.2, 0.0, 0.0],
+              [0.2, 1.0, 0.1, 0.1],
+              [0.0, 0.1, 1.0, 0.8],
+              [0.0, 0.1, 0.8, 1.0]])
+
+def attention(Q, K, V):
+    scores = Q @ K.T / np.sqrt(K.shape[-1])              # how well each query matches each key
+    scores[np.triu_indices(len(Q), k=1)] = -np.inf       # causal mask: a token can't look at later tokens
+    weights = np.exp(scores - scores.max(axis=1, keepdims=True))
+    weights /= weights.sum(axis=1, keepdims=True)        # softmax: each row sums to 1
+    return weights @ V, weights
+
+# A trained model first multiplies X by learned matrices to get Q, K and V; we use X itself.
+output, weights = attention(X, X, X)
+print(" " * 12 + "".join(f"{t:>13}" for t in tokens))      # row: the token; column: the token it attends to
+for token, row in zip(tokens, weights):
+    print(f"{token:>12}" + "".join(f"{w:13.2f}" for w in row))
+
+# Multi-head attention: split each vector into 2 heads of 2 numbers, attend in each head, join the results.
+heads = [attention(X[:, h:h + 2], X[:, h:h + 2], X[:, h:h + 2])[0] for h in (0, 2)]
+print("output:", output.shape, "| 2 heads joined:", np.concatenate(heads, axis=1).shape)
+```
+
+Output:
+
+```text
+                        I         love   Artificial Intelligence
+           I         1.00         0.00         0.00         0.00
+        love         0.42         0.58         0.00         0.00
+  Artificial         0.23         0.26         0.51         0.00
+Intelligence         0.15         0.17         0.33         0.34
+output: (4, 4) | 2 heads joined: (4, 4)
+```
+
+Each row sums to 1, and the zeros above the diagonal are the mask: a decoder can't look at later tokens. "Intelligence" gives two-thirds of its attention to "Artificial" and itself.
+
 ## Real-world use cases
 
 - LLMs: GPT, Claude, Gemini, Llama

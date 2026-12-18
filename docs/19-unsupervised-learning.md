@@ -64,6 +64,42 @@ flowchart LR
     A["Training data:<br/>inputs only (no known outputs)"] --> B["Algorithm discovers<br/>patterns"] --> C["Groups / structure<br/>(e.g. customer segments)"]
 ```
 
+## Runnable example
+
+Two unsupervised tasks, with no labels at all: grouping customers by income (the table above, with three more customers) and spotting an unusual card transaction.
+
+Needs NumPy and scikit-learn · [how to run the examples](README.md#running-the-examples)
+
+```python
+import numpy as np
+from sklearn.cluster import AgglomerativeClustering
+
+# Clustering: monthly income in thousands of rupees. No labels: nobody says who belongs together.
+customers = {"A": 50, "B": 60, "C": 500, "D": 55, "E": 520, "F": 48}
+incomes = np.array(list(customers.values()), dtype=float).reshape(-1, 1)
+groups = AgglomerativeClustering(n_clusters=2).fit_predict(incomes)
+for group in sorted(set(groups), key=lambda g: incomes[groups == g].mean()):
+    members = [name for name, label in zip(customers, groups) if label == group]
+    print(f"group: {', '.join(members)} (average income {incomes[groups == group].mean():.0f}K)")
+
+# Anomaly detection: one card's transactions. Flag amounts far from the typical one.
+amounts = np.array([420, 380, 510, 450, 395, 9800, 470, 430])
+median = np.median(amounts)
+spread = np.median(np.abs(amounts - median))                 # median absolute deviation
+score = 0.6745 * (amounts - median) / spread                 # robust z-score
+print("unusual transactions:", amounts[np.abs(score) > 3.5].tolist())
+```
+
+Output:
+
+```text
+group: A, B, D, F (average income 53K)
+group: C, E (average income 510K)
+unusual transactions: [9800]
+```
+
+Nobody told the algorithms what the groups or the normal range are; both come from the data. The score uses the median, so one huge amount can't hide itself by dragging the average up.
+
 ## Real-world use cases
 
 - Customer segmentation for marketing

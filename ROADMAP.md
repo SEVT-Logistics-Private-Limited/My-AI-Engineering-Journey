@@ -2,7 +2,7 @@
 
 [Home](README.md)
 
-Status as of December 2026. Project limits are listed in each write-up: [Vision-RL Pick-and-Place](projects/vision-rl-pickplace/README.md#limits-and-next-steps) and [Yodha](projects/telugu-voice-assistant/README.md#limits-and-next-steps); Yodha's detailed plan is in its [implementation repository](https://github.com/SEVT-Logistics-Private-Limited/tiny-llm-jetson#roadmap).
+Status as of 18 December 2026. Project limits are listed in each write-up: [Vision-RL Pick-and-Place](projects/vision-rl-pickplace/README.md#limits-and-next-steps), [Pick & Place ABCD](projects/pickplace-abcd/README.md) and [Yodha](projects/telugu-voice-assistant/README.md#limits-and-next-steps); Yodha's detailed plan is in its [implementation repository](https://github.com/SEVT-Logistics-Private-Limited/tiny-llm-jetson#roadmap).
 
 ## Quality bar: zero failures
 
@@ -19,9 +19,9 @@ Every project from now on, in simulation and on hardware, aims for **100%: not a
 | Result | Meets the bar? | To close it |
 |---|---|---|
 | Learned pick + scripted place, camera: 100/100 | Yes: 300/300 in a row in every condition (camera, ground truth, rotated, edge goals), with the release switches on | Done: `scripts/verify_release.py` |
-| Fully learned, camera: 98/100 | Yes with the supervised place on: 300/300 in every condition (camera, ground truth, rotated, edge goals), test and development seeds; 290–292/300 without it | Done: `rl.place_recovery` (off by default): the skill opens only low, then the arm rises straight up, checks the cube at rest and places it again if it missed |
-| Instructions: 199/200 | Yes with grasp recovery on: 500/500 (sets A and B, 300 new) | Done: `executor.grasp_recovery` (off by default) |
-| Rotated cube ±45°: 98% (2 toppled) | Yes with wrist alignment on: 300/300 from the camera | Done: `rl.align_wrist` (off by default) |
+| Fully learned, camera: 98/100 | Yes with the supervised place on: 300/300 in every condition (camera, ground truth, rotated, edge goals), test and development seeds; 290–292/300 without it | Done: `rl.place_recovery` (on by default since the enhancements): the skill opens only low, then the arm rises straight up, checks the cube at rest and places it again if it missed |
+| Instructions: 199/200 | Yes with grasp recovery on: 500/500 (sets A and B, 300 new) | Done: `executor.grasp_recovery` (on by default since the enhancements) |
+| Rotated cube ±45°: 98% (2 toppled) | Yes with wrist alignment on: 300/300 from the camera | Done: `rl.align_wrist` (on by default since the enhancements) |
 | Trained planner: 35/35 shared cases | Yes: 300/300 held-out cases and 200/200 instructions, 535 in a row with no mistake (under 0.6%) | Done: `run_plan_fixtures.py --cases`, measured in Colab on the live weights |
 
 **Final verification after the fixes.** Each fix is measured on what it changes, but later fixes can move earlier results. Once the last open fix is merged, the whole matrix runs again with the final code and the release switches on, 300 in a row per condition: pick, the scripted baseline, learned pick + scripted place and fully learned, from the camera and from ground truth, flat, rotated and edge goals, plus the instructions. One command does it: `python scripts/verify_release.py` in the [pick-and-place project](projects/vision-rl-pickplace/). Any miss goes back to rule 1; only a clean run marks the steps done.
@@ -35,15 +35,18 @@ Every project from now on, in simulation and on hardware, aims for **100%: not a
 | **Yodha** | Telugu voice assistant v10.1, in production on Azure: Telugu-first retrieval over the vehicle manuals (currently switched off in the live deployment), three-model LLM fallback, token streaming with sentence-by-sentence speech, sign-in and rate limiting, tests before every deployment |
 | **Telugu language model** | A 25M-parameter GPT-style model trained from scratch on 50,000 Telugu sentences, plus a conversational fine-tune |
 | **GPU scaling study** | The same model trained at sizes from 984 parameters to 3.07 billion, to find how large a model a Jetson Orin Nano and an A100 can train |
-| **Vision-RL Pick-and-Place** | Simulation prototype: camera perception, state estimation, a learned SAC pick and a planned carry and place: 100% pick-and-place success from the camera on 100 held-out tests (99% for the learned pick alone); with a learned place as well, 98% fully learned; 641 tests in CI |
+| **Vision-RL Pick-and-Place** | Simulation prototype: camera perception, state estimation, a learned SAC pick and a planned carry and place, plus a fully learned controller. After the [enhancements](projects/vision-rl-pickplace/README.md#enhancements-before-and-after), all 12 test conditions pass 300/300 on fresh test seeds (3,600/3,600, 0 failures); the first release had 98% fully learned and 199/200 instructions. 770 tests in CI, plus regression gates |
 | **Live robot demo** | The simulation runs on Azure and anyone can drive the arm from a browser: a full-width 3D view drawn in the browser (a video stream as fallback), keyboard and touch controls, and **Watch the AI**, where the learned policies pick and place the cube from the camera, live ([remote control](projects/vision-rl-pickplace/docs/remote-control.md)) |
-| **Language instructions** | Type *"put the red block in the blue zone"*: a separate trained 551M-parameter Transformer planner turns it into a checked `FIND → PICK → PLACE → END` plan and the arm carries it out; a rule planner answers if it is down; 199 of 200 instructions end in the right zone ([instructions](projects/vision-rl-pickplace/docs/instructions.md))
-| **Engineering notes** | All 34 topics in the [notes](docs/README.md), each with a Mermaid flow diagram and a section linking it to the code of both projects; every diagram is rendered in CI |
+| **Language instructions** | Type *"put the red block in the blue zone"*: a separate trained 551M-parameter Transformer planner turns it into a checked `FIND → PICK → PLACE → END` plan and the arm carries it out; a rule planner answers if it is down; 300 of 300 instructions end in the right zone after the enhancements (199 of 200 in the first release) ([instructions](projects/vision-rl-pickplace/docs/instructions.md)) |
+| **Engineering notes** | All 34 topics in the [notes](docs/README.md), each with a Mermaid flow diagram, a runnable Python example and a section linking it to the code of the projects; CI runs every example and renders every diagram |
+| **Pick & Place ABCD** | The robot at four stations, moving a block between any two of them from a typed sentence. Every gate passed with 0 failures: full chain 7,200/7,200 (12 station pairs × 300, flat and rotated), release run 3,000/3,000 in a row, the planner service on held-out sentences 1,200/1,200 moves and 144/144 refusals, web demo 300/300. Live on Azure. 14 failures found during development, all fixed, each with a regression test ([results](projects/pickplace-abcd/docs/results.md), [failures](projects/pickplace-abcd/docs/failures.md)) |
+| **Physical AI, Stage 2** | Simulator-independent data foundations in PyBullet: a LeRobot-format recorder (300/300 bit-identical), a safety-filtered takeover switch (300/300) and a small expert dataset (144/144) ([direction](projects/pickplace-abcd/docs/physical_ai_direction.md)) |
 
 ## In progress
 
 | Area | Work |
 |---|---|
+| **Physical AI, Stage 1** | The lead's direction (16 December 2026): a staged move to a learned (VLA) robot stack and a mobile-manipulation use case in Isaac Lab. The Stage 1 [decision record](projects/pickplace-abcd/docs/stage1_decision_record.md) (goal, robot, compute, budget) is proposed and waits for the lead's sign-off; nothing paid starts before it |
 | **Edge compression for Yodha** | A Telugu LoRA fine-tune of a pretrained 3B model, then ternary quantisation-aware training, so the assistant can run offline ([code](https://github.com/SEVT-Logistics-Private-Limited/tiny-llm-jetson/tree/main/compression)) |
 
 ## Planned
@@ -53,22 +56,23 @@ Every project from now on, in simulation and on hardware, aims for **100%: not a
 | Project | Next steps |
 |---|---|
 | **Yodha** | A retrieval evaluation set, with the knowledge base defined as infrastructure-as-code · replace the hosted LLM with the compressed Telugu model · run offline on a Jetson Orin Nano |
+| **Physical AI (Stages 3–6)** | After the Stage 1 sign-off: Isaac Lab bring-up on ABCD with a 12 × 300 parity gate (needs an RTX machine) · a mobile use case with a scripted expert · a learned policy (SmolVLA, Diffusion Policy or ACT) measured against the expert · a digital twin and a real-robot pilot (needs Exco approval) ([staged plan](projects/pickplace-abcd/docs/physical_ai_direction.md#staged-plan-each-stage-gated-money-only-after-the-previous-gate)) |
 | **Vision-RL Pick-and-Place** | Domain randomisation (friction, mass, lighting, camera pose) · learned detection for cluttered scenes · a wrist camera · visual RL from pixels · an end-to-end learned pick-and-place policy (goal-conditioned, Hindsight Experience Replay) · ROS 2 nodes, then a real arm ([toward a real arm](#toward-a-real-arm)) |
 
 ### Toward a real arm
 
 From reader feedback (December 2026): keep the split between the checked plan and the learned skills on hardware, and know *why* each run fails, because a real camera and real contact will fail in ways the simulation does not.
 
-**What the simulation says now.** The one miss in the [200 instructions](projects/vision-rl-pickplace/docs/instructions.md#measured) was a grasp, not the plan or the camera: the learned pick's first grasp pushed the block against the hand and its retry missed. Those runs used the rule planner, so they measure the arm, not the trained planner. The 2 misses in the fully learned 98% were in the place step; over 400 episodes the learned place's 17 misses were 6 not released, 5 toppled, 4 missed the goal and 2 left the workspace ([results](projects/vision-rl-pickplace/docs/results.md#pick-and-place)).
+**What the simulation said before the enhancements.** The one miss in the [200 instructions](projects/vision-rl-pickplace/docs/instructions.md#measured) was a grasp, not the plan or the camera: the learned pick's first grasp pushed the block against the hand and its retry missed. Those runs used the rule planner, so they measure the arm, not the trained planner. The 2 misses in the fully learned 98% were in the place step; over 400 episodes the learned place's 17 misses were 6 not released, 5 toppled, 4 missed the goal and 2 left the workspace ([results](projects/vision-rl-pickplace/docs/results.md#pick-and-place)). Each of these was root-caused and fixed: every condition is now 300/300 ([before and after](projects/vision-rl-pickplace/README.md#enhancements-before-and-after)).
 
-| Step | Work |
-|---|---|
-| **1. Keep the split** | The plan stays a checked `FIND → PICK → PLACE → END` contract; on a real arm the skills behind it change, the contract and its checks do not |
-| **2. One failure label per run** | Every run ends with one cause: `plan` (wrong or refused plan), `perception` (block not found, or estimate off by more than the grasp can absorb), `grasp` (missed, slipped, pushed the block), `place` (not released, toppled, missed the zone). Recorded in `evaluate_instructions.py`, `evaluate.py` and the live page's episode log, so sim and hardware numbers break down the same way |
-| **3. Re-measure the 200 with the trained planner** | `evaluate_instructions.py --planner-url`, so the `plan` row measures the 551M model, not the rules |
-| **4. Stress the simulation first** | Randomise lighting, block colour and texture, camera pose, image noise and latency (`perception`); friction, block mass and size, finger pad compliance (`grasp`, `place`). Report the 98% and 100% under each, by failure label |
-| **5. Grasp recovery** | Detect a pushed or slipped block (gripper width, the camera after lifting) and re-locate it before the retry, rather than retrying blind |
-| **6. On the arm** | The same held-out protocol and failure labels on the real setup, starting with fixed lighting, then varied lighting and surfaces; compare each label with the simulation to see where the gap is |
+| Step | Work | Status |
+|---|---|---|
+| **1. Keep the split** | The plan stays a checked `FIND → PICK → PLACE → END` contract; on a real arm the skills behind it change, the contract and its checks do not | In place, in both robot projects |
+| **2. One failure label per run** | Every run ends with one cause: `plan` (wrong or refused plan), `perception` (block not found, or estimate off by more than the grasp can absorb), `grasp` (missed, slipped, pushed the block), `place` (not released, toppled, missed the zone). Recorded in `evaluate_instructions.py`, `evaluate.py` and the live page's episode log, so sim and hardware numbers break down the same way | Done |
+| **3. Re-measure the 200 with the trained planner** | `evaluate_instructions.py --planner-url`, so the `plan` row measures the 551M model, not the rules | Plans done: 200/200 from the trained planner ([measured](projects/vision-rl-pickplace/docs/instructions.md#measuring-the-trained-planner)); the robot runs used the rule planner |
+| **4. Stress the simulation first** | Randomise lighting, block colour and texture, camera pose, image noise and latency (`perception`); friction, block mass and size, finger pad compliance (`grasp`, `place`). Report the results under each, by failure label | Planned |
+| **5. Grasp recovery** | Detect a pushed or slipped block (gripper width, the camera after lifting) and re-locate it before the retry, rather than retrying blind | Done: `rl.pick_recovery` and `executor.grasp_recovery` |
+| **6. On the arm** | The same held-out protocol and failure labels on the real setup, starting with fixed lighting, then varied lighting and surfaces; compare each label with the simulation to see where the gap is | Planned; see Physical AI, Stage 6 |
 
 Each stage is a gate under the [quality bar](#quality-bar-zero-failures). Every simulation stress condition reaches 300 runs in a row with no failure before hardware starts. On the arm, each condition (fixed lighting, then varied lighting, then varied surfaces) reaches 300 in a row before the next one starts.
 

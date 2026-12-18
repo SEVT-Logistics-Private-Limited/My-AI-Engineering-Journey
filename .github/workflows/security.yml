@@ -17,8 +17,8 @@ permissions:
   contents: read
 
 jobs:
-  # Known vulnerabilities in the live server's locked Python dependencies (the image scan in the
-  # vision-rl-pick-and-place workflow covers the operating system packages).
+  # Known vulnerabilities in the two live robot servers' locked Python dependencies (the image scan in
+  # the vision-rl-pick-and-place workflow covers that image's operating system packages).
   pip-audit:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -26,12 +26,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.11"   # the image's Python, so the audit resolves the same wheels
-      - name: Audit the server's runtime dependencies
+          python-version: "3.11"   # both images' Python
+      - name: Install pip-audit
+        run: pip install pip-audit==2.10.1
+      # Each lock pins every package with hashes: audit exactly that list, without resolving.
+      - name: Audit the Vision-RL server's runtime dependencies
         run: |
-          pip install pip-audit==2.10.1
-          # The lock pins every package with hashes: audit exactly that list, without resolving.
           pip-audit -r projects/vision-rl-pickplace/deploy/requirements.txt --require-hashes --disable-pip \
+            --progress-spinner off
+      - name: Audit the ABCD web demo's runtime dependencies
+        if: success() || failure()   # report both locks, even if the first audit finds something
+        run: |
+          pip-audit -r projects/pickplace-abcd/deploy/requirements.txt --require-hashes --disable-pip \
             --progress-spinner off
 
   # Static analysis of our Python, the browser page's JavaScript and the workflows themselves.

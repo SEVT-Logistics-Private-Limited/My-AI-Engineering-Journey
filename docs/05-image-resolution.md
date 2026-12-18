@@ -45,6 +45,32 @@ flowchart LR
     A["Width (pixels)<br/>× Height (pixels)"] --> B["Total number<br/>of pixels"] --> C["× 3<br/>(R, G, B)"] --> D["Total numbers<br/>the computer stores"]
 ```
 
+## Runnable example
+
+Resolution decides how many numbers one image holds. This compares our robot camera with HD, Full HD and 4K.
+
+Standard library only · [how to run the examples](README.md#running-the-examples)
+
+```python
+resolutions = {"Robot camera": (320, 240), "HD": (1280, 720), "Full HD": (1920, 1080), "4K": (3840, 2160)}
+for name, (width, height) in resolutions.items():
+    pixels = width * height
+    numbers = pixels * 3                                   # R, G, B per pixel, one byte each
+    print(f"{name:>12}: {width} x {height} = {pixels:>9,} pixels = {pixels / 1e6:4.2f} MP, "
+          f"{numbers / 1e6:4.1f} million numbers ({numbers / 1e6:.1f} MB)")
+```
+
+Output:
+
+```text
+Robot camera: 320 x 240 =    76,800 pixels = 0.08 MP,  0.2 million numbers (0.2 MB)
+          HD: 1280 x 720 =   921,600 pixels = 0.92 MP,  2.8 million numbers (2.8 MB)
+     Full HD: 1920 x 1080 = 2,073,600 pixels = 2.07 MP,  6.2 million numbers (6.2 MB)
+          4K: 3840 x 2160 = 8,294,400 pixels = 8.29 MP, 24.9 million numbers (24.9 MB)
+```
+
+A 4K frame holds over 100 times as many numbers as the robot camera's 320 × 240 frame.
+
 ## Real-world use cases
 
 - Camera megapixels (12 MP, 48 MP phones)

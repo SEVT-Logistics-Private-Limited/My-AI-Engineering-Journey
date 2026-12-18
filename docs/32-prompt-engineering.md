@@ -44,6 +44,56 @@ flowchart LR
     L --> A["Answer<br/>(steps first, for chain of thought;<br/>in that role, for role prompting)"]
 ```
 
+## Runnable example
+
+The three prompt styles, written as the message lists an LLM API receives. The role goes in the first user message with a short model reply, as in our voice assistant (which replies "సరే.", Telugu for "Okay.").
+
+Standard library only · [how to run the examples](README.md#running-the-examples)
+
+```python
+import json
+
+question = "Put the red block in the blue zone."
+
+zero_shot = [{"role": "user", "content": f"Turn this into robot steps: {question}"}]
+
+few_shot = [
+    {"role": "user", "content": "Turn this into robot steps: Put the green block in the red zone."},
+    {"role": "model", "content": "FIND GREEN_BLOCK, PICK GREEN_BLOCK, PLACE RED_ZONE, END"},
+    {"role": "user", "content": f"Turn this into robot steps: {question}"},
+]
+
+# Role prompting, sent the way our assistant sends it: the role as the first user turn,
+# a short acknowledgement from the model, then the examples and the real question.
+role = ("You are a robot planner. Use only FIND, PICK, PLACE and END. "
+        "If a request is unsafe or impossible, answer REFUSE.")
+role_and_few_shot = [{"role": "user", "content": role}, {"role": "model", "content": "Okay."}] + few_shot
+
+for name, messages in (("zero-shot", zero_shot), ("few-shot", few_shot), ("role + few-shot", role_and_few_shot)):
+    print(f"{name:16} {len(messages)} message(s), {len(json.dumps(messages))} characters")
+print(json.dumps(role_and_few_shot[:2], indent=1))
+```
+
+Output:
+
+```text
+zero-shot        1 message(s), 96 characters
+few-shot         3 message(s), 282 characters
+role + few-shot  5 message(s), 467 characters
+[
+ {
+  "role": "user",
+  "content": "You are a robot planner. Use only FIND, PICK, PLACE and END. If a request is unsafe or impossible, answer REFUSE."
+ },
+ {
+  "role": "model",
+  "content": "Okay."
+ }
+]
+```
+
+Each style adds context, and characters (tokens) on every request: more cost for more reliable answers.
+
 ## Real-world use cases
 
 - Chatbots with a fixed personality or role

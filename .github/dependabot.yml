@@ -1,6 +1,8 @@
 # Weekly update PRs, grouped so each ecosystem opens at most one PR a week. Every PR runs the full
-# CI: tests, the image build and smoke test, the image scan and pip-audit, so a breaking or
-# vulnerable update shows up as a red check, not in the live demo.
+# CI: tests, the image build and smoke test, the image scan, pip-audit and the notes' examples, so a
+# breaking or vulnerable update shows up as a red check, not in the live demo.
+# The ABCD web demo's lock (projects/pickplace-abcd/deploy) has no entry on purpose: its pins follow the
+# Vision-RL server's lock, so the shared packages run on the versions they are tested and deployed with.
 version: 2
 updates:
   # The live server's runtime dependencies: direct pins in deploy/requirements.in, hash-locked in
@@ -26,6 +28,16 @@ updates:
       # Python 3.11 is the newest Python PyBullet 3.2.7 publishes Linux wheels for.
       - dependency-name: python
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
+  # The packages the notes' runnable examples need: direct pins in docs/requirements.in, hash-locked in
+  # docs/requirements.txt (pip-compile format; Dependabot updates both). The docs workflow runs every example.
+  - package-ecosystem: pip
+    directory: /docs
+    schedule:
+      interval: weekly
+    groups:
+      notes-examples:
+        patterns: ["*"]
 
   # The diagram check's Mermaid and Playwright (package.json + package-lock.json).
   - package-ecosystem: npm

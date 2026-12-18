@@ -42,6 +42,43 @@ flowchart TD
     T1 & T2 & T3 --> C["Combined prediction<br/>(vote or average)"]
 ```
 
+## Runnable example
+
+One Decision Tree against a forest of 100 on noisy, overlapping data, scored with 5-fold cross-validation: each round tests on data held out from training.
+
+Needs scikit-learn · [how to run the examples](README.md#running-the-examples)
+
+```python
+from sklearn.datasets import make_moons
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.model_selection import cross_val_score
+from sklearn.tree import DecisionTreeClassifier
+
+X, y = make_moons(n_samples=1000, noise=0.35, random_state=0)       # two overlapping, noisy groups
+
+tree = DecisionTreeClassifier(random_state=0)
+forest = RandomForestClassifier(n_estimators=100, random_state=0)
+for name, model in (("one tree", tree), ("forest of 100 trees", forest)):
+    scores = cross_val_score(model, X, y, cv=5)          # 5 rounds, each tested on data held out from training
+    print(f"{name:20} {scores.mean():.1%} correct on new data (average of 5 rounds)")
+
+forest.fit(X, y)
+point = [[0.5, 0.25]]                                    # a point near the border between the groups
+votes = sum(int(tree.predict(point)[0]) for tree in forest.estimators_)
+print(f"point {point[0]}: {votes} of 100 trees say group 1, {100 - votes} say group 0 "
+      f"-> the forest answers group {forest.predict(point)[0]}")
+```
+
+Output:
+
+```text
+one tree             81.3% correct on new data (average of 5 rounds)
+forest of 100 trees  87.6% correct on new data (average of 5 rounds)
+point [0.5, 0.25]: 84 of 100 trees say group 1, 16 say group 0 -> the forest answers group 1
+```
+
+The forest does better on new data because the trees' mistakes partly cancel out. scikit-learn averages the trees' probabilities rather than counting votes; with fully grown trees, as here, the two are the same.
+
 ## Real-world use cases
 
 - Loan and credit risk scoring

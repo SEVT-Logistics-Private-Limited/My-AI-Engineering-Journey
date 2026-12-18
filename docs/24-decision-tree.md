@@ -45,6 +45,44 @@ flowchart TD
     C -- No --> E["Play outside"]
 ```
 
+## Runnable example
+
+A Decision Tree learned from twelve past days. `export_text` prints the questions it chose.
+
+Needs scikit-learn · [how to run the examples](README.md#running-the-examples)
+
+```python
+from sklearn.tree import DecisionTreeClassifier, export_text
+
+# Past days: [is it raining (1 = yes), temperature in °C] and what you decided.
+days = [[1, 25], [1, 30], [1, 12], [1, 20], [1, 27], [0, 8], [0, 5], [0, 10],
+        [0, 22], [0, 28], [0, 31], [0, 18]]
+decision = ["stay inside"] * 8 + ["play outside"] * 4
+
+tree = DecisionTreeClassifier(random_state=0).fit(days, decision)
+print(export_text(tree, feature_names=["raining", "temperature"]))      # the questions it learned
+for day in ([0, 26], [1, 26], [0, 6]):
+    print(f"raining={day[0]}, {day[1]}°C -> {tree.predict([day])[0]}")
+```
+
+Output:
+
+```text
+|--- raining <= 0.50
+|   |--- temperature <= 14.00
+|   |   |--- class: stay inside
+|   |--- temperature >  14.00
+|   |   |--- class: play outside
+|--- raining >  0.50
+|   |--- class: stay inside
+
+raining=0, 26°C -> play outside
+raining=1, 26°C -> stay inside
+raining=0, 6°C -> stay inside
+```
+
+The tree learned the same questions as the diagram above: first "Is it raining?", then "Is it too cold?" (14 °C or below).
+
 ## Real-world use cases
 
 - Loan approval (income, credit history, existing loans)

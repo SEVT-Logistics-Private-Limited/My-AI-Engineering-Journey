@@ -2,7 +2,7 @@
 
 [← Project README](../README.md) · [How it works](how-it-works.md) · [Security](security.md) · [Telugu language model](telugu-model.md) · [Concepts](concepts.md)
 
-<img src="../images/assistant-sign-in.png" width="300" alt="Sign-in screen of the live Yodha assistant: the title Welcome to Yodha, empty email and password fields, and a Sign In button">
+<img src="../assets/assistant-sign-in.png" width="300" alt="Sign-in screen of the live Yodha assistant: the title Welcome to Yodha, empty email and password fields, and a Sign In button">
 
 *The live assistant's sign-in screen: accounts are invite-only, so there is no sign-up form.*
 
