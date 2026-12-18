@@ -87,12 +87,35 @@ if it leaks, `rotate-token`. Then:
 | `deploy_abcd.sh status` / `url` / `logs` | Revision, link without the token, live logs (one JSON line per command result) |
 | `TAG=v2 deploy_abcd.sh update` | Build and roll out a new version |
 | `MIN_REPLICAS=1 deploy_abcd.sh scale` | Keep it warm while demoing (billed while it runs); `MIN_REPLICAS=0` to scale to zero again |
-| `deploy_abcd.sh rotate-token` | New link; old links stop working |
+| `deploy_abcd.sh public` | No token: the plain link works for anyone (what the README links to) |
+| `deploy_abcd.sh rotate-token` | Token mode with a new link; old links stop working (also undoes `public`) |
 | `deploy_abcd.sh delete-app` | Removes only `abcd` |
 
 **Smoke test after deploying:** open the link; the status reads "Ready"; the footer says the planner service
 v2.1.0 reads sentences; send "move the block to station C" (it ends "Done: the block is at C") and "make me tea"
 (refused, nothing moves); `deploy_abcd.sh logs` shows `answer_source: planner` for both.
+
+## Public link and cost
+
+The demo's link is **https://abcd.yellowsea-1b2af215.centralindia.azurecontainerapps.io/** (in public mode; in token mode the plain link says "Link not valid").
+
+- **It runs only while used.** Minimum replicas 0: with no page open the app scales to zero after Azure's cool-down
+  (5 minutes by default) and costs nothing. The first visit after that waits for the container to start.
+- **A forgotten tab can't keep it running.** A page with no command for 10 minutes (`ABCD_IDLE_S`, 600) is closed by
+  the server; the page shows "Paused while idle" and a Resume button and does not reconnect on its own. Pings do not
+  count as activity, and a page is never paused while the robot is moving.
+- **It can't grow.** At most 1 replica (2 vCPU / 4 GiB); 20 pages at once, 4 per address; one command at a time,
+  one every 3 s per page, 200 characters. Public mode only drops the token; these limits stay.
+
+Switch an existing deploy to the public link (after `git pull`, with the GitHub sign-in above for the planner):
+
+```bash
+TAG=v2 projects/pickplace-abcd/deploy/deploy_abcd.sh update
+```
+
+```bash
+projects/pickplace-abcd/deploy/deploy_abcd.sh public
+```
 
 ## Deployed (18 Dec 2026)
 

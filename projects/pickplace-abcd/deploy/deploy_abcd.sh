@@ -7,7 +7,9 @@
 #   export ACR_NAME=<the live registry's name>        # deploy_abcd.sh registry   prints it
 #   deploy/deploy_abcd.sh deploy             # build the image in the registry, create the app; prints the link
 #   TAG=v2 deploy/deploy_abcd.sh update      # build and roll out a new version
-#   deploy/deploy_abcd.sh status | url | logs | rotate-token | delete-app
+#   deploy/deploy_abcd.sh status | url | logs | delete-app
+#   deploy/deploy_abcd.sh public             # no token: anyone with the plain link can use it (scales to zero when idle)
+#   deploy/deploy_abcd.sh rotate-token       # token mode with a new link; old links stop working (also undoes public)
 #   MIN_REPLICAS=1 deploy/deploy_abcd.sh scale   # keep it warm while demoing (0 again: scales to zero)
 #   deploy/deploy_abcd.sh stage <dir>        # only assemble the build context (local Docker tests)
 #
@@ -138,10 +140,18 @@ cmd_update() {
   cmd_status
 }
 
+cmd_public() {
+  preflight
+  say "public mode: no token; a page with no command for 10 minutes is paused, so the app still scales to zero"
+  az containerapp update -n "$APP" -g "$RG" --set-env-vars "ABCD_PUBLIC=1" -o none
+  say "link (works once the new revision is up, 1-2 minutes):"
+  echo "https://$(fqdn)/"
+}
 cmd_rotate_token() {
   preflight
   local token="${ABCD_TOKEN:-$(new_token)}" revision
   az containerapp secret set -n "$APP" -g "$RG" --secrets "abcd-token=$token" -o none
+  az containerapp update -n "$APP" -g "$RG" --set-env-vars "ABCD_PUBLIC=0" -o none
   revision="$(az containerapp revision list -n "$APP" -g "$RG" --query "[?properties.active].name | [0]" -o tsv)"
   az containerapp revision restart -n "$APP" -g "$RG" --revision "$revision" -o none
   say "new link (works once the restart finishes, 1-2 minutes):"
@@ -176,8 +186,9 @@ case "${1:-}" in
   url) echo "https://$(fqdn)/" ;;
   logs) az containerapp logs show -n "$APP" -g "$RG" --follow --format text ;;
   rotate-token) cmd_rotate_token ;;
+  public) cmd_public ;;
   scale) cmd_scale ;;
   delete-app) cmd_delete_app ;;
   registry) az acr list -g "$RG" --query "[].name" -o tsv ;;
-  *) sed -n '2,20p' "$0"; exit 2 ;;
+  *) sed -n '2,22p' "$0"; exit 2 ;;
 esac

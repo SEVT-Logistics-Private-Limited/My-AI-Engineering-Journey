@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import json
 import queue
+import time
 
 import pytest
 from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 
 from pickplace_abcd.web import server as web
 
@@ -92,6 +94,40 @@ def test_a_command_runs_once_and_a_second_waits_for_the_first(client):
         ws.send_text(json.dumps({"type": "instruct", "text": "to D"}))
         assert until(ws, "error")["code"] == "rate"                          # one every 3 s per page
         assert len(worker.sent) == 1
+
+
+def idle_app(idle_s: float):
+    FakeWorker.instances.clear()
+    return web.create_app(public=True, planner_url="", planner_dir="", idle_s=idle_s, worker_factory=FakeWorker)
+
+
+def test_a_page_with_no_command_is_closed_as_idle_so_the_app_can_scale_to_zero():
+    with TestClient(idle_app(0.3)) as c, c.websocket_connect("/ws") as ws:
+        ws.send_text(json.dumps({"type": "hello"}))                       # public mode: no token
+        until(ws, "scene")
+        time.sleep(1.0)
+        with pytest.raises(WebSocketDisconnect) as closed:
+            for _ in range(50):
+                ws.receive_text()
+        assert (closed.value.code, closed.value.reason) == (4000, "idle")
+    with pytest.raises(RuntimeError):
+        web.create_app(public=True, idle_s=0, worker_factory=FakeWorker)
+
+
+def test_a_command_restarts_the_idle_clock_and_pings_do_not():
+    with TestClient(idle_app(2.0)) as c, c.websocket_connect("/ws") as ws:
+        ws.send_text(json.dumps({"type": "hello"}))
+        until(ws, "scene")
+        time.sleep(1.5)
+        ws.send_text(json.dumps({"type": "ping"}))
+        until(ws, "pong")
+        ws.send_text(json.dumps({"type": "instruct", "text": "move the block to C"}))
+        until(ws, "status", busy=True)
+        FakeWorker.instances[-1].finish()
+        until(ws, "result")
+        time.sleep(1.2)                       # 2.7 s since joining, 1.2 s since the command: still open
+        ws.send_text(json.dumps({"type": "ping"}))
+        until(ws, "pong")
 
 
 @pytest.mark.parametrize("msg, code", [
