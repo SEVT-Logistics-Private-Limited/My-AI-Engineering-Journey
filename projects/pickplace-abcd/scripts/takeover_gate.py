@@ -19,6 +19,13 @@ Six tests, all gated, 0 failures allowed:
     data        the episodes pass ``validate`` and every one replays bit for bit                     300/300
 
 Exit 0 only if all six pass. Shards stay in ``--out`` as gate evidence, never training data.
+
+Split over machines (the same commands, checks and verdict; only where they run changes):
+
+    python scripts/takeover_gate.py --seeds 88244-88543 --part 1/3 --out /tmp/to1 --records part1.json   # x 3
+    python scripts/takeover_gate.py --merge part1.json part2.json part3.json --json docs/data/stage2_takeover_gate.json
+
+``--merge`` refuses parts from different seed ranges or scales, a missing part, or a command run twice.
 """
 
 from __future__ import annotations
@@ -141,35 +148,67 @@ def main() -> int:
     from pickplace_abcd.planning.spec import STATIONS
 
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--seeds", required=True, help="one seed range with 300 seeds (12 pairs x 25)")
+    parser.add_argument("--seeds", help="one seed range with 300 seeds (12 pairs x 25)")
     parser.add_argument("--scale", type=float, default=1.0, help="fraction of the 25 commands per pair")
-    parser.add_argument("--out", type=Path, required=True, help="a new directory for the recorded shards")
+    parser.add_argument("--out", type=Path, help="a new directory for the recorded shards")
+    parser.add_argument("--part", default="1/1", help="K/N: run every N-th command, starting with the K-th")
+    parser.add_argument("--records", type=Path, help="write this part's raw records here (for --merge)")
+    parser.add_argument("--merge", type=Path, nargs="+", help="combine parts' --records files into one verdict")
     parser.add_argument("--workers", type=int, default=os.cpu_count() or 4)
     parser.add_argument("--json", type=Path)
     args = parser.parse_args()
-    try:
-        seeds = parse_seeds(args.seeds)
-    except ValueError as e:
-        parser.error(str(e))
-    pairs = list(permutations(STATIONS, 2))
-    if len(seeds) < len(pairs) * PER_PAIR:
-        parser.error(f"--seeds gives {len(seeds)} seeds; the gate needs {len(pairs) * PER_PAIR}")
-    if not 0 < args.scale <= 1:
-        parser.error("--scale must be in (0, 1]")
-    if args.out.exists() and any(args.out.iterdir()):
-        parser.error(f"--out {args.out} is not empty")
-    n = max(1, round(PER_PAIR * args.scale))
-    todo = [(a, b, third(a, b, s, tuple(STATIONS)), s)
-            for k, (a, b) in enumerate(pairs) for s in seeds[k * PER_PAIR:k * PER_PAIR + n]]
-    jobs = [todo[k::args.workers] for k in range(args.workers) if todo[k::args.workers]]
-    shards = [str(args.out / f"shard_{k:02d}") for k in range(len(jobs))]
+    if args.merge:
+        parts = [json.loads(f.read_text()) for f in args.merge]
+        keys = {(q["seeds"], q["scale"], q["n_parts"]) for q in parts}
+        if len(keys) != 1:
+            parser.error(f"parts from different runs: {sorted(keys)}")
+        got = sorted(q["part"] for q in parts)
+        if got != list(range(1, parts[0]["n_parts"] + 1)):
+            parser.error(f"parts {got}, expected 1..{parts[0]['n_parts']}")
+        records = [r for q in parts for r in q["records"]]
+        if len({r["seed"] for r in records}) != len(records) or len(records) != parts[0]["expected"]:
+            parser.error(f"{len(records)} records ({len({r['seed'] for r in records})} seeds), "
+                         f"expected {parts[0]['expected']} distinct")
+        timing = {"parts": [q["timing"] for q in parts],
+                  "wall_s_longest_part": max(q["timing"]["wall_s"] for q in parts)}
+        scale = parts[0]["scale"]
+    else:
+        if not (args.seeds and args.out):
+            parser.error("--seeds and --out are required (or --merge)")
+        try:
+            seeds = parse_seeds(args.seeds)
+            k_part, n_parts = (int(x) for x in args.part.split("/"))
+        except ValueError as e:
+            parser.error(str(e))
+        if not 1 <= k_part <= n_parts:
+            parser.error("--part K/N needs 1 <= K <= N")
+        pairs = list(permutations(STATIONS, 2))
+        if len(seeds) < len(pairs) * PER_PAIR:
+            parser.error(f"--seeds gives {len(seeds)} seeds; the gate needs {len(pairs) * PER_PAIR}")
+        if not 0 < args.scale <= 1:
+            parser.error("--scale must be in (0, 1]")
+        if args.out.exists() and any(args.out.iterdir()):
+            parser.error(f"--out {args.out} is not empty")
+        n = max(1, round(PER_PAIR * args.scale))
+        todo = [(a, b, third(a, b, s, tuple(STATIONS)), s)
+                for k, (a, b) in enumerate(pairs) for s in seeds[k * PER_PAIR:k * PER_PAIR + n]]
+        expected = len(todo)
+        todo = todo[k_part - 1::n_parts]
+        jobs = [todo[k::args.workers] for k in range(args.workers) if todo[k::args.workers]]
+        shards = [str(args.out / f"shard_{k:02d}") for k in range(len(jobs))]
 
-    t0 = time.time()
-    records: list[dict] = []
-    with ProcessPoolExecutor(len(jobs)) as pool:
-        for chunk in pool.map(run_job, jobs, shards):
-            records.extend(chunk)
-    wall = time.time() - t0
+        t0 = time.time()
+        records = []
+        with ProcessPoolExecutor(len(jobs)) as pool:
+            for chunk in pool.map(run_job, jobs, shards):
+                records.extend(chunk)
+        timing = {"wall_s": round(time.time() - t0, 1), "workers": len(jobs), "cpus": os.cpu_count()}
+        scale = args.scale
+        if args.records:
+            args.records.parent.mkdir(parents=True, exist_ok=True)
+            args.records.write_text(json.dumps(
+                {"seeds": args.seeds, "scale": args.scale, "part": k_part, "n_parts": n_parts, "expected": expected,
+                 "timing": timing, "records": records}, default=str) + "\n")
     records.sort(key=lambda r: r["seed"])
 
     max_step = SafetyLimits.max_step_m              # the default the switch runs with
@@ -181,7 +220,7 @@ def main() -> int:
     ok = [r for r in records if not r.get("crash")]
     ops = [r["operator"] for r in ok if r["operator"]]
     summary = {
-        "seeds": [records[0]["seed"], records[-1]["seed"]], "scale": args.scale, "pass": all(tests.values()),
+        "seeds": [records[0]["seed"], records[-1]["seed"]], "scale": scale, "pass": all(tests.values()),
         "tests": tests, "passed": passed, "episodes": total,
         "first_attempt_stops": dict(Counter(f"{r['first']} ({r['first_phase']})" for r in ok)),
         "by_pair": {p: f"{sum(r['pair'] == p and all(verdicts[r['seed']].values()) for r in records)}/"
@@ -198,7 +237,7 @@ def main() -> int:
                    "intervention": sum(r.get("intervention_frames", 0) for r in ok),
                    "per_episode": stats([r["frames"] for r in ok])},
         "seconds_per_episode": stats([r["seconds"] for r in ok]),
-        "timing": {"wall_s": round(wall, 1), "workers": len(jobs), "cpus": os.cpu_count()},
+        "timing": timing,
         "failures": [{**r, "verdict": verdicts[r["seed"]]} for r in records if not all(verdicts[r["seed"]].values())],
     }
     mark = lambda good: "PASS" if good else "FAIL"

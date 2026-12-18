@@ -33,8 +33,12 @@ uses format v3.0 and ships a v2.1 → v3.0 converter; the conversion is **not te
 
 ## 2.2 Recorder
 
-- [tap.py](../src/pickplace_abcd/data/tap.py) logs every command the code sends to the simulator (joint motor
-  commands, base resets, steps) for one physics client. Replaying the log from the same start is bit-identical.
+- [tap.py](../src/pickplace_abcd/data/tap.py) logs every call that changes the simulation for one physics
+  client: motor commands, state resets, world edits (bodies, shapes, constraints, dynamics) and steps. Replaying
+  the log from the same start is bit-identical; ids of created bodies are checked. Any other state-changing call
+  is caught and the episode refused, so a recording that cannot be replayed is never written silently. World
+  edits were added after the first record gate ([F13](failures.md): a visual-only goal-marker swap changed
+  Bullet's contact order).
 - [recorder.py](../src/pickplace_abcd/data/recorder.py) takes a frame every 10 physics steps from the physics
   clock (so the turn inside `env.reset` is covered too) and builds the action from the next frame.
 - [writer.py](../src/pickplace_abcd/data/writer.py) writes and `validate`s the dataset (features, shapes, finite
