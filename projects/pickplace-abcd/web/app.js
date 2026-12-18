@@ -31,7 +31,7 @@ function connect() {
   ws.onmessage = (e) => {
     let msg;
     try { msg = JSON.parse(e.data); } catch { return; }
-    (handlers[msg.type] || (() => {}))(msg);
+    handlers.get(msg?.type)?.(msg);
   };
   ws.onclose = (e) => {
     clearInterval(pingTimer);
@@ -49,7 +49,7 @@ function send(msg) {
 }
 
 // ------------------------------------------------------------------ messages
-const handlers = {
+const handlers = new Map(Object.entries({
   scene(msg) {
     const key = JSON.stringify(msg.stations);
     if (viewer && key === sceneKey) return;
@@ -135,7 +135,7 @@ const handlers = {
   },
   error(msg) { toast(msg.message); },
   pong() {},
-};
+}));
 
 // ------------------------------------------------------------------ the scene's stations
 function srgb(rgba) { return new THREE.Color().setRGB(rgba[0], rgba[1], rgba[2], THREE.SRGBColorSpace); }

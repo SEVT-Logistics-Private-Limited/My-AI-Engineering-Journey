@@ -57,9 +57,11 @@ SILENCE_S = 90.0               # a page pings every 20 s
 PLANNER_PORT = 8100
 PLANNER_CHECK_S = 30.0
 STATIONS = ("STATION_A", "STATION_B", "STATION_C", "STATION_D")
-# The live project's viewer files this page uses, served read-only from its checkout (never copied or edited).
-LIVE_FILES = {"viewer3d.js", "models/panda.glb"}
-LIVE_PREFIXES = ("vendor/three/",)
+# The page's own files, and the live project's viewer files it uses (served read-only from the live checkout, never
+# copied or edited). Requests only look up these fixed tables, built at start: no request text becomes a path.
+PAGE_FILES = ("app.js", "style.css")
+LIVE_FILES = ("viewer3d.js", "models/panda.glb")
+LIVE_DIRS = ("vendor/three",)                     # its .js files
 PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
 CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f-\x9f]")
 
@@ -68,6 +70,16 @@ def live_web_dir() -> Path:
     from pickplace.config import PROJECT_ROOT
 
     return Path(os.environ.get("LIVE_WEB_DIR") or PROJECT_ROOT / "web")
+
+
+def served_files(live_web: Path) -> tuple[dict[str, Path], dict[str, Path]]:
+    """URL path -> file, for the page's files and the live viewer's: fixed at start, missing files left out."""
+    page = {name: WEB_DIR / name for name in PAGE_FILES if (WEB_DIR / name).is_file()}
+    live = {rel: live_web / rel for rel in LIVE_FILES if (live_web / rel).is_file()}
+    for d in LIVE_DIRS:
+        for f in sorted((live_web / d).glob("*.js")):
+            live[f"{d}/{f.name}"] = f
+    return page, live
 
 
 def security_headers(request: Request) -> dict[str, str]:
@@ -365,21 +377,19 @@ def create_app(token: str | None = None, public: bool | None = None, planner_url
     async def index():
         return FileResponse(WEB_DIR / "index.html", media_type="text/html")
 
+    page_files, live_files = served_files(live_web)
+
     @app.get("/static/{name}")
     async def static(name: str):
-        if not re.fullmatch(r"[a-z0-9_-]+\.(js|css|svg)", name) or not (WEB_DIR / name).is_file():
-            return Response(status_code=404)
-        return FileResponse(WEB_DIR / name)
+        file = page_files.get(name)
+        return FileResponse(file) if file is not None else Response(status_code=404)
 
     @app.get("/live/{path:path}")
     async def live(path: str):
-        if not (path in LIVE_FILES or (path.startswith(LIVE_PREFIXES) and re.fullmatch(r"[A-Za-z0-9_/.-]+\.js", path)
-                                      and ".." not in path)):
+        file = live_files.get(path)
+        if file is None:
             return Response(status_code=404)
-        file = live_web / path
-        if not file.is_file():
-            return Response(status_code=404)
-        return FileResponse(file, media_type="model/gltf-binary" if path.endswith(".glb") else None)
+        return FileResponse(file, media_type="model/gltf-binary" if file.suffix == ".glb" else None)
 
     @app.websocket("/ws")
     async def ws_endpoint(ws: WebSocket):
