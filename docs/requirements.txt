@@ -4,8 +4,6 @@
 #
 #    docs/lock.sh
 #
---only-binary :all:
-
 annotated-doc==0.0.7 \
     --hash=sha256:6bc31bbbec6dfaaedc1676dbc11dbda96fe22a2b5c400e9ebad113fec44a9dc6
     # via fastapi
@@ -21,8 +19,9 @@ anyio==4.16.0 \
 cloudpickle==3.1.3 \
     --hash=sha256:1654f4f18e416447210a63c5c25a135d65a292156aa5fa519dfa4baf7726dddb
     # via joblib
-fastapi==0.168.0 \
-    --hash=sha256:9f16e57ab409c564c4e344bc40630150a37777f68166e83cac170ec23617bc98
+fastapi==0.168.1 \
+    --hash=sha256:8d1c9698383b146ec270dbe27d117371d899e0976f703e2b4c404eadc0308e3e \
+    --hash=sha256:d1fb01eb0cd91bb28f9363dd7b5f836e51d38df9d03361fe936d968354cb3d28
     # via -r requirements.in
 h11==0.16.0 \
     --hash=sha256:63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86
