@@ -1,0 +1,72 @@
+{
+  "seeds": [
+    87944,
+    88243
+  ],
+  "scale": 1.0,
+  "pass": true,
+  "tests": {
+    "commands": true,
+    "on_off": true,
+    "dataset": true,
+    "replay": true
+  },
+  "episodes": 300,
+  "commands": {
+    "success": 300,
+    "failures_by_stage": {},
+    "by_pair": {
+      "A>B": "25/25",
+      "A>C": "25/25",
+      "A>D": "25/25",
+      "B>A": "25/25",
+      "B>C": "25/25",
+      "B>D": "25/25",
+      "C>A": "25/25",
+      "C>B": "25/25",
+      "C>D": "25/25",
+      "D>A": "25/25",
+      "D>B": "25/25",
+      "D>C": "25/25"
+    }
+  },
+  "on_off": {
+    "identical": 300
+  },
+  "dataset": {
+    "valid": 300,
+    "shards": 4
+  },
+  "replay": {
+    "identical": 300,
+    "frames": 143432
+  },
+  "frames_per_episode": {
+    "mean": 478.11,
+    "p95": 640.05,
+    "max": 682.0
+  },
+  "seconds": {
+    "plain": {
+      "mean": 2.7,
+      "p95": 3.28,
+      "max": 3.85
+    },
+    "recorded": {
+      "mean": 19.46,
+      "p95": 25.95,
+      "max": 28.65
+    },
+    "replay": {
+      "mean": 1.22,
+      "p95": 1.83,
+      "max": 2.18
+    }
+  },
+  "timing": {
+    "wall_s": 1906.6,
+    "workers": 4,
+    "cpus": 4
+  },
+  "failures": []
+}

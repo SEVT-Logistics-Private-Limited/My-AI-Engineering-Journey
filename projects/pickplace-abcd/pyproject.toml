@@ -14,6 +14,7 @@ dependencies = ["pickplace", "jsonschema>=4.18", "httpx>=0.27"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "fastapi>=0.110", "uvicorn>=0.29"]   # the rule planner's HTTP app (tests, executor gate)
+data = ["pyarrow>=15", "imageio-ffmpeg>=0.5"]             # Stage 2: LeRobot v2.1 episodes (parquet + H.264 video)
 
 [tool.setuptools.packages.find]
 where = ["src"]

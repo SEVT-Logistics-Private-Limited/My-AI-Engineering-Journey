@@ -1,0 +1,96 @@
+{
+  "seeds": [
+    89300,
+    89599
+  ],
+  "scale": 1.0,
+  "pass": false,
+  "tests": {
+    "commands": true,
+    "on_off": true,
+    "dataset": true,
+    "replay": false
+  },
+  "episodes": 300,
+  "commands": {
+    "success": 300,
+    "failures_by_stage": {},
+    "by_pair": {
+      "A>B": "25/25",
+      "A>C": "25/25",
+      "A>D": "25/25",
+      "B>A": "25/25",
+      "B>C": "25/25",
+      "B>D": "25/25",
+      "C>A": "25/25",
+      "C>B": "25/25",
+      "C>D": "25/25",
+      "D>A": "25/25",
+      "D>B": "25/25",
+      "D>C": "25/25"
+    }
+  },
+  "on_off": {
+    "identical": 300
+  },
+  "dataset": {
+    "valid": 300,
+    "shards": 4
+  },
+  "replay": {
+    "identical": 299,
+    "frames": 143609
+  },
+  "frames_per_episode": {
+    "mean": 478.7,
+    "p95": 647.0,
+    "max": 684.0
+  },
+  "seconds": {
+    "plain": {
+      "mean": 2.77,
+      "p95": 3.45,
+      "max": 5.04
+    },
+    "recorded": {
+      "mean": 19.46,
+      "p95": 25.82,
+      "max": 29.65
+    },
+    "replay": {
+      "mean": 1.13,
+      "p95": 1.52,
+      "max": 1.83
+    }
+  },
+  "timing": {
+    "wall_s": 1883.4,
+    "workers": 4,
+    "cpus": 4
+  },
+  "failures": [
+    {
+      "pair": "B>A",
+      "seed": 89379,
+      "instruction": "move the cube to the front-left station",
+      "episode": 19,
+      "plain": "success",
+      "recorded": "success",
+      "reason": "",
+      "phase": "done",
+      "result_diff": [],
+      "state_identical": true,
+      "frames": 452,
+      "log_entries": 1438,
+      "plain_s": 2.63,
+      "recorded_s": 17.46,
+      "dataset_valid": true,
+      "dataset_problem": "",
+      "replay_ok": false,
+      "replay_mismatched": 196,
+      "replay_first_mismatch": 220,
+      "replay_final": false,
+      "replay_s": 1.05
+    }
+  ]
+}
