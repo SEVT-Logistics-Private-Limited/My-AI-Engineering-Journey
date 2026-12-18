@@ -4,6 +4,10 @@ Every failure in any gate gets an entry here before it is fixed: what happened (
 why (the root cause), the fix, and the regression test that reproduces it. Labels: `plan` · `perception` ·
 `turn` · `grasp` · `transit` · `limit` · `place`.
 
+**Status (18 Dec 2026): all 14 fixed, none open.** Each fix has its regression test in CI, and every gate now
+passes with 0 failures. F5 is fixed in ABCD by the F4 place check; the live project's own loop is left unchanged
+by design (it was reported to the live project's owner).
+
 | # | Phase / gate | Label | Pair · seed | Root cause | Fix | Regression test |
 |---|---|---|---|---|---|---|
 | F1 | Phase 2 · E2-free (seed 50000, run 1) | (gate test) | all stations, target 54 on | The test, not the adapters: it drew targets from the whole workspace box (some unreachable, some at floor level) and never went home between them. The arm got stuck at target 54 **in the front run as well**, and from then on front and station runs flailed differently (690 mm) | Targets must be reachable by the E-IK rule, with the hand ≥ 5 cm above the floor; back home before each target | `test_free_motion_is_exact_without_the_wrist_contact`; rerun of seed 50000: 100/100 targets converged, ≤ 0.35 mm at every station |
