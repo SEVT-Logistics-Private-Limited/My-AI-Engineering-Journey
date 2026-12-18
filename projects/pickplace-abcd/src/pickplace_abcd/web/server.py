@@ -9,6 +9,8 @@ Settings (environment):
     PLANNER_URL     a Plan Spec v2.1 planner service; it reads the sentences (else the robot's rule reading)
     PLANNER_DIR     the planner side's ``spec_v2`` folder: run it inside this container on 127.0.0.1 (sets PLANNER_URL)
     ABCD_MAX_CLIENTS  pages at once [20]; 4 per address
+    ABCD_IDLE_S     close a page after this many seconds with no command from it [600], so a forgotten tab does not
+                    keep the app running (and billed); the page offers Resume
 
 Browser -> server (JSON text, at most 4 KiB):
     {"type":"hello","token":"..."}                      first
@@ -54,6 +56,7 @@ INSTRUCT_GAP_S = 3.0
 MAX_EVENTS = 256               # queued event messages per page before it counts as too slow
 PER_ADDRESS = 4
 SILENCE_S = 90.0               # a page pings every 20 s
+IDLE_S = 600.0                 # no command from a page for this long: it is closed ("idle"); pings do not count
 PLANNER_PORT = 8100
 PLANNER_CHECK_S = 30.0
 STATIONS = ("STATION_A", "STATION_B", "STATION_C", "STATION_D")
@@ -116,6 +119,7 @@ class Client:
         self.wake = asyncio.Event()
         self.last_instruct = 0.0
         self.last_rx = time.monotonic()
+        self.last_active = self.last_rx        # joined, or last instruct / new_block
         self.closing = False
 
     def push(self, text: str, is_state: bool = False) -> None:
@@ -147,6 +151,7 @@ class Hub:
                  worker_factory=WorkerHandle):
         self.token, self.planner_url, self.planner_dir = token, planner_url, planner_dir
         self.max_clients, self.worker_factory = max_clients, worker_factory
+        self.idle_s = IDLE_S
         self.clients: set[Client] = set()
         self.worker = None
         self.scene: dict | None = None
@@ -282,6 +287,8 @@ class Hub:
         if kind == "ping":
             client.push(json.dumps({"type": "pong"}))
             return
+        if kind in ("instruct", "new_block"):
+            client.last_active = time.monotonic()
         if kind == "instruct":
             text = clean_text(msg.get("text"))
             now = time.monotonic()
@@ -332,7 +339,8 @@ class Hub:
 
 
 def create_app(token: str | None = None, public: bool | None = None, planner_url: str | None = None,
-               planner_dir: str | None = None, max_clients: int | None = None, worker_factory=WorkerHandle) -> FastAPI:
+               planner_dir: str | None = None, max_clients: int | None = None, idle_s: float | None = None,
+               worker_factory=WorkerHandle) -> FastAPI:
     token = token if token is not None else os.environ.get("ABCD_TOKEN") or None
     public = public if public is not None else os.environ.get("ABCD_PUBLIC") == "1"
     if token is None and not public:
@@ -345,7 +353,11 @@ def create_app(token: str | None = None, public: bool | None = None, planner_url
         planner_dir = None
     planner_url =planner_url if planner_url is not None else os.environ.get("PLANNER_URL") or None
     max_clients = max_clients or int(os.environ.get("ABCD_MAX_CLIENTS", "20"))
+    idle_s = idle_s if idle_s is not None else float(os.environ.get("ABCD_IDLE_S", IDLE_S))
+    if not idle_s > 0:
+        raise RuntimeError("ABCD_IDLE_S must be a positive number of seconds")
     hub = Hub(None if public else token, planner_url, planner_dir, max_clients, worker_factory)
+    hub.idle_s = idle_s
     live_web = live_web_dir()
 
     @asynccontextmanager
@@ -454,13 +466,18 @@ async def _close(ws: WebSocket, code: int, reason: str) -> None:
 
 async def _housekeeping(hub: Hub) -> None:
     last_check = 0.0
+    every = min(5.0, hub.idle_s / 4)
     while True:
-        await asyncio.sleep(5.0)
+        await asyncio.sleep(every)
         now = time.monotonic()
         for c in list(hub.clients):
             if now - c.last_rx > SILENCE_S:
                 c.closing = True
                 await _close(c.ws, 1001, "silent")
+            elif now - c.last_active > hub.idle_s and not hub.busy:
+                c.closing = True
+                log.info(json.dumps({"event": "idle_close", "after_s": round(now - c.last_active)}))
+                await _close(c.ws, 4000, "idle")
         if now - last_check >= PLANNER_CHECK_S or (hub.planner_url and hub.planner_info.get("healthy") is None):
             last_check = now
             await hub.check_planner()

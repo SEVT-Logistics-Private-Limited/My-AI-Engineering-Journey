@@ -77,16 +77,62 @@ projects/pickplace-abcd/deploy/deploy_abcd.sh deploy
 
 `deploy` clones the planner release with your own git access, checks it is commit `2d93d7d`, stages only the
 files the image needs, builds the image in the registry (`az acr build`), creates the app and prints the link
-(keep it private: it carries the token). Then:
+(keep it private: it carries the token). GitHub refuses account passwords for git; in Cloud Shell, sign in first
+with `gh auth login -h github.com -p https -w` (browser code, no token to type) and `gh auth setup-git`, and
+`gh auth logout -h github.com` afterwards. Don't paste the printed link anywhere you would not paste a password;
+if it leaks, `rotate-token`. Then:
 
 | Command | What |
 |---|---|
 | `deploy_abcd.sh status` / `url` / `logs` | Revision, link without the token, live logs (one JSON line per command result) |
 | `TAG=v2 deploy_abcd.sh update` | Build and roll out a new version |
 | `MIN_REPLICAS=1 deploy_abcd.sh scale` | Keep it warm while demoing (billed while it runs); `MIN_REPLICAS=0` to scale to zero again |
-| `deploy_abcd.sh rotate-token` | New link; old links stop working |
+| `deploy_abcd.sh public` | No token: the plain link works for anyone (what the README links to) |
+| `deploy_abcd.sh rotate-token` | Token mode with a new link; old links stop working (also undoes `public`) |
 | `deploy_abcd.sh delete-app` | Removes only `abcd` |
 
 **Smoke test after deploying:** open the link; the status reads "Ready"; the footer says the planner service
 v2.1.0 reads sentences; send "move the block to station C" (it ends "Done: the block is at C") and "make me tea"
 (refused, nothing moves); `deploy_abcd.sh logs` shows `answer_source: planner` for both.
+
+## Public link and cost
+
+The demo's link is **https://abcd.yellowsea-1b2af215.centralindia.azurecontainerapps.io/** (in public mode; in token mode the plain link says "Link not valid").
+
+- **It runs only while used.** Minimum replicas 0: with no page open the app scales to zero after Azure's cool-down
+  (5 minutes by default) and costs nothing. The first visit after that waits for the container to start.
+- **A forgotten tab can't keep it running.** A page with no command for 10 minutes (`ABCD_IDLE_S`, 600) is closed by
+  the server; the page shows "Paused while idle" and a Resume button and does not reconnect on its own. Pings do not
+  count as activity, and a page is never paused while the robot is moving.
+- **It can't grow.** At most 1 replica (2 vCPU / 4 GiB); 20 pages at once, 4 per address; one command at a time,
+  one every 3 s per page, 200 characters. Public mode only drops the token; these limits stay.
+
+Switch an existing deploy to the public link (after `git pull`, with the GitHub sign-in above for the planner):
+
+```bash
+TAG=v2 projects/pickplace-abcd/deploy/deploy_abcd.sh update
+```
+
+```bash
+projects/pickplace-abcd/deploy/deploy_abcd.sh public
+```
+
+## Deployed (18 Dec 2026)
+
+Deployed by the user from Azure Cloud Shell with `deploy_abcd.sh deploy` from `main` at `fe42440`: image `abcd:v1`
+(digest `sha256:cbaac345…`) built in the registry in 1 min 39 s; app `abcd` in `cae-teleop` (Central India),
+revision `abcd--0000001`. The live apps `teleop` and `planner` were not touched.
+
+- `/healthz`: `ok`, planner `mode: service`, `healthy: true`, `version: 2.1.0`; the page loaded in 0.96 s (warm).
+- Browser smoke test, from the app's own log (one line per command):
+
+| # | Result | Answer source | Robot time |
+|---|---|---|---|
+| 1 | Refused, `INVALID_REQUEST` (no station named); block did not move | planner | – |
+| 2 | Done, C → A | planner | 22.9 s |
+| 3 | Done, A → B | planner | 13.6 s |
+| 4 | Done, B → D | planner | 17.6 s |
+| 5 | Refused, `INVALID_REQUEST` (no station named); block did not move | planner | – |
+
+3/3 moves and 2/2 refusals as expected; 0 fallbacks, 0 errors. This is a smoke test, not a gate: the release claim
+stays the 300/300 Phase 10 gate above. The token was rotated after the deploy.

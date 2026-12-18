@@ -9,7 +9,7 @@ const els = {
   view: $("view"), loading: $("loading"), legend: $("legend"), toast: $("toast"), status: $("status"),
   statusText: $("status-text"), form: $("instruct"), text: $("text"), send: $("send"), chips: $("chips"),
   newBlock: $("new-block"), steps: $("steps"), planSource: $("plan-source"), result: $("result"),
-  history: $("history"), tally: $("tally"), plannerNote: $("planner-note"),
+  history: $("history"), tally: $("tally"), plannerNote: $("planner-note"), resume: $("resume"),
 };
 const STEP_DETAIL = ["the block", "turn and grasp", "swing and set down", "arm home, hand clear"];
 const PING_MS = 20000;
@@ -37,6 +37,11 @@ function connect() {
     clearInterval(pingTimer);
     setControls(false);
     if (e.reason === "token") return setPill("bad", "Link not valid");
+    if (e.reason === "idle") {           // no command for a while: stay closed so the app can scale to zero
+      setPill("wait", "Paused while idle");
+      els.resume.hidden = false;
+      return;
+    }
     if (e.code === 1013) setPill("bad", "Full: retrying…");
     else setPill("wait", "Reconnecting…");
     retry = Math.min(retry + 1, 6);
@@ -288,4 +293,10 @@ els.chips.addEventListener("click", (e) => {
   else send({ type: "instruct", text: `move the block to station ${b.dataset.to}` });
 });
 
+els.resume.addEventListener("click", () => {
+  els.resume.hidden = true;
+  retry = 0;
+  setPill("wait", "Connecting…");
+  connect();
+});
 connect();

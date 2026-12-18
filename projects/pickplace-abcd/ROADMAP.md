@@ -33,7 +33,7 @@ The repository's [quality bar](../../ROADMAP.md#quality-bar-zero-failures) appli
 | 7 | Executor, spec v2, rule planner | Shared cases 100%; 12 × 300 through the executor | Done ([results](docs/design.md#phase-7-gate-results), [F12](docs/failures.md)) |
 | 8 | Release verification | Full matrix plus 3,000 mixed in a row | Done ([results](docs/results.md#phase-8-release-verification)) |
 | 9 | Real planner (with Person A) | 1,200/1,200 end to end (held-out sentences, the planner reads them), plus 144/144 refusals | Done: 1,200/1,200 and 144/144 against `planner-v2.1.0`, spec v2.1 approved and vendored ([results](docs/results.md#phase-9-the-planner-sides-release)) |
-| 10 | (Optional) web demo, own Azure app | Smoke tests; live app untouched | Built and gated: 300/300 commands in a row through the demo's own code path with the planner service; image checked locally; deploy files ready, Azure deploy by the user ([web_demo](docs/web_demo.md)) |
+| 10 | (Optional) web demo, own Azure app | Smoke tests; live app untouched | **Done.** Gated 300/300 commands in a row through the demo's own code path with the planner service; deployed 18 Dec 2026 as its own app `abcd`, smoke test 3/3 moves + 2/2 refusals read by the planner service, live apps untouched ([web_demo](docs/web_demo.md#deployed-18-dec-2026)) |
 
 ## After Phase 9: Physical AI stages
 
