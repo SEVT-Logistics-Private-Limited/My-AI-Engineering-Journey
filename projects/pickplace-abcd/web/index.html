@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>Pick &amp; Place ABCD</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script type="module" src="/static/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Pick &amp; Place <span class="brand-abcd">ABCD</span></div>
+    <div class="pill" id="status" data-tone="wait"><span class="dot"></span><span id="status-text">Connecting…</span></div>
+  </header>
+
+  <main class="layout">
+    <section class="stage" aria-label="3D view of the robot and the four stations">
+      <div id="view" class="view"></div>
+      <div class="loading" id="loading">Loading the robot…</div>
+      <div class="legend" id="legend" aria-hidden="true"></div>
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    </section>
+
+    <aside class="panel">
+      <form id="instruct" class="instruct" autocomplete="off">
+        <label for="text" class="label">Tell the robot where to put the block</label>
+        <div class="row">
+          <input id="text" name="text" maxlength="200" placeholder="e.g. move the block to station C" disabled>
+          <button id="send" type="submit" class="primary" disabled>Send</button>
+        </div>
+        <div class="chips" id="chips">
+          <button type="button" class="chip" data-to="A" disabled>To A</button>
+          <button type="button" class="chip" data-to="B" disabled>To B</button>
+          <button type="button" class="chip" data-to="C" disabled>To C</button>
+          <button type="button" class="chip" data-to="D" disabled>To D</button>
+          <button type="button" class="chip ghost" id="new-block" disabled>New block</button>
+        </div>
+      </form>
+
+      <section class="card" aria-labelledby="plan-title">
+        <div class="card-head">
+          <h2 id="plan-title">Plan</h2>
+          <span class="tag" id="plan-source"></span>
+        </div>
+        <ol class="steps" id="steps">
+          <li data-status="pending"><span class="step-name">Find</span><span class="step-detail">the block</span></li>
+          <li data-status="pending"><span class="step-name">Pick</span><span class="step-detail">turn and grasp</span></li>
+          <li data-status="pending"><span class="step-name">Place</span><span class="step-detail">swing and set down</span></li>
+          <li data-status="pending"><span class="step-name">End</span><span class="step-detail">arm home, hand clear</span></li>
+        </ol>
+        <p class="result" id="result" hidden></p>
+      </section>
+
+      <section class="card" aria-labelledby="hist-title">
+        <div class="card-head">
+          <h2 id="hist-title">This session</h2>
+          <span class="tag" id="tally">0 done · 0 refused · 0 stopped</span>
+        </div>
+        <ul class="history" id="history"><li class="empty">No commands yet.</li></ul>
+      </section>
+
+      <p class="foot">Simulation (PyBullet). The robot finds the red block with its camera, picks it with a trained
+        policy and places it in the target station's zone. <span id="planner-note"></span></p>
+    </aside>
+  </main>
+</body>
+</html>

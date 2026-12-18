@@ -89,6 +89,37 @@ def test_writer_round_trip_and_validate(tmp_path):
         LeRobotWriter(root)
 
 
+def test_episode_rows_share_one_set_of_fields(tmp_path):
+    """Regression (F14): expert and takeover episodes wrote different fields to episodes.jsonl, and LeRobot's
+    v2.1 -> v3.0 converter (one Arrow table) failed with KeyError 'destination'. Every row now has the same flat
+    fields; the rest is one JSON string."""
+    from pickplace_abcd.data.writer import EPISODE_KEYS
+
+    w = LeRobotWriter(tmp_path / "ds")
+    w.add(synthetic(10, destination="STATION_C", outcome="success", interventions=0))
+    w.add(synthetic(10, attempts=[{"outcome": "perception"}], operator=[{"ticks": 48, "stopped": None}],
+                    outcome="success", interventions=1))
+    root = w.close()
+    validate(root)
+    rows = read_jsonl(root / "meta" / "episodes.jsonl")
+    assert [tuple(r) for r in rows] == [EPISODE_KEYS, EPISODE_KEYS]
+    assert json.loads(rows[0]["details"]) == {"destination": "STATION_C"}
+    assert json.loads(rows[1]["details"])["operator"] == [{"ticks": 48, "stopped": None}]
+    assert rows[0]["instruction"] is None and rows[1]["interventions"] == 1
+    rows[1]["extra"] = 1                                  # a hand-edited row with another field is refused
+    (root / "meta" / "episodes.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    with pytest.raises(schema.SchemaError, match="fields differ"):
+        validate(root)
+
+
+def test_episode_metadata_with_a_wrong_type_or_nan_is_refused(tmp_path):
+    w = LeRobotWriter(tmp_path / "ds")
+    with pytest.raises(schema.SchemaError, match="seed"):
+        w.add(synthetic(5, seed="1"))
+    with pytest.raises(ValueError):
+        w.add(synthetic(5, margin=float("inf")))
+
+
 def test_validate_finds_a_missing_video_and_a_wrong_length(tmp_path):
     w = LeRobotWriter(tmp_path / "ds")
     w.add(synthetic(20))

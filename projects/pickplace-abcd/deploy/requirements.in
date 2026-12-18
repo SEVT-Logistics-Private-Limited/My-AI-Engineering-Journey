@@ -1,0 +1,19 @@
+# The ABCD web demo image's direct runtime dependencies, pinned. The live server image's pins
+# (projects/vision-rl-pickplace/deploy/requirements.in, so the live package runs on the versions it is
+# tested and deployed with) plus jsonschema (Plan Spec v2 checks, here and in the planner service).
+# Edit, then regenerate the hash-locked requirements.txt with deploy/lock.sh. Wheels only, Python 3.11.
+numpy==2.4.6
+pybullet==3.2.7
+opencv-python-headless==5.1.0.95
+gymnasium==1.4.0
+PyYAML==6.0.4
+fastapi==0.165.2
+uvicorn[standard]==0.55.0
+pydantic==2.14.4
+httpx==0.29.0
+jsonschema==4.26.0
+# Transitive versions held at the live image's lock, so the shared packages run exactly as they do there.
+idna==3.21
+opentelemetry-api==1.46.1
+starlette==1.10.0
+uvloop==0.23.0

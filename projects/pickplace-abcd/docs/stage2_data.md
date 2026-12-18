@@ -29,7 +29,13 @@ Code: [src/pickplace_abcd/data/](../src/pickplace_abcd/data/). Install with the 
 
 24 frames per second: one frame per 10 physics steps (240 Hz), the same clock as the policies. Loading checked
 with LeRobot 0.3.3 (`LeRobotDataset`: 6 episodes, 2,843 frames, videos decoded, shapes as above). LeRobot ≥ 0.4
-uses format v3.0 and ships a v2.1 → v3.0 converter; the conversion is **not tested** here.
+uses format v3.0 and ships a v2.1 → v3.0 converter. **Conversion tested (18 Dec 2026)** with LeRobot 0.7.1's
+`convert_dataset_v21_to_v30` on all 4 shards: 4/4 converted; every numeric column identical to v2.1 (144 episodes,
+74,815 frames); 42 sampled frames per shard: state identical, max pixel difference vs the v2.1 video 0/255. The
+first attempt failed on shards 02/03 (F14 in [failures.md](failures.md): episode rows with different fields); after
+the fix the dataset was rebuilt as `abcd_expert_v1b` (same seeds; data and videos byte-identical to the first build,
+144/144 replay logs equal; only `episodes.jsonl` changed). The converter drops `replay/`, so the v2.1 copy stays the
+master.
 
 ## 2.2 Recorder
 
