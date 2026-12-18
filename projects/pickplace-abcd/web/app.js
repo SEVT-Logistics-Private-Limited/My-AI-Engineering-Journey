@@ -31,7 +31,7 @@ function connect() {
   ws.onmessage = (e) => {
     let msg;
     try { msg = JSON.parse(e.data); } catch { return; }
-    handlers.get(msg?.type)?.(msg);
+    dispatch(msg);
   };
   ws.onclose = (e) => {
     clearInterval(pingTimer);
@@ -49,7 +49,23 @@ function send(msg) {
 }
 
 // ------------------------------------------------------------------ messages
-const handlers = new Map(Object.entries({
+// Each message type names its handler explicitly; an unknown type is ignored.
+function dispatch(msg) {
+  switch (msg?.type) {
+    case "scene": return on.scene(msg);
+    case "state": return on.state(msg);
+    case "status": return on.status(msg);
+    case "command": return on.command(msg);
+    case "plan": return on.plan(msg);
+    case "step": return on.step(msg);
+    case "result": return on.result(msg);
+    case "block": return on.block(msg);
+    case "error": return on.error(msg);
+    default: return undefined;   // pong and anything unknown
+  }
+}
+
+const on = {
   scene(msg) {
     const key = JSON.stringify(msg.stations);
     if (viewer && key === sceneKey) return;
@@ -134,8 +150,7 @@ const handlers = new Map(Object.entries({
     if (msg.reason !== "new") toast(`The world was reset (${msg.reason}). The block is at ${letter(msg.station)}.`);
   },
   error(msg) { toast(msg.message); },
-  pong() {},
-}));
+};
 
 // ------------------------------------------------------------------ the scene's stations
 function srgb(rgba) { return new THREE.Color().setRGB(rgba[0], rgba[1], rgba[2], THREE.SRGBColorSpace); }
