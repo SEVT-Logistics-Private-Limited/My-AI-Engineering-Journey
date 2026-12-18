@@ -13,6 +13,8 @@ const els = {
 };
 const STEP_DETAIL = ["the block", "turn and grasp", "swing and set down", "arm home, hand clear"];
 const PING_MS = 20000;
+// ?quality=high|low fixes the 3D view's quality (the README's replay renders use high); otherwise it adapts.
+const QUALITY = ["high", "low"].find((q) => q === new URLSearchParams(location.search).get("quality")) ?? "auto";
 const token = new URLSearchParams(location.hash.slice(1)).get("token") || "";
 
 let ws = null, viewer = null, sceneKey = null, stationViz = new Map(), status = {}, retry = 0, pingTimer = null;
@@ -81,7 +83,7 @@ const on = {
     viewer = new Viewer(els.view, msg, {
       onFirstFrame: () => { els.loading.hidden = true; },
       onFail: (err) => { els.loading.hidden = false; els.loading.textContent = `3D view unavailable: ${err.message}`; },
-    });
+    }, QUALITY);
     viewer.load((f) => { els.loading.textContent = `Loading the robot… ${Math.round(f * 100)}%`; })
       .then(() => addStations(msg.stations))
       .catch((err) => { els.loading.textContent = `3D view unavailable: ${err.message}`; });

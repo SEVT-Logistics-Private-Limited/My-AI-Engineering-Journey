@@ -124,6 +124,7 @@ Deployed by the user from Azure Cloud Shell with `deploy_abcd.sh deploy` from `m
 revision `abcd--0000001`. The live apps `teleop` and `planner` were not touched.
 
 - `/healthz`: `ok`, planner `mode: service`, `healthy: true`, `version: 2.1.0`; the page loaded in 0.96 s (warm).
+- Cold start, after the public-mode update (`abcd:v2`): after 21 minutes with no traffic, the first page load took 24.3 s (measured once); later requests about 0.9 s.
 - Browser smoke test, from the app's own log (one line per command):
 
 | # | Result | Answer source | Robot time |

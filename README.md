@@ -13,6 +13,7 @@
 | Project | What it does | Status | Try it |
 |---|---|---|---|
 | **[Vision-RL Pick-and-Place](#vision-rl-pick-and-place)** | A robot arm that sees a cube, picks it up with a policy learned by reinforcement learning, and follows typed instructions planned by a 551M-parameter Transformer | Live simulation on Azure | [Live demo](https://teleop.yellowsea-1b2af215.centralindia.azurecontainerapps.io/), no sign-in |
+| **[Pick & Place ABCD](#pick--place-abcd)** | Tell a robot arm in plain words which of four stations to move a block to: it finds, picks, swings and places it, all 12 station pairs, 0 failures in every gate | Live simulation on Azure | [Live demo](https://abcd.yellowsea-1b2af215.centralindia.azurecontainerapps.io/), no sign-in |
 | **[Yodha](#yodha-telugu-voice-ai-assistant)** | A Telugu voice assistant that answers vehicle questions out loud | In production on Azure | [Open](https://telugu-voice-app.gentletree-f4002f64.southindia.azurecontainerapps.io/assistant), sign-in required |
 | **[Engineering notes](docs/README.md)** | 34 short pages from CPUs to Transformers, each with a diagram and a link to where the idea runs in these projects | 34 of 34 written | [Start reading](docs/01-cpu.md) |
 
@@ -56,6 +57,43 @@ PyTorch · Stable-Baselines3 (SAC) · Gymnasium · PyBullet · OpenCV · FastAPI
 
 *Research prototype: simulation only, not yet run on a physical robot.*
 
+### Pick & Place ABCD
+
+[![CI](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/workflows/pickplace-abcd.yml/badge.svg?branch=main)](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/workflows/pickplace-abcd.yml)
+
+**Tell a robot arm, in plain words, which of four stations to move a block to. It finds the block with its cameras, picks it up, swings it round and sets it down in the right zone, and refuses anything it can't do.**
+
+<img src="projects/pickplace-abcd/assets/abcd-demo.gif" width="800" alt="The ABCD web page, playing in a loop: a Panda arm between four stations, A (green), B (blue), C (purple) and D (yellow), with the red block at A. Move the block to station C is typed; a plan (Find, Pick, Place at C, End) from the planner service is ticked off as the arm picks the block, swings round and sets it down at C. Make me a cup of tea is refused and nothing moves. Put it in the yellow zone moves the block to D, and please take the red block to the back-left corner moves it to B">
+
+*The deployed web demo, re-rendered frame by frame from a logged session at 2× speed.*
+
+It builds on the Vision-RL project: the same trained pick and place skills run unchanged at all four stations, seen through station frames, and everything new (turns, swings, checks) is maths that can be tested exactly.
+
+| Gate, 0 failures allowed | Result |
+|---|---|
+| Full chain, all 12 station pairs × 300, flat and rotated blocks | **7,200/7,200** |
+| Release run: the whole robot side at one commit, matrices plus mixed commands in a row | **3,000/3,000** in a row (plus 60/60, 34/34, 3,600/3,600 × 2) |
+| Held-out typed sentences read by the planner service, end to end | **1,200/1,200** moves, **144/144** refusals |
+| The web demo's own code path, commands in a row | **300/300** |
+
+Fourteen failures stopped a gate on the way; each one has a root cause, a fix and a regression test ([failures](projects/pickplace-abcd/docs/failures.md)).
+
+```mermaid
+flowchart LR
+    A["Typed<br/>sentence"] --> B["Planner service<br/>Plan Spec v2.1"] --> C["Check the plan<br/>or refuse"] --> D["FIND<br/>four cameras"] --> E["PICK at a<br/>learned pick + checks"] --> F["SWING<br/>scripted joint-1 move"] --> G["PLACE at b<br/>learned place + checks"]
+```
+
+- **Brain and body kept apart:** a separate planner service (the planner side's release `planner-v2.1.0`, a rule grammar) reads the sentence and answers with a plan in a shared, versioned spec; the robot checks every plan before it moves and refuses what it should not do, with nothing moved.
+- **Every step checks itself:** pick, carry, place and let-go each have a bounded, logged recovery, then a labelled safe stop. A safe stop counts as a failure in every gate.
+- **Costs nothing when idle:** its own Azure Container App next to the Vision-RL demo, scaled to zero; the first visit after a quiet spell takes about 25 s.
+- **Ready for learning next:** a LeRobot-format recorder that replays bit for bit, a safety-filtered takeover switch and a small expert dataset (Stage 2, 300/300 gates).
+
+**[Try the live demo](https://abcd.yellowsea-1b2af215.centralindia.azurecontainerapps.io/)** · [Write-up](projects/pickplace-abcd/README.md) · [Results](projects/pickplace-abcd/docs/results.md) · [Web demo](projects/pickplace-abcd/docs/web_demo.md) · [Code](projects/pickplace-abcd)
+
+PyBullet · NumPy · OpenCV · FastAPI · WebSockets · three.js · JSON Schema · LeRobot format · Docker · Azure Container Apps
+
+*Research prototype: simulation only, not yet run on a physical robot.*
+
 ### Yodha: Telugu Voice AI Assistant
 
 [![Status: in production on Azure](https://img.shields.io/badge/status-in%20production%20on%20Azure-16a34a)](https://telugu-voice-app.gentletree-f4002f64.southindia.azurecontainerapps.io/assistant)
@@ -83,6 +121,7 @@ Python · FastAPI · Gemini API · ChromaDB · multilingual-e5 · RAG · Server-
 |---|---|---|
 | **Learning AI from the basics** | [Engineering notes](docs/README.md), in order from [CPU](docs/01-cpu.md) | Each note's *In our project* section shows the idea in real code |
 | **An engineer looking at the robot** | [Vision-RL write-up](projects/vision-rl-pickplace/README.md) → [How it works](projects/vision-rl-pickplace/docs/how-it-works.md) | [Engineering challenges](projects/vision-rl-pickplace/docs/engineering-challenges.md): fourteen problems, their root causes and measured fixes |
+| **Interested in reliability** | [Pick & Place ABCD write-up](projects/pickplace-abcd/README.md) → [Results](projects/pickplace-abcd/docs/results.md) | [Failures](projects/pickplace-abcd/docs/failures.md): fourteen gate failures, each with its root cause, fix and regression test |
 | **Interested in the language-to-robot link** | [Instructions and the planner link](projects/vision-rl-pickplace/docs/instructions.md) | The [plan spec](projects/vision-rl-pickplace/tests/fixtures/plan_spec_v1/PLAN_SPEC.md) shared by both repositories |
 | **An engineer looking at LLM apps** | [Yodha write-up](projects/telugu-voice-assistant/README.md) → [How it works](projects/telugu-voice-assistant/docs/how-it-works.md) | [Security](projects/telugu-voice-assistant/docs/security.md) and the [Telugu language model](projects/telugu-voice-assistant/docs/telugu-model.md) |
 | **Short on time** | The demo above, then the [robot results](projects/vision-rl-pickplace/docs/results.md) | The [roadmap](ROADMAP.md) |
@@ -98,6 +137,12 @@ My-AI-Engineering-Journey/
 │   ├── README.md                  index, learning path, where each note is applied
 │   └── images/                    figures used by the notes
 ├── projects/
+│   ├── pickplace-abcd/            the robot at four stations: code, gates, web demo, deployment
+│   │   ├── src/pickplace_abcd/    station frames, cameras, pick/swing/place checks, executor, planner client, web demo
+│   │   ├── scripts/               every gate, the demo recorder and renderer, the live-project guard
+│   │   ├── web/                   the demo page (uses the live project's 3D viewer)
+│   │   ├── deploy/                Docker and the Azure Container App
+│   │   └── docs/                  results, design, failures, planner contract, web demo, data
 │   ├── vision-rl-pickplace/       the robot: full code, tests, trained models, deployment
 │   │   ├── src/pickplace/         environment, perception, policies, planning, remote control
 │   │   ├── scripts/               train, evaluate, serve the live demo, render the demo video
