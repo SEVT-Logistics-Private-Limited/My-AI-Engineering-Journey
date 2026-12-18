@@ -1,23 +1,88 @@
 <div align="center">
 
-# Rishi Sasanala
+# My AI Engineering Journey
 
-**I build AI systems end to end: LLM applications in production and robot learning in simulation, from training and evaluation to secure, tested deployment.**
+**Learning AI engineering from first principles, and proving it in working systems: 34 engineering notes with runnable examples, two robot simulations live on Azure, and a Telugu voice assistant in production.**
 
-[Projects](#projects) · [Start here](#start-here) · [Repository map](#repository-map) · [Concept notes](docs/README.md) · [Skills](#skills) · [Contact](#contact)
+By **Rishi Sasanala** · Yodha AI, SEVT Logistics Private Limited
+
+[![docs](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/workflows/docs.yml/badge.svg?branch=main)](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/workflows/docs.yml)
+[![security](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/workflows/security.yml)
+
+[Purpose](#purpose) · [Topics](#topic-index) · [Learning roadmap](#learning-roadmap) · [Projects](#projects) · [Architecture](#architecture) · [Quality checks](#quality-checks) · [How to navigate](#how-to-navigate) · [Contact](#contact)
 
 </div>
 
 ---
+
+## Purpose
+
+This repository is a learning record and an engineering knowledge base in one:
+
+- **[Engineering notes](docs/README.md):** 34 pages, one concept each, from how a CPU stores a number to how a Transformer pays attention. Every page explains the idea in plain words, draws it as a diagram, gives a Python example you can run, and shows where the idea runs in the projects below.
+- **[Projects](#projects):** the same ideas in working systems, built end to end: trained, evaluated, tested and deployed.
+- **[Quality checks](#quality-checks):** every example, link, image and diagram is checked on every change, and the robots' test suites gate every merge. Results are reported as measured, failures included.
+
+### Learning objectives
+
+Working through the notes and the projects, you learn to:
+
+1. Explain how computers represent text, images and video as numbers, and what that costs in memory and compute.
+2. Tell apart the four ways a model learns (supervised, unsupervised, semi-supervised, reinforcement), apply the classic algorithms, and score them on data the model has never seen.
+3. Explain how Transformers, LLMs, VLMs and VLAs work, from tokens and attention to prompting, RAG and guarding against hallucination.
+4. Put a model behind a validated API, package it in a container and deploy it.
+5. Find, fix and prevent failures in a real system: a root cause, a fix and a regression test for each one.
+
+## Technologies and concepts
+
+| Area | Concepts | Tools |
+|---|---|---|
+| **Computing foundations** | Binary and UTF-8, CPU vs GPU, memory per parameter, images, video and frame rates as numbers | Python, NumPy |
+| **Machine learning** | Supervised, unsupervised, semi-supervised and reinforcement learning; regression, decision trees, ensembles, KNN, K-Means, Naive Bayes | scikit-learn, Stable-Baselines3 (SAC), Gymnasium |
+| **Deep learning and LLMs** | Neural networks, Transformers, attention, tokenization, prompting, RAG, hallucination control | PyTorch, Gemini API, ChromaDB, multilingual-e5 |
+| **Robotics and vision** | RGB-D perception, state estimation, inverse kinematics, VLM and VLA, ROS concepts | PyBullet, OpenCV, three.js, LeRobot format |
+| **Production engineering** | APIs and validation, streaming, containers, CI/CD, dependency locking, security scanning | FastAPI, Pydantic, JSON Schema, WebSockets, Server-Sent Events, Docker, GitHub Actions, Azure Container Apps, CodeQL, pip-audit, Trivy |
+
+## Topic index
+
+Read in order: each part builds on the one before. Every note has the same eight sections: Introduction, What is it?, Why is it needed?, How does it work?, Flow diagram, Runnable example, Real-world use cases, and In our project. Summaries, and which project uses each idea, are in the [notes index](docs/README.md#all-topics).
+
+| Part | Notes |
+|---|---|
+| **Hardware** | 1 [CPU](docs/01-cpu.md) · 2 [GPU](docs/02-gpu.md) |
+| **Text, images and video** | 3 [Text](docs/03-text.md) · 4 [Image](docs/04-image.md) · 5 [Image Resolution](docs/05-image-resolution.md) · 6 [Video](docs/06-video.md) · 7 [Frame](docs/07-frame.md) · 8 [FPS](docs/08-fps.md) |
+| **Language, vision and robotics** | 9 [NLP](docs/09-nlp.md) · 10 [VLM](docs/10-vlm.md) · 11 [VLA](docs/11-vla.md) · 12 [LLM](docs/12-llm.md) · 13 [ROS](docs/13-ros.md) |
+| **Tech stack** | 14 [RAG](docs/14-rag.md) · 15 [API](docs/15-api.md) · 16 [FastAPI](docs/16-fastapi.md) |
+| **Machine learning foundations** | 17 [ML](docs/17-ml.md) · 18 [Supervised Learning](docs/18-supervised-learning.md) · 19 [Unsupervised Learning](docs/19-unsupervised-learning.md) · 20 [Semi-Supervised Learning](docs/20-semi-supervised-learning.md) · 21 [Reinforcement Learning](docs/21-reinforcement-learning.md) |
+| **Machine learning algorithms** | 22 [Linear Regression](docs/22-linear-regression.md) · 23 [Logistic Regression](docs/23-logistic-regression.md) · 24 [Decision Tree](docs/24-decision-tree.md) · 25 [Random Forest](docs/25-random-forest.md) · 26 [Gradient Boosting](docs/26-gradient-boosting.md) · 27 [KNN](docs/27-knn.md) · 28 [K-Means](docs/28-k-means.md) · 29 [Naive Bayes](docs/29-naive-bayes.md) |
+| **Deep learning** | 30 [DL](docs/30-dl.md) · 31 [Transformers](docs/31-transformers.md) |
+| **LLMs** | 32 [Prompt Engineering](docs/32-prompt-engineering.md) · 33 [Hallucination](docs/33-hallucination.md) · 34 [Tokenization](docs/34-tokenization.md) |
+
+## Learning roadmap
+
+```mermaid
+flowchart LR
+    S1["<b>1. Foundations</b><br/>notes 1–8<br/>how computers store<br/>and process data"] --> S2["<b>2. AI systems</b><br/>notes 9–16<br/>LLM, VLM, VLA, ROS,<br/>RAG and APIs"] --> S3["<b>3. Machine learning</b><br/>notes 17–29<br/>how models learn,<br/>classic algorithms"] --> S4["<b>4. Deep learning and LLMs</b><br/>notes 30–34<br/>Transformers, prompts,<br/>hallucination, tokens"] --> S5["<b>5. Build and ship</b><br/>the projects<br/>train, test, deploy"]
+```
+
+| Stage | You will be able to | See it applied in |
+|---|---|---|
+| **1. Foundations** | Work out the memory and data rates of models, images and video | The robot's camera and perception ([Image](docs/04-image.md#in-our-project), [FPS](docs/08-fps.md#in-our-project)) |
+| **2. AI systems** | Explain what each model family does, and serve one over an API | Yodha's manual search and server ([RAG](docs/14-rag.md#in-our-project), [FastAPI](docs/16-fastapi.md#in-our-project)) |
+| **3. Machine learning** | Choose an algorithm and score it honestly on unseen data | The robot's learned pick ([Reinforcement Learning](docs/21-reinforcement-learning.md#in-our-project)) |
+| **4. Deep learning and LLMs** | Explain attention and tokens; prompt an LLM and check its output | Yodha's prompts and the robots' plan checks ([Prompt Engineering](docs/32-prompt-engineering.md#in-our-project), [Hallucination](docs/33-hallucination.md#in-our-project)) |
+| **5. Build and ship** | Take a model from training to a tested, deployed service | [Vision-RL](#vision-rl-pick-and-place), [ABCD](#pick--place-abcd) and [Yodha](#yodha-telugu-voice-ai-assistant) |
+
+What is done, in progress and planned, including the next steps toward learned robot policies: [roadmap](ROADMAP.md).
+
+## Projects
 
 | Project | What it does | Status | Try it |
 |---|---|---|---|
 | **[Vision-RL Pick-and-Place](#vision-rl-pick-and-place)** | A robot arm that sees a cube, picks it up with a policy learned by reinforcement learning, and follows typed instructions planned by a 551M-parameter Transformer | Live simulation on Azure | [Live demo](https://teleop.yellowsea-1b2af215.centralindia.azurecontainerapps.io/), no sign-in |
 | **[Pick & Place ABCD](#pick--place-abcd)** | Tell a robot arm in plain words which of four stations to move a block to: it finds, picks, swings and places it, all 12 station pairs, 0 failures in every gate | Live simulation on Azure | [Live demo](https://abcd.yellowsea-1b2af215.centralindia.azurecontainerapps.io/), no sign-in |
 | **[Yodha](#yodha-telugu-voice-ai-assistant)** | A Telugu voice assistant that answers vehicle questions out loud | In production on Azure | [Open](https://telugu-voice-app.gentletree-f4002f64.southindia.azurecontainerapps.io/assistant), sign-in required |
-| **[Engineering notes](docs/README.md)** | 34 short pages from CPUs to Transformers, each with a diagram and a link to where the idea runs in these projects | 34 of 34 written | [Start reading](docs/01-cpu.md) |
-
-## Projects
+| **[Engineering notes](docs/README.md)** | 34 short pages from CPUs to Transformers, each with a diagram, a runnable Python example and a link to where the idea runs in these projects | 34 of 34 written, every example run in CI | [Start reading](docs/01-cpu.md) |
 
 ### Vision-RL Pick-and-Place
 
@@ -115,34 +180,96 @@ Python · FastAPI · Gemini API · ChromaDB · multilingual-e5 · RAG · Server-
 
 *Status: the live deployment currently runs with manual retrieval switched off; answers come from the model alone until it is turned back on.*
 
-## Start here
+## Architecture
+
+### How the repository fits together
+
+```mermaid
+flowchart LR
+    subgraph NOTES["docs/: 34 engineering notes"]
+        direction TB
+        N1["Concept and diagram"] --> N2["Runnable example"] --> N3["In our project"]
+    end
+    subgraph PROJECTS["projects/"]
+        direction TB
+        V["Vision-RL Pick-and-Place<br/>live on Azure"]
+        A["Pick & Place ABCD<br/>live on Azure"]
+        Y["Yodha voice assistant<br/>write-up; code in its own repository"]
+    end
+    subgraph CHECKS[".github/: checks on every change"]
+        direction TB
+        C1["Notes: sections and examples"]
+        C2["Links, images, Mermaid diagrams"]
+        C3["Robot test suites and gates"]
+        C4["CodeQL, pip-audit, Dependabot"]
+    end
+    N3 -->|"links to the code"| PROJECTS
+    A -->|"imports, never copies"| V
+    CHECKS -.-> NOTES
+    CHECKS -.-> PROJECTS
+```
+
+The notes explain each idea and link to where it runs. ABCD builds on Vision-RL by importing its package, so the trained skills run unchanged, and ABCD's CI checks that its changes never touch a Vision-RL file.
+
+### Deployed systems
+
+```mermaid
+flowchart LR
+    U["Browser<br/>laptop or phone"]
+    subgraph AZ1["Azure Container Apps, Central India: scale to zero"]
+        T["teleop<br/>Vision-RL simulation"] -->|"PLANNER_URL,<br/>internal only"| P["planner<br/>551M Transformer"]
+        AB["abcd<br/>ABCD simulation, planner<br/>service inside the container"]
+    end
+    subgraph AZ2["Azure Container Apps, South India"]
+        Y["Yodha<br/>FastAPI"] --> G["Gemini<br/>LLM fallback chain"]
+        Y --> M[("Vehicle manuals<br/>ChromaDB + e5")]
+    end
+    U -->|"WebSockets"| T
+    U -->|"WebSockets"| AB
+    U -->|"sign-in"| Y
+```
+
+The two robot demos cost nothing while idle: the first visit after a quiet spell waits for a container to start. Each robot keeps a rule-based planner as a fallback, so the arm never waits on a slow planner. Yodha's manual search is switched off in the live deployment for now (see its status note above).
+
+## Quality checks
+
+| Check | What it verifies | Where |
+|---|---|---|
+| **Notes** | Every note has the eight sections in order; all 34 examples run without warnings and print exactly the output their note shows | [`check_notes.py`](.github/scripts/check_notes.py) in the [docs workflow](.github/workflows/docs.yml) |
+| **Links and images** | Every internal link and anchor resolves, every image has alt text, no image is left unused; external links weekly | [`check_links.py`](.github/scripts/check_links.py) |
+| **Diagrams** | Every Mermaid diagram renders in a headless browser | [`check_mermaid.js`](.github/scripts/check_mermaid.js) |
+| **Vision-RL** | 770 tests, regression gates for every controller, the server image built, scanned and driven over WebSocket | [Vision-RL workflow](.github/workflows/vision-rl-pickplace.yml) |
+| **ABCD** | 610 tests, and a guard that no Vision-RL file changed | [ABCD workflow](.github/workflows/pickplace-abcd.yml) |
+| **Security** | CodeQL code scanning; pip-audit on both robot servers' locked dependencies; weekly Dependabot updates | [Security workflow](.github/workflows/security.yml) · [SECURITY.md](SECURITY.md) |
+
+The robots' release gates (300 runs or more in a row per condition, 0 failures allowed) are run before each release and recorded in each project's results page. The rules behind them are the [zero-failure quality bar](ROADMAP.md#quality-bar-zero-failures).
+
+## How to navigate
+
+### Start here
 
 | If you are… | Read this first | Then |
 |---|---|---|
-| **Learning AI from the basics** | [Engineering notes](docs/README.md), in order from [CPU](docs/01-cpu.md) | Each note's *In our project* section shows the idea in real code |
+| **Learning AI from the basics** | [Engineering notes](docs/README.md), in order from [CPU](docs/01-cpu.md) | Run each note's example, then read its *In our project* section to see the idea in real code |
 | **An engineer looking at the robot** | [Vision-RL write-up](projects/vision-rl-pickplace/README.md) → [How it works](projects/vision-rl-pickplace/docs/how-it-works.md) | [Engineering challenges](projects/vision-rl-pickplace/docs/engineering-challenges.md): fourteen problems, their root causes and measured fixes |
 | **Interested in reliability** | [Pick & Place ABCD write-up](projects/pickplace-abcd/README.md) → [Results](projects/pickplace-abcd/docs/results.md) | [Failures](projects/pickplace-abcd/docs/failures.md): fourteen failures found during development, all fixed, each with its root cause, fix and regression test |
 | **Interested in the language-to-robot link** | [Instructions and the planner link](projects/vision-rl-pickplace/docs/instructions.md) | The [plan spec](projects/vision-rl-pickplace/tests/fixtures/plan_spec_v1/PLAN_SPEC.md) shared by both repositories |
 | **An engineer looking at LLM apps** | [Yodha write-up](projects/telugu-voice-assistant/README.md) → [How it works](projects/telugu-voice-assistant/docs/how-it-works.md) | [Security](projects/telugu-voice-assistant/docs/security.md) and the [Telugu language model](projects/telugu-voice-assistant/docs/telugu-model.md) |
-| **Short on time** | The demo above, then the [robot results](projects/vision-rl-pickplace/docs/results.md) | The [roadmap](ROADMAP.md) |
+| **Short on time** | The demos above, then the [robot results](projects/vision-rl-pickplace/docs/results.md) | The [roadmap](ROADMAP.md) |
 
-## Repository map
+### Repository map
 
 ```text
 My-AI-Engineering-Journey/
 ├── README.md                      you are here
-├── ROADMAP.md                     done, in progress, planned
+├── ROADMAP.md                     the quality bar; done, in progress, planned
 ├── SECURITY.md                    how to report a vulnerability, what CI checks
 ├── docs/                          34 engineering notes, one concept per page
-│   ├── README.md                  index, learning path, where each note is applied
-│   └── images/                    figures used by the notes
+│   ├── README.md                  index, learning path, how to run the examples
+│   ├── 01-cpu.md … 34-tokenization.md
+│   ├── images/                    figures used by the notes
+│   └── requirements.txt           hash-locked packages for the examples (from requirements.in, via lock.sh)
 ├── projects/
-│   ├── pickplace-abcd/            the robot at four stations: code, gates, web demo, deployment
-│   │   ├── src/pickplace_abcd/    station frames, cameras, pick/swing/place checks, executor, planner client, web demo
-│   │   ├── scripts/               every gate, the demo recorder and renderer, the live-project guard
-│   │   ├── web/                   the demo page (uses the live project's 3D viewer)
-│   │   ├── deploy/                Docker and the Azure Container App
-│   │   └── docs/                  results, design, failures, planner contract, web demo, data
 │   ├── vision-rl-pickplace/       the robot: full code, tests, trained models, deployment
 │   │   ├── src/pickplace/         environment, perception, policies, planning, remote control
 │   │   ├── scripts/               train, evaluate, serve the live demo, render the demo video
@@ -151,24 +278,37 @@ My-AI-Engineering-Journey/
 │   │   ├── tests/                 the test suite, run in CI
 │   │   ├── deploy/                Docker and Azure Container Apps, with a runbook
 │   │   └── docs/                  results, how it works, challenges, instructions, remote control
-│   └── telugu-voice-assistant/    Yodha: write-up and docs (code in its own repository)
-└── .github/                       CI: robot tests, link checks, Mermaid diagram rendering
+│   ├── pickplace-abcd/            the robot at four stations: code, gates, web demo, deployment
+│   │   ├── src/pickplace_abcd/    station frames, cameras, pick/swing/place checks, executor, planner client, web demo
+│   │   ├── scripts/               every gate, the demo recorder and renderer, the live-project guard
+│   │   ├── web/                   the demo page (uses the live project's 3D viewer)
+│   │   ├── deploy/                Docker and the Azure Container App
+│   │   └── docs/                  results, design, failures, planner contract, web demo, data, Physical AI direction
+│   └── telugu-voice-assistant/    Yodha: write-up, docs and screenshots (code in its own repository)
+└── .github/
+    ├── workflows/                 CI: notes, links and diagrams; security; one workflow per robot project
+    ├── scripts/                   the notes, link and diagram checks
+    └── dependabot.yml             weekly grouped dependency updates
 ```
 
-## Skills
+### Run the checks locally
 
-| Area | Skills |
-|---|---|
-| **LLM applications** | RAG, embeddings and vector search, prompt design, model fallback, streaming responses |
-| **Model training** | Transformers from scratch in PyTorch, mixed precision, GPU memory planning (Jetson Orin Nano, A100) |
-| **Robot learning and vision** | Reinforcement learning (SAC), environment and reward design, RGB-D perception, state estimation, inverse kinematics |
-| **Production engineering** | FastAPI services, Docker, CI/CD with GitHub Actions, Azure, authentication and security headers, regression gates on trained models |
+From the repository root, with Python 3.13 for the notes:
 
-## Also in this repository
+```bash
+pip install --require-hashes -r docs/requirements.txt
+python .github/scripts/check_notes.py
+python .github/scripts/check_links.py
+```
 
-- **[34 engineering notes](docs/README.md)**, from CPUs to Transformers. Each one explains a concept in plain words, draws it as a diagram, and ends with where it runs in these projects: 21 of the 34 are applied, 16 in the robot and 14 in Yodha.
-- **[Roadmap](ROADMAP.md)**: what is done, in progress and next.
-- **Checked on every change:** the robot's tests, every internal link and image, and every Mermaid diagram (rendered in a headless browser).
+The diagram check needs Node.js 22:
+
+```bash
+(cd .github/scripts && npm ci --no-audit --no-fund && npx playwright install chromium-headless-shell)
+node .github/scripts/check_mermaid.js
+```
+
+Each robot project's README explains how to install it and run its tests.
 
 ## Contact
 

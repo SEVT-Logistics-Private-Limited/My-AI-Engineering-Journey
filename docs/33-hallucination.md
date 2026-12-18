@@ -56,6 +56,58 @@ flowchart LR
     A["Question"] --> B["RAG (real documents)<br/>+ better prompt<br/>+ low temperature"] --> C["LLM"] --> D["Grounded answer<br/>with sources"]
 ```
 
+## Runnable example
+
+A model's plan is never run blindly. This checker accepts a plan only if every step uses a known action and an object or zone that exists, in a safe order, ending with END: the checks in [In our project](#in-our-project).
+
+Standard library only · [how to run the examples](README.md#running-the-examples)
+
+```python
+OBJECTS = {"RED_BLOCK", "GREEN_BLOCK", "BLUE_BLOCK"}
+ZONES = {"RED_ZONE", "GREEN_ZONE", "BLUE_ZONE"}
+
+def check_plan(plan):
+    """Reject a model's plan unless every step is real and in a safe order."""
+    held = None
+    for i, step in enumerate(plan):
+        verb, _, target = step.partition(" ")
+        if verb == "END":
+            return "ok" if i == len(plan) - 1 and held is None else f"step {i + 1}: END too early"
+        if verb not in ("FIND", "PICK", "PLACE"):
+            return f"step {i + 1}: unknown action {verb!r}"
+        if target not in (ZONES if verb == "PLACE" else OBJECTS):
+            return f"step {i + 1}: {target!r} does not exist"          # an invented object
+        if verb == "PICK" and plan[:i].count(f"FIND {target}") == 0:
+            return f"step {i + 1}: picks {target} before finding it"
+        if verb == "PICK":
+            held = target
+        if verb == "PLACE":
+            if held is None:
+                return f"step {i + 1}: places without holding anything"
+            held = None
+    return "missing END"
+
+plans = {
+    "good plan": ["FIND RED_BLOCK", "PICK RED_BLOCK", "PLACE BLUE_ZONE", "END"],
+    "invented object": ["FIND PURPLE_BLOCK", "PICK PURPLE_BLOCK", "PLACE BLUE_ZONE", "END"],
+    "wrong order": ["PICK RED_BLOCK", "FIND RED_BLOCK", "PLACE BLUE_ZONE", "END"],
+    "no END": ["FIND RED_BLOCK", "PICK RED_BLOCK", "PLACE BLUE_ZONE"],
+}
+for name, plan in plans.items():
+    print(f"{name:16} -> {check_plan(plan)}")
+```
+
+Output:
+
+```text
+good plan        -> ok
+invented object  -> step 1: 'PURPLE_BLOCK' does not exist
+wrong order      -> step 1: picks RED_BLOCK before finding it
+no END           -> missing END
+```
+
+The checker doesn't stop the model from hallucinating; it stops a hallucinated plan from reaching the robot.
+
 ## Real-world use cases
 
 - Chatbots must not invent company policies
@@ -96,7 +148,7 @@ Code: [`voice-assistant/api.py`](https://github.com/SEVT-Logistics-Private-Limit
 | **Honest refusals** | "make me tea" is `unsupported`; "the blue block", which doesn't exist, is `cannot_plan`: never a guessed plan | Saying "I don't know" |
 | **Fallback** | If the planner is down, slow (5 s) or its plan fails the checks, a rule planner answers and the page says so | Validation |
 
-**Measured:** 199 of 200 instructions end with the block in the right zone.
+**Measured:** 300 of 300 instructions end with the block in the right zone after the [enhancements](../projects/vision-rl-pickplace/README.md#enhancements-before-and-after) (199 of 200 in the first release).
 
 ```text
 Planner answer → schema → names exist? → sensible order? → yes: run it

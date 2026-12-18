@@ -36,6 +36,41 @@ flowchart LR
     A["Video"] --> B["Frames"] --> C["Pixels"] --> D["RGB values"]
 ```
 
+## Runnable example
+
+A video is an array of frames. This builds a 2-second clip with NumPy, takes one frame out of it, and works out the raw size of one second of Full HD video.
+
+Needs NumPy · [how to run the examples](README.md#running-the-examples)
+
+```python
+import numpy as np
+
+fps, seconds, height, width = 30, 2, 120, 160
+video = np.zeros((fps * seconds, height, width, 3), dtype=np.uint8)   # frames x height x width x RGB
+for t in range(len(video)):                                            # a red square moving right
+    x = 10 + 2 * t
+    video[t, 50:70, x:x + 20] = (255, 0, 0)
+
+print("video shape:", video.shape)
+print(f"{video.shape[0]} frames, {video.size:,} numbers, {video.nbytes / 1e6:.1f} MB raw")
+frame = video[45]                                                       # one frame is just an image
+print("frame 45:", frame.shape, "| the square starts at column", int(np.argmax(frame[60, :, 0] > 0)))
+
+full_hd = 1920 * 1080 * 3 * 30
+print(f"1 s of raw 1920 x 1080 video at 30 FPS: {full_hd / 1e6:.1f} million numbers ({full_hd / 1e6:.1f} MB)")
+```
+
+Output:
+
+```text
+video shape: (60, 120, 160, 3)
+60 frames, 3,456,000 numbers, 3.5 MB raw
+frame 45: (120, 160, 3) | the square starts at column 100
+1 s of raw 1920 x 1080 video at 30 FPS: 186.6 million numbers (186.6 MB)
+```
+
+Raw video is large (186.6 MB for one second of Full HD), which is why video is compressed and why AI systems often look at a sample of frames rather than every one.
+
 ## Real-world use cases
 
 - YouTube, Netflix and other streaming

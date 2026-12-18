@@ -2,11 +2,11 @@
 
 [Home](../README.md)
 
-34 short pages on the concepts behind my projects, from processors to LLMs, written to be read in order. Each page explains one idea in plain words, draws it as a diagram, and ends by showing where that idea runs in real code.
+34 short pages on the concepts behind my projects, from processors to LLMs, written to be read in order. Each page explains one idea in plain words, draws it as a diagram, gives a Python example you can run, and ends by showing where that idea runs in real code.
 
-**Every page has the same seven sections:**
+**Every page has the same eight sections:**
 
-**Introduction · What it is · Why it is needed · How it works · Flow diagram · Real-world use cases · In our project**
+**Introduction · What it is · Why it is needed · How it works · Flow diagram · Runnable example · Real-world use cases · In our project**
 
 **In our project** links the concept to the code of the [Vision-RL Pick-and-Place](../projects/vision-rl-pickplace/README.md) robot and the [Telugu Voice AI Assistant (Yodha)](../projects/telugu-voice-assistant/README.md). **21 of the 34 topics are applied:** 16 in the robot (one partly), 14 in the voice assistant, and 9 in both. The *Applied in* column below shows which; the other pages say what it would take to use them.
 
@@ -18,6 +18,27 @@
 | **Interested in robotics** | [Image](04-image.md) → [FPS](08-fps.md) → [VLA](11-vla.md) → [Reinforcement Learning](21-reinforcement-learning.md) | The [robot project](../projects/vision-rl-pickplace/README.md) |
 | **Interested in LLM apps** | [LLM](12-llm.md) → [RAG](14-rag.md) → [Transformers](31-transformers.md) → [Tokenization](34-tokenization.md) | The [voice assistant project](../projects/telugu-voice-assistant/README.md) |
 | **Interested in serving models** | [API](15-api.md) → [FastAPI](16-fastapi.md) → [GPU](02-gpu.md) | Each project's deployment runbook |
+
+## Running the examples
+
+Each **Runnable example** is a short, self-contained Python script, followed by the exact output it prints. CI runs all 34 on every change and fails if a script errors, prints a warning, or prints anything other than what its note shows, so the examples can't drift out of date.
+
+15 of the 34 examples use only Python's standard library; the others need NumPy, scikit-learn or FastAPI. To run them yourself with Python 3.13 (the version CI uses), from the repository root:
+
+```bash
+python3.13 -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install --require-hashes -r docs/requirements.txt
+```
+
+Then save any example as a file and run it with `python example.py`, or check every note at once:
+
+```bash
+python .github/scripts/check_notes.py                    # all 34 notes
+python .github/scripts/check_notes.py docs/14-rag.md     # one note
+```
+
+The packages are pinned with hashes in [requirements.txt](requirements.txt). To update them, edit [requirements.in](requirements.in) and run [lock.sh](lock.sh); Dependabot proposes updates too.
 
 ## Learning path
 

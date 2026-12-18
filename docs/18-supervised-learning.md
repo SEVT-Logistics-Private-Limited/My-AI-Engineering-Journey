@@ -78,6 +78,48 @@ flowchart TD
     S --> R["Regression<br/>predicts a number: house price"]
 ```
 
+## Runnable example
+
+Both kinds of supervised learning with scikit-learn: regression (house size → price) and classification (spam or not), each scored on data held back from training.
+
+Needs NumPy and scikit-learn · [how to run the examples](README.md#running-the-examples)
+
+```python
+import numpy as np
+from sklearn.linear_model import LinearRegression, LogisticRegression
+from sklearn.model_selection import train_test_split
+
+rng = np.random.default_rng(0)
+
+# Regression: house size (sq ft) -> price (lakh). The known prices are the "teacher".
+size = rng.uniform(600, 2500, size=(200, 1))
+price = 0.05 * size[:, 0] + rng.normal(0, 3, size=200)        # about 5,000 rupees per sq ft, plus noise
+X_train, X_test, y_train, y_test = train_test_split(size, price, test_size=0.25, random_state=0)
+regressor = LinearRegression().fit(X_train, y_train)
+print(f"regression: 1500 sq ft -> {regressor.predict([[1500]])[0]:.0f} lakh; "
+      f"R² on houses it never saw = {regressor.score(X_test, y_test):.3f}")
+
+# Classification: (links, suspicious words) -> spam (1) or not spam (0).
+X = rng.integers(0, 10, size=(400, 2))
+y = (X[:, 0] + X[:, 1] > 9).astype(int)                        # the pattern hidden in the labels
+flip = rng.random(400) < 0.05
+y[flip] = 1 - y[flip]                                          # real labels contain mistakes: flip 5%
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=0)
+classifier = LogisticRegression().fit(X_train, y_train)
+print(f"classification: accuracy on emails it never saw = {classifier.score(X_test, y_test):.0%}")
+print("8 links, 5 suspicious words ->", "spam" if classifier.predict([[8, 5]])[0] else "not spam")
+```
+
+Output:
+
+```text
+regression: 1500 sq ft -> 75 lakh; R² on houses it never saw = 0.988
+classification: accuracy on emails it never saw = 94%
+8 links, 5 suspicious words -> spam
+```
+
+Both scores come from the held-back data. 5% of the spam labels are flipped on purpose, as real labels contain mistakes, so a perfect score isn't possible.
+
 ## Real-world use cases
 
 - Spam detection (classification)

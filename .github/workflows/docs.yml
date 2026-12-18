@@ -43,3 +43,16 @@ jobs:
           npx playwright install --with-deps chromium-headless-shell
       - name: Every Mermaid diagram renders
         run: node .github/scripts/check_mermaid.js
+
+  notes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"   # the version docs/lock.sh compiles the lock for
+      - name: Install the examples' packages (exact versions, verified against the lock file's hashes)
+        run: pip install --require-hashes -r docs/requirements.txt
+      - name: Every note has its sections, and every example prints exactly what its note shows
+        run: python .github/scripts/check_notes.py

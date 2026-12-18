@@ -13,6 +13,7 @@ Please do not test against the live demos in ways that would disrupt other visit
 | In scope | Where |
 |---|---|
 | The Vision-RL Pick-and-Place code, its server and its live demo | [`projects/vision-rl-pickplace`](projects/vision-rl-pickplace) |
+| The Pick & Place ABCD code, its web demo server and its live demo | [`projects/pickplace-abcd`](projects/pickplace-abcd) |
 | This repository's CI workflows and scripts | [`.github`](.github) |
 
 Yodha's code lives in its own repository, [tiny-llm-jetson](https://github.com/SEVT-Logistics-Private-Limited/tiny-llm-jetson); report issues with it there. Its security controls are described in [Yodha security](projects/telugu-voice-assistant/docs/security.md).
@@ -21,17 +22,18 @@ Yodha's code lives in its own repository, [tiny-llm-jetson](https://github.com/S
 
 | Check | What it catches | When |
 |---|---|---|
-| **pip-audit** | Known vulnerabilities in the live server's pinned Python dependencies | Every pull request, and weekly |
-| **Trivy image scan** | Known HIGH or CRITICAL vulnerabilities with a fix, in the server image's system and Python packages | Every pull request that touches the robot project, and weekly |
+| **pip-audit** | Known vulnerabilities in the pinned Python dependencies of both live robot servers (Vision-RL and ABCD) | Every pull request, and weekly |
+| **Trivy image scan** | Known HIGH or CRITICAL vulnerabilities with a fix, in the Vision-RL server image's system and Python packages | Every pull request that touches that project, and weekly |
 | **CodeQL** (security-extended) | Insecure patterns in the Python server, the browser page and the workflows | Every pull request, and weekly |
-| **Dependabot** | Outdated server dependencies, the image's base, the diagram check's npm packages and GitHub Actions, as weekly grouped pull requests | Weekly |
+| **Dependabot** | Outdated Vision-RL server dependencies, its image's base, the notes' example packages, the diagram check's npm packages and GitHub Actions, as weekly grouped pull requests. ABCD's pins deliberately follow the Vision-RL server's lock (the same packages run on the same versions), so they are updated with it by hand | Weekly |
 
 Everything the build and CI download is pinned and verified:
 
 | What | Pinned by |
 |---|---|
-| The server's Python packages | A hash lock (`deploy/requirements.txt`, from `deploy/requirements.in` via `deploy/lock.sh`), installed with `--require-hashes` |
-| The server image's base | Image digest |
+| Each server's Python packages (Vision-RL and ABCD) | A hash lock (`deploy/requirements.txt`, from `deploy/requirements.in` via `deploy/lock.sh`), installed with `--require-hashes` |
+| The server images' base | Image digest |
+| The notes' example packages | A hash lock ([`docs/requirements.txt`](docs/requirements.txt), from `docs/requirements.in` via `docs/lock.sh`), installed with `--require-hashes` |
 | GitHub Actions and the Trivy scanner | Commit SHA / image digest |
 | The diagram check's Mermaid and Playwright | `package-lock.json` integrity hashes, installed with `npm ci` |
 

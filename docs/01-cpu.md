@@ -90,6 +90,42 @@ flowchart LR
 1 bit  →  8 bits = 1 Byte  →  1024 Bytes = 1 KB  →  1024 KB = 1 MB  →  1024 MB = 1 GB  →  1024 GB = 1 TB
 ```
 
+## Runnable example
+
+Everything a computer stores is bits, and memory limits what it can train. This prints a few numbers and a letter in binary, then checks which models' training state (about 16 bytes per parameter) fits in 16 GB of RAM.
+
+Standard library only · [how to run the examples](README.md#running-the-examples)
+
+```python
+# Every number and letter is stored as bits.
+for n in [0, 1, 2, 3, 4, 202]:
+    print(f"{n:>3} -> {n:08b}")                     # 8 bits = 1 byte
+print(f"'A' -> {ord('A')} -> {ord('A'):08b}")       # a letter is a number, then bits
+
+# Training memory: about 16 bytes per parameter (weights 4 + gradients 4 + optimizer 8).
+for name, params in [("Telugu model", 25e6), ("1B model", 1e9), ("3B model", 3e9)]:
+    gb = params * 16 / 1e9                          # 1 GB = 10^9 bytes here
+    verdict = "fits" if gb <= 16 else "does not fit"
+    print(f"{name}: {gb:.1f} GB of training state -> {verdict} in 16 GB of RAM")
+```
+
+Output:
+
+```text
+  0 -> 00000000
+  1 -> 00000001
+  2 -> 00000010
+  3 -> 00000011
+  4 -> 00000100
+202 -> 11001010
+'A' -> 65 -> 01000001
+Telugu model: 0.4 GB of training state -> fits in 16 GB of RAM
+1B model: 16.0 GB of training state -> fits in 16 GB of RAM
+3B model: 48.0 GB of training state -> does not fit in 16 GB of RAM
+```
+
+The 3B line matches the Rung 7 row in [In our project](#in-our-project): about 48 GB of training state, three times what the CPU machine has.
+
 ## Real-world use cases
 
 - Running the operating system and everyday apps

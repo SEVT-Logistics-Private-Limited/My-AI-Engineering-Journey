@@ -50,6 +50,40 @@ flowchart LR
     A["Instruction:<br/>“Pick up the red bottle”"] --> B["Sees the bottle<br/>(camera)"] --> C["Understands<br/>the instruction"] --> D["Determines the<br/>required movement"] --> E["Generates<br/>the action"] --> F["Robot picks up<br/>the bottle"]
 ```
 
+## Runnable example
+
+VLA models such as RT-2 and OpenVLA output actions as tokens. This turns one of our robot's actions into 256-bin tokens and back, and measures what the rounding costs.
+
+Needs NumPy · [how to run the examples](README.md#running-the-examples)
+
+```python
+import numpy as np
+
+# One action of our robot: move the hand by (dx, dy, dz) metres and set the gripper (1 = close).
+action = np.array([0.012, -0.004, -0.021, 1.0])
+limit = np.array([0.03, 0.03, 0.03, 1.0])              # up to 3 cm per step, as our robot's policy moves
+
+# VLA models such as RT-2 and OpenVLA output actions as tokens: 256 bins per dimension.
+bins = 256
+normalised = np.clip(action / limit, -1, 1)             # each dimension scaled to [-1, 1]
+tokens = np.round((normalised + 1) / 2 * (bins - 1)).astype(int)
+print("action tokens:", tokens.tolist())
+
+decoded = (tokens / (bins - 1) * 2 - 1) * limit        # the robot turns the tokens back into a move
+print("decoded action:", np.round(decoded, 4).tolist())
+print(f"largest position error: {np.abs(decoded - action)[:3].max() * 1000:.2f} mm")
+```
+
+Output:
+
+```text
+action tokens: [178, 110, 38, 255]
+decoded action: [0.0119, -0.0041, -0.0211, 1.0]
+largest position error: 0.12 mm
+```
+
+With 256 bins over ±3 cm, the rounding error is at most half a bin, about 0.12 mm.
+
 ## Real-world use cases
 
 - Warehouse robots picking items

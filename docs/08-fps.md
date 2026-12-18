@@ -44,6 +44,40 @@ flowchart LR
     end
 ```
 
+## Runnable example
+
+FPS turns into a time budget per frame. This prints the budget and the data rate for common frame rates, then works out the robot's numbers: 240 Hz physics, 24 decisions a second and a 12 fps video view.
+
+Standard library only · [how to run the examples](README.md#running-the-examples)
+
+```python
+import math
+
+for fps in (24, 30, 60, 120):
+    numbers = 1920 * 1080 * 3 * fps
+    print(f"{fps:>3} FPS: a frame every {1000 / fps:4.1f} ms, {numbers / 1e6:5.1f} million numbers a second at 1920 x 1080")
+
+physics_hz, control_hz = 240, 24
+tick_ms = 1000 / control_hz
+print(f"robot: {physics_hz // control_hz} physics steps per decision, a decision every {tick_ms:.1f} ms")
+render_ms = 54                                        # drawing one 480 x 360 video frame on the server's CPU
+ticks = math.ceil(render_ms / tick_ms)
+print(f"one video frame takes {render_ms} ms = {ticks} ticks -> the video view runs at {control_hz // ticks} fps")
+```
+
+Output:
+
+```text
+ 24 FPS: a frame every 41.7 ms, 149.3 million numbers a second at 1920 x 1080
+ 30 FPS: a frame every 33.3 ms, 186.6 million numbers a second at 1920 x 1080
+ 60 FPS: a frame every 16.7 ms, 373.2 million numbers a second at 1920 x 1080
+120 FPS: a frame every  8.3 ms, 746.5 million numbers a second at 1920 x 1080
+robot: 10 physics steps per decision, a decision every 41.7 ms
+one video frame takes 54 ms = 2 ticks -> the video view runs at 12 fps
+```
+
+A frame that takes longer than one tick (54 ms against 41.7 ms) uses two, so the video view runs at half the control rate.
+
 ## Real-world use cases
 
 - Movies (often 24 FPS)

@@ -58,6 +58,50 @@ flowchart LR
     L --> R
 ```
 
+## Runnable example
+
+Self-training, following the steps above: 20 labelled points and 980 unlabelled ones, and each round the model labels the points it is most confident about, then retrains. The result is an average over 20 random choices of the labelled points, so one lucky choice can't decide it.
+
+Needs NumPy and scikit-learn · [how to run the examples](README.md#running-the-examples)
+
+```python
+import numpy as np
+from sklearn.datasets import make_moons
+from sklearn.model_selection import train_test_split
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.semi_supervised import SelfTrainingClassifier
+
+X, y = make_moons(n_samples=1200, noise=0.15, random_state=0)          # two curved groups of points
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=200, random_state=0)
+
+results = []
+for draw in range(20):                                   # 20 different random choices of the labelled points
+    labelled = np.random.default_rng(draw).choice(len(X_train), size=20, replace=False)
+    y_partial = np.full(len(X_train), -1)                # -1 means "no label": 980 of the 1,000 points
+    y_partial[labelled] = y_train[labelled]
+
+    labels_only = KNeighborsClassifier(n_neighbors=3).fit(X_train[labelled], y_train[labelled])
+    self_training = SelfTrainingClassifier(KNeighborsClassifier(n_neighbors=3),
+                                           criterion="k_best", k_best=20, max_iter=None)
+    self_training.fit(X_train, y_partial)                # each round labels its 20 most confident points
+    results.append((labels_only.score(X_test, y_test), self_training.score(X_test, y_test)))
+
+only, semi = np.array(results).T
+print(f"20 labels only:             {only.mean():.1%} correct on new data (average of 20 draws)")
+print(f"20 labels + 980 unlabelled: {semi.mean():.1%} correct on new data (average of 20 draws)")
+print(f"self-training was better in {np.sum(semi > only)} draws and worse in {np.sum(semi < only)}")
+```
+
+Output:
+
+```text
+20 labels only:             94.6% correct on new data (average of 20 draws)
+20 labels + 980 unlabelled: 98.7% correct on new data (average of 20 draws)
+self-training was better in 18 draws and worse in 1
+```
+
+Self-training helped in most draws, not all: when its early guesses are wrong, the model learns from its own mistakes. Always compare it with the labels-only model on held-out data.
+
 ## Real-world use cases
 
 - Spam detection with only a few emails marked by users
