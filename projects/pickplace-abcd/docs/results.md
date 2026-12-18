@@ -14,6 +14,7 @@ Every gate, as measured, with 0 failures required. Each row links to its full wr
 | 7 | Executor: 60 shared cases, 34 stops, 12 × 300 commands | **PASS** 60/60, 34/34, 3,600/3,600 ([results](design.md#phase-7-gate-results)) | `ece7d9d` · 75800–79399 |
 | 8 | Release verification (below) | **PASS** 60/60, 34/34, 3,600/3,600, 3,600/3,600, 3,000/3,000 in a row ([below](#phase-8-release-verification)) | `611d0d9` · 79400–86599, 90000–92999 |
 | 9 | Planner side's release `planner-v2.1.0` reads held-out sentences: health, 60 shared cases, 12 × 100 moves, 6 × 24 refusals | **PASS** 60/60, 1,200/1,200, 144/144 ([below](#phase-9-the-planner-sides-release)) | `036b631` + planner `2d93d7d` · 86600–87943 |
+| 10 | Web demo's own code path (numpy policy runtime, planner service reads the sentences, block kept): 4 chains × 75 commands in a row | **PASS** 300/300: 252/252 moves, 48/48 refusals, 0 fallbacks ([web_demo](web_demo.md#phase-10-gate-18-dec-2026-pass)) | 88544–88843 |
 
 ## Phase 8: release verification
 
