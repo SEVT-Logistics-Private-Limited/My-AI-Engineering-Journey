@@ -1,5 +1,5 @@
 {
-  "name": "abcd_expert_v1",
+  "name": "abcd_expert_v1b",
   "pass": true,
   "codebase_version": "v2.1",
   "fps": 24,
@@ -35,9 +35,9 @@
   "first_stops": {
     "perception": 24
   },
-  "bytes": 134809381,
-  "sha256_tree": "d819ea6dbd9d3c4c362a3f2901009427bbd538133dd3f398c2862e5c5d1db3a9",
-  "wall_s": 895.3,
+  "bytes": 134815669,
+  "sha256_tree": "72680d2e04dc5aa45ca88d43e2eba81c4ae64c9383ad5ece172dc53ed2f37cdd",
+  "wall_s": 863.7,
   "episode_list": [
     {
       "shard": "shard_00",
