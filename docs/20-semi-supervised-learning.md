@@ -69,22 +69,29 @@ import numpy as np
 from sklearn.datasets import make_moons
 from sklearn.model_selection import train_test_split
 from sklearn.neighbors import KNeighborsClassifier
-from sklearn.semi_supervised import SelfTrainingClassifier
 
 X, y = make_moons(n_samples=1200, noise=0.15, random_state=0)          # two curved groups of points
 X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=200, random_state=0)
 
+def self_train(X_lab, y_lab, X_unl, per_round=20):
+    """The four steps above, repeated until every point has a label."""
+    model = KNeighborsClassifier(n_neighbors=3)
+    while len(X_unl):
+        model.fit(X_lab, y_lab)                                      # 1. train on the labelled points
+        proba = model.predict_proba(X_unl)                           # 2. predict the unlabelled ones
+        best = np.argsort(-proba.max(axis=1), kind="stable")[:per_round]   # 3. most confident first;
+        X_lab = np.vstack([X_lab, X_unl[best]])                      #    a stable sort breaks ties the same
+        y_lab = np.append(y_lab, proba[best].argmax(axis=1))         #    way on every computer
+        X_unl = np.delete(X_unl, best, axis=0)                       # 4. add them as labels, and repeat
+    return model.fit(X_lab, y_lab)
+
 results = []
 for draw in range(20):                                   # 20 different random choices of the labelled points
     labelled = np.random.default_rng(draw).choice(len(X_train), size=20, replace=False)
-    y_partial = np.full(len(X_train), -1)                # -1 means "no label": 980 of the 1,000 points
-    y_partial[labelled] = y_train[labelled]
-
+    unlabelled = np.setdiff1d(np.arange(len(X_train)), labelled)        # the other 980: labels hidden
     labels_only = KNeighborsClassifier(n_neighbors=3).fit(X_train[labelled], y_train[labelled])
-    self_training = SelfTrainingClassifier(KNeighborsClassifier(n_neighbors=3),
-                                           criterion="k_best", k_best=20, max_iter=None)
-    self_training.fit(X_train, y_partial)                # each round labels its 20 most confident points
-    results.append((labels_only.score(X_test, y_test), self_training.score(X_test, y_test)))
+    self_trained = self_train(X_train[labelled], y_train[labelled], X_train[unlabelled])
+    results.append((labels_only.score(X_test, y_test), self_trained.score(X_test, y_test)))
 
 only, semi = np.array(results).T
 print(f"20 labels only:             {only.mean():.1%} correct on new data (average of 20 draws)")
@@ -96,11 +103,11 @@ Output:
 
 ```text
 20 labels only:             94.6% correct on new data (average of 20 draws)
-20 labels + 980 unlabelled: 98.7% correct on new data (average of 20 draws)
-self-training was better in 18 draws and worse in 1
+20 labels + 980 unlabelled: 98.8% correct on new data (average of 20 draws)
+self-training was better in 19 draws and worse in 1
 ```
 
-Self-training helped in most draws, not all: when its early guesses are wrong, the model learns from its own mistakes. Always compare it with the labels-only model on held-out data.
+Self-training helped in most draws, not all: when its early guesses are wrong, the model learns from its own mistakes, so always compare it with the labels-only model on held-out data. Many points tie on confidence, and the stable sort breaks those ties by position, so the result is the same on every computer. scikit-learn's `SelfTrainingClassifier` does the same job but leaves the order of tied points open, and it gave a different count on the CI machine than on ours.
 
 ## Real-world use cases
 

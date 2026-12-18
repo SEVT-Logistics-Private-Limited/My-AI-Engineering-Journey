@@ -21,7 +21,7 @@
 
 ## Running the examples
 
-Each **Runnable example** is a short, self-contained Python script, followed by the exact output it prints. CI runs all 34 on every change and fails if a script errors, prints a warning, or prints anything other than what its note shows, so the examples can't drift out of date.
+Each **Runnable example** is a short, self-contained Python script, followed by the exact output it prints. CI runs all 34 on every change and fails if a script errors, prints a warning, or prints anything other than what its note shows, so the examples can't drift out of date. Examples that use NumPy run a second time with NumPy limited to its most basic processor instructions, so an output that would differ on another computer is caught too.
 
 15 of the 34 examples use only Python's standard library; the others need NumPy, scikit-learn or FastAPI. To run them yourself with Python 3.13 (the version CI uses), from the repository root:
 

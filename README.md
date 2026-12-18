@@ -235,7 +235,7 @@ The two robot demos cost nothing while idle: the first visit after a quiet spell
 
 | Check | What it verifies | Where |
 |---|---|---|
-| **Notes** | Every note has the eight sections in order; all 34 examples run without warnings and print exactly the output their note shows | [`check_notes.py`](.github/scripts/check_notes.py) in the [docs workflow](.github/workflows/docs.yml) |
+| **Notes** | Every note has the eight sections in order; all 34 examples run without warnings and print exactly the output their note shows, with the same result on any processor | [`check_notes.py`](.github/scripts/check_notes.py) in the [docs workflow](.github/workflows/docs.yml) |
 | **Links and images** | Every internal link and anchor resolves, every image has alt text, no image is left unused; external links weekly | [`check_links.py`](.github/scripts/check_links.py) |
 | **Diagrams** | Every Mermaid diagram renders in a headless browser | [`check_mermaid.js`](.github/scripts/check_mermaid.js) |
 | **Vision-RL** | 770 tests, regression gates for every controller, the server image built, scanned and driven over WebSocket | [Vision-RL workflow](.github/workflows/vision-rl-pickplace.yml) |

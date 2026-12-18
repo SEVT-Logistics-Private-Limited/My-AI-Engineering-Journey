@@ -8,6 +8,10 @@
    when it exits with status 0, writes nothing to stderr (so no warnings), and prints exactly the
    ```text block that follows it (only blank lines or a line "Output:" may sit between the two).
    Trailing spaces and trailing blank lines are ignored. Every note needs at least one example.
+3. Same output on every CPU: an example that uses NumPy (or scikit-learn) runs a second time with NumPy
+   limited to its baseline instruction set (NPY_ENABLE_CPU_FEATURES), as on an older processor, and
+   must print the same. This catches results that depend on CPU-specific code paths, such as the order
+   NumPy gives tied values when it sorts or partitions.
 
 Needs the packages in docs/requirements.txt. Usage:
   pip install --require-hashes -r docs/requirements.txt
@@ -28,6 +32,7 @@ NOTE_RE = re.compile(r"^\d{2}-[a-z0-9-]+\.md$")
 SECTIONS = ["Introduction", "What is it?", "Why is it needed?", "How does it work?", "Flow diagram",
             "Runnable example", "Real-world use cases", "In our project"]
 TIMEOUT_S = 120
+USES_NUMPY_RE = re.compile(r"^\s*(from|import)\s+(numpy|sklearn)\b", re.M)
 
 
 def fenced_blocks(lines):
@@ -73,9 +78,9 @@ def normalise(text):
     return [line.rstrip() for line in text.rstrip().splitlines()]
 
 
-def run(code):
+def run(code, extra_env=None):
     env = {"PATH": os.environ.get("PATH", ""), "HOME": tempfile.gettempdir(), "PYTHONHASHSEED": "0",
-           "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8", "LC_ALL": "C.UTF-8"}
+           "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8", "LC_ALL": "C.UTF-8", **(extra_env or {})}
     if os.name == "nt":
         env["SYSTEMROOT"] = os.environ.get("SYSTEMROOT", "")
     with tempfile.TemporaryDirectory() as cwd:
@@ -83,13 +88,24 @@ def run(code):
                               encoding="utf-8", cwd=cwd, env=env, timeout=TIMEOUT_S)
 
 
-def check(path):
-    """(errors, number of examples) for one note."""
+def numpy_baseline():
+    """NumPy's baseline CPU features (for example X86_V2), or None if NumPy can't report them."""
+    probe = "import numpy as np; print(' '.join(np.show_config(mode='dicts')['SIMD Extensions']['baseline']))"
+    try:
+        result = run(probe)
+    except subprocess.TimeoutExpired:
+        return None
+    return (result.stdout.strip() or None) if result.returncode == 0 else None
+
+
+def check(path, baseline):
+    """(errors, number of examples, number also run on the baseline CPU features) for one note."""
     rel = path.relative_to(ROOT)
     lines = path.read_text(encoding="utf-8").splitlines()
     blocks = fenced_blocks(lines)
     errors = [f"{rel}: {e}" for e in structure_errors(lines, blocks)]
     examples = [k for k, block in enumerate(blocks) if block[2] == "python"]
+    cpu_checked = 0
     if not examples:
         errors.append(f"{rel}: no ```python example")
     for k in examples:
@@ -112,7 +128,19 @@ def check(path):
             diff = difflib.unified_diff(normalise(expected), normalise(result.stdout), "shown in the note",
                                         "printed by the example", lineterm="")
             errors.append(f"{where}: output differs from the note\n" + "\n".join(diff))
-    return errors, len(examples)
+        if baseline and USES_NUMPY_RE.search(code):
+            cpu_checked += 1
+            try:
+                again = run(code, {"NPY_ENABLE_CPU_FEATURES": baseline})
+            except subprocess.TimeoutExpired:
+                errors.append(f"{where}: still running after {TIMEOUT_S} s with NumPy limited to {baseline}")
+                continue
+            if again.returncode != 0 or again.stderr.strip() or normalise(again.stdout) != normalise(result.stdout):
+                diff = difflib.unified_diff(normalise(result.stdout), normalise(again.stdout), "this CPU",
+                                            f"NumPy limited to {baseline}", lineterm="")
+                errors.append(f"{where}: output depends on the CPU (it changes with NumPy limited to its baseline "
+                              f"instructions, {baseline})\n" + (again.stderr.strip() or "\n".join(diff)))
+    return errors, len(examples), cpu_checked
 
 
 def main():
@@ -122,13 +150,17 @@ def main():
     notes = [p.resolve() for p in args.notes] or sorted(p for p in (ROOT / "docs").iterdir() if NOTE_RE.match(p.name))
     if not notes:
         sys.exit("no notes found")
-    errors, total = [], 0
+    baseline = numpy_baseline()
+    errors, total, cpu_total = [], 0, 0
     for path in notes:
-        found, count = check(path)
+        found, count, cpu_checked = check(path, baseline)
         errors += found
         total += count
+        cpu_total += cpu_checked
         print(f"{'FAIL' if found else 'ok  '} {path.relative_to(ROOT)} ({count} example{'s' * (count != 1)})")
-    print(f"\n{len(notes)} notes, {total} examples, {len(errors)} problem{'s' * (len(errors) != 1)}")
+    cpu_note = (f"{cpu_total} also run with NumPy limited to {baseline}" if baseline
+                else "CPU check skipped: NumPy not installed")
+    print(f"\n{len(notes)} notes, {total} examples ({cpu_note}), {len(errors)} problem{'s' * (len(errors) != 1)}")
     for error in errors:
         print(f"\n{error}")
     sys.exit(1 if errors else 0)
