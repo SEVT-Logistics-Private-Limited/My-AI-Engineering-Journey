@@ -15,7 +15,7 @@
 
 | 0 failures | 1,200 / 1,200 | 3,000 / 3,000 |
 |:---:|:---:|:---:|
-| in every gate, Phases 2–10 and Stage 2 (14 failures found on the way, each root-caused and fixed) | held-out typed sentences read by the planner service and carried out, all 12 station pairs | mixed commands in a row through the whole robot side, refusals included |
+| in every gate, Phases 2–10 and Stage 2 (14 failures found during development, all fixed, none open) | held-out typed sentences read by the planner service and carried out, all 12 station pairs | mixed commands in a row through the whole robot side, refusals included |
 
 **[Try the demo](https://abcd.yellowsea-1b2af215.centralindia.azurecontainerapps.io/)**: no sign-in. It runs only while someone has it open: the first visit after a quiet spell takes about 25 seconds (24.3 s measured) while the app starts.
 
@@ -87,7 +87,7 @@ Every gate as measured, each on fresh seeds and at a fixed commit, 0 failures re
 
 ## Failures found and fixed
 
-Fourteen failures stopped a gate or check. Each has its root cause, fix and regression test in [docs/failures.md](docs/failures.md).
+14 failures were found during development, and **all 14 are fixed; none are open.** Each stopped its gate or check until it had a root cause, a fix and a regression test (all in [docs/failures.md](docs/failures.md)); every gate now passes with 0 failures.
 
 | # | Where | Root cause, in short | Fix |
 |---|---|---|---|

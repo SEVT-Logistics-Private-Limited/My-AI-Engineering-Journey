@@ -76,7 +76,7 @@ It builds on the Vision-RL project: the same trained pick and place skills run u
 | Held-out typed sentences read by the planner service, end to end | **1,200/1,200** moves, **144/144** refusals |
 | The web demo's own code path, commands in a row | **300/300** |
 
-Fourteen failures stopped a gate on the way; each one has a root cause, a fix and a regression test ([failures](projects/pickplace-abcd/docs/failures.md)).
+14 failures were found during development, and **all 14 are fixed**: each has a root cause, a fix and a regression test in CI, and every gate now passes with 0 failures. None are open ([failures](projects/pickplace-abcd/docs/failures.md)).
 
 ```mermaid
 flowchart LR
@@ -121,7 +121,7 @@ Python · FastAPI · Gemini API · ChromaDB · multilingual-e5 · RAG · Server-
 |---|---|---|
 | **Learning AI from the basics** | [Engineering notes](docs/README.md), in order from [CPU](docs/01-cpu.md) | Each note's *In our project* section shows the idea in real code |
 | **An engineer looking at the robot** | [Vision-RL write-up](projects/vision-rl-pickplace/README.md) → [How it works](projects/vision-rl-pickplace/docs/how-it-works.md) | [Engineering challenges](projects/vision-rl-pickplace/docs/engineering-challenges.md): fourteen problems, their root causes and measured fixes |
-| **Interested in reliability** | [Pick & Place ABCD write-up](projects/pickplace-abcd/README.md) → [Results](projects/pickplace-abcd/docs/results.md) | [Failures](projects/pickplace-abcd/docs/failures.md): fourteen gate failures, each with its root cause, fix and regression test |
+| **Interested in reliability** | [Pick & Place ABCD write-up](projects/pickplace-abcd/README.md) → [Results](projects/pickplace-abcd/docs/results.md) | [Failures](projects/pickplace-abcd/docs/failures.md): fourteen failures found during development, all fixed, each with its root cause, fix and regression test |
 | **Interested in the language-to-robot link** | [Instructions and the planner link](projects/vision-rl-pickplace/docs/instructions.md) | The [plan spec](projects/vision-rl-pickplace/tests/fixtures/plan_spec_v1/PLAN_SPEC.md) shared by both repositories |
 | **An engineer looking at LLM apps** | [Yodha write-up](projects/telugu-voice-assistant/README.md) → [How it works](projects/telugu-voice-assistant/docs/how-it-works.md) | [Security](projects/telugu-voice-assistant/docs/security.md) and the [Telugu language model](projects/telugu-voice-assistant/docs/telugu-model.md) |
 | **Short on time** | The demo above, then the [robot results](projects/vision-rl-pickplace/docs/results.md) | The [roadmap](ROADMAP.md) |
