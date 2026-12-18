@@ -1,0 +1,137 @@
+{
+  "planner": "http://127.0.0.1:8000",
+  "key": "2d93d7d67f9cf71979485004dd1d53ba864e6c3e",
+  "sentences_sha256": "15b443575bfa2a661f8918a8a65b7d5ee77a1b735df0243d5b30cc477ba3bb11",
+  "sentences": {
+    "moves": 1200,
+    "refusals": 144
+  },
+  "excluded": 120,
+  "scale": 1.0,
+  "seeds": [
+    86600,
+    87943
+  ],
+  "pass": true,
+  "tests": {
+    "health": true,
+    "contract": true,
+    "moves": true,
+    "refusals": true
+  },
+  "health": {
+    "pass": true,
+    "body": {
+      "status": "ok",
+      "spec_version": "2",
+      "planner_version": "2.1.0",
+      "reader": "rules"
+    }
+  },
+  "contract": {
+    "healthy": true,
+    "cases": 60,
+    "pass_count": 60,
+    "pass": true,
+    "by_category": {
+      "different_instruction_wording": "10/10",
+      "impossible_plan": "10/10",
+      "invalid_request": "10/10",
+      "station_variation": "10/10",
+      "unsupported_object": "5/5",
+      "valid_instruction": "15/15"
+    },
+    "answer_ms": {
+      "mean": 2.45,
+      "p95": 3.49,
+      "max": 4.54
+    },
+    "failures": []
+  },
+  "moves": {
+    "episodes": 1200,
+    "success": 1200,
+    "by_pair": {
+      "A>B": "100/100",
+      "A>C": "100/100",
+      "A>D": "100/100",
+      "B>A": "100/100",
+      "B>C": "100/100",
+      "B>D": "100/100",
+      "C>A": "100/100",
+      "C>B": "100/100",
+      "C>D": "100/100",
+      "D>A": "100/100",
+      "D>B": "100/100",
+      "D>C": "100/100"
+    },
+    "by_naming": {
+      "colour": "199/199",
+      "corner": "270/270",
+      "letter": "256/256",
+      "name": "224/224",
+      "station": "251/251"
+    },
+    "failures_by_stage": {},
+    "failures_by_phase": {},
+    "answer_sources": {
+      "planner": 1200
+    },
+    "planner_retries": 0,
+    "robot_reading_agrees": 1200,
+    "check": {
+      "at_b_only": 1200,
+      "seen_at_b_only": 1200
+    },
+    "pick_recoveries": {
+      "missed": 4,
+      "diagonal": 4
+    },
+    "replaced": 0,
+    "place_distance_mm": {
+      "mean": 4.0,
+      "p95": 10.83,
+      "max": 18.1
+    },
+    "plan_ms": {
+      "mean": 4.48,
+      "p95": 8.62,
+      "max": 21.71
+    },
+    "seconds_per_command": {
+      "mean": 2.79,
+      "p95": 3.92,
+      "max": 5.67
+    },
+    "failures": []
+  },
+  "refusals": {
+    "cases": 144,
+    "pass_count": 144,
+    "by_category": {
+      "already_there": "24/24",
+      "no_destination": "24/24",
+      "other_object": "24/24",
+      "two_destinations": "24/24",
+      "unknown_station": "24/24",
+      "wrong_from": "24/24"
+    },
+    "answer_sources": {
+      "planner": 144
+    },
+    "moved": 0,
+    "plan_ms": {
+      "mean": 3.35,
+      "p95": 5.37,
+      "max": 15.92
+    },
+    "failures": []
+  },
+  "timing": {
+    "wall_s": 931.3,
+    "workers": 4,
+    "cpus": 4,
+    "commands": 1344,
+    "commands_per_s": 1.443
+  }
+}

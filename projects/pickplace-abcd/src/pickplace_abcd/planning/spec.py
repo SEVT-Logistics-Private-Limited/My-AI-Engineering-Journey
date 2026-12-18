@@ -8,12 +8,10 @@ loads them and adds the checks a schema cannot express:
   being the answer to *that* request: the object the request selects and its destination. The robot never runs a
   plan that does not match what it asked for.
 
-**Instruction-only requests (Phase 9, spec v2.1 amendment).** A request without ``destination_station`` asks the
-planner to read the destination from ``instruction``. The vendored v2 schema still requires the field, so such a
-request is checked against the same schema with only that requirement dropped (the amendment the planner side
-adopts in v2.1; once v2.1 is vendored this is a no-op). For it, ``check_plan`` cannot compare PLACE with a
-destination the robot did not send: the plan must still be well formed and move the requested object, and the
-caller records the planner's PLACE as the destination.
+**Instruction-only requests (Phase 9, spec v2.1).** A request without ``destination_station`` asks the planner to
+read the destination from ``instruction``; the vendored v2.1 request schema makes the field optional. For such a
+request, ``check_plan`` cannot compare PLACE with a destination the robot did not send: the plan must still be well
+formed and move the requested object, and the caller records the planner's PLACE as the destination.
 * ``check_error``: the error schema (one of the four codes, a non-empty message).
 
 Each raises ``ContractError`` with the reason; nothing is coerced or repaired.
@@ -55,9 +53,7 @@ def load_cases(name: str = "plan_cases_v2.jsonl") -> list[dict]:
 def _validators() -> dict[str, Draft202012Validator]:
     request = load("request_schema_v2.json")
     request["properties"]["scene"] = load("scene_schema_v2.json")     # inline the $ref, as the planner does
-    instruction_only = json.loads(json.dumps(request))                  # v2.1: destination_station optional
-    instruction_only["required"] = [k for k in request["required"] if k != "destination_station"]
-    out = {"request": request, "request_instruction_only": instruction_only, "plan": load("plan_schema_v2.json"), "error": load("error_response_schema_v2.json"),
+    out = {"request": request, "plan": load("plan_schema_v2.json"), "error": load("error_response_schema_v2.json"),
            "scene": load("scene_schema_v2.json")}
     for schema in out.values():
         Draft202012Validator.check_schema(schema)
@@ -73,11 +69,8 @@ def _schema(kind: str, body: Any) -> None:
 
 
 def check_request(request: Any) -> None:
-    """The v2 request schema; a request without ``destination_station`` is an instruction-only request (v2.1)."""
-    if isinstance(request, dict) and "destination_station" not in request:
-        _schema("request_instruction_only", request)
-    else:
-        _schema("request", request)
+    """The v2.1 request schema; a request without ``destination_station`` is an instruction-only request."""
+    _schema("request", request)
 
 
 def instruction_only(request: dict) -> bool:
