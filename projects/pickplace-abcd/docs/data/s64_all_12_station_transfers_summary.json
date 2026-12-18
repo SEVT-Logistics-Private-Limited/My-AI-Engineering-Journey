@@ -1,0 +1,36 @@
+{
+  "test_suite": "S64_all_12_directed_station_transfers",
+  "project": "pickplace-abcd",
+  "execution_environment": "Colab simulation",
+  "policy_runtime": "numpy",
+  "source_artifact": "/content/S64_results/all_12_transfer_results.json",
+  "artifact_type": "summary_from_reported_console_output",
+  "raw_source_json_committed": false,
+  "summary": {
+    "total_transfers": 12,
+    "passed": 12,
+    "failed": 0,
+    "all_outcomes_success": true,
+    "all_camera_verified": true
+  },
+  "transfers": [
+    {"from": "STATION_A", "to": "STATION_B", "outcome": "success", "camera_verified": true},
+    {"from": "STATION_A", "to": "STATION_C", "outcome": "success", "camera_verified": true},
+    {"from": "STATION_A", "to": "STATION_D", "outcome": "success", "camera_verified": true},
+    {"from": "STATION_B", "to": "STATION_A", "outcome": "success", "camera_verified": true},
+    {"from": "STATION_B", "to": "STATION_C", "outcome": "success", "camera_verified": true},
+    {"from": "STATION_B", "to": "STATION_D", "outcome": "success", "camera_verified": true},
+    {"from": "STATION_C", "to": "STATION_A", "outcome": "success", "camera_verified": true},
+    {"from": "STATION_C", "to": "STATION_B", "outcome": "success", "camera_verified": true},
+    {"from": "STATION_C", "to": "STATION_D", "outcome": "success", "camera_verified": true},
+    {"from": "STATION_D", "to": "STATION_A", "outcome": "success", "camera_verified": true},
+    {"from": "STATION_D", "to": "STATION_B", "outcome": "success", "camera_verified": true},
+    {"from": "STATION_D", "to": "STATION_C", "outcome": "success", "camera_verified": true}
+  ],
+  "validation_notes": [
+    "This summary records the S64 console results reported in the working conversation.",
+    "The original raw JSON file remains at the Colab path listed in source_artifact and was not available to this GitHub operation.",
+    "These are simulation results, not physical robot validation.",
+    "This result does not claim that the entire repository test suite was run by S64."
+  ]
+}
