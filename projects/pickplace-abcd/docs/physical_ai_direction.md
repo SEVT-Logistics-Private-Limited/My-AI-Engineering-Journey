@@ -41,6 +41,23 @@ Full plan with steps and exit gates: *Physical_AI_Staged_Plan.pdf* (16 Dec 2026,
 - Plan Spec v2.1, extended with a `NAVIGATE_TO` step.
 - Fault injection from the regression tests.
 
+## Candidate robot sources (from the user, 18 Dec 2026)
+
+The robots we are looking at. Use them once Stage 1 decision 2 (the robot) is signed; nothing waits on them before that.
+
+| Repository | What it gives us | Simulator |
+|---|---|---|
+| [google-deepmind/mujoco_menagerie](https://github.com/google-deepmind/mujoco_menagerie) | Curated, tested robot models (arms such as the Panda and UR, mobile bases, Unitree legged robots and humanoids) | MuJoCo |
+| [robot-descriptions/robot_descriptions.py](https://github.com/robot-descriptions/robot_descriptions.py) | One Python import that loads URDF / MJCF robot models from many sources, Menagerie included | Any (URDF or MJCF) |
+| [unitreerobotics/unitree_mujoco](https://github.com/unitreerobotics/unitree_mujoco) | Unitree robots in MuJoCo through the same control interface as the real robots (sim-to-real path) | MuJoCo |
+| [unitreerobotics/unitree_rl_gym](https://github.com/unitreerobotics/unitree_rl_gym) | Reinforcement-learning training for Unitree legged robots and humanoids, with a MuJoCo sim-to-sim check | Isaac Gym, MuJoCo |
+
+Before using them, take these to the lead with the Stage 1 record:
+
+- **Robot type.** Decision 2 recommends one 7-DoF arm + parallel-jaw gripper on a **wheeled** base. Unitree's robots are **legged** (quadrupeds) and **humanoids**. Choosing one changes decision 2 and adds walking and balance: more data, more failure modes and a new safety concern (falls), which needs its own stage label and limits in code.
+- **Simulator.** Three of the four are MuJoCo-based; the staged plan uses Isaac Lab. MuJoCo runs on a CPU, so a MuJoCo route could start Stage 3-style bring-up with no GPU cost; Isaac Lab needs an RTX GPU. A real cost option, and the lead's call (decisions 3 and 6).
+- **Licences.** Each model carries its own licence (Menagerie lists one per robot). Check it before copying a model into this repository; prefer loading it as a dependency.
+
 ## Staged plan (each stage gated; money only after the previous gate)
 
 | Stage | Goal | Needs |
