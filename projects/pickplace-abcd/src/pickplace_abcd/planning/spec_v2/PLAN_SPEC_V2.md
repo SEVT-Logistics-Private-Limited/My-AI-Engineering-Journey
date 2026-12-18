@@ -1,6 +1,6 @@
 # Robot Planner — Plan Specification V2
 
-**Status:** DRAFT — Pending approval by both collaborators
+**Status:** APPROVED v2.1 — approved by both collaborators on 18 Dec 2026 (commit 3765253)
 **Specification version:** 2
 **Supported object:** RED_BLOCK
 **Confidence threshold:** 0.90
@@ -12,8 +12,9 @@ This specification defines an independent planning contract for V2.
 The planner converts a structured request and a supplied scene into
 a validated four-step manipulation plan.
 
-The natural-language instruction provides human-readable context.
-Structured request fields are authoritative for deterministic planning.
+When `destination_station` is sent, it is authoritative. When it is
+not sent, the planner reads the destination from the instruction,
+using only the exact phrases in section 4.1, and refuses anything else.
 
 ## 2. Station vocabulary
 
@@ -45,15 +46,55 @@ A request contains:
 
 - `spec_version`: required; must be "2"
 - `instruction`: required, non-empty human-readable description
-- `destination_station`: required, non-empty structured destination
+- `destination_station`: optional, non-empty structured destination
 - `object_id`: optional object-instance selector
 - `scene`: required current objects and station state
 
-The `destination_station` field is authoritative for planning.
-It must identify one of the four defined stations.
+When present, the `destination_station` field is authoritative for
+planning and the instruction is not read. It must identify one of the
+four defined stations.
 
-The `instruction` field is descriptive context only. The planner must
-not extract or infer the destination from the instruction.
+When `destination_station` is absent, the planner reads the
+destination (and an optional "from" station) from `instruction`, as
+defined in section 4.1.
+
+### 4.1 Reading the instruction (v2.1)
+
+Upper or lower case does not matter, except in the list rule below.
+Hyphens count as spaces. A station may be named in five ways:
+
+| Way | Words | Example | Reads as |
+|---|---|---|---|
+| Letter | A-D after to, into, onto, at, in, on, toward(s), from, off or the, or as the first word | "move the block to c" | STATION_C |
+| Station + letter | station a ... station d | "put it at station b" | STATION_B |
+| Station name | STATION_A ... STATION_D | "move to STATION_D" | STATION_D |
+| Corner | front/back/rear + left/right | "take it to the back right" | STATION_C |
+| Colour + place word | green (A), blue (B), purple or violet (C), yellow (D), followed by station, zone, area, spot, pad, corner, side or place | "put the block in the yellow zone" | STATION_D |
+
+Corners are seen from the robot facing the front: A front-left,
+B back-left, C back-right, D front-right.
+
+"from X" or "off X" names the station the block should be taken from.
+If the block is not at X, the answer is PLAN_NOT_POSSIBLE.
+
+Refusals (the reader never guesses):
+
+| Situation | Error code |
+|---|---|
+| Empty instruction, or longer than 1000 characters | INVALID_REQUEST |
+| No destination named | INVALID_REQUEST |
+| Two different destinations ("to A and B", "B or D", "C then A": and/or/then before a single capital letter) | INVALID_REQUEST |
+| More than one "from" station | INVALID_REQUEST |
+| A station that does not exist (station e, STATION_X) | INVALID_STATION |
+| Any object other than the red block (ball, cup, blue block, ...) | UNSUPPORTED_OBJECT |
+| "from X" but the block is not at X | PLAN_NOT_POSSIBLE |
+| The block is already at the destination | PLAN_NOT_POSSIBLE |
+
+Lower-case words are not a second destination: "move the block and a
+cube to C" reads as C, and "move it to C and a bit left" reads as C.
+
+Check order: request schema, then the instruction, then the scene and
+the selected object, then "from X", then the move checks.
 
 The source station is derived from the selected object's
 `current_station`.
@@ -101,7 +142,7 @@ identify the exact object instance. The four-action sequence remains fixed.
 ## 7. Planning validation
 
 A plan is possible only when:
-- The requested object type is RED_BLOCK.
+- The selected object in the scene must have type RED_BLOCK.
 - Exactly one object is selected, using object_id when necessary.
 - The source station is valid and reachable.
 - The destination station is valid, reachable, and empty.
@@ -115,6 +156,16 @@ A plan is possible only when:
 - Confidence < 0.90: reject with PLAN_NOT_POSSIBLE.
 
 A confidence score alone does not override scene validation.
+
+### Current implementation status (non-normative)
+
+The deterministic planner currently assigns a fixed confidence of 0.95.
+The response validator rejects a response below 0.90 by raising a
+validation exception. It does not currently convert that condition into
+a standard PLAN_NOT_POSSIBLE error response.
+
+The runtime behavior must be aligned with the normative confidence rule
+before full implementation conformance is claimed.
 
 ## 9. Error codes
 
@@ -143,3 +194,7 @@ ambiguous objects, or produce a plan for an occupied destination.
 This document and its schemas are drafts until reviewed and approved
 by both collaborators. The same approved files must be used by the
 planner and simulation workstreams.
+
+## Changelog
+
+- v2.1 (18 Dec 2026): `destination_station` is optional; when it is absent the planner reads the destination from the instruction (section 4.1). Approved by Rekha (planner) and Rishi (robot) on commit 3765253.

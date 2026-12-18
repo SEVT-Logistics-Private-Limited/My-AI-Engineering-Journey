@@ -1,6 +1,6 @@
 # Pick & Place ABCD
 
-**Move the block between four stations around the arm**: *"move the block from A to C"*. The robot finds the block, picks it, swings it and places it, for all 12 station pairs, with 0 failures in every gate. In development: see the [roadmap](ROADMAP.md).
+**Move the block between four stations around the arm**: *"move the block from A to C"*. The robot finds the block, picks it, swings it and places it, for all 12 station pairs, with 0 failures in every gate, including end to end with the planner side's service reading typed sentences (Phase 9). See the [roadmap](ROADMAP.md).
 
 ```
           A (+45°)        D (−45°)

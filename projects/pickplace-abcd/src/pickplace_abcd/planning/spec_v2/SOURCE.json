@@ -1,17 +1,18 @@
 {
   "repository": "SEVT-Logistics-Private-Limited/Robot_Brain_project",
   "branch": "consolidate-source-repositories",
+  "tag": "spec-v2.1",
   "path": "spec_v2/",
-  "commit": "3e0af6681c7f7cc042a974146cb84bcf835243ce",
-  "status": "DRAFT (pending joint approval)",
+  "commit": "2d93d7d67f9cf71979485004dd1d53ba864e6c3e",
+  "status": "APPROVED v2.1 (both collaborators, 18 Dec 2026)",
   "sha256": {
-    "PLAN_SPEC_V2.md": "7013ee3e4d6012ec1740e68b2fafbaec5d254c2f6023387619e472a8b962c603",
+    "PLAN_SPEC_V2.md": "741c5e7d4ef2a6ef2e1af80c442ad9384022c1392d541a88634ebd658f2edb9c",
     "error_response_schema_v2.json": "abf30d335d2fb81c5a622221d8ddcc32db8492b764091ea11deffefaffa58be9",
     "errors_v2.json": "24ba6fb0d2cb45f05e59df4f1434a8d4fb03a6fe899219e6b4ce2993ac4bf569",
     "plan_cases_v2.jsonl": "c3820b91c92267e772bd8b2c378834320103463f2aa5eb6110d0e6fa4a2929e9",
     "plan_response_cases_v2.jsonl": "0e731adc557acfb0cb575c15ab84adc1f26ce47bfd6a2acbd6ebb42ba96e92c8",
     "plan_schema_v2.json": "d46806d843a677235b7135df214c177b3b8a935c48374261c1920bc5dc849b79",
-    "request_schema_v2.json": "078c7bd33d7a607b95fd460f8a19abd51c35155238748dac84cd38e755648eb1",
+    "request_schema_v2.json": "b2fc55569a97fcbae2b0c596d00fe7a35691e5a36a4cfeb74ec18f8add81f9ed",
     "scene_schema_v2.json": "2bfd3b0c216a4d9b85c5ff3a8d98beb56acbebe719f8a91dc47efd0fa3bc42ec"
   }
 }

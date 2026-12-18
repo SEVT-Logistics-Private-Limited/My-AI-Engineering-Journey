@@ -32,5 +32,5 @@ The repository's [quality bar](../../ROADMAP.md#quality-bar-zero-failures) appli
 | 6 | Place at the target station | 12 × 300 full runs, plus 12 × 300 rotated | Done ([results](docs/design.md#phase-6-gate-results), [F10–F11](docs/failures.md)) |
 | 7 | Executor, spec v2, rule planner | Shared cases 100%; 12 × 300 through the executor | Done ([results](docs/design.md#phase-7-gate-results), [F12](docs/failures.md)) |
 | 8 | Release verification | Full matrix plus 3,000 mixed in a row | Done ([results](docs/results.md#phase-8-release-verification)) |
-| 9 | Real planner (with Person A) | 1,200/1,200 end to end (held-out sentences, the planner reads them), plus 144/144 refusals | Robot side ready (planner-reads mode, sentences, gate script; [dry run](docs/planner_integration.md#phase-9-the-planner-reads-the-instruction)). Waits on the planner side's tagged release `planner-v2.1.0` (spec v2.1) |
+| 9 | Real planner (with Person A) | 1,200/1,200 end to end (held-out sentences, the planner reads them), plus 144/144 refusals | Done: 1,200/1,200 and 144/144 against `planner-v2.1.0`, spec v2.1 approved and vendored ([results](docs/results.md#phase-9-the-planner-sides-release)) |
 | 10 | (Optional) web demo, own Azure app | Smoke tests; live app untouched | |

@@ -7,8 +7,7 @@
   "required": [
     "spec_version",
     "instruction",
-    "scene",
-    "destination_station"
+    "scene"
   ],
   "properties": {
     "spec_version": {
@@ -29,7 +28,7 @@
     "destination_station": {
       "type": "string",
       "minLength": 1,
-      "description": "Requested destination station. Valid station names: STATION_A, STATION_B, STATION_C, STATION_D. Unknown names map to INVALID_STATION."
+      "description": "Optional. When present it is authoritative. When absent the planner reads the destination from instruction (instruction_reader_v2). Valid names: STATION_A, STATION_B, STATION_C, STATION_D. Unknown names map to INVALID_STATION."
     }
   }
 }

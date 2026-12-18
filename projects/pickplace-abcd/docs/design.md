@@ -333,7 +333,7 @@ Sweep 2: let-go retries in 57 flat and 55 rotated places (1.6%), 0 learned; 0 re
 
 ## Phase 7: executor, Plan Spec v2, rule planner
 
-A typed instruction in, the block moved, or a labelled stop before any motion. The contract is the planner side's **Plan Spec v2** (DRAFT), vendored byte for byte with its source commit and hashes ([spec_v2/](../src/pickplace_abcd/planning/spec_v2/README.md)); how the robot and the planner talk, and the notes for the planner side, are in [planner_integration.md](planner_integration.md).
+A typed instruction in, the block moved, or a labelled stop before any motion. The contract is the planner side's **Plan Spec v2.1** (approved by both collaborators, 18 Dec 2026), vendored byte for byte with its source commit and hashes ([spec_v2/](../src/pickplace_abcd/planning/spec_v2/README.md)); how the robot and the planner talk, and the notes for the planner side, are in [planner_integration.md](planner_integration.md).
 
 | Module | What |
 |---|---|

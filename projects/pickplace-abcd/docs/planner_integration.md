@@ -1,9 +1,11 @@
 # Planner integration (Plan Spec v2)
 
 How the robot (this project) talks to the planner service (the planner side, `Robot_Brain_project/spec_v2`), what it
-checks, and how to test a planner against the robot. The contract is the planner side's **Plan Spec v2 (DRAFT)**,
-vendored byte for byte in [`src/pickplace_abcd/planning/spec_v2/`](../src/pickplace_abcd/planning/spec_v2/README.md)
-(source commit `3e0af66`).
+checks, and how to test a planner against the robot. The contract is the planner side's **Plan Spec v2.1
+(APPROVED by both collaborators, 18 Dec 2026)**, vendored byte for byte in
+[`src/pickplace_abcd/planning/spec_v2/`](../src/pickplace_abcd/planning/spec_v2/README.md) (source commit `2d93d7d`,
+tag `spec-v2.1`; release `planner-v2.1.0` is the same commit). Sections below that name commit `3e0af66` describe
+measurements on the earlier v2 draft.
 
 ## The exchange
 
@@ -97,9 +99,9 @@ already is; a refusal stops the robot before any motion. The plan's PLACE is the
 reading is recorded beside it (`robot_reading`) but never overrides the planner. Phases 7-8 (`reader="robot"`,
 the default) are unchanged.
 
-**The contract until v2.1 is vendored.** The vendored v2 schema still requires `destination_station`.
-`spec.check_request` checks a request without it against the same schema with only that requirement dropped (the
-v2.1 amendment; a no-op once v2.1 is vendored). The rule planner (`rules.plan`, `planning/server.py`) reads such
+**The contract.** The vendored v2.1 request schema makes `destination_station` optional, so
+`spec.check_request` checks both kinds of request against the planner side's own schema. (Before v2.1 was
+vendored, the robot dropped only that requirement from the v2 schema; that stop-gap is removed.) The rule planner (`rules.plan`, `planning/server.py`) reads such
 requests the way the planner side's reference does (read the sentence, then the scene, then "from X" against
 where the block is), so the gate runs end to end before the planner side's release.
 
@@ -128,6 +130,53 @@ python scripts/phase9_gate.py --key <planner release commit> --seeds 86600-87943
 The planner runs locally from its tagged commit (`uvicorn --app-dir spec_v2 api_v2:app --port 8000`), as in the
 measurement above; no cloud deployment is needed for Phase 9.
 
+### Phase 9 gate result (18 Dec 2026): PASS
+
+The planner side's release `planner-v2.1.0` (commit `2d93d7d`, the same commit as tag `spec-v2.1`), served locally
+from that tag with `uvicorn --app-dir spec_v2 api_v2:app --port 8000`. Robot side at `036b631`. Key = the release
+commit; reserved seeds 86600-87943, first use; 4 workers ([data](data/phase9.json)).
+
+```bash
+python scripts/phase9_gate.py --key 2d93d7d67f9cf71979485004dd1d53ba864e6c3e --seeds 86600-87943 \
+    --planner-url http://127.0.0.1:8000 --exclude docs/data/phase9_exclude.jsonl --workers 4 --json docs/data/phase9.json
+```
+
+| Test | Result |
+|---|---|
+| Health | `{"status": "ok", "spec_version": "2", "planner_version": "2.1.0", "reader": "rules"}` |
+| Contract: 60 shared v2 cases over HTTP | **60/60** (every category full); answer 2.45 ms mean, 4.54 ms max |
+| Moves: 12 pairs x 100 held-out sentences | **1,200/1,200**; every pair 100/100; every plan from the planner (0 fallbacks, 0 retries); block at b only and seen at b only 1,200/1,200 |
+| By naming | colour 199/199, corner 270/270, letter 256/256, name 224/224, `station x` 251/251 |
+| Refusals: 6 categories x 24 | **144/144** (every category 24/24, each the expected error code from the planner); nothing moved |
+| Robot's own reading agrees with the planner | 1,200/1,200 (recorded only; it never overrides the planner) |
+| Recoveries | pick diagonal 4, missed 4, all recovered; 0 re-places |
+| Place error | 4.00 mm mean, 10.83 mm p95, 18.10 mm max (zone half-width 50 mm) |
+| Plan time inside a command | 4.48 ms mean, 21.71 ms max (moves); 3.35 ms mean, 15.92 ms max (refusals) |
+| Time | 2.79 s per move (mean), 5.67 s max; 1,344 commands in 931.3 s (1.44 commands/s, 4 workers) |
+
+- **Sentence set:** SHA-256 `15b443575bfa2a661f8918a8a65b7d5ee77a1b735df0243d5b30cc477ba3bb11`; anyone can
+  regenerate it from the key.
+- **Excluded:** the planner side's own development sentences from the release
+  ([`data/phase9_exclude.jsonl`](data/phase9_exclude.jsonl): its `plan_cases_v2_instruction.jsonl`, 61 lines, then
+  `plan_cases_v2.jsonl`, 60 lines; 120 sentences, 98 unique; file SHA-256 `f53126fa...`).
+- **What the planner is:** the release reads the instruction with the agreed §4.1 grammar (its health says
+  `reader: "rules"`); no trained language model is involved. Phase 9 shows that the planner side's service, not the
+  robot, reads held-out sentences and that the whole path holds end to end.
+- **What this supports:** 0 failures in 1,200 moves bounds the move failure rate below 0.25%, and 0 in 144
+  refusals below 2.1% (95% confidence), in simulation, with this release and the agreed grammar.
+
+### Executor gate on the vendored v2.1
+
+After vendoring the approved v2.1 files (this commit), the Phase 7 executor gate against the same release, on
+tuning seeds (a check, not a gate):
+
+```bash
+python scripts/executor_gate.py --seeds 30000-33599 --scale 0.1 --workers 4 --planner-url http://127.0.0.1:8000
+```
+
+**PASS**: contract 60/60; stops 34/34 (max change 1.10e-07); matrix 360/360 (every pair 30/30, every plan from the
+planner, block at b only and seen at b only 360/360); place 3.74 mm mean, 13.98 mm max; 1.34 commands/s.
+
 ### Dry runs (tuning seeds; not the gate)
 
 Code at commit `f6ecc9a`, camera mode, release switches on, block at any yaw, 4 workers.
@@ -150,8 +199,7 @@ Full-size run against the prototype ([data](data/phase9_dryrun_prototype.json)),
 | Time | 2.11 s per command; 1,344 commands in 11.8 min on 4 cores |
 
 This shows the robot side, the sentence set and the gate work end to end with a planner built to the
-implementation plan. It is not the Phase 9 result: that needs the planner side's own frozen release, a key
-drawn from it, and the reserved gate seeds.
+implementation plan. It is not the Phase 9 result, which is [above](#phase-9-gate-result-18-dec-2026-pass).
 
 ## Notes on the draft for the planner side
 

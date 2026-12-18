@@ -1,6 +1,7 @@
 # Next direction: Physical AI (lead's input, 16 Dec 2026)
 
-Status: **proposed, not started**. Nothing here changes the release path. Phase 9 closes first.
+Status: **proposed, not started**. Nothing here changes the release path. Stage 0 is done: Phase 9 passed on
+18 Dec 2026 ([results](results.md#phase-9-the-planner-sides-release)); Stage 1 (the decision record with the lead) is next.
 Full plan with steps and exit gates: *Physical_AI_Staged_Plan.pdf* (16 Dec 2026, draft for discussion with the lead).
 
 ## What the lead asked for
@@ -41,7 +42,7 @@ Full plan with steps and exit gates: *Physical_AI_Staged_Plan.pdf* (16 Dec 2026,
 
 | Stage | Goal | Needs |
 |---|---|---|
-| 0 | Close Phase 9 | Planner release |
+| 0 | Close Phase 9 (**done**, 18 Dec 2026) | Planner release |
 | 1 | Decision record with the lead: goal, robot, compute, navigation stack, success measures, budget | Lead sign-off |
 | 2 | Simulator-independent foundations, proven in PyBullet. 2.1 LeRobot schema, mobile-ready; 2.2 recorder (300/300 bit-identical on vs off, replay 300/300, wrist camera); 2.3 takeover switch, safety-filtered; 2.4 small expert dataset | No cost, ~2 weeks |
 | 3 | Isaac Lab bring-up on ABCD (known task): 12 × 300 parity gate, recorder and takeover adapters, throughput | RTX machine |

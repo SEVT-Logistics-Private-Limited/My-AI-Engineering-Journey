@@ -25,6 +25,14 @@ def test_vendored_files_are_the_recorded_ones():
             f"{name} differs from the planner side's commit {SOURCE['commit'][:7]}: copy, don't edit (README.md)")
 
 
+def test_the_vendored_spec_is_the_approved_v21_release():
+    """Phase 9 runs against the approved release (tag spec-v2.1); v2.1 makes destination_station optional."""
+    assert SOURCE["commit"] == "2d93d7d67f9cf71979485004dd1d53ba864e6c3e" and SOURCE["status"].startswith("APPROVED v2.1")
+    request = spec.load("request_schema_v2.json")
+    assert request["required"] == ["spec_version", "instruction", "scene"]
+    assert "destination_station" in request["properties"]
+
+
 def test_the_shared_cases_are_the_agreed_sixty():
     assert len(CASES) == 60 and len({c["case_id"] for c in CASES}) == 60
     assert set(RESPONSES) == {c["case_id"] for c in CASES}

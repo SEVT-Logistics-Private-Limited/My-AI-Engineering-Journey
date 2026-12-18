@@ -13,6 +13,7 @@ Every gate, as measured, with 0 failures required. Each row links to its full wr
 | 6 | Full chain: 12 × 300 flat, 12 × 300 rotated (+ learned place 1,800) | **PASS** 3,600/3,600, 3,600/3,600 (1,800/1,800) ([results](design.md#phase-6-gate-results)) | `c567efc` · 65000–72199 |
 | 7 | Executor: 60 shared cases, 34 stops, 12 × 300 commands | **PASS** 60/60, 34/34, 3,600/3,600 ([results](design.md#phase-7-gate-results)) | `ece7d9d` · 75800–79399 |
 | 8 | Release verification (below) | **PASS** 60/60, 34/34, 3,600/3,600, 3,600/3,600, 3,000/3,000 in a row ([below](#phase-8-release-verification)) | `611d0d9` · 79400–86599, 90000–92999 |
+| 9 | Planner side's release `planner-v2.1.0` reads held-out sentences: health, 60 shared cases, 12 × 100 moves, 6 × 24 refusals | **PASS** 60/60, 1,200/1,200, 144/144 ([below](#phase-9-the-planner-sides-release)) | `036b631` + planner `2d93d7d` · 86600–87943 |
 
 ## Phase 8: release verification
 
@@ -70,3 +71,27 @@ Before the release run, on tuning seeds at the same code: a 10% look at contract
 | Mixed, full | 17200–20199 | | | | | 3,000/3,000 (longest run 3,000) | none |
 
 The mixed tuning run: moves 2,399/2,399 and refusals 601/601 (already there 148, wrong "from" 120, other object 121, no such station 112, no single destination 100); 2,547 plans, all from the planner; the most a refusal moved anything was 6.16e-07; place distance mean 4.01 mm, max 18.44 mm; 1.90 commands/s on 4 workers (a refusal costs well under a second).
+
+## Phase 9: the planner side's release
+
+The planner side's service, not the robot, reads the typed sentence: the robot sends the instruction without a
+destination (Plan Spec v2.1, approved by both collaborators on 18 Dec 2026), checks the answer, and moves the block.
+The release is `planner-v2.1.0` (commit `2d93d7d`), run locally from its tag; the sentences are drawn from the
+release commit, so neither side could tune on them, and the planner side's own development sentences are excluded.
+First run on the reserved seeds 86600–87943; 0 failures, so the rerun range 87944–89287 stays unused.
+
+| Test | Result |
+|---|---|
+| Health | PASS (`planner_version` 2.1.0) |
+| Contract: 60 shared v2 cases over HTTP | 60/60 |
+| Moves: 12 pairs × 100 held-out sentences | 1,200/1,200; every pair 100/100; every plan from the planner; block at b only and seen at b only 1,200/1,200 |
+| Refusals: 6 categories × 24 | 144/144; every category 24/24; nothing moved |
+
+Failures by stage (`plan` / `perception` / `grasp` / `place`): none. Place error 4.00 mm mean, 18.10 mm max;
+2.79 s per move; 1,344 commands in 931.3 s on 4 workers. Full table, the sentence-set hash and the exclusions:
+[planner_integration.md](planner_integration.md#phase-9-gate-result-18-dec-2026-pass); data:
+[data/phase9.json](data/phase9.json).
+
+**What this supports:** move failure rate below 0.25% and refusal failure rate below 2.1% (95% confidence), in
+simulation, with this release. The planner reads with the agreed rule grammar (§4.1), not a trained model.
+
