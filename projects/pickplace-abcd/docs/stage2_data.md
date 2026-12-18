@@ -65,9 +65,46 @@ controls, sometimes at top speed, hand back) takes over.
 
 ## 2.4 Small expert dataset
 
-[scripts/make_dataset.py](../scripts/make_dataset.py), tuning seeds only. The dataset is not committed (video);
-its manifest is: [data/stage2_dataset.json](data/stage2_dataset.json).
+[scripts/make_dataset.py](../scripts/make_dataset.py), tuning seeds only: 12 pairs × (10 scripted-expert
+commands + 2 fault-injected takeover commands) = 144 episodes, one LeRobot v2.1 dataset per shard. The dataset is
+not committed (video); its manifest is: [data/stage2_dataset.json](data/stage2_dataset.json). Rebuild it with the
+command in the README; the tree SHA-256 in the manifest checks a rebuild.
 
 ## Gate results
 
-RESULTS_PLACEHOLDER
+All on 18 Dec 2026, 0 failures allowed; reported as measured.
+
+**2.2 record gate**: [data/stage2_record_gate.json](data/stage2_record_gate.json), fresh gate seeds 87944–88243, 12 pairs × 25:
+
+| Test | Result |
+|---|---|
+| commands (both runs succeed) | 300/300 |
+| on_off (recorded run bit-identical to unrecorded: result + final physics state) | 300/300 |
+| dataset (`validate`) | 300/300 (4 shards) |
+| replay (every frame's state + final state bit-identical) | 300/300 (143,432 frames) |
+
+Run 1 on seeds 89300–89599 failed 299/300 on replay ([F13](failures.md),
+[evidence](data/stage2_record_gate_run1_f13.json)); fixed, regression-tested, rerun from 0 on the fresh seeds above.
+The takeover gate's first seeds (89600–89899) had started on the old code and were retired unused.
+Per command: 2.7 s unrecorded, 19.5 s recorded (p95 26.0 s), 1.2 s replay.
+
+**2.3 takeover gate**: [data/stage2_takeover_gate.json](data/stage2_takeover_gate.json), fresh gate seeds 88244–88543,
+12 pairs × 25, run in three parts on three machines and merged ([parts](data/stage2_takeover_parts/); the merge
+refuses a missing part or a command run twice):
+
+| Test | Result |
+|---|---|
+| safe_stop (first attempt: a labelled stop, no error code) | 300/300 (all `perception`, during the pick) |
+| safety (step ≤ 1 cm, hand ≤ 1 cm outside the box, no joint-1 stop) | 300/300: max step 0.0100 m, max outside 0.000 m, 0 limit stops; speed clamps 23.0 mean / 35 max, workspace clamps 6.6 / 16 per session |
+| hand_back (accepted, arm home and still) | 300/300 |
+| retry (second autonomous attempt succeeds) | 300/300 |
+| labels (one intervention, its stage only, 48 pre-roll frames) | 300/300 |
+| data (`validate` + bit-identical replay) | 300/300 (219,259 frames, 25,631 operator frames) |
+
+These bound each failure rate below 1% (95% confidence: 0 in 300 → < 3/300). The scripted operator stands in
+for a person; a real operator's inputs are filtered by the same code.
+
+**2.4 dataset**: [data/stage2_dataset.json](data/stage2_dataset.json), tuning seeds 28000–28143: 144/144 kept
+(120 expert, 24 takeover), 144/144 validated and replayed bit for bit, 74,815 frames (2,023 operator frames),
+135 MB, tree SHA-256 `d819ea6d…`. Loaded with LeRobot 0.3.3: all four shards, 144 episodes, 74,815 frames, videos
+decoded, shapes as in the schema.

@@ -1,6 +1,6 @@
 # Next direction: Physical AI (lead's input, 16 Dec 2026)
 
-Status: **Stage 0 done, Stage 1 proposed, Stage 2 in progress.** Nothing here changes the release path. Phase 9 passed on
+Status: **Stages 0 and 2 done, Stage 1 proposed (waiting for the lead).** Nothing here changes the release path. Phase 9 passed on
 18 Dec 2026 ([results](results.md#phase-9-the-planner-sides-release)). Stage 1: the
 [decision record](stage1_decision_record.md) is drafted with our recommended answers and waits for the lead's
 sign-off. Stage 2 (no cost) was started ahead of that sign-off at the user's request; it fixes none of the Stage 1
@@ -47,7 +47,7 @@ Full plan with steps and exit gates: *Physical_AI_Staged_Plan.pdf* (16 Dec 2026,
 |---|---|---|
 | 0 | Close Phase 9 (**done**, 18 Dec 2026) | Planner release |
 | 1 | Decision record with the lead: goal, robot, compute, navigation stack, success measures, budget (**drafted, proposed**: [record](stage1_decision_record.md)) | Lead sign-off |
-| 2 | Simulator-independent foundations, proven in PyBullet. 2.1 LeRobot schema, mobile-ready; 2.2 recorder (300/300 bit-identical on vs off, replay 300/300, wrist camera); 2.3 takeover switch, safety-filtered; 2.4 small expert dataset (**in progress**: [stage2_data.md](stage2_data.md)) | No cost, ~2 weeks |
+| 2 | Simulator-independent foundations, proven in PyBullet. 2.1 LeRobot schema, mobile-ready; 2.2 recorder (300/300 bit-identical on vs off, replay 300/300, wrist camera); 2.3 takeover switch, safety-filtered; 2.4 small expert dataset (**done** 18 Dec 2026: record 300/300, takeover 300/300, dataset 144/144; [stage2_data.md](stage2_data.md)) | No cost |
 | 3 | Isaac Lab bring-up on ABCD (known task): 12 × 300 parity gate, recorder and takeover adapters, throughput | RTX machine |
 | 4 | Mobile use case: robot, two-room scene, obstacle spawner, labelled triggers, scripted-expert gate, 50–100 assisted episodes, Mimic | RTX machine |
 | 5 | Learned policy (start small: SmolVLA / Diffusion Policy / ACT): DAgger rounds, measured against the expert | Training GPUs |

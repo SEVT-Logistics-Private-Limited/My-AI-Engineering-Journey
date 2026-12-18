@@ -1,0 +1,110 @@
+{
+  "seeds": [
+    88244,
+    88543
+  ],
+  "scale": 1.0,
+  "pass": true,
+  "tests": {
+    "safe_stop": true,
+    "safety": true,
+    "hand_back": true,
+    "retry": true,
+    "labels": true,
+    "data": true
+  },
+  "passed": {
+    "safe_stop": 300,
+    "safety": 300,
+    "hand_back": 300,
+    "retry": 300,
+    "labels": 300,
+    "data": 300
+  },
+  "episodes": 300,
+  "first_attempt_stops": {
+    "perception (pick)": 300
+  },
+  "by_pair": {
+    "A>B": "25/25",
+    "A>C": "25/25",
+    "A>D": "25/25",
+    "B>A": "25/25",
+    "B>C": "25/25",
+    "B>D": "25/25",
+    "C>A": "25/25",
+    "C>B": "25/25",
+    "C>D": "25/25",
+    "D>A": "25/25",
+    "D>B": "25/25",
+    "D>C": "25/25"
+  },
+  "operator": {
+    "ticks": {
+      "mean": 48.0,
+      "p95": 48.0,
+      "max": 48.0
+    },
+    "max_step_m": {
+      "mean": 0.01,
+      "p95": 0.01,
+      "max": 0.01
+    },
+    "max_outside_m": {
+      "mean": 0.0,
+      "p95": 0.0,
+      "max": 0.0
+    },
+    "speed_clamps": {
+      "mean": 22.9867,
+      "p95": 32.0,
+      "max": 35.0
+    },
+    "workspace_clamps": {
+      "mean": 6.6133,
+      "p95": 12.0,
+      "max": 16.0
+    },
+    "min_joint1_margin_deg": {
+      "mean": 68.9803,
+      "p95": 115.0498,
+      "max": 119.669
+    },
+    "limit_stops": 0
+  },
+  "frames": {
+    "total": 219259,
+    "intervention": 25631,
+    "per_episode": {
+      "mean": 730.8633,
+      "p95": 892.1,
+      "max": 911.0
+    }
+  },
+  "seconds_per_episode": {
+    "mean": 32.1279,
+    "p95": 40.0605,
+    "max": 44.81
+  },
+  "timing": {
+    "parts": [
+      {
+        "wall_s": 774.1,
+        "workers": 4,
+        "cpus": 4
+      },
+      {
+        "wall_s": 956.0,
+        "workers": 4,
+        "cpus": 4
+      },
+      {
+        "wall_s": 873.1,
+        "workers": 4,
+        "cpus": 4
+      }
+    ],
+    "wall_s_longest_part": 956.0
+  },
+  "failures": []
+}

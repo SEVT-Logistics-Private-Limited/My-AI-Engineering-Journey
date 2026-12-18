@@ -43,5 +43,5 @@ The lead's next direction ([docs/physical_ai_direction.md](docs/physical_ai_dire
 |---|---|---|---|
 | 0 | Close Phase 9 | Phase 9 gate | Done (18 Dec 2026) |
 | 1 | Decision record with the lead | Lead sign-off | Proposed ([record](docs/stage1_decision_record.md)); waiting for the lead |
-| 2 | Data foundations in PyBullet: LeRobot schema, recorder, takeover switch, small dataset | Record 300/300 (on = off, replay exact); takeover 300/300 (safe stop, safety limits, hand-back, success, labels, replay) | STAGE2_STATUS |
+| 2 | Data foundations in PyBullet: LeRobot schema, recorder, takeover switch, small dataset | Record 300/300 (on = off, replay exact); takeover 300/300 (safe stop, safety limits, hand-back, success, labels, replay) | Done (18 Dec 2026): record 300/300, takeover 300/300, dataset 144/144 ([results](docs/stage2_data.md#gate-results), [F13](docs/failures.md)) |
 | 3–6 | Isaac Lab bring-up, mobile use case, learned policy, digital twin and real pilot | See the direction doc | Not started (needs Stage 1 sign-off and an RTX machine) |

@@ -1,0 +1,1483 @@
+{
+  "name": "abcd_expert_v1",
+  "pass": true,
+  "codebase_version": "v2.1",
+  "fps": 24,
+  "robot_type": "franka_panda_abcd",
+  "seeds": [
+    28000,
+    28143
+  ],
+  "seed_set": "tuning",
+  "layout": "one LeRobot v2.1 dataset per shard",
+  "shards": [
+    "shard_00",
+    "shard_01",
+    "shard_02",
+    "shard_03"
+  ],
+  "episodes": {
+    "kept": 144,
+    "planned": 144,
+    "by_kind": {
+      "expert": 120,
+      "takeover": 24
+    },
+    "dropped": []
+  },
+  "frames": {
+    "total": 74815,
+    "intervention": 2023
+  },
+  "checks": {
+    "validated_and_replayed": 144
+  },
+  "first_stops": {
+    "perception": 24
+  },
+  "bytes": 134809381,
+  "sha256_tree": "d819ea6dbd9d3c4c362a3f2901009427bbd538133dd3f398c2862e5c5d1db3a9",
+  "wall_s": 895.3,
+  "episode_list": [
+    {
+      "shard": "shard_00",
+      "episode": 0,
+      "kind": "expert",
+      "pair": "A>B",
+      "seed": 28000,
+      "instruction": "send the red block to the blue zone",
+      "frames": 378,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_01",
+      "episode": 0,
+      "kind": "expert",
+      "pair": "A>B",
+      "seed": 28001,
+      "instruction": "Can you place RED_BLOCK at STATION_B?",
+      "frames": 369,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_02",
+      "episode": 0,
+      "kind": "expert",
+      "pair": "A>B",
+      "seed": 28002,
+      "instruction": "move the block from A to B",
+      "frames": 384,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_03",
+      "episode": 0,
+      "kind": "expert",
+      "pair": "A>B",
+      "seed": 28003,
+      "instruction": "move the block to station b",
+      "frames": 376,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_00",
+      "episode": 1,
+      "kind": "expert",
+      "pair": "A>B",
+      "seed": 28004,
+      "instruction": "Put RED_BLOCK in STATION_B",
+      "frames": 382,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_01",
+      "episode": 1,
+      "kind": "expert",
+      "pair": "A>B",
+      "seed": 28005,
+      "instruction": "move the cube to the back-left station",
+      "frames": 370,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_02",
+      "episode": 1,
+      "kind": "expert",
+      "pair": "A>B",
+      "seed": 28006,
+      "instruction": "send the red block to the blue zone",
+      "frames": 370,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_03",
+      "episode": 1,
+      "kind": "expert",
+      "pair": "A>B",
+      "seed": 28007,
+      "instruction": "Can you place RED_BLOCK at STATION_B?",
+      "frames": 387,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_00",
+      "episode": 2,
+      "kind": "expert",
+      "pair": "A>B",
+      "seed": 28008,
+      "instruction": "move the block from A to B",
+      "frames": 380,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_01",
+      "episode": 2,
+      "kind": "expert",
+      "pair": "A>B",
+      "seed": 28009,
+      "instruction": "move the block to station b",
+      "frames": 365,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_02",
+      "episode": 2,
+      "kind": "takeover",
+      "pair": "A>B",
+      "seed": 28010,
+      "instruction": "move the block to station b",
+      "frames": 849,
+      "intervention_frames": 83
+    },
+    {
+      "shard": "shard_03",
+      "episode": 2,
+      "kind": "takeover",
+      "pair": "A>B",
+      "seed": 28011,
+      "instruction": "move the block to station b",
+      "frames": 693,
+      "intervention_frames": 91
+    },
+    {
+      "shard": "shard_00",
+      "episode": 3,
+      "kind": "expert",
+      "pair": "A>C",
+      "seed": 28012,
+      "instruction": "send the red block to the purple zone",
+      "frames": 464,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_01",
+      "episode": 3,
+      "kind": "expert",
+      "pair": "A>C",
+      "seed": 28013,
+      "instruction": "Can you place RED_BLOCK at STATION_C?",
+      "frames": 471,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_02",
+      "episode": 3,
+      "kind": "expert",
+      "pair": "A>C",
+      "seed": 28014,
+      "instruction": "move the block from A to C",
+      "frames": 478,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_03",
+      "episode": 3,
+      "kind": "expert",
+      "pair": "A>C",
+      "seed": 28015,
+      "instruction": "move the block to station c",
+      "frames": 471,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_00",
+      "episode": 4,
+      "kind": "expert",
+      "pair": "A>C",
+      "seed": 28016,
+      "instruction": "Put RED_BLOCK in STATION_C",
+      "frames": 482,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_01",
+      "episode": 4,
+      "kind": "expert",
+      "pair": "A>C",
+      "seed": 28017,
+      "instruction": "move the cube to the back-right station",
+      "frames": 474,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_02",
+      "episode": 4,
+      "kind": "expert",
+      "pair": "A>C",
+      "seed": 28018,
+      "instruction": "send the red block to the purple zone",
+      "frames": 478,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_03",
+      "episode": 4,
+      "kind": "expert",
+      "pair": "A>C",
+      "seed": 28019,
+      "instruction": "Can you place RED_BLOCK at STATION_C?",
+      "frames": 474,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_00",
+      "episode": 5,
+      "kind": "expert",
+      "pair": "A>C",
+      "seed": 28020,
+      "instruction": "move the block from A to C",
+      "frames": 469,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_01",
+      "episode": 5,
+      "kind": "expert",
+      "pair": "A>C",
+      "seed": 28021,
+      "instruction": "move the block to station c",
+      "frames": 483,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_02",
+      "episode": 5,
+      "kind": "takeover",
+      "pair": "A>C",
+      "seed": 28022,
+      "instruction": "move the block to station c",
+      "frames": 791,
+      "intervention_frames": 84
+    },
+    {
+      "shard": "shard_03",
+      "episode": 5,
+      "kind": "takeover",
+      "pair": "A>C",
+      "seed": 28023,
+      "instruction": "move the block to station c",
+      "frames": 578,
+      "intervention_frames": 86
+    },
+    {
+      "shard": "shard_00",
+      "episode": 6,
+      "kind": "expert",
+      "pair": "A>D",
+      "seed": 28024,
+      "instruction": "send the red block to the yellow zone",
+      "frames": 381,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_01",
+      "episode": 6,
+      "kind": "expert",
+      "pair": "A>D",
+      "seed": 28025,
+      "instruction": "Can you place RED_BLOCK at STATION_D?",
+      "frames": 379,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_02",
+      "episode": 6,
+      "kind": "expert",
+      "pair": "A>D",
+      "seed": 28026,
+      "instruction": "move the block from A to D",
+      "frames": 379,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_03",
+      "episode": 6,
+      "kind": "expert",
+      "pair": "A>D",
+      "seed": 28027,
+      "instruction": "move the block to station d",
+      "frames": 377,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_00",
+      "episode": 7,
+      "kind": "expert",
+      "pair": "A>D",
+      "seed": 28028,
+      "instruction": "Put RED_BLOCK in STATION_D",
+      "frames": 372,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_01",
+      "episode": 7,
+      "kind": "expert",
+      "pair": "A>D",
+      "seed": 28029,
+      "instruction": "move the cube to the front-right station",
+      "frames": 378,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_02",
+      "episode": 7,
+      "kind": "expert",
+      "pair": "A>D",
+      "seed": 28030,
+      "instruction": "send the red block to the yellow zone",
+      "frames": 389,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_03",
+      "episode": 7,
+      "kind": "expert",
+      "pair": "A>D",
+      "seed": 28031,
+      "instruction": "Can you place RED_BLOCK at STATION_D?",
+      "frames": 374,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_00",
+      "episode": 8,
+      "kind": "expert",
+      "pair": "A>D",
+      "seed": 28032,
+      "instruction": "move the block from A to D",
+      "frames": 393,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_01",
+      "episode": 8,
+      "kind": "expert",
+      "pair": "A>D",
+      "seed": 28033,
+      "instruction": "move the block to station d",
+      "frames": 394,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_02",
+      "episode": 8,
+      "kind": "takeover",
+      "pair": "A>D",
+      "seed": 28034,
+      "instruction": "move the block to station d",
+      "frames": 679,
+      "intervention_frames": 84
+    },
+    {
+      "shard": "shard_03",
+      "episode": 8,
+      "kind": "takeover",
+      "pair": "A>D",
+      "seed": 28035,
+      "instruction": "move the block to station d",
+      "frames": 658,
+      "intervention_frames": 81
+    },
+    {
+      "shard": "shard_00",
+      "episode": 9,
+      "kind": "expert",
+      "pair": "B>A",
+      "seed": 28036,
+      "instruction": "send the red block to the green zone",
+      "frames": 446,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_01",
+      "episode": 9,
+      "kind": "expert",
+      "pair": "B>A",
+      "seed": 28037,
+      "instruction": "Can you place RED_BLOCK at STATION_A?",
+      "frames": 457,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_02",
+      "episode": 9,
+      "kind": "expert",
+      "pair": "B>A",
+      "seed": 28038,
+      "instruction": "move the block from B to A",
+      "frames": 457,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_03",
+      "episode": 9,
+      "kind": "expert",
+      "pair": "B>A",
+      "seed": 28039,
+      "instruction": "move the block to station a",
+      "frames": 437,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_00",
+      "episode": 10,
+      "kind": "expert",
+      "pair": "B>A",
+      "seed": 28040,
+      "instruction": "Put RED_BLOCK in STATION_A",
+      "frames": 451,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_01",
+      "episode": 10,
+      "kind": "expert",
+      "pair": "B>A",
+      "seed": 28041,
+      "instruction": "move the cube to the front-left station",
+      "frames": 435,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_02",
+      "episode": 10,
+      "kind": "expert",
+      "pair": "B>A",
+      "seed": 28042,
+      "instruction": "send the red block to the green zone",
+      "frames": 458,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_03",
+      "episode": 10,
+      "kind": "expert",
+      "pair": "B>A",
+      "seed": 28043,
+      "instruction": "Can you place RED_BLOCK at STATION_A?",
+      "frames": 443,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_00",
+      "episode": 11,
+      "kind": "expert",
+      "pair": "B>A",
+      "seed": 28044,
+      "instruction": "move the block from B to A",
+      "frames": 443,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_01",
+      "episode": 11,
+      "kind": "expert",
+      "pair": "B>A",
+      "seed": 28045,
+      "instruction": "move the block to station a",
+      "frames": 441,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_02",
+      "episode": 11,
+      "kind": "takeover",
+      "pair": "B>A",
+      "seed": 28046,
+      "instruction": "move the block to station a",
+      "frames": 878,
+      "intervention_frames": 80
+    },
+    {
+      "shard": "shard_03",
+      "episode": 11,
+      "kind": "takeover",
+      "pair": "B>A",
+      "seed": 28047,
+      "instruction": "move the block to station a",
+      "frames": 734,
+      "intervention_frames": 81
+    },
+    {
+      "shard": "shard_00",
+      "episode": 12,
+      "kind": "expert",
+      "pair": "B>C",
+      "seed": 28048,
+      "instruction": "send the red block to the purple zone",
+      "frames": 638,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_01",
+      "episode": 12,
+      "kind": "expert",
+      "pair": "B>C",
+      "seed": 28049,
+      "instruction": "Can you place RED_BLOCK at STATION_C?",
+      "frames": 631,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_02",
+      "episode": 12,
+      "kind": "expert",
+      "pair": "B>C",
+      "seed": 28050,
+      "instruction": "move the block from B to C",
+      "frames": 630,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_03",
+      "episode": 12,
+      "kind": "expert",
+      "pair": "B>C",
+      "seed": 28051,
+      "instruction": "move the block to station c",
+      "frames": 630,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_00",
+      "episode": 13,
+      "kind": "expert",
+      "pair": "B>C",
+      "seed": 28052,
+      "instruction": "Put RED_BLOCK in STATION_C",
+      "frames": 629,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_01",
+      "episode": 13,
+      "kind": "expert",
+      "pair": "B>C",
+      "seed": 28053,
+      "instruction": "move the cube to the back-right station",
+      "frames": 626,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_02",
+      "episode": 13,
+      "kind": "expert",
+      "pair": "B>C",
+      "seed": 28054,
+      "instruction": "send the red block to the purple zone",
+      "frames": 645,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_03",
+      "episode": 13,
+      "kind": "expert",
+      "pair": "B>C",
+      "seed": 28055,
+      "instruction": "Can you place RED_BLOCK at STATION_C?",
+      "frames": 641,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_00",
+      "episode": 14,
+      "kind": "expert",
+      "pair": "B>C",
+      "seed": 28056,
+      "instruction": "move the block from B to C",
+      "frames": 644,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_01",
+      "episode": 14,
+      "kind": "expert",
+      "pair": "B>C",
+      "seed": 28057,
+      "instruction": "move the block to station c",
+      "frames": 649,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_02",
+      "episode": 14,
+      "kind": "takeover",
+      "pair": "B>C",
+      "seed": 28058,
+      "instruction": "move the block to station c",
+      "frames": 755,
+      "intervention_frames": 89
+    },
+    {
+      "shard": "shard_03",
+      "episode": 14,
+      "kind": "takeover",
+      "pair": "B>C",
+      "seed": 28059,
+      "instruction": "move the block to station c",
+      "frames": 716,
+      "intervention_frames": 80
+    },
+    {
+      "shard": "shard_00",
+      "episode": 15,
+      "kind": "expert",
+      "pair": "B>D",
+      "seed": 28060,
+      "instruction": "send the red block to the yellow zone",
+      "frames": 545,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_01",
+      "episode": 15,
+      "kind": "expert",
+      "pair": "B>D",
+      "seed": 28061,
+      "instruction": "Can you place RED_BLOCK at STATION_D?",
+      "frames": 539,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_02",
+      "episode": 15,
+      "kind": "expert",
+      "pair": "B>D",
+      "seed": 28062,
+      "instruction": "move the block from B to D",
+      "frames": 557,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_03",
+      "episode": 15,
+      "kind": "expert",
+      "pair": "B>D",
+      "seed": 28063,
+      "instruction": "move the block to station d",
+      "frames": 538,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_00",
+      "episode": 16,
+      "kind": "expert",
+      "pair": "B>D",
+      "seed": 28064,
+      "instruction": "Put RED_BLOCK in STATION_D",
+      "frames": 544,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_01",
+      "episode": 16,
+      "kind": "expert",
+      "pair": "B>D",
+      "seed": 28065,
+      "instruction": "move the cube to the front-right station",
+      "frames": 556,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_02",
+      "episode": 16,
+      "kind": "expert",
+      "pair": "B>D",
+      "seed": 28066,
+      "instruction": "send the red block to the yellow zone",
+      "frames": 543,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_03",
+      "episode": 16,
+      "kind": "expert",
+      "pair": "B>D",
+      "seed": 28067,
+      "instruction": "Can you place RED_BLOCK at STATION_D?",
+      "frames": 536,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_00",
+      "episode": 17,
+      "kind": "expert",
+      "pair": "B>D",
+      "seed": 28068,
+      "instruction": "move the block from B to D",
+      "frames": 548,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_01",
+      "episode": 17,
+      "kind": "expert",
+      "pair": "B>D",
+      "seed": 28069,
+      "instruction": "move the block to station d",
+      "frames": 553,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_02",
+      "episode": 17,
+      "kind": "takeover",
+      "pair": "B>D",
+      "seed": 28070,
+      "instruction": "move the block to station d",
+      "frames": 650,
+      "intervention_frames": 85
+    },
+    {
+      "shard": "shard_03",
+      "episode": 17,
+      "kind": "takeover",
+      "pair": "B>D",
+      "seed": 28071,
+      "instruction": "move the block to station d",
+      "frames": 785,
+      "intervention_frames": 80
+    },
+    {
+      "shard": "shard_00",
+      "episode": 18,
+      "kind": "expert",
+      "pair": "C>A",
+      "seed": 28072,
+      "instruction": "send the red block to the green zone",
+      "frames": 546,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_01",
+      "episode": 18,
+      "kind": "expert",
+      "pair": "C>A",
+      "seed": 28073,
+      "instruction": "Can you place RED_BLOCK at STATION_A?",
+      "frames": 552,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_02",
+      "episode": 18,
+      "kind": "expert",
+      "pair": "C>A",
+      "seed": 28074,
+      "instruction": "move the block from C to A",
+      "frames": 549,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_03",
+      "episode": 18,
+      "kind": "expert",
+      "pair": "C>A",
+      "seed": 28075,
+      "instruction": "move the block to station a",
+      "frames": 556,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_00",
+      "episode": 19,
+      "kind": "expert",
+      "pair": "C>A",
+      "seed": 28076,
+      "instruction": "Put RED_BLOCK in STATION_A",
+      "frames": 533,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_01",
+      "episode": 19,
+      "kind": "expert",
+      "pair": "C>A",
+      "seed": 28077,
+      "instruction": "move the cube to the front-left station",
+      "frames": 555,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_02",
+      "episode": 19,
+      "kind": "expert",
+      "pair": "C>A",
+      "seed": 28078,
+      "instruction": "send the red block to the green zone",
+      "frames": 541,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_03",
+      "episode": 19,
+      "kind": "expert",
+      "pair": "C>A",
+      "seed": 28079,
+      "instruction": "Can you place RED_BLOCK at STATION_A?",
+      "frames": 547,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_00",
+      "episode": 20,
+      "kind": "expert",
+      "pair": "C>A",
+      "seed": 28080,
+      "instruction": "move the block from C to A",
+      "frames": 553,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_01",
+      "episode": 20,
+      "kind": "expert",
+      "pair": "C>A",
+      "seed": 28081,
+      "instruction": "move the block to station a",
+      "frames": 551,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_02",
+      "episode": 20,
+      "kind": "takeover",
+      "pair": "C>A",
+      "seed": 28082,
+      "instruction": "move the block to station a",
+      "frames": 783,
+      "intervention_frames": 82
+    },
+    {
+      "shard": "shard_03",
+      "episode": 20,
+      "kind": "takeover",
+      "pair": "C>A",
+      "seed": 28083,
+      "instruction": "move the block to station a",
+      "frames": 642,
+      "intervention_frames": 83
+    },
+    {
+      "shard": "shard_00",
+      "episode": 21,
+      "kind": "expert",
+      "pair": "C>B",
+      "seed": 28084,
+      "instruction": "send the red block to the blue zone",
+      "frames": 629,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_01",
+      "episode": 21,
+      "kind": "expert",
+      "pair": "C>B",
+      "seed": 28085,
+      "instruction": "Can you place RED_BLOCK at STATION_B?",
+      "frames": 647,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_02",
+      "episode": 21,
+      "kind": "expert",
+      "pair": "C>B",
+      "seed": 28086,
+      "instruction": "move the block from C to B",
+      "frames": 647,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_03",
+      "episode": 21,
+      "kind": "expert",
+      "pair": "C>B",
+      "seed": 28087,
+      "instruction": "move the block to station b",
+      "frames": 638,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_00",
+      "episode": 22,
+      "kind": "expert",
+      "pair": "C>B",
+      "seed": 28088,
+      "instruction": "Put RED_BLOCK in STATION_B",
+      "frames": 636,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_01",
+      "episode": 22,
+      "kind": "expert",
+      "pair": "C>B",
+      "seed": 28089,
+      "instruction": "move the cube to the back-left station",
+      "frames": 645,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_02",
+      "episode": 22,
+      "kind": "expert",
+      "pair": "C>B",
+      "seed": 28090,
+      "instruction": "send the red block to the blue zone",
+      "frames": 631,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_03",
+      "episode": 22,
+      "kind": "expert",
+      "pair": "C>B",
+      "seed": 28091,
+      "instruction": "Can you place RED_BLOCK at STATION_B?",
+      "frames": 637,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_00",
+      "episode": 23,
+      "kind": "expert",
+      "pair": "C>B",
+      "seed": 28092,
+      "instruction": "move the block from C to B",
+      "frames": 651,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_01",
+      "episode": 23,
+      "kind": "expert",
+      "pair": "C>B",
+      "seed": 28093,
+      "instruction": "move the block to station b",
+      "frames": 626,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_02",
+      "episode": 23,
+      "kind": "takeover",
+      "pair": "C>B",
+      "seed": 28094,
+      "instruction": "move the block to station b",
+      "frames": 720,
+      "intervention_frames": 86
+    },
+    {
+      "shard": "shard_03",
+      "episode": 23,
+      "kind": "takeover",
+      "pair": "C>B",
+      "seed": 28095,
+      "instruction": "move the block to station b",
+      "frames": 749,
+      "intervention_frames": 84
+    },
+    {
+      "shard": "shard_00",
+      "episode": 24,
+      "kind": "expert",
+      "pair": "C>D",
+      "seed": 28096,
+      "instruction": "send the red block to the yellow zone",
+      "frames": 448,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_01",
+      "episode": 24,
+      "kind": "expert",
+      "pair": "C>D",
+      "seed": 28097,
+      "instruction": "Can you place RED_BLOCK at STATION_D?",
+      "frames": 442,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_02",
+      "episode": 24,
+      "kind": "expert",
+      "pair": "C>D",
+      "seed": 28098,
+      "instruction": "move the block from C to D",
+      "frames": 453,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_03",
+      "episode": 24,
+      "kind": "expert",
+      "pair": "C>D",
+      "seed": 28099,
+      "instruction": "move the block to station d",
+      "frames": 440,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_00",
+      "episode": 25,
+      "kind": "expert",
+      "pair": "C>D",
+      "seed": 28100,
+      "instruction": "Put RED_BLOCK in STATION_D",
+      "frames": 453,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_01",
+      "episode": 25,
+      "kind": "expert",
+      "pair": "C>D",
+      "seed": 28101,
+      "instruction": "move the cube to the front-right station",
+      "frames": 438,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_02",
+      "episode": 25,
+      "kind": "expert",
+      "pair": "C>D",
+      "seed": 28102,
+      "instruction": "send the red block to the yellow zone",
+      "frames": 436,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_03",
+      "episode": 25,
+      "kind": "expert",
+      "pair": "C>D",
+      "seed": 28103,
+      "instruction": "Can you place RED_BLOCK at STATION_D?",
+      "frames": 442,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_00",
+      "episode": 26,
+      "kind": "expert",
+      "pair": "C>D",
+      "seed": 28104,
+      "instruction": "move the block from C to D",
+      "frames": 451,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_01",
+      "episode": 26,
+      "kind": "expert",
+      "pair": "C>D",
+      "seed": 28105,
+      "instruction": "move the block to station d",
+      "frames": 439,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_02",
+      "episode": 26,
+      "kind": "takeover",
+      "pair": "C>D",
+      "seed": 28106,
+      "instruction": "move the block to station d",
+      "frames": 730,
+      "intervention_frames": 85
+    },
+    {
+      "shard": "shard_03",
+      "episode": 26,
+      "kind": "takeover",
+      "pair": "C>D",
+      "seed": 28107,
+      "instruction": "move the block to station d",
+      "frames": 897,
+      "intervention_frames": 90
+    },
+    {
+      "shard": "shard_00",
+      "episode": 27,
+      "kind": "expert",
+      "pair": "D>A",
+      "seed": 28108,
+      "instruction": "send the red block to the green zone",
+      "frames": 368,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_01",
+      "episode": 27,
+      "kind": "expert",
+      "pair": "D>A",
+      "seed": 28109,
+      "instruction": "Can you place RED_BLOCK at STATION_A?",
+      "frames": 381,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_02",
+      "episode": 27,
+      "kind": "expert",
+      "pair": "D>A",
+      "seed": 28110,
+      "instruction": "move the block from D to A",
+      "frames": 372,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_03",
+      "episode": 27,
+      "kind": "expert",
+      "pair": "D>A",
+      "seed": 28111,
+      "instruction": "move the block to station a",
+      "frames": 384,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_00",
+      "episode": 28,
+      "kind": "expert",
+      "pair": "D>A",
+      "seed": 28112,
+      "instruction": "Put RED_BLOCK in STATION_A",
+      "frames": 378,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_01",
+      "episode": 28,
+      "kind": "expert",
+      "pair": "D>A",
+      "seed": 28113,
+      "instruction": "move the cube to the front-left station",
+      "frames": 381,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_02",
+      "episode": 28,
+      "kind": "expert",
+      "pair": "D>A",
+      "seed": 28114,
+      "instruction": "send the red block to the green zone",
+      "frames": 383,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_03",
+      "episode": 28,
+      "kind": "expert",
+      "pair": "D>A",
+      "seed": 28115,
+      "instruction": "Can you place RED_BLOCK at STATION_A?",
+      "frames": 391,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_00",
+      "episode": 29,
+      "kind": "expert",
+      "pair": "D>A",
+      "seed": 28116,
+      "instruction": "move the block from D to A",
+      "frames": 379,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_01",
+      "episode": 29,
+      "kind": "expert",
+      "pair": "D>A",
+      "seed": 28117,
+      "instruction": "move the block to station a",
+      "frames": 393,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_02",
+      "episode": 29,
+      "kind": "takeover",
+      "pair": "D>A",
+      "seed": 28118,
+      "instruction": "move the block to station a",
+      "frames": 649,
+      "intervention_frames": 85
+    },
+    {
+      "shard": "shard_03",
+      "episode": 29,
+      "kind": "takeover",
+      "pair": "D>A",
+      "seed": 28119,
+      "instruction": "move the block to station a",
+      "frames": 676,
+      "intervention_frames": 87
+    },
+    {
+      "shard": "shard_00",
+      "episode": 30,
+      "kind": "expert",
+      "pair": "D>B",
+      "seed": 28120,
+      "instruction": "send the red block to the blue zone",
+      "frames": 476,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_01",
+      "episode": 30,
+      "kind": "expert",
+      "pair": "D>B",
+      "seed": 28121,
+      "instruction": "Can you place RED_BLOCK at STATION_B?",
+      "frames": 477,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_02",
+      "episode": 30,
+      "kind": "expert",
+      "pair": "D>B",
+      "seed": 28122,
+      "instruction": "move the block from D to B",
+      "frames": 469,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_03",
+      "episode": 30,
+      "kind": "expert",
+      "pair": "D>B",
+      "seed": 28123,
+      "instruction": "move the block to station b",
+      "frames": 490,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_00",
+      "episode": 31,
+      "kind": "expert",
+      "pair": "D>B",
+      "seed": 28124,
+      "instruction": "Put RED_BLOCK in STATION_B",
+      "frames": 465,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_01",
+      "episode": 31,
+      "kind": "expert",
+      "pair": "D>B",
+      "seed": 28125,
+      "instruction": "move the cube to the back-left station",
+      "frames": 484,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_02",
+      "episode": 31,
+      "kind": "expert",
+      "pair": "D>B",
+      "seed": 28126,
+      "instruction": "send the red block to the blue zone",
+      "frames": 495,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_03",
+      "episode": 31,
+      "kind": "expert",
+      "pair": "D>B",
+      "seed": 28127,
+      "instruction": "Can you place RED_BLOCK at STATION_B?",
+      "frames": 488,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_00",
+      "episode": 32,
+      "kind": "expert",
+      "pair": "D>B",
+      "seed": 28128,
+      "instruction": "move the block from D to B",
+      "frames": 478,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_01",
+      "episode": 32,
+      "kind": "expert",
+      "pair": "D>B",
+      "seed": 28129,
+      "instruction": "move the block to station b",
+      "frames": 470,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_02",
+      "episode": 32,
+      "kind": "takeover",
+      "pair": "D>B",
+      "seed": 28130,
+      "instruction": "move the block to station b",
+      "frames": 592,
+      "intervention_frames": 83
+    },
+    {
+      "shard": "shard_03",
+      "episode": 32,
+      "kind": "takeover",
+      "pair": "D>B",
+      "seed": 28131,
+      "instruction": "move the block to station b",
+      "frames": 774,
+      "intervention_frames": 90
+    },
+    {
+      "shard": "shard_00",
+      "episode": 33,
+      "kind": "expert",
+      "pair": "D>C",
+      "seed": 28132,
+      "instruction": "send the red block to the purple zone",
+      "frames": 379,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_01",
+      "episode": 33,
+      "kind": "expert",
+      "pair": "D>C",
+      "seed": 28133,
+      "instruction": "Can you place RED_BLOCK at STATION_C?",
+      "frames": 377,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_02",
+      "episode": 33,
+      "kind": "expert",
+      "pair": "D>C",
+      "seed": 28134,
+      "instruction": "move the block from D to C",
+      "frames": 386,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_03",
+      "episode": 33,
+      "kind": "expert",
+      "pair": "D>C",
+      "seed": 28135,
+      "instruction": "move the block to station c",
+      "frames": 366,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_00",
+      "episode": 34,
+      "kind": "expert",
+      "pair": "D>C",
+      "seed": 28136,
+      "instruction": "Put RED_BLOCK in STATION_C",
+      "frames": 382,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_01",
+      "episode": 34,
+      "kind": "expert",
+      "pair": "D>C",
+      "seed": 28137,
+      "instruction": "move the cube to the back-right station",
+      "frames": 385,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_02",
+      "episode": 34,
+      "kind": "expert",
+      "pair": "D>C",
+      "seed": 28138,
+      "instruction": "send the red block to the purple zone",
+      "frames": 386,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_03",
+      "episode": 34,
+      "kind": "expert",
+      "pair": "D>C",
+      "seed": 28139,
+      "instruction": "Can you place RED_BLOCK at STATION_C?",
+      "frames": 380,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_00",
+      "episode": 35,
+      "kind": "expert",
+      "pair": "D>C",
+      "seed": 28140,
+      "instruction": "move the block from D to C",
+      "frames": 372,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_01",
+      "episode": 35,
+      "kind": "expert",
+      "pair": "D>C",
+      "seed": 28141,
+      "instruction": "move the block to station c",
+      "frames": 375,
+      "intervention_frames": 0
+    },
+    {
+      "shard": "shard_02",
+      "episode": 35,
+      "kind": "takeover",
+      "pair": "D>C",
+      "seed": 28142,
+      "instruction": "move the block to station c",
+      "frames": 679,
+      "intervention_frames": 83
+    },
+    {
+      "shard": "shard_03",
+      "episode": 35,
+      "kind": "takeover",
+      "pair": "D>C",
+      "seed": 28143,
+      "instruction": "move the block to station c",
+      "frames": 845,
+      "intervention_frames": 81
+    }
+  ]
+}
