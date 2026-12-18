@@ -1,10 +1,19 @@
 """Command tap and exact replay (Stage 2.2).
 
-``CommandTap`` records, in order, every motor command, base reset and physics step one PyBullet client receives:
-the complete input of the simulation once an episode has started. Started from the same world (``ABCDExecutor.new_session`` with the same seed and
-station), replaying that log reproduces the run bit for bit, without the controller, the policy, the planner or
-the cameras. It wraps five PyBullet functions for the duration of a ``with`` block and passes every call through
-unchanged; the recorder gate proves a tapped run is bit-identical to an untapped one.
+``CommandTap`` records, in order, every call one PyBullet client receives that changes the simulation: motor
+commands, state resets, world edits (bodies, shapes and constraints created or removed, dynamics changed) and
+physics steps. That is the complete input of the simulation once an episode has started. Started from the same
+world (``ABCDExecutor.new_session`` with the same seed and station), replaying that log reproduces the run bit for
+bit, without the controller, the policy, the planner or the cameras. Calls pass through unchanged; the recorder
+gate proves a tapped run is bit-identical to an untapped one.
+
+World edits matter even when they look cosmetic (F13, docs/failures.md): replacing the visual-only goal marker
+changes Bullet's internal bookkeeping and, through it, the order contacts are solved in. A replay that skipped it
+drifted from the first contact-rich step on one gate seed in 300.
+
+Any other call that could change the simulation (``resetSimulation``, ``restoreState``, plugins, ...) cannot be
+replayed: the tap lets it through but lists it in ``unlogged``, and the recorder refuses the episode. Reads
+(``get*``, ``compute*``, ``calculate*``, ``rayTest*``), debug drawing and file output are not logged.
 
 The wrap is process-wide (PyBullet is a module of functions), so only one tap may be open per process; calls for
 other clients pass through unrecorded. The gates run one simulation per worker process.
@@ -13,7 +22,8 @@ Log entries (JSON lines, gzip):
 
     {"t": k}                        frame k was recorded here (after every 10th physics step: 1/24 s)
     {"s": n}                        n consecutive physics steps
-    {"c": name, "a": [...], "k": {...}}   a motor command (positional and keyword arguments, client removed)
+    {"c": name, "a": [...], "k": {...}[, "r": id]}   a call (arguments, client removed); "r": the id it returned,
+                                    checked on replay
 """
 
 from __future__ import annotations
@@ -25,10 +35,32 @@ from typing import Any, Callable
 
 import pybullet as p
 
-COMMANDS = ("setJointMotorControlArray", "setJointMotorControl2",
-            "resetBasePositionAndOrientation", "resetBaseVelocity")      # the last two: fault injection moves
+MOTOR = ("setJointMotorControl", "setJointMotorControl2", "setJointMotorControlArray",
+         "setJointMotorControlMultiDof", "setJointMotorControlMultiDofArray")
+CREATES = ("createVisualShape", "createVisualShapeArray", "createCollisionShape", "createCollisionShapeArray",
+           "createMultiBody", "createConstraint", "loadURDF", "loadSDF", "loadMJCF", "loadTexture")
+COMMANDS = (*MOTOR, *CREATES,
+            "resetBasePositionAndOrientation", "resetBaseVelocity", "resetJointState", "resetJointStateMultiDof",
+            "resetJointStatesMultiDof", "applyExternalForce", "applyExternalTorque",
+            "removeBody", "removeCollisionShape", "removeConstraint", "changeConstraint", "changeDynamics",
+            "changeVisualShape", "changeTexture", "resetVisualShapeData", "setCollisionFilterGroupMask",
+            "setCollisionFilterPair", "enableJointForceTorqueSensor", "performCollisionDetection", "setGravity",
+            "setTimeStep", "setPhysicsEngineParameter", "setDefaultContactERP")
 STEP = "stepSimulation"
+READS = ("get", "compute", "calculate", "rayTest", "is", "multiply", "invert")
+HARMLESS = ("connect", "disconnect", "error", "addUserDebugLine", "addUserDebugParameter", "addUserDebugPoints",
+            "addUserDebugText", "removeUserDebugItem", "removeAllUserDebugItems", "removeAllUserParameters",
+            "readUserDebugParameter", "configureDebugVisualizer", "resetDebugVisualizerCamera", "setDebugObjectColor",
+            "setAdditionalSearchPath", "setTimeOut", "submitProfileTiming", "setVRCameraState", "rotateVector",
+            "renderImage", "saveWorld", "saveBullet", "saveState", "removeState", "startStateLogging",
+            "stopStateLogging", "syncBodyInfo", "syncUserData", "addUserData", "removeUserData", "vhacd")
 _ACTIVE: list["CommandTap"] = []
+
+
+def guarded() -> tuple[str, ...]:
+    """PyBullet functions that may change the simulation but are not replayed."""
+    return tuple(n for n in dir(p) if n[:1].islower() and callable(getattr(p, n)) and not n.startswith(READS)
+                 and n not in (*COMMANDS, STEP, *HARMLESS))
 
 
 class TapError(RuntimeError):
@@ -49,7 +81,8 @@ def _plain(v: Any) -> Any:
 
 class CommandTap:
     """``listener(name, args, kwargs)`` sees every motor command; ``on_tick()`` runs after every ``tick_every``-th
-    physics step (a control tick: 10 steps at 240 Hz = 1/24 s), after the step."""
+    physics step (a control tick: 10 steps at 240 Hz = 1/24 s), after the step. ``unlogged``: the names of calls
+    that may have changed the simulation without being logged (the episode cannot be replayed)."""
 
     def __init__(self, client: int, listener: Callable[[str, tuple, dict], None] | None = None,
                  on_tick: Callable[[], None] | None = None, tick_every: int = 10):
@@ -59,6 +92,7 @@ class CommandTap:
         self.on_tick = on_tick
         self.tick_every = int(tick_every)
         self.steps = 0
+        self.unlogged: list[str] = []
         self._orig: dict[str, Callable] = {}
 
     def __enter__(self) -> "CommandTap":
@@ -67,6 +101,9 @@ class CommandTap:
         for name in (*COMMANDS, STEP):
             self._orig[name] = fn = getattr(p, name)
             setattr(p, name, self._wrap(name, fn))
+        for name in guarded():
+            self._orig[name] = fn = getattr(p, name)
+            setattr(p, name, self._guard(name, fn))
         _ACTIVE.append(self)
         return self
 
@@ -92,10 +129,21 @@ class CommandTap:
                     if self.on_tick is not None and self.steps % self.tick_every == 0:
                         self.on_tick()
                     return out
-                else:
-                    self.log.append({"c": name, "a": _plain(args), "k": _plain(kw)})
-                    if self.listener is not None:
-                        self.listener(name, args, kw)
+                entry = {"c": name, "a": _plain(args), "k": _plain(kw)}
+                self.log.append(entry)
+                if name in MOTOR and self.listener is not None:
+                    self.listener(name, args, kw)
+                out = fn(*args, **kwargs)
+                if name in CREATES:
+                    entry["r"] = _plain(out)
+                return out
+            return fn(*args, **kwargs)
+        return call
+
+    def _guard(self, name: str, fn: Callable) -> Callable:
+        def call(*args, **kwargs):
+            if kwargs.get("physicsClientId", 0) == self.client:
+                self.unlogged.append(name)
             return fn(*args, **kwargs)
         return call
 
@@ -125,7 +173,9 @@ def replay(log: list[dict], client: int, on_frame: Callable[[int], None] | None 
         elif "c" in e:
             if e["c"] not in COMMANDS:
                 raise TapError(f"unknown command {e['c']!r} in the log")
-            getattr(p, e["c"])(*e["a"], **e["k"], physicsClientId=client)
+            out = getattr(p, e["c"])(*e["a"], **e["k"], physicsClientId=client)
+            if "r" in e and _plain(out) != e["r"]:
+                raise TapError(f"{e['c']} returned {out!r} on replay, {e['r']!r} when recorded")
         elif "t" in e:
             if on_frame is not None:
                 on_frame(int(e["t"]))

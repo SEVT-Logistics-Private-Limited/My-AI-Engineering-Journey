@@ -27,7 +27,7 @@ from pickplace.sim import ARM_JOINTS, EE_LINK, FINGER_JOINTS
 
 from . import schema
 from .cameras import OverviewCamera, WristCamera
-from .tap import CommandTap
+from .tap import CommandTap, TapError
 
 N_ARM, N_FINGER = len(ARM_JOINTS), len(FINGER_JOINTS)
 
@@ -199,7 +199,11 @@ class Recorder:
             self._close_action(self._frames[-1], final=True)
         finally:
             self._tap.__exit__(None, None, None)
-        log, self._tap, self._hooks = self._tap.log, None, []
+        tap, self._tap, self._hooks = self._tap, None, []
+        if tap.unlogged:
+            raise TapError(f"the episode cannot be replayed: {sorted(set(tap.unlogged))} changed the simulation "
+                           "and is not logged")
+        log = tap.log
         frames = self._frames
         pre = int(round(schema.PRE_ROLL_S * schema.FPS))
         starts = [k for k, f in enumerate(frames) if f["is_intervention"] and (k == 0 or not frames[k - 1]["is_intervention"])]

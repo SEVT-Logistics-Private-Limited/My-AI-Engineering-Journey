@@ -201,6 +201,64 @@ def test_replay_refuses_an_unknown_entry():
         p.disconnect(c)
 
 
+def edit_world(client, robot, rng):
+    """A goal-marker swap (visual-only body removed and re-created) in the middle of a drive with contacts."""
+    vis = p.createVisualShape(p.GEOM_CYLINDER, radius=0.03, length=0.001, physicsClientId=client)
+    marker = p.createMultiBody(baseMass=0, baseCollisionShapeIndex=-1, baseVisualShapeIndex=vis,
+                               basePosition=[0.4, 0.2, 0.0005], physicsClientId=client)
+    drive(client, robot, rng, ticks=20)
+    p.removeBody(marker, physicsClientId=client)
+    vis = p.createVisualShape(p.GEOM_CYLINDER, radius=0.03, length=0.001, physicsClientId=client)
+    p.createMultiBody(baseMass=0, baseCollisionShapeIndex=-1, baseVisualShapeIndex=vis,
+                      basePosition=[0.5, -0.1, 0.0005], physicsClientId=client)
+    p.changeDynamics(robot, 9, lateralFriction=1.2, physicsClientId=client)
+    drive(client, robot, rng, ticks=20)
+
+
+def test_world_edits_are_logged_and_replayed_with_their_ids(tmp_path):
+    """Regression (F13, record gate seed 89379): replacing the visual-only goal marker was not logged, and the
+    replay drifted from the first contact-rich step. Body edits are now part of the log; returned ids are checked."""
+    a = p.connect(p.DIRECT)
+    try:
+        robot = panda(a)
+        with CommandTap(a) as tap:
+            edit_world(a, robot, np.random.default_rng(2))
+        final = joint_state(a, robot)
+        names = [e["c"] for e in tap.log if "c" in e]
+        assert {"createVisualShape", "createMultiBody", "removeBody", "changeDynamics"} <= set(names)
+        assert all("r" in e for e in tap.log if e.get("c") in ("createVisualShape", "createMultiBody"))
+        assert tap.unlogged == []
+    finally:
+        p.disconnect(a)
+    b = p.connect(p.DIRECT)
+    try:
+        robot = panda(b)
+        replay(tap.log, b)
+        assert np.array_equal(joint_state(b, robot), final)
+    finally:
+        p.disconnect(b)
+    c = p.connect(p.DIRECT)                     # a different start (one more body): the ids differ -> refused
+    try:
+        robot = panda(c)
+        p.loadURDF("cube_small.urdf", [1, 1, 0.1], physicsClientId=c)
+        with pytest.raises(TapError, match="returned"):
+            replay(tap.log, c)
+    finally:
+        p.disconnect(c)
+
+
+def test_a_call_that_cannot_be_replayed_is_caught():
+    c = p.connect(p.DIRECT)
+    try:
+        panda(c)
+        with CommandTap(c) as tap:
+            p.setRealTimeSimulation(0, physicsClientId=c)
+            p.getNumBodies(physicsClientId=c)                    # reads are fine
+        assert tap.unlogged == ["setRealTimeSimulation"]
+    finally:
+        p.disconnect(c)
+
+
 # ---------------------------------------------------------------------- the recorder on the real scene
 @pytest.fixture(scope="module")
 def station_env():
@@ -265,5 +323,39 @@ def test_a_recorded_command_matches_an_unrecorded_one_and_replays_exactly(tmp_pa
         assert validate(root)["episodes"] == 1
         out = replay_episode(root, 0, rig)
         assert out["ok"], out
+    finally:
+        rig.close()
+
+
+def test_the_recorder_refuses_an_episode_it_cannot_replay(station_env):
+    world = station_env.scene.world
+    rec = Recorder(world, cameras=False)
+    rec.begin("x")
+    p.setRealTimeSimulation(0, physicsClientId=world.client)
+    with pytest.raises(TapError, match="cannot be replayed"):
+        rec.end()
+    rec.begin("y")                              # the recorder is usable again
+    assert len(rec.end().frames) == 1
+
+
+def test_the_marker_swap_seed_replays_exactly():
+    """Regression (F13): the record gate's failing command, B -> A on seed 89379, now replays bit for bit."""
+    from pickplace_abcd.data.runs import make_rig
+    from pickplace_abcd.data.recorder import observe_state, state_digest
+
+    rig = make_rig(cameras=False)
+    try:
+        rig.executor.new_session(89379, "STATION_B")
+        rig.recorder.begin("move the cube to the front-left station")
+        res = rig.executor.command("move the cube to the front-left station", 89379)
+        ep = rig.recorder.end()
+        assert res.outcome == "success" and len(ep) > 220
+        assert any(e.get("c") == "removeBody" for e in ep.log)
+        rig.executor.new_session(89379, "STATION_B")
+        world = rig.env.scene.world
+        bad = []
+        replay(ep.log, world.client,
+               lambda k: bad.append(k) if not np.array_equal(observe_state(world), ep.frames[k]["observation.state"]) else None)
+        assert bad == [] and state_digest(world) == ep.meta["final_state_sha256"]
     finally:
         rig.close()
