@@ -163,6 +163,38 @@ def test_only_the_listed_live_files_are_served_with_security_headers(client):
         assert client.get(path).status_code == 404, path
 
 
+def test_the_page_imports_every_module_it_needs_and_each_is_served(client):
+    """F25's viewer is a page module of its own: a module the page imports but the server does not list is a
+    blank page (the import fails), which no Python test would otherwise notice."""
+    import re
+    from pathlib import Path
+
+    from pickplace_abcd.web.server import PAGE_FILES
+
+    web = Path(__file__).resolve().parents[1] / "web"
+    for name in [n for n in PAGE_FILES if n.endswith(".js")]:
+        for imported in re.findall(r'from "\./([\w.]+\.js)"', (web / name).read_text()):
+            assert imported in PAGE_FILES, f"{name} imports {imported}, which the server does not serve"
+            assert client.get(f"/static/{imported}").status_code == 200
+    assert "new DriveViewer(" in (web / "app.js").read_text()
+
+
+def test_the_drive_viewer_relies_only_on_what_the_live_viewer_still_has():
+    """F25: ``web/viewer.js`` extends the live project's viewer and uses a few of its members. The live project
+    is never edited from here, so if it renames one of them this test fails (instead of a silent blank view or
+    a page that stops adapting and starves the held-key messages again)."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    live = (root.parent / "vision-rl-pickplace" / "web" / "viewer3d.js").read_text()
+    for member in ("export class Viewer", "setAnimationLoop((now) => this.frame(now))", "frame(now) {",
+                   "this.presets = ", "this.preset = ", "this.mode = ", "this.quality = { since:", "changed:",
+                   "this.key.castShadow = this.presets[", "resize() {", "this.hooks = hooks", "this.renderer = "):
+        assert member in live, f"the live viewer no longer has: {member}"
+    mine = (root / "web" / "viewer.js").read_text()
+    assert 'import { Viewer } from "/live/viewer3d.js";' in mine and "extends Viewer" in mine
+
+
 def test_the_demo_simulation_runs_a_command_and_refuses_without_moving():
     """The worker's code path for real: one move with the rule planner, then a refusal; events in order."""
     from pickplace_abcd.web.sim import DemoSim

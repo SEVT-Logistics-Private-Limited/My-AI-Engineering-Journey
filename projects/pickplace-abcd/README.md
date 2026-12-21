@@ -13,11 +13,11 @@
 
 *The deployed web demo, re-rendered frame by frame from a logged session at 2× speed: the planner service reads each typed sentence, the arm carries out the plan, and an impossible request is refused without moving anything. [Full-resolution video](assets/abcd-demo.mp4).*
 
-> **Status (21 Dec 2026): 0 open failures, every test passed.** Every gate (Phases 2–10, driving by hand, Stage 2) passed with 0 failures, including 7,200/7,200 full-chain runs, 3,000/3,000 mixed commands in a row, 1,200/1,200 held-out sentences with 144/144 refusals, and 300/300 hand-driven sessions; all 674 automated tests pass in CI; the live v5 link passes 51/51 real-browser checks on laptop and phone; 10 visitors at once, each with their own robot, 330/330 commands and 330/330 hand-drives with an 11th waiting in line. The 24 problems found during development are all fixed, each with a root cause and a regression test.
+> **Status (21 Dec 2026): 0 open failures, every test passed.** Every gate (Phases 2–10, driving by hand, Stage 2) passed with 0 failures, including 7,200/7,200 full-chain runs, 3,000/3,000 mixed commands in a row, 1,200/1,200 held-out sentences with 144/144 refusals, and 300/300 hand-driven sessions; all 676 automated tests pass in CI; 10 visitors at once, each with their own robot, 330/330 commands and 330/330 hand-drives with an 11th waiting in line, and 33/33 commands and 33/33 hand-drives on the live v6 link; the real-browser check passes 54/54 on laptop and phone (3 runs out of 3). The 25 problems found during development are all fixed, each with a root cause and a regression test (F25, found by the browser check on the live v6 link, goes live with v7).
 
 | 0 failures | 1,200 / 1,200 | 3,000 / 3,000 |
 |:---:|:---:|:---:|
-| in every gate, Phases 2–10, manual control and Stage 2 (24 failures found during development, all fixed, none open) | held-out typed sentences read by the planner service and carried out, all 12 station pairs | mixed commands in a row through the whole robot side, refusals included |
+| in every gate, Phases 2–10, manual control and Stage 2 (25 failures found during development, all fixed, none open) | held-out typed sentences read by the planner service and carried out, all 12 station pairs | mixed commands in a row through the whole robot side, refusals included |
 
 **[Try the live demo](https://abcd.yellowsea-1b2af215.centralindia.azurecontainerapps.io/)**: no sign-in. After a quiet spell the first visit takes about 25 seconds (24.3 s measured) while the app starts.
 
@@ -87,8 +87,8 @@ Every gate as measured, each on fresh seeds and at a fixed commit, 0 failures re
 - **Phase 8** (commit `611d0d9`, 10,200 commands): 3,000 mixed commands in a row (2,435 moves, 565 refusals of five kinds), 0 fallbacks; place error 3.91 mm mean, 23.82 mm max (zone half-width 50 mm); the most any refusal moved the arm or block was 7.88e-06 (rule < 1e-4).
 - **Phase 9** (`planner-v2.1.0`, commit `2d93d7d`): sentences drawn from the release commit, so neither side could tune on them; every pair 100/100, every refusal category 24/24; place error 4.00 mm mean; 2.79 s per move.
 - **What "0 in 3,000" means:** the failure rate is below 0.1% (95% confidence). For Phase 9, moves below 0.25% and refusals below 2.1%.
-- **Deployed:** v5 live since 21 Dec 2026, with driving by hand ([versions](docs/web_demo.md#live-versions)): health ok with planner v2.1.0; real-browser check 51/51 on the live link, laptop and phone. First deploy 18 Dec 2026 ([record](docs/web_demo.md#deployed-18-dec-2026)): browser smoke test 3/3 moves and 2/2 refusals, all read by the planner service.
-- **Tests:** 674 unit, regression and integration tests in CI on Python 3.10 and 3.12; every PR also runs the live project's 772 tests and proves no live file changed ([`check_live_untouched.sh`](scripts/check_live_untouched.sh)).
+- **Deployed:** v6 live since 21 Dec 2026, a robot for each visitor ([versions](docs/web_demo.md#live-versions)): health ok with planner v2.1.0; 10 visitors and an 11th in line on the live link, 33/33 commands and 33/33 hand-drives; its real-browser check found F25 (50/51), fixed for v7 (54/54 locally, 3 runs). v5 passed 51/51 on the live link. First deploy 18 Dec 2026 ([record](docs/web_demo.md#deployed-18-dec-2026)): browser smoke test 3/3 moves and 2/2 refusals, all read by the planner service.
+- **Tests:** 676 unit, regression and integration tests in CI on Python 3.10 and 3.12; every PR also runs the live project's 772 tests and proves no live file changed ([`check_live_untouched.sh`](scripts/check_live_untouched.sh)).
 
 Every number, every decision and the data: [Results](docs/results.md), [Design](docs/design.md), [docs/data](docs/data).
 
@@ -232,7 +232,7 @@ Next ([roadmap](ROADMAP.md)): a staged move to a learned (VLA) Physical AI stack
 |---|---|
 | [Results](docs/results.md) | Phase 8 and 9 in full: every number, the release run, the planner side's release |
 | [Design](docs/design.md) | Layout, joint-limit audit, adapters, every decision, Phases 1–7 gate results |
-| [Failures](docs/failures.md) | All 24 failures found during development: root cause, fix and regression test |
+| [Failures](docs/failures.md) | All 25 failures found during development: root cause, fix and regression test |
 | [Planner integration](docs/planner_integration.md) | The Plan Spec v2.1 contract and how to test a planner against it |
 | [Web demo](docs/web_demo.md) | What runs, the Phase 10 gate, manual control and its gate, deploy to Azure, cost, the deployed record |
 | [Stage 2 data](docs/stage2_data.md) | The LeRobot-format recorder, the takeover switch, the expert dataset |

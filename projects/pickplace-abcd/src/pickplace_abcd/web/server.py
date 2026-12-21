@@ -87,7 +87,7 @@ MAX_VIEW_RAD = 4 * math.pi     # a controls message's camera heading (the page s
 STATIONS = ("STATION_A", "STATION_B", "STATION_C", "STATION_D")
 # The page's own files, and the live project's viewer files it uses (served read-only from the live checkout, never
 # copied or edited). Requests only look up these fixed tables, built at start: no request text becomes a path.
-PAGE_FILES = ("app.js", "camera.js", "drive.js", "style.css", "favicon.svg")
+PAGE_FILES = ("app.js", "camera.js", "drive.js", "viewer.js", "style.css", "favicon.svg")
 LIVE_FILES = ("viewer3d.js", "models/panda.glb")
 LIVE_DIRS = ("vendor/three",)                     # its .js files
 PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"

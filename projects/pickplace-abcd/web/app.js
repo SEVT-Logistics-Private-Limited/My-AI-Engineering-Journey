@@ -2,7 +2,7 @@
 // checkout under /live/); this page adds the four stations, an orbit camera, a live readout and the panel.
 import * as THREE from "/live/vendor/three/three.module.min.js";
 import { RoundedBoxGeometry } from "/live/vendor/three/RoundedBoxGeometry.js";
-import { Viewer } from "/live/viewer3d.js";
+import { DriveViewer } from "./viewer.js";
 import { createOrbit, linkYaw } from "./camera.js";
 import { createDrive } from "./drive.js";
 
@@ -27,6 +27,7 @@ const token = new URLSearchParams(location.hash.slice(1)).get("token") || "";
 
 let ws = null, viewer = null, sceneKey = null, stationViz = new Map(), status = {}, retry = 0, pingTimer = null;
 let queued = 0;                      // > 0: every robot is in use and this page is that number in line
+let viewSettled = false;             // the 3D view draws smoothly: only then are the controls offered (F25)
 let tally = { done: 0, stopped: 0, refused: 0 };
 const orbit = createOrbit(() => viewer?.camera, els.view, { onChange: renderViewbar });
 const drive = createDrive({
@@ -111,11 +112,13 @@ const on = {
     if (viewer && key === sceneKey) return;
     sceneKey = key;
     viewer?.dispose();
+    viewSettled = false;
     els.view.replaceChildren();
     els.loading.hidden = false;
     els.loading.classList.remove("failed");
-    viewer = new Viewer(els.view, msg, {
+    viewer = new DriveViewer(els.view, msg, {
       onFirstFrame: () => { els.loading.hidden = true; },
+      onSettled: () => { viewSettled = true; refreshStatus(); },
       onDisplay: (state) => { orbit.setArm(state.links); live = state; renderHud(); },
       onRender: () => orbit.apply(),
       onFail: (err) => loadFailed(err),
@@ -277,6 +280,8 @@ function loadFailed(err) {
   els.loading.hidden = false;
   els.loading.classList.add("failed");
   els.loadingText.textContent = `3D view unavailable: ${err.message}`;
+  viewSettled = true;                  // nothing more to wait for: never lock the controls behind a failed view
+  refreshStatus();
 }
 
 // ------------------------------------------------------------------ camera bar and live readout
@@ -349,8 +354,9 @@ function refreshStatus() {
   const note = !msg.ready ? "Your robot is starting."
     : drive.mine ? ""
       : msg.busy ? "The robot is busy with a command; take the controls when it is done."
-        : "Take the controls to move the arm yourself. Typed commands wait until you hand back.";
-  drive.enable(!!msg.ready && !msg.busy && !msg.driving, note);
+        : !viewSettled ? "The 3D view is getting ready; you can take the controls in a moment."
+          : "Take the controls to move the arm yourself. Typed commands wait until you hand back.";
+  drive.enable(!!msg.ready && !msg.busy && !msg.driving && viewSettled, note);
 }
 
 function setControls(enabled) {
