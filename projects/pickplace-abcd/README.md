@@ -13,7 +13,7 @@
 
 *The deployed web demo, re-rendered frame by frame from a logged session at 2× speed: the planner service reads each typed sentence, the arm carries out the plan, and an impossible request is refused without moving anything. [Full-resolution video](assets/abcd-demo.mp4).*
 
-> **Status (21 Dec 2026): 0 open failures, every test passed.** Every gate (Phases 2–10, driving by hand, Stage 2) passed with 0 failures, including 7,200/7,200 full-chain runs, 3,000/3,000 mixed commands in a row, 1,200/1,200 held-out sentences with 144/144 refusals, and 300/300 hand-driven sessions; all 670 automated tests pass in CI; the live v5 link passes 51/51 real-browser checks on laptop and phone. The 24 problems found during development are all fixed, each with a root cause and a regression test.
+> **Status (21 Dec 2026): 0 open failures, every test passed.** Every gate (Phases 2–10, driving by hand, Stage 2) passed with 0 failures, including 7,200/7,200 full-chain runs, 3,000/3,000 mixed commands in a row, 1,200/1,200 held-out sentences with 144/144 refusals, and 300/300 hand-driven sessions; all 674 automated tests pass in CI; the live v5 link passes 51/51 real-browser checks on laptop and phone; 10 visitors at once, each with their own robot, 330/330 commands and 330/330 hand-drives with an 11th waiting in line. The 24 problems found during development are all fixed, each with a root cause and a regression test.
 
 | 0 failures | 1,200 / 1,200 | 3,000 / 3,000 |
 |:---:|:---:|:---:|
@@ -26,7 +26,7 @@
 > [!NOTE]
 > **Research prototype.** Built and evaluated in a physics simulator (PyBullet); not yet run on a physical robot. It extends the live [Vision-RL Pick-and-Place](../vision-rl-pickplace) project, which it imports and never changes.
 
-**Live now (December 2026):** type a sentence such as *"move the block to station C"*; the planner service (`planner-v2.1.0`) turns it into a plan, the arm carries it out in 3D while each step ticks off, and a request it can't do is refused with nothing moved. Or press **Take the controls** and drive the arm yourself from a laptop keyboard, a phone's touch stick or a gamepad, then hand back to typed commands. Everyone watching sees the same arm.
+**Live now (December 2026):** type a sentence such as *"move the block to station C"*; the planner service (`planner-v2.1.0`) turns it into a plan, the arm carries it out in 3D while each step ticks off, and a request it can't do is refused with nothing moved. Or press **Take the controls** and drive the arm yourself from a laptop keyboard, a phone's touch stick or a gamepad, then hand back to typed commands. Everyone who opens the link gets their own robot (up to 10 at once; an 11th waits in line).
 
 **On this page:** [Problem](#problem) · [What I built](#what-i-built) · [Results](#results) · [Give it a command](#give-it-a-command) · [How it works](#how-it-works) · [System architecture](#system-architecture) · [Run it](#run-it) · [Limits](#limits-and-next-steps) · [Learn more](#learn-more)
 
@@ -51,7 +51,7 @@ The hard part was not adding learning but **reusing it safely**: the trained pic
 - **Turn and swing:** scripted joint-1 moves (minimum jerk) with their limits checked every tick, and a transport re-grasp that centres the block in the hand before every swing.
 - **Checks after every step:** pick, carry, place and let-go each have a bounded, logged recovery. A step that cannot recover stops safely with a stage label (`plan` · `perception` · `turn` · `grasp` · `transit` · `limit` · `place`).
 - **Plain-language commands, read by a separate service:** the planner side's release `planner-v2.1.0` (a rule grammar, not a trained model) answers with a plan in the shared Plan Spec v2.1; the robot checks every plan before it moves. A built-in rule planner is the labelled fallback.
-- **Drive it by hand, too:** keyboard, touch stick or gamepad, one driver at a time, between typed commands. Every tick goes through code-enforced limits (workspace box, 1 cm and 5° per tick, joint-1 guard, dead-man); changing station reuses the gated swing and turn, or turn the arm yourself about its base (speed, acceleration, grip and contacts checked every tick); a 360° orbit camera, and "forward" follows it; the hand-back checks the block is where a command can start from.
+- **Drive it by hand, too:** keyboard, touch stick or gamepad, on your own robot, between typed commands. Every tick goes through code-enforced limits (workspace box, 1 cm and 5° per tick, joint-1 guard, dead-man); changing station reuses the gated swing and turn, or turn the arm yourself about its base (speed, acceleration, grip and contacts checked every tick); a 360° orbit camera, and "forward" follows it; the hand-back checks the block is where a command can start from.
 - **Web demo on Azure:** its own Container App next to the live one; no sign-in, scales to zero.
 - **Data for what comes next (Stage 2):** a LeRobot-format recorder that changes nothing and replays bit for bit, a safety-filtered takeover switch, and a small expert dataset.
 
@@ -88,7 +88,7 @@ Every gate as measured, each on fresh seeds and at a fixed commit, 0 failures re
 - **Phase 9** (`planner-v2.1.0`, commit `2d93d7d`): sentences drawn from the release commit, so neither side could tune on them; every pair 100/100, every refusal category 24/24; place error 4.00 mm mean; 2.79 s per move.
 - **What "0 in 3,000" means:** the failure rate is below 0.1% (95% confidence). For Phase 9, moves below 0.25% and refusals below 2.1%.
 - **Deployed:** v5 live since 21 Dec 2026, with driving by hand ([versions](docs/web_demo.md#live-versions)): health ok with planner v2.1.0; real-browser check 51/51 on the live link, laptop and phone. First deploy 18 Dec 2026 ([record](docs/web_demo.md#deployed-18-dec-2026)): browser smoke test 3/3 moves and 2/2 refusals, all read by the planner service.
-- **Tests:** 670 unit, regression and integration tests in CI on Python 3.10 and 3.12; every PR also runs the live project's 770 tests and proves no live file changed ([`check_live_untouched.sh`](scripts/check_live_untouched.sh)).
+- **Tests:** 674 unit, regression and integration tests in CI on Python 3.10 and 3.12; every PR also runs the live project's 770 tests and proves no live file changed ([`check_live_untouched.sh`](scripts/check_live_untouched.sh)).
 
 Every number, every decision and the data: [Results](docs/results.md), [Design](docs/design.md), [docs/data](docs/data).
 
@@ -129,7 +129,7 @@ sequenceDiagram
 
 Try it in the [live demo](https://abcd.yellowsea-1b2af215.centralindia.azurecontainerapps.io/). The contract and how to test a planner against it: [Planner integration](docs/planner_integration.md).
 
-**Or drive it by hand.** Press *Take the controls*: WASD or arrows move the hand ("forward" is always into the screen, from any camera angle), E/Q up and down, Z/X twist the wrist, J/L turn the whole arm about its base (empty or carrying the block; let go anywhere and it glides onto the nearest station, where every control works), Space opens or closes the gripper, 1–3 set the speed, A–D carry the block (or turn) to another station, Esc hands back. Drag to orbit the camera, wheel or pinch to zoom; presets Front, A–D and Top. On a phone: the touch stick and hold buttons (↶ ↷ turn); a gamepad works too (LB/RB turn). Typed commands wait while someone drives and then start from the world the driver left. Controls, limits and the gate: [Manual control](docs/web_demo.md#manual-control-drive-it-by-hand).
+**Or drive it by hand.** Press *Take the controls*: WASD or arrows move the hand ("forward" is always into the screen, from any camera angle), E/Q up and down, Z/X twist the wrist, J/L turn the whole arm about its base (empty or carrying the block; let go anywhere and it glides onto the nearest station, where every control works), Space opens or closes the gripper, 1–3 set the speed, A–D carry the block (or turn) to another station, Esc hands back. Drag to orbit the camera, wheel or pinch to zoom; presets Front, A–D and Top. On a phone: the touch stick and hold buttons (↶ ↷ turn); a gamepad works too (LB/RB turn). Typed commands wait while you drive and then start from the world you left. Controls, limits and the gate: [Manual control](docs/web_demo.md#manual-control-drive-it-by-hand).
 
 ## How it works
 
@@ -158,8 +158,8 @@ flowchart LR
         UI["3D view (the live project's viewer)<br/>instruction box, plan panel,<br/>drive panel: keys, touch, gamepad"]
     end
     subgraph APP["Azure Container App abcd: 0–1 replicas, scale to zero"]
-        SRV["FastAPI server<br/>page, /healthz, one WebSocket,<br/>rate limits"]
-        SIM["Simulation process, 24 Hz<br/>PyBullet + ABCD executor<br/>exactly as the gates run it"]
+        SRV["FastAPI server<br/>page, /healthz, one WebSocket per page,<br/>rate limits, waiting line"]
+        SIM["One simulation process per page<br/>(up to 10), 24 Hz, PyBullet + ABCD executor<br/>exactly as the gates run it"]
         PLN["Planner service<br/>planner-v2.1.0<br/>127.0.0.1:8100, inside the container"]
     end
     UI <-- "WebSocket: commands and controls up,<br/>poses and plan steps down" --> SRV
@@ -167,9 +167,9 @@ flowchart LR
     SIM -- "POST /plan, 5 s,<br/>then the rule fallback" --> PLN
 ```
 
-- **One shared robot:** everyone watching sees the same arm; one command, or one driver, at a time. A driver who leaves or goes quiet for 60 s is handed back automatically. A crash restarts the simulation process.
+- **A robot each:** every page gets its own simulation process, so 10 people on the same link each drive their own arm; nobody's commands reach anyone else's robot. An 11th page waits in line and gets the next free robot; while someone waits, a robot unused for 2 minutes is handed on. A crash restarts only that page's simulation. Measured with 10 pages at once on the app's 2 vCPU: [Many visitors at once](docs/web_demo.md#many-visitors-at-once-one-robot-each).
 - **Costs nothing when idle:** it scales to zero a few minutes after the last tab closes. A page with no command for 10 minutes pauses (press Resume), so a forgotten tab can't keep it running.
-- **Limits:** 20 pages, 4 per address, one command every 3 s per page, 200 characters per instruction.
+- **Limits:** 10 robots and 20 pages at once (12 per address), one command every 3 s per page, 200 characters per instruction.
 - **Secure by default:** strict content-security policy, files served only from fixed tables, non-root container, pinned and hash-checked dependencies; token mode is one command away (`deploy_abcd.sh rotate-token`).
 - **The GIF above** is a real session ([`record_demo.py`](scripts/record_demo.py)), re-rendered frame by frame through the real page ([`render_demo.js`](scripts/render_demo.js)).
 
@@ -258,7 +258,7 @@ Next ([roadmap](ROADMAP.md)): a staged move to a learned (VLA) Physical AI stack
 | [src/pickplace_abcd/executor.py](src/pickplace_abcd/executor.py) | `ABCDExecutor`: sessions (the block kept between commands) and commands: read, look, plan, then FIND, PICK, PLACE, END |
 | [src/pickplace_abcd/planning/](src/pickplace_abcd/planning/) | Plan Spec v2.1 (vendored from the planner side), the rule planner, the planner client (5 s, checked, fallback) |
 | [src/pickplace_abcd/manual.py](src/pickplace_abcd/manual.py), [controls.py](src/pickplace_abcd/controls.py) | `ManualControl`: drive by hand, every tick through the safety limits, station changes through the gated motions, the crane turn (F19–F21, F24), the checked hand-back (F15–F18) |
-| [src/pickplace_abcd/web/](src/pickplace_abcd/web/), [web/](web/) | The web demo: server (one driver at a time), simulation worker, the page; [web/drive.js](web/drive.js) reads the keyboard, touch stick and gamepad; [web/camera.js](web/camera.js) is the orbit camera |
+| [src/pickplace_abcd/web/](src/pickplace_abcd/web/), [web/](web/) | The web demo: server (one robot per page, a waiting line), simulation worker, the page; [web/drive.js](web/drive.js) reads the keyboard, touch stick and gamepad; [web/camera.js](web/camera.js) is the orbit camera |
 | [src/pickplace_abcd/data/](src/pickplace_abcd/data/) | Stage 2: LeRobot v2.1 schema, recorder, writer and validator, takeover switch with its safety filter |
 | [deploy/](deploy/) | Dockerfile, locked requirements and `deploy_abcd.sh` for the Azure Container App |
 
