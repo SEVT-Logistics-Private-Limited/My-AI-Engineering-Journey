@@ -104,6 +104,49 @@ when it gets there") and acts on arrival. A low hand first rises to 15 cm. Turn 
   pick area and flat; otherwise the world is reset and the page says why (F17). A driver who leaves, or sends nothing
   for 60 s (5 min at most per turn), is handed back by force: the gripper opens first.
 
+### Manual-control gate v3, no dead controls (21 Dec 2026): PASS
+
+After F24 (a screen recording of the deployed v4: the arm left between stations with the hand keys dead for about
+40 s), the same gate with one more rule, `controls`, and an abusive operator that lets go of the turn with hand keys
+held, sometimes presses *Go to* mid-glide, and must be back on a station within 15 s.
+
+```bash
+python scripts/manual_gate.py --seeds 58601-58900 --workers 4 --json docs/data/manual_gate_v3.json
+```
+
+| Test | Rule | Result |
+|---|---|---|
+| Safety | as v2 | **300/300** (max step 10.0 mm; hand at most 5.74 mm outside; joint-1 margin ≥ 2.0°; turns at most 30.0°/s and 61.7°/s²; block slip in the hand at most 4.48 mm) |
+| Stops | no labelled stop during manual control | **300/300** |
+| **Controls** (new) | let go of a turn: back on a station, every control working, within 5 s; a *Go to* pressed mid-turn: there within 12 s (the longest way round, 312° at 30°/s) | **300/300** (longest let-go glide 3.92 s; longest *Go to* mid-turn 10.67 s) |
+| Refusals | the abusive operator's unsafe asks refused, nothing moved station | **100/100** (79 turns into the guard stopped there, 79 grips mid-turn and 77 twisted carries refused, 77 *Done* while holding, 189 unsafe *Go to*) |
+| World | competent: block at its target; others: at one station, or reset with a reason | **300/300** (39 resets, all after an abusive operator's forced hand-back) |
+| Command | the typed command after manual control succeeds | **300/300** |
+| Events | the page's event stream in order, ticks rising, a manual-off event at the end | **300/300** |
+
+Seeds 58601–58900 (gate range, unused before), commit `41de11c`: 187,720 manual ticks, 314 crane turns, 8.0 min on
+4 workers; passed on the first gate run. Before it, two 300-session rehearsals on tuning seeds. The first
+(24000–24299) failed `controls` in 30 sessions (29 abusive, 1 wander), up to 10.8 s: traced one by one, every one was
+a *Go to* pressed mid-glide (a journey of up to 200° the operator asked for) timed as if it were a let-go; no let-go
+took over 5 s. The rule's first version was wrong, not the robot: it now times the two apart (regression tests
+`test_the_gate_bounds_a_let_go_glide_and_a_go_to_mid_turn_separately`,
+`test_the_gate_times_a_go_to_mid_turn_apart_from_a_let_go`). The second (25000–25299): 300/300 on every test
+(longest let-go 3.67 s).
+Data: [data/manual_gate_v3.json](data/manual_gate_v3.json).
+
+**In a real browser** (`scripts/browser_drive_check.cjs`, Chromium through Playwright, real key presses and real
+touches, against the server running locally): the laptop layout drives every key (W/S/A/D/E/Q move the hand,
+Z/X turn the wrist, Space grips and opens) at the start, after the recording's exact sequence (turned to 3–6° in
+front, between A and D, let go with W held), and after turning into the guard; Space with *Done* focused grips
+instead of handing back; W works after orbiting the camera; Esc hands back and a typed command runs. The phone
+layout (iPhone 13) drives ▲ ▼, ↶ and let go, Grip and Done. Result before this PR: **51/51 checks**, no console
+errors; the let-go glides took 1.4–2.2 s.
+
+```bash
+ABCD_PUBLIC=1 uvicorn --factory pickplace_abcd.web.server:serve --port 8765 &
+node scripts/browser_drive_check.cjs http://127.0.0.1:8765/ /tmp/e2e
+```
+
 ### Manual-control gate v2, crane turn and camera (21 Dec 2026): PASS
 
 The same gate after the crane turn, the orbit camera and "forward follows the camera" were added. Every session
