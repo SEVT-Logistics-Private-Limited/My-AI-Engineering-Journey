@@ -1,7 +1,7 @@
 # Packages the notes' runnable examples need; everything else they use is in Python's standard library.
 # Direct pins here; docs/lock.sh compiles the hash-locked docs/requirements.txt that CI installs with
 # --require-hashes (Dependabot keeps both up to date).
-fastapi==0.168.0
+fastapi==0.168.1
 httpx2==2.18.1
 numpy==2.5.5
 scikit-learn==1.10.0
