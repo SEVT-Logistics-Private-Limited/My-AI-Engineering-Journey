@@ -109,10 +109,11 @@ when it gets there") and acts on arrival. A low hand first rises to 15 cm. Turn 
 
 Without a GPU (software WebGL, a weak laptop or phone) the 3D view's sharpest frames take 300 ms or more, and the
 page's held-key messages (every 100 ms) wait behind them; the robot stops 300 ms after the last one. The page's
-viewer (`web/viewer.js`, the live viewer extended) times the gap between frames and, after two slow ones, drops
-straight to the picture size that fits 30 ms; *Take the controls* is offered once frames are smooth (at most 5 s
-after the robot appears). The browser check's *late 3D view* part holds the robot model back 2.5 s, as over the
-internet: the first W must move the hand and held-key messages must stay within 250 ms of each other.
+viewer (`web/viewer.js`: the live viewer with its pacing on, `{ pace: true }`, built into the live project in v12;
+v7 and v8 had their own copy) times the gap between frames and, after two slow ones, drops straight to the picture
+size that fits 30 ms; *Take the controls* is offered once frames are smooth (at most 5 s after the robot appears).
+The browser check's *late 3D view* part holds the robot model back 2.5 s, as over the internet: the first W must
+move the hand and held-key messages must stay within 250 ms of each other.
 
 | Page | Held-key messages while W is held | Result |
 |---|---|---|

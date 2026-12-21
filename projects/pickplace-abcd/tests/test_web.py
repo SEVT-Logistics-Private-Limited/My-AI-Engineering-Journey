@@ -180,19 +180,21 @@ def test_the_page_imports_every_module_it_needs_and_each_is_served(client):
 
 
 def test_the_drive_viewer_relies_only_on_what_the_live_viewer_still_has():
-    """F25: ``web/viewer.js`` extends the live project's viewer and uses a few of its members. The live project
-    is never edited from here, so if it renames one of them this test fails (instead of a silent blank view or
-    a page that stops adapting and starves the held-key messages again)."""
+    """F25: ``web/viewer.js`` is the live project's viewer with its pacing turned on (``{ pace: true }``, in the
+    live viewer since v12). The live project is never edited from here, so if it drops or renames what the page
+    relies on, this test fails (instead of a silent blank view, or a page that never paces its frames and starves
+    the held-key messages again, or one that never offers the controls because ``onSettled`` never comes)."""
     from pathlib import Path
 
     root = Path(__file__).resolve().parents[1]
     live = (root.parent / "vision-rl-pickplace" / "web" / "viewer3d.js").read_text()
-    for member in ("export class Viewer", "setAnimationLoop((now) => this.frame(now))", "frame(now) {",
-                   "this.presets = ", "this.preset = ", "this.mode = ", "this.quality = { since:", "changed:",
-                   "this.key.castShadow = this.presets[", "resize() {", "this.hooks = hooks", "this.renderer = "):
+    for member in ("export class Viewer", "export function levelFor", "{ pace = false } = {}",
+                   "if (this.pacing) this.pace(now);", "this.hooks.onSettled?.()"):
         assert member in live, f"the live viewer no longer has: {member}"
     mine = (root / "web" / "viewer.js").read_text()
-    assert 'import { Viewer } from "/live/viewer3d.js";' in mine and "extends Viewer" in mine
+    assert 'import { Viewer } from "/live/viewer3d.js";' in mine and "export class DriveViewer extends Viewer" in mine
+    assert "super(container, scene, hooks, quality, { pace: true });" in mine, \
+        "the drive viewer must turn on the live viewer's pacing"
 
 
 def test_the_demo_simulation_runs_a_command_and_refuses_without_moving():
