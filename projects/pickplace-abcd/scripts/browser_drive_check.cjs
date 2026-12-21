@@ -22,7 +22,7 @@ const deg = (r) => (r * 180) / Math.PI;
 const wrap = (d) => ((((d + 180) % 360) + 360) % 360) - 180;
 
 function tracker(page) {
-  const t = { hand: null, handYaw: 0, heading: 0, manual: {}, manuals: [], ticks: 0 };
+  const t = { hand: null, handYaw: 0, heading: 0, block: null, base: null, manual: {}, manuals: [], ticks: 0 };
   page.on("websocket", (ws) => ws.on("framereceived", (f) => {
     let m;
     try { m = JSON.parse(f.payload); } catch { return; }
@@ -31,6 +31,8 @@ function tracker(page) {
       t.hand = h.slice(0, 3);
       t.handYaw = deg(yawOf(h.slice(3, 7)));
       t.heading = deg(yawOf(l1.slice(3, 7)));
+      t.base = m.links[0].slice(0, 3);
+      if (Array.isArray(m.cube_pose)) t.block = m.cube_pose.slice(0, 3);
       t.ticks++;
     } else if (m.type === "manual") {
       t.manual = { ...t.manual, ...m };
@@ -185,11 +187,18 @@ async function laptop(browser) {
   const off = await waitFor(() => t.manual.on === false, 60000);
   check("laptop: Esc hands back", off !== null, t.manual.reason || "");
   await page.waitForSelector("#text:not([disabled])", { timeout: 60000 });
-  await page.fill("#text", "move the block to station B");
+  // To a station the block is not at, so it is a real move (to its own station the planner rightly refuses).
+  const STATIONS = { A: 45, B: 130, C: -130, D: -45 };
+  const blockAt = Object.keys(STATIONS).reduce((best, k) => {
+    const yaw = deg(Math.atan2(t.block[1] - t.base[1], t.block[0] - t.base[0]));
+    return Math.abs(wrap(yaw - STATIONS[k])) < Math.abs(wrap(yaw - STATIONS[best])) ? k : best;
+  }, "A");
+  const dest = blockAt === "B" ? "D" : "B";
+  await page.fill("#text", `move the block to station ${dest}`);
   await page.click("#send");
   await page.waitForSelector("#result:not([hidden])", { timeout: 180000 });
   const res = (await page.textContent("#result")).trim();
-  check("laptop: a typed command after driving", /Done|already/i.test(res), res.slice(0, 80));
+  check(`laptop: a typed command after driving (block at ${blockAt}, to ${dest})`, /^Done/i.test(res), res.slice(0, 80));
   check("laptop: no console errors", errors.length === 0, errors.slice(0, 3).join(" | "));
   await page.close();
 }
