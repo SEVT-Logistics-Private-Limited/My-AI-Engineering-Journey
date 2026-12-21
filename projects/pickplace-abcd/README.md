@@ -85,7 +85,7 @@ Every gate as measured, each on fresh seeds and at a fixed commit, 0 failures re
 - **Phase 8** (commit `611d0d9`, 10,200 commands): 3,000 mixed commands in a row (2,435 moves, 565 refusals of five kinds), 0 fallbacks; place error 3.91 mm mean, 23.82 mm max (zone half-width 50 mm); the most any refusal moved the arm or block was 7.88e-06 (rule < 1e-4).
 - **Phase 9** (`planner-v2.1.0`, commit `2d93d7d`): sentences drawn from the release commit, so neither side could tune on them; every pair 100/100, every refusal category 24/24; place error 4.00 mm mean; 2.79 s per move.
 - **What "0 in 3,000" means:** the failure rate is below 0.1% (95% confidence). For Phase 9, moves below 0.25% and refusals below 2.1%.
-- **Deployed** (18 Dec 2026, [record](docs/web_demo.md#deployed-18-dec-2026)): health ok with planner v2.1.0; browser smoke test 3/3 moves and 2/2 refusals, all read by the planner service.
+- **Deployed:** v5 live since 21 Dec 2026, with driving by hand ([versions](docs/web_demo.md#live-versions)): health ok with planner v2.1.0; real-browser check 51/51 on the live link, laptop and phone. First deploy 18 Dec 2026 ([record](docs/web_demo.md#deployed-18-dec-2026)): browser smoke test 3/3 moves and 2/2 refusals, all read by the planner service.
 - **Tests:** 670 unit, regression and integration tests in CI on Python 3.10 and 3.12; every PR also runs the live project's 770 tests and proves no live file changed ([`check_live_untouched.sh`](scripts/check_live_untouched.sh)).
 
 Every number, every decision and the data: [Results](docs/results.md), [Design](docs/design.md), [docs/data](docs/data).

@@ -2,7 +2,7 @@
 
 [Home](README.md)
 
-Status as of 18 December 2026. Project limits are listed in each write-up: [Vision-RL Pick-and-Place](projects/vision-rl-pickplace/README.md#limits-and-next-steps), [Pick & Place ABCD](projects/pickplace-abcd/README.md) and [Yodha](projects/telugu-voice-assistant/README.md#limits-and-next-steps); Yodha's detailed plan is in its [implementation repository](https://github.com/SEVT-Logistics-Private-Limited/tiny-llm-jetson#roadmap).
+Status as of 21 December 2026. Project limits are listed in each write-up: [Vision-RL Pick-and-Place](projects/vision-rl-pickplace/README.md#limits-and-next-steps), [Pick & Place ABCD](projects/pickplace-abcd/README.md) and [Yodha](projects/telugu-voice-assistant/README.md#limits-and-next-steps); Yodha's detailed plan is in its [implementation repository](https://github.com/SEVT-Logistics-Private-Limited/tiny-llm-jetson#roadmap).
 
 ## Quality bar: zero failures
 
@@ -39,7 +39,7 @@ Every project from now on, in simulation and on hardware, aims for **100%: not a
 | **Live robot demo** | The simulation runs on Azure and anyone can drive the arm from a browser: a full-width 3D view drawn in the browser (a video stream as fallback), keyboard and touch controls, and **Watch the AI**, where the learned policies pick and place the cube from the camera, live ([remote control](projects/vision-rl-pickplace/docs/remote-control.md)) |
 | **Language instructions** | Type *"put the red block in the blue zone"*: a separate trained 551M-parameter Transformer planner turns it into a checked `FIND → PICK → PLACE → END` plan and the arm carries it out; a rule planner answers if it is down; 300 of 300 instructions end in the right zone after the enhancements (199 of 200 in the first release) ([instructions](projects/vision-rl-pickplace/docs/instructions.md)) |
 | **Engineering notes** | All 34 topics in the [notes](docs/README.md), each with a Mermaid flow diagram, a runnable Python example and a section linking it to the code of the projects; CI runs every example and renders every diagram |
-| **Pick & Place ABCD** | The robot at four stations, moving a block between any two of them from a typed sentence. Every gate passed with 0 failures: full chain 7,200/7,200 (12 station pairs × 300, flat and rotated), release run 3,000/3,000 in a row, the planner service on held-out sentences 1,200/1,200 moves and 144/144 refusals, web demo 300/300. Live on Azure. 14 failures found during development, all fixed, each with a regression test ([results](projects/pickplace-abcd/docs/results.md), [failures](projects/pickplace-abcd/docs/failures.md)) |
+| **Pick & Place ABCD** | The robot at four stations, moving a block between any two of them from a typed sentence. Every gate passed with 0 failures: full chain 7,200/7,200 (12 station pairs × 300, flat and rotated), release run 3,000/3,000 in a row, the planner service on held-out sentences 1,200/1,200 moves and 144/144 refusals, web demo 300/300, driving by hand 300/300. Live on Azure (v5), typed commands or driving by hand on a laptop, phone or gamepad. 24 failures found during development, all fixed, each with a regression test ([results](projects/pickplace-abcd/docs/results.md), [failures](projects/pickplace-abcd/docs/failures.md)) |
 | **Physical AI, Stage 2** | Simulator-independent data foundations in PyBullet: a LeRobot-format recorder (300/300 bit-identical), a safety-filtered takeover switch (300/300) and a small expert dataset (144/144) ([direction](projects/pickplace-abcd/docs/physical_ai_direction.md)) |
 
 ## In progress
