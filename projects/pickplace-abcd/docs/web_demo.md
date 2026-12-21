@@ -252,6 +252,27 @@ Checked in Chromium too (local server): on a laptop viewport (1366×820), take t
 Esc hands back, then a typed command runs from there; on a phone (Pixel 7), the stick moves the hand, *Done* is on
 screen without scrolling, and the page has no sideways scroll.
 
+## Which way the arm turns between stations
+
+The swing takes the shorter way round whenever the arm's base joint can (`motion.choose_turn`). That joint (the
+Panda's joint 1) stops at ±166°: it cannot turn through the back of the robot. The stations sit at A +45°,
+B +130°, C −130° and D −45°, so **B and C are neighbours across the back**: the short way between them (100°)
+would need joint 1 at −230° or +230°. B↔C is the only pair that turns the long way (260°, through the front),
+and the page says so when the plan arrives ("the short way passes behind the robot, where its base joint
+stops"). The other ten pairs take the shorter way: 85°, 90° or 175°. No amount of training changes this; only a
+different robot base (one that turns all the way round) or a different station layout would.
+
+| From → to | Turn | Why |
+|---|---|---|
+| A↔B, C↔D | 85° | shorter way |
+| A↔D | 90° | shorter way |
+| A↔C, B↔D | 175° | shorter way |
+| **B↔C** | **260°** | the 100° way passes the joint-1 stop behind the robot |
+
+`tests/test_turn_choice.py` pins this down: every pair's turn (bit for bit the one every gate ran), only B↔C the
+long way, the short way taken when a joint allows it, and the user's recording replayed (block at C, "move the
+block to station B": success, the page told why).
+
 ## Many visitors at once: one robot each
 
 Everyone who opens the link gets their own robot: a separate simulation process with its own block, commands and

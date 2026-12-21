@@ -288,6 +288,36 @@ class SwingLimits:
         return s
 
 
+@dataclass(frozen=True)
+class TurnChoice:
+    """Which way joint 1 turns between two stations (radians, signed)."""
+    delta: float | None              # the turn taken; None when neither way stays inside the limit
+    shortest: float                  # the shorter way round, whether or not it is allowed
+    long_way: bool                   # the shorter way is blocked by the joint-1 limit, so the turn takes the other
+
+    @property
+    def why(self) -> str:
+        if not self.long_way:
+            return ""
+        return (f"the short way ({abs(math.degrees(self.shortest)):.0f} deg) passes behind the robot, where its "
+                f"base joint stops; it turns {abs(math.degrees(self.delta)):.0f} deg the other way")
+
+
+def choose_turn(q_from: float, theta_a: float, theta_b: float, q_max: float) -> TurnChoice:
+    """The way round from station heading ``theta_a`` to ``theta_b`` for joint 1 starting at ``q_from``: the shorter
+    of the two ways that keeps joint 1 within +-``q_max`` for the whole turn. Joint 1 moves monotonically from
+    ``q_from`` to ``q_from + delta``, so the turn stays inside the limit exactly when both ends do. The Panda's joint 1
+    cannot turn through the back (+-166 deg), so between stations either side of the back the shorter way can be
+    blocked; then the other way is taken and ``long_way`` says so (it is never silent)."""
+    plain = theta_b - theta_a                       # one of the two ways round, kept bit for bit (no rounding)
+    other = plain - math.copysign(2 * math.pi, plain) if plain else 0.0
+    short, long_ = (plain, other) if abs(plain) <= abs(other) else (other, plain)
+    for delta in (short, long_):
+        if abs(q_from) <= q_max and abs(q_from + delta) <= q_max:
+            return TurnChoice(delta, short, delta == long_ and long_ != short)
+    return TurnChoice(None, short, False)
+
+
 @dataclass
 class SwingResult(Joint1Stats):
     ok: bool = False
@@ -297,6 +327,8 @@ class SwingResult(Joint1Stats):
     reason: str = ""
     phase: str = ""                  # where it ended: check, up, centre, rotate, lower, handover, settle, done
     rotate_deg: float = 0.0          # joint 1, signed
+    shortest_deg: float = 0.0        # the shorter way round, signed (equal to rotate_deg unless long_way)
+    long_way: bool = False           # the shorter way is past the joint-1 limit, so it turned the other way
     max_slip_m: float = 0.0          # how far the block moved in the hand (simulator truth)
     handover_hand: tuple[float, float, float] | None = None    # hand position at the hand-over, target frame
     contacts: list[str] = field(default_factory=list)
@@ -434,11 +466,15 @@ def swing(env, to_station: str, limits: SwingLimits, joint1_limit_deg: float, ma
     world_yaw = yaw + theta_a
     hold = ctl.solve_ik(to_world(np.r_[centre, limits.carry_height], theta_a), top_down_orientation(world_yaw),
                         world_yaw)
-    delta = theta_b - theta_a                             # plain difference: never through the back (+-180)
+    turn = choose_turn(float(hold[0]), theta_a, theta_b, q_max)    # the shorter way that joint 1 can take
+    res.shortest_deg, res.long_way = math.degrees(turn.shortest), turn.long_way
+    if turn.delta is None:
+        res.rotate_deg = res.shortest_deg
+        return stop(Stage.LIMIT, f"joint 1 at {math.degrees(float(hold[0])):.1f} deg cannot turn "
+                                 f"{res.shortest_deg:.1f} deg either way without passing the limit - margin")
+    delta = turn.delta
     target_q1 = float(hold[0]) + delta
     res.rotate_deg = math.degrees(delta)
-    if abs(target_q1) > q_max:
-        return stop(Stage.LIMIT, f"joint 1 would end at {math.degrees(target_q1):.1f} deg, past the limit - margin")
     dt = cfg.sim.time_step * cfg.sim.control_substeps
     v = math.radians(limits.max_speed_deg_s * speed_factor)
     a = math.radians(limits.max_acc_deg_s2 * speed_factor)

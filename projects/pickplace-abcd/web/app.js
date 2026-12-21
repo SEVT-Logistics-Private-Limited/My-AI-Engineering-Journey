@@ -167,6 +167,13 @@ const on = {
       if (s.action === "PLACE" && s.station) items[i].querySelector(".step-detail").textContent = `at ${letter(s.station)}`;
     });
     if (place) highlight(status.block_at, place.station);
+    const turn = msg.turn;                 // the long way round is said, never left to look like a mistake
+    if (turn?.long_way) {
+      const li = [...items].find((_, i) => msg.steps[i]?.action === "PLACE");
+      if (li) li.querySelector(".step-detail").textContent = `at ${letter(turn.to)} · long way`;
+      toast(`${letter(turn.from)} to ${letter(turn.to)}: the arm turns ${turn.deg}° the long way round. `
+        + `The short way (${turn.shortest_deg}°) passes behind the robot, where its base joint stops.`, "watch", 8000);
+    }
   },
   step(msg) {
     const li = els.steps.children[msg.index];
@@ -393,12 +400,12 @@ function addHistory(msg, ok, refused) {
 }
 
 let toastTimer = null;
-function toast(text, tone = "") {
+function toast(text, tone = "", ms = 3200) {
   els.toast.textContent = text;
   els.toast.dataset.tone = tone;
   els.toast.classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => els.toast.classList.remove("show"), 3200);
+  toastTimer = setTimeout(() => els.toast.classList.remove("show"), ms);
 }
 
 els.form.addEventListener("submit", (e) => {

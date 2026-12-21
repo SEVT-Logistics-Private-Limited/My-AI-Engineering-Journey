@@ -30,6 +30,8 @@ from typing import Any
 
 import numpy as np
 
+from ..motion import choose_turn
+
 STATION_LETTERS = "ABCD"
 STATE_DIGITS = 4                  # 0.1 mm, ~0.01 degrees: the live viewer's precision
 LIFT_MARGIN = 0.03                # the block counts as picked once its centre is this far above resting
@@ -110,12 +112,12 @@ def scene_description(env, cfg) -> dict[str, Any]:
 class _EmittingPlanner:
     """The executor's planner client, reporting each checked answer as it arrives."""
 
-    def __init__(self, inner, on_answer: Callable[[Any], None]):
+    def __init__(self, inner, on_answer: Callable[[Any, dict], None]):
         self.inner, self.on_answer = inner, on_answer
 
     def plan(self, request: dict):
         answer = self.inner.plan(request)
-        self.on_answer(answer)
+        self.on_answer(answer, request)
         return answer
 
     def __getattr__(self, name: str):
@@ -220,7 +222,21 @@ class DemoSim:
             self._step = index if status == "running" else self._step
             self.emit("step", {"index": index, "status": status})
 
-    def _on_answer(self, answer) -> None:
+    def turn_between(self, source: str | None, destination: str | None) -> dict[str, Any] | None:
+        """Which way the swing will turn from ``source`` to ``destination`` (``motion.choose_turn``, the rule the swing
+        itself uses), for the page: the long way round is said, never left to look like a mistake."""
+        lay = self.env.layout
+        st = {s.name: s for s in lay.stations}
+        if source not in st or destination not in st or source == destination:
+            return None
+        q_max = math.radians(lay.limits.joint1_limit_deg - lay.limits.margin_deg)
+        a, b = st[source], st[destination]
+        t = choose_turn(a.theta, a.theta, b.theta, q_max)
+        return {"from": source, "to": destination, "long_way": t.long_way,
+                "deg": None if t.delta is None else round(abs(math.degrees(t.delta))),
+                "shortest_deg": round(abs(math.degrees(t.shortest))), "why": t.why}
+
+    def _on_answer(self, answer, request: dict | None = None) -> None:
         body = {"source": answer.source, "detail": answer.detail, "seconds": round(answer.seconds, 3)}
         if answer.plan is None:
             self.emit("plan", {**body, "steps": [], "error_code": answer.error_code,
@@ -228,7 +244,10 @@ class DemoSim:
             return
         self._steps = [{k: v for k, v in s.items() if k in ("action", "object_id", "station")} | {"status": "pending"}
                        for s in answer.plan["steps"]]
-        self.emit("plan", {**body, "steps": self._steps, "confidence": answer.plan.get("confidence")})
+        source = next((o.get("current_station") for o in (request or {}).get("scene", {}).get("objects", [])), None)
+        place = next((st.get("station") for st in self._steps if st.get("action") == "PLACE"), None)
+        self.emit("plan", {**body, "steps": self._steps, "confidence": answer.plan.get("confidence"),
+                           "turn": self.turn_between(source, place)})
         self._set_step(0, "done")                     # FIND: the search ran before the planner was asked
         self._set_step(1, "running")
 
