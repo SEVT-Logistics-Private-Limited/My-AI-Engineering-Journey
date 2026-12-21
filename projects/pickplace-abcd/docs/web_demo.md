@@ -139,8 +139,15 @@ touches, against the server running locally): the laptop layout drives every key
 Z/X turn the wrist, Space grips and opens) at the start, after the recording's exact sequence (turned to 3–6° in
 front, between A and D, let go with W held), and after turning into the guard; Space with *Done* focused grips
 instead of handing back; W works after orbiting the camera; Esc hands back and a typed command runs. The phone
-layout (iPhone 13) drives ▲ ▼, ↶ and let go, Grip and Done. Result before this PR: **51/51 checks**, no console
-errors; the let-go glides took 1.4–2.2 s.
+layout (iPhone 13) drives ▲ ▼, ↶ and let go, Grip and Done. Result locally before the merge: **51/51 checks**, no
+console errors; the let-go glides took 1.4–2.2 s.
+
+**On the deployed v5** (21 Dec 2026, image `abcd:v5`, digest `sha256:304a817a…`, revision `abcd--0000006`; all 20
+of 20 requests served the new page): first run 50/51. Every control check passed; the one failure was the check's
+own: it typed "move the block to station B" with the block already at B, and the planner service refused it,
+correctly, in words the check did not expect ("Source and destination…"; the local rule planner says "already
+at"). The check now sends the block to a station it is not at and requires "Done". Second run: **51/51**, no
+console errors; let-go glides 2.0–2.6 s; the typed command moved the block B → D (27.4 s of robot time).
 
 ```bash
 ABCD_PUBLIC=1 uvicorn --factory pickplace_abcd.web.server:serve --port 8765 &
