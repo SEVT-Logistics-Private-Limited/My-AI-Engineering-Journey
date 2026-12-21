@@ -327,6 +327,18 @@ def carry_contacts(robot: int, cube: int, client: int) -> list[str]:
     return sorted(set(out))
 
 
+def arm_contacts(robot: int, client: int) -> list[str]:
+    """``robot_contacts`` less the gripper's own: fingers closed on nothing touch each other (and the palm). Every
+    contact of the arm with anything else, or between other links, still counts. The empty-hand crane turn."""
+    out = []
+    for c in p.getContactPoints(bodyA=robot, physicsClientId=client):
+        if c[2] == robot and (frozenset({c[3], c[4]}) in ALLOWED_SELF_CONTACT
+                              or (c[3] in GRIPPER_LINKS and c[4] in GRIPPER_LINKS)):
+            continue
+        out.append(f"robot link {c[3]} - body {c[2]} link {c[4]}")
+    return sorted(set(out))
+
+
 def block_in_hand(scene) -> np.ndarray:
     """The block's centre in the hand's frame (the grasp-point link), simulator truth."""
     ee = p.getLinkState(scene.robot_id, EE_LINK, computeForwardKinematics=True, physicsClientId=scene.client)

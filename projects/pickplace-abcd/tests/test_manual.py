@@ -306,3 +306,201 @@ def test_turning_the_wrist_at_the_far_low_corner_keeps_the_hand_still(sim):
     assert worst < 0.003, f"the hand moved {worst * 1000:.1f} mm while only the wrist turned"
     assert outside <= 0.001
     assert m.finish().ok
+
+
+# ---------------------------------------------------------------------- the crane turn and the camera
+def hold_turn(m: ManualControl, name: str, until, max_ticks: int = 24 * 40) -> list:
+    """Hold the turn control until ``until(status)``; returns every status."""
+    out = []
+    for _ in range(max_ticks):
+        st = m.tick({name})
+        out.append(st)
+        if until(st):
+            return out
+    raise AssertionError(f"{name} held {max_ticks} ticks without reaching the condition")
+
+
+def let_go(m: ManualControl, max_ticks: int = 24 * 20) -> list:
+    out = []
+    for _ in range(max_ticks):
+        out.append(m.tick())
+        if m.mode == "station":
+            return out
+    return out
+
+
+def test_a_held_turn_carries_the_block_from_b_to_c_through_the_front(sim):
+    """B to C by hand: grip, lift, hold the turn the long way round (through the front, never through the back),
+    let go near C; it glides onto C, works there, and the block is placed and handed back at C."""
+    m = fresh(sim, "STATION_B", 13116)
+    m.start()
+    grasp_and_lift(m)
+    m.tick(events=[("speed", 2)])
+    statuses = hold_turn(m, "turn_cw", lambda st: st.heading_deg < -125)
+    assert statuses[0].mode == "turn" and all(s.holding for s in statuses)
+    assert min(abs(s.heading_deg) for s in statuses) < 3                  # it passed the front (0 degrees)
+    let_go(m)
+    assert m.mode == "station" and sim.env.station == "STATION_C" and sim.executor.facing == "STATION_C"
+    assert m.status().holding and m.station_changes == 1 and m.turns == 1
+    s = m.stats()
+    assert s["turn_peak_speed_deg_s"] <= sim.env.layout.swing.max_speed_deg_s
+    assert s["turn_peak_acc_deg_s2"] <= sim.env.layout.swing.max_acc_deg_s2
+    assert s["turn_max_slip_mm"] < 1000 * sim.env.layout.swing.max_slip
+    hand = m.env.controller.ee_position()                                 # C's frame: still inside the box
+    assert np.all(hand >= m.filter.lo - 0.005) and np.all(hand <= m.filter.hi + 0.005), hand
+    b = block(m)
+    assert drive_to(m, np.r_[b[:2] - (b[:2] - hand[:2]), 0.06])
+    m.tick(events=[("toggle_gripper", None)])
+    for _ in range(24):
+        m.tick()
+    f = m.finish()
+    assert f.ok and f.block_at == "STATION_C", f
+
+
+def test_turning_past_the_limit_is_refused_and_it_snaps_back_to_the_last_station(sim):
+    m = fresh(sim, "STATION_B", 13117)
+    m.start()
+    m.tick(events=[("speed", 2)])
+    msgs = [s.message for s in hold_turn(m, "turn_ccw", lambda st: st.refused)]
+    assert msgs[-1].startswith("That's as far as the arm turns")
+    lim = m.limits.joint1_max_deg - m.joint1_guard_deg
+    for _ in range(24):                                     # still held: it stays at the guard, said once
+        st = m.tick({"turn_ccw"})
+        assert st.message is None and math.degrees(abs(read_joints(m.env.scene.world)[0][0])) <= lim + 0.2
+    assert m.active and m.min_joint1_margin_deg >= m.joint1_guard_deg - 0.2
+    # Braking onto the guard at full speed stays inside the swing's acceleration limit (the last step used to
+    # land past the guard and stop at once: 92 deg/s^2).
+    assert m.stats()["turn_peak_acc_deg_s2"] <= sim.env.layout.swing.max_acc_deg_s2
+    let_go(m)                                              # within 30 degrees of B: back onto B
+    assert m.mode == "station" and sim.env.station == "STATION_B" and m.station_changes == 0
+    assert m.finish().ok
+
+
+def test_a_low_hand_rises_before_the_turn_and_unsafe_turns_are_refused(sim, monkeypatch):
+    m = fresh(sim, "STATION_A", 13118)
+    m.start()
+    b = block(m)
+    clear = np.r_[b[0], -0.2 if b[1] > 0 else 0.2, 0.06]        # low, well clear of the block
+    assert drive_to(m, clear)
+    st = m.tick({"turn_ccw"})
+    assert st.message == "Rising to turn height" and m.mode == "station"
+    zs = [m.tick({"turn_ccw"}) for _ in range(40)]
+    assert m.mode == "turn" and all(s.message != "Rising to turn height" for s in zs)    # said once
+    assert m.env.controller.ee_position()[2] >= 0.145
+    let_go(m)
+    assert sim.env.station == "STATION_A"
+    grasp_and_lift(m)
+    # Holding with the wrist turned past 45 degrees: refused, once per press.
+    m.tick(events=[("speed", 2)])
+    for _ in range(80):
+        m.tick({"twist_left"})
+    assert abs(math.degrees(m.yaw)) > 45
+    st = m.tick({"turn_cw"})
+    assert st.refused and "Square the wrist" in st.message and m.mode == "station"
+    assert m.tick({"turn_cw"}).message is None
+    # A finger on the block without a grasp (it would be dragged): refused.
+    world = sim.env.scene.world
+    monkeypatch.setattr(world, "is_grasped", lambda: False)
+    monkeypatch.setattr(world, "finger_contacts", lambda: (True, False))
+    st = m.tick({"turn_ccw"})
+    assert st.refused and "Grip the block" in st.message and m.mode == "station"
+    monkeypatch.undo()
+    m.finish(force=True)
+
+
+@pytest.mark.parametrize("fault", ["slip", "contact", "empty_contact", "dropped"])
+def test_a_slip_or_collision_during_the_turn_stops_with_the_transit_label(sim, monkeypatch, fault):
+    import pickplace_abcd.manual as manual_mod
+
+    m = fresh(sim, "STATION_D", 13119)
+    m.start()
+    if fault != "empty_contact":
+        grasp_and_lift(m)
+    hold_turn(m, "turn_ccw", lambda st: m._turn is not None and m._turn.settling < 0 and abs(m._turn.v) > 0)
+    if fault == "slip":
+        real = manual_mod.block_in_hand
+        monkeypatch.setattr(manual_mod, "block_in_hand", lambda scene: real(scene) + np.r_[0.02, 0, 0])
+    elif fault == "contact":
+        monkeypatch.setattr(manual_mod, "carry_contacts", lambda *a: ["robot link 4 - body 9 link -1"])
+    elif fault == "empty_contact":
+        monkeypatch.setattr(manual_mod, "arm_contacts", lambda *a: ["robot link 4 - body 9 link -1"])
+    else:
+        monkeypatch.setattr(m.env.scene.world, "is_grasped", lambda: False)
+    with pytest.raises(ManualError) as stop:
+        for _ in range(5):
+            m.tick({"turn_ccw"})
+    assert stop.value.stage == "transit" and not m.active
+    assert {"slip": "slip", "contact": "contact", "empty_contact": "contact", "dropped": "dropped"}[fault] in \
+        stop.value.reason
+
+
+def test_go_to_glides_from_between_stations_and_the_hand_back_waits_for_a_station(sim):
+    m = fresh(sim, "STATION_A", 13120)
+    m.start()
+    m.tick(events=[("speed", 2)])
+    hold_turn(m, "turn_ccw", lambda st: st.heading_deg > 88)          # half-way to B (130): no station within 30
+    st = let_go(m, 48)[-1]
+    assert m.mode == "turn" and m.turn_stops == 1, st
+    f = m.finish()
+    assert not f.ok and m.active and "station" in f.reason
+    assert m.go_to("STATION_A")[0] and let_go(m)[-1].station == "STATION_A"
+    hold_turn(m, "turn_cw", lambda st: st.heading_deg < 0)            # towards D
+    for _ in range(30):
+        m.tick()
+    moved, msg = m.go_to("STATION_D") if m.mode == "turn" else (True, "")
+    assert moved, msg
+    let_go(m)
+    assert sim.env.station == "STATION_D" and m.mode == "station"
+    hold_turn(m, "turn_ccw", lambda st: st.heading_deg > -10)
+    f = m.finish(force=True)                                           # forced: glides onto a station first
+    assert f.forced and f.rehome_ok and f.ok and f.block_at == "STATION_A", f
+
+
+@pytest.mark.parametrize("station", ["STATION_A", "STATION_B", "STATION_C", "STATION_D"])
+def test_forward_moves_into_the_screen_from_eight_camera_angles(sim, station):
+    """The page sends its camera's forward heading: "forward" moves the hand that way on the floor, "right" to its
+    right, from any camera angle at any station."""
+    from pickplace_abcd.frames import to_world
+
+    m = fresh(sim, station, 13121)
+    m.start()
+    m.tick(events=[("speed", 2)])
+    for k in range(8):
+        view = math.remainder(k * math.pi / 4 + 0.3, math.tau)
+        for control, heading in (("forward", view), ("right", view - math.pi / 2)):
+            w0 = to_world(m.env.controller.ee_position(), m.env.theta)
+            for _ in range(4):
+                m.tick({control}, view=view)
+            d = (to_world(m.env.controller.ee_position(), m.env.theta) - w0)[:2]
+            want = np.r_[math.cos(heading), math.sin(heading)]
+            assert float(d @ want) > 0.02 and float(d @ want) > 0.9 * float(np.linalg.norm(d)), (k, control, d)
+            for _ in range(4):                                             # and back, to stay inside the box
+                m.tick({"back" if control == "forward" else "left"}, view=view)
+    assert m.finish().ok
+
+
+def test_bad_view_values_are_refused(sim):
+    m = fresh(sim, "STATION_C", 13122)
+    m.start()
+    for bad in ("north", True, float("nan"), float("inf"), [1.0]):
+        with pytest.raises(ValueError):
+            m.tick({"up"}, view=bad)
+    m.tick(view=7.0)
+    assert abs(m.view - (7.0 - math.tau)) < 1e-12                    # wrapped to +-pi
+    assert m.finish().ok
+
+
+def test_an_empty_turn_with_the_gripper_closed_on_nothing_is_not_a_collision(sim):
+    """Fingers closed on nothing touch each other: the gripper's own contact, not a collision (it stopped turns
+    in the gate's rehearsal); any other contact still stops the turn (the fault test above)."""
+    m = fresh(sim, "STATION_D", 13123)
+    m.start()
+    m.tick(events=[("toggle_gripper", None)])
+    for _ in range(24):
+        m.tick()
+    assert m.state.gripper_closed and not m.status().touching
+    m.tick(events=[("speed", 2)])
+    hold_turn(m, "turn_ccw", lambda st: st.heading_deg > 40)
+    let_go(m)
+    assert m.active and sim.env.station == "STATION_A" and m.station_changes == 1
+    assert m.finish().ok

@@ -4,13 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0b0d10">
+  <meta name="description" content="A simulated robot arm with four stations: tell it where to put the block, or drive it yourself.">
   <title>Pick &amp; Place ABCD</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/style.css">
   <script type="module" src="/static/app.js"></script>
 </head>
 <body>
   <header class="topbar">
-    <div class="brand">Pick &amp; Place <span class="brand-abcd">ABCD</span></div>
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+        <rect x="2" y="2" width="12" height="12" rx="3" class="l-a"/><rect x="18" y="2" width="12" height="12" rx="3" class="l-b"/>
+        <rect x="2" y="18" width="12" height="12" rx="3" class="l-d"/><rect x="18" y="18" width="12" height="12" rx="3" class="l-c"/>
+      </svg>
+      <span>Pick &amp; Place <span class="brand-abcd">ABCD</span></span>
+    </div>
     <div class="top-right">
       <button type="button" class="chip" id="resume" hidden>Resume</button>
       <div class="pill" id="status" data-tone="wait"><span class="dot"></span><span id="status-text">Connecting…</span></div>
@@ -19,8 +28,33 @@
 
   <main class="layout">
     <section class="stage" aria-label="3D view of the robot and the four stations">
-      <div id="view" class="view"></div>
-      <div class="loading" id="loading">Loading the robot…</div>
+      <div id="view" class="view" tabindex="-1"></div>
+      <div class="loading" id="loading">
+        <div class="loader"><span id="loading-text">Loading the robot…</span><div class="bar"><i id="loading-bar"></i></div></div>
+      </div>
+
+      <div class="hud" id="hud" hidden aria-live="off">
+        <div class="hud-row"><span class="hud-k">Arm</span><span class="hud-v" id="hud-station">—</span></div>
+        <div class="hud-row"><span class="hud-k">Hand</span><span class="hud-v mono" id="hud-hand">—</span></div>
+        <div class="hud-row"><span class="hud-k">Wrist</span><span class="hud-v mono" id="hud-wrist">—</span></div>
+        <div class="hud-row"><span class="hud-k">Gripper</span><span class="hud-v" id="hud-grip">—</span></div>
+      </div>
+
+      <div class="viewbar" role="toolbar" aria-label="Camera">
+        <div class="seg" id="views">
+          <button type="button" data-view="front" title="Front view (V cycles views)">Front</button>
+          <button type="button" data-view="A">A</button>
+          <button type="button" data-view="B">B</button>
+          <button type="button" data-view="C">C</button>
+          <button type="button" data-view="D">D</button>
+          <button type="button" data-view="top" title="From above">Top</button>
+        </div>
+        <button type="button" class="vbtn" id="follow" aria-pressed="true" title="The camera turns with the arm (F)">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3"/><path d="M10 1.8v3M10 15.2v3M1.8 10h3M15.2 10h3"/></svg>Follow</button>
+        <button type="button" class="vbtn icon" id="reset-view" title="Reset the view (R, or double-click the view)" aria-label="Reset the view">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 7.5A6 6 0 1 1 4 12"/><path d="M4 3.5v4h4"/></svg></button>
+      </div>
+      <div class="orbit-hint" id="orbit-hint">Drag to look around · Scroll to zoom · Double-click to reset</div>
       <div class="legend" id="legend" aria-hidden="true"></div>
       <div class="toast" id="toast" role="status" aria-live="polite"></div>
     </section>
@@ -44,7 +78,7 @@
       <section class="card drive" id="drive" aria-labelledby="drive-title">
         <div class="card-head">
           <h2 id="drive-title">Drive by hand</h2>
-          <span class="tag">keyboard · touch · gamepad</span>
+          <span class="tag" id="drive-tag">keyboard · touch · gamepad</span>
         </div>
         <div id="drive-idle">
           <p class="hint" id="drive-note">Take the controls to move the arm yourself. Typed commands wait until you hand back.</p>
@@ -52,31 +86,75 @@
         </div>
         <div id="drive-on" hidden>
           <div class="drive-status" id="drive-status" aria-live="polite"></div>
-          <div class="pad">
+
+          <div class="keymap" id="keymap" aria-label="Keyboard controls">
+            <div class="kgroup">
+              <div class="kgrid move">
+                <kbd data-code="KeyQ"><b>Q</b><small>down</small></kbd>
+                <kbd data-code="KeyW"><b>W</b><small>forward</small></kbd>
+                <kbd data-code="KeyE"><b>E</b><small>up</small></kbd>
+                <kbd data-code="KeyA"><b>A</b><small>left</small></kbd>
+                <kbd data-code="KeyS"><b>S</b><small>back</small></kbd>
+                <kbd data-code="KeyD"><b>D</b><small>right</small></kbd>
+              </div>
+              <span class="kcap">Move the hand</span>
+            </div>
+            <div class="kgroup">
+              <div class="kgrid two">
+                <kbd data-code="KeyJ"><b>J</b><small>turn left</small></kbd>
+                <kbd data-code="KeyL"><b>L</b><small>turn right</small></kbd>
+                <kbd data-code="KeyZ"><b>Z</b><small>wrist ⟲</small></kbd>
+                <kbd data-code="KeyX"><b>X</b><small>wrist ⟳</small></kbd>
+              </div>
+              <span class="kcap">Turn the arm · wrist</span>
+            </div>
+            <div class="krow">
+              <kbd data-code="Space" class="wide-key"><b>Space</b><small>grip / open</small></kbd>
+              <kbd data-code="Digit1"><b>1</b></kbd><kbd data-code="Digit2"><b>2</b></kbd><kbd data-code="Digit3"><b>3</b></kbd>
+              <span class="kcap inline">speed</span>
+              <kbd data-code="Escape"><b>Esc</b><small>done</small></kbd>
+            </div>
+          </div>
+
+          <div class="pad" id="pad">
             <div class="stick" id="stick" role="application" aria-label="Move the hand: drag in any direction">
               <div class="knob" id="knob"></div>
             </div>
             <div class="pad-buttons">
               <button type="button" class="hold" data-hold="up" aria-label="Up (hold)">Up</button>
-              <button type="button" class="hold" data-hold="twist_left" aria-label="Turn the wrist left (hold)">⟲</button>
               <button type="button" class="hold" data-hold="down" aria-label="Down (hold)">Down</button>
-              <button type="button" class="hold" data-hold="twist_right" aria-label="Turn the wrist right (hold)">⟳</button>
-              <button type="button" class="grip" id="grip">Grip</button>
-              <button type="button" class="chip" id="speed">Speed: medium</button>
+              <button type="button" class="hold" data-turn="left" aria-label="Turn the arm left (hold)">↶ Turn</button>
+              <button type="button" class="hold" data-turn="right" aria-label="Turn the arm right (hold)">Turn ↷</button>
+              <button type="button" class="hold" data-hold="twist_left" aria-label="Turn the wrist left (hold)">⟲ Wrist</button>
+              <button type="button" class="hold" data-hold="twist_right" aria-label="Turn the wrist right (hold)">Wrist ⟳</button>
             </div>
           </div>
+
+          <div class="actions">
+            <button type="button" class="grip" id="grip">Grip</button>
+            <div class="seg speed" id="speed" role="radiogroup" aria-label="Speed">
+              <button type="button" role="radio" data-speed="0">Slow</button>
+              <button type="button" role="radio" data-speed="1">Medium</button>
+              <button type="button" role="radio" data-speed="2">Fast</button>
+            </div>
+          </div>
+
           <div class="go" id="go">
             <span class="label">Go to</span>
-            <button type="button" class="chip" data-go="A">A</button>
-            <button type="button" class="chip" data-go="B">B</button>
-            <button type="button" class="chip" data-go="C">C</button>
-            <button type="button" class="chip" data-go="D">D</button>
+            <button type="button" class="station" data-go="A">A</button>
+            <button type="button" class="station" data-go="B">B</button>
+            <button type="button" class="station" data-go="C">C</button>
+            <button type="button" class="station" data-go="D">D</button>
           </div>
-          <button type="button" class="primary wide" id="done">Done: hand back</button>
-          <p class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows move · <kbd>E</kbd> up · <kbd>Q</kbd> down ·
-            <kbd>Z</kbd>/<kbd>X</kbd> wrist · <kbd>Space</kbd> grip · <kbd>1</kbd>–<kbd>3</kbd> speed · <kbd>Esc</kbd> hand back.
-            Gamepad: left stick, RT/LT up/down, A grip, LB/RB speed, Start hand back.
-            “Go to” carries a held, lifted block to that station, or turns there with an empty hand.</p>
+          <p class="why" id="go-why"></p>
+          <p class="hint tip" id="tip">To carry: grip → lift → Go to, or hold J / L to turn.</p>
+
+          <div class="drive-foot">
+            <label class="switch"><input type="checkbox" id="pad-toggle"><span></span>On-screen controls</label>
+            <button type="button" class="primary" id="done">Done: hand back</button>
+          </div>
+          <p class="keys" id="pad-keys">Gamepad: left stick moves · RT/LT up/down · LB/RB turn the arm · right stick wrist ·
+            A grip · X/Y speed · Start hand back.</p>
         </div>
       </section>
 
@@ -104,7 +182,7 @@
 
       <p class="foot">Simulation (PyBullet). The robot finds the red block with its camera, picks it with a trained
         policy and places it in the target station's zone. Or take the controls and do it yourself: the arm stays inside
-        its workspace and speed limits whatever you press. <span id="planner-note"></span></p>
+        its workspace, speed and joint limits whatever you press. <span id="planner-note"></span></p>
     </aside>
   </main>
 </body>

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import queue
 import time
 
@@ -221,7 +222,7 @@ def test_one_driver_at_a_time_and_typed_commands_wait_for_the_hand_back(client):
         a.send_text(json.dumps({"type": "go", "station": "STATION_D"}))
         a.send_text(json.dumps({"type": "ping"}))
         until(a, "pong")
-        assert worker.sent[1:] == [("controls", ["forward", "up"]), ("event", "speed", 2), ("go", "STATION_D")]
+        assert worker.sent[1:] == [("controls", ["forward", "up"], None), ("event", "speed", 2), ("go", "STATION_D")]
         time.sleep(web.DRIVE_GAP_S)
         a.send_text(json.dumps({"type": "drive", "on": False}))
         a.send_text(json.dumps({"type": "ping"}))
@@ -239,7 +240,11 @@ def test_one_driver_at_a_time_and_typed_commands_wait_for_the_hand_back(client):
 @pytest.mark.parametrize("msg", [
     {"type": "controls", "held": ["fly"]},
     {"type": "controls", "held": "up"},
-    {"type": "controls", "held": ["up"] * 9},
+    {"type": "controls", "held": ["up"] * 12},
+    {"type": "controls", "held": ["up"], "view": "north"},
+    {"type": "controls", "held": ["up"], "view": True},
+    {"type": "controls", "held": ["up"], "view": 1e9},
+    {"type": "controls", "held": ["up"], "view": [0.5]},
     {"type": "event", "name": "reset"},
     {"type": "event", "name": "speed", "value": 3},
     {"type": "event", "name": "speed", "value": True},
@@ -263,6 +268,22 @@ def test_the_driver_leaving_hands_back_by_force_and_a_late_page_sees_the_drive(c
             late.send_text(json.dumps({"type": "hello", "token": TOKEN}))
             assert until(late, "manual")["on"] is True                   # the drive's latest status on joining
     assert worker.sent[-1] == ("drive_stop", True, "the driver left")
+
+
+def test_the_camera_heading_reaches_the_robot_wrapped_and_a_bad_one_is_refused(client):
+    with client.websocket_connect("/ws") as ws:
+        hello(ws)
+        worker = take(ws)
+        ws.send_text(json.dumps({"type": "controls", "held": ["turn_ccw", "forward"], "view": 7.0}))
+        ws.send_text('{"type": "controls", "held": ["up"], "view": NaN}')          # JSON parsers accept NaN
+        assert until(ws, "error")["code"] == "bad_message"
+        ws.send_text('{"type": "controls", "held": ["up"], "view": Infinity}')
+        assert until(ws, "error")["code"] == "bad_message"
+        ws.send_text(json.dumps({"type": "ping"}))
+        until(ws, "pong")
+    kind, held, view = worker.sent[1]
+    assert kind == "controls" and held == ["forward", "turn_ccw"] and abs(view - (7.0 - 2 * math.pi)) < 1e-12
+    assert [m[0] for m in worker.sent[2:]] == ["drive_stop"]
 
 
 def test_control_messages_are_rate_limited(client):
@@ -300,10 +321,11 @@ def test_the_worker_drive_loop_holds_still_without_input_and_ends_on_hand_back()
 
     class Sim:
         def __init__(self):
-            self.driving, self.ticks, self.stops = True, [], []
+            self.driving, self.ticks, self.stops, self.views = True, [], [], []
 
-        def drive_tick(self, held, events):
+        def drive_tick(self, held, events, view=None):
             self.ticks.append((held, list(events), time.monotonic()))
+            self.views.append(view)
             time.sleep(1 / 24)
             return True
 
@@ -318,7 +340,7 @@ def test_the_worker_drive_loop_holds_still_without_input_and_ends_on_hand_back()
 
     q: queue.Queue = queue.Queue()
     sim = Sim()
-    q.put(("controls", ["up"]))
+    q.put(("controls", ["up"], 1.25))
     q.put(("event", "toggle_gripper", None))
     import threading
 
@@ -337,6 +359,7 @@ def test_the_worker_drive_loop_holds_still_without_input_and_ends_on_hand_back()
     assert all(h == frozenset({"up"}) for h, _, t in sim.ticks if t - t0 < wk.DEADMAN_S - 0.05)
     assert all(h == frozenset() for h, _, t in sim.ticks if t - t0 > wk.DEADMAN_S + 0.1)
     assert sim.stops == [(False, "handed back"), (True, "the driver left")]
+    assert set(sim.views) == {1.25}                                       # the camera heading is kept
 
 
 def test_the_demo_simulation_drives_by_hand_and_hands_back():

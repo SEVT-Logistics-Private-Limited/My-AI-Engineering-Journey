@@ -2,7 +2,8 @@
 there never takes the server down (the server starts a new worker).
 
 Messages in (``in_q``): ``("run", text, id)``, ``("new", station | None)``, ``("stop",)``; manual control:
-``("drive_start",)``, then while driving ``("controls", [held...])``, ``("event", name, value)``, ``("go", station)``,
+``("drive_start",)``, then while driving ``("controls", [held...], view | None)`` (``view``: the page camera's
+forward heading, world radians, kept until the next one), ``("event", name, value)``, ``("go", station)``,
 ``("drive_stop", force, reason)``.
 Messages out (``out_q``): ``("ready", scene)`` once, then ``(kind, payload)`` from ``DemoSim``; ``("crash", why)``.
 
@@ -78,6 +79,7 @@ def drive(sim, in_q) -> str:
     """Manual control until it ends: ``"done"``, or ``"stop"`` (the server is shutting the worker down)."""
     held: frozenset[str] = frozenset()
     events: list[tuple[str, int | None]] = []
+    view: float | None = None
     last_input = time.monotonic()
     while sim.driving:
         while True:                                     # everything that arrived since the last tick
@@ -91,6 +93,8 @@ def drive(sim, in_q) -> str:
                 return "stop"
             if kind == "controls":
                 held, last_input = frozenset(msg[1]), time.monotonic()
+                if len(msg) > 2 and msg[2] is not None:
+                    view = float(msg[2])
             elif kind == "event":
                 events.append((msg[1], msg[2]))
                 last_input = time.monotonic()
@@ -107,7 +111,7 @@ def drive(sim, in_q) -> str:
                 return "done"
         if time.monotonic() - last_input > DEADMAN_S:
             held = frozenset()
-        if not sim.drive_tick(held, events):
+        if not sim.drive_tick(held, events, view):
             return "done"
         events = []
     return "done"

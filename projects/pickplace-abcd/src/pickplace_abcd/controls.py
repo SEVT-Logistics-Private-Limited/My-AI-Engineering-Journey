@@ -6,9 +6,11 @@ from __future__ import annotations
 from pickplace.teleop import CONTROLS
 
 TWIST = ("twist_left", "twist_right")          # wrist yaw, counter-clockwise / clockwise seen from above
-HELD = (*CONTROLS, *TWIST)                     # controls held down, resent by the page every 100 ms
+TURN = ("turn_ccw", "turn_cw")                 # the whole arm about the base (joint 1), seen from above; the page
+                                               # maps screen left / right to these from its camera
+HELD = (*CONTROLS, *TWIST, *TURN)              # controls held down, resent by the page every 100 ms
 GRIPPER = "toggle_gripper"
 SPEED = "speed"                                # value: an index into teleop.speeds
 EVENTS = (GRIPPER, SPEED)
 
-__all__ = ["CONTROLS", "EVENTS", "GRIPPER", "HELD", "SPEED", "TWIST"]
+__all__ = ["CONTROLS", "EVENTS", "GRIPPER", "HELD", "SPEED", "TURN", "TWIST"]
