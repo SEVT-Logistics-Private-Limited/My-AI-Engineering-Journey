@@ -58,7 +58,7 @@ PyTorch · Stable-Baselines3 (SAC) · Gymnasium · PyBullet · OpenCV · FastAPI
 
 **Tell a robot arm which of four stations to move a block to. It finds the block with four cameras, picks it up, swings it round and places it, and refuses anything it can't do.**
 
-> **Status (21 Dec 2026): 0 open failures, every test passed.** Every gate (Phases 2–10, driving by hand, Stage 2) passed with 0 failures, including 7,200/7,200 full-chain runs, 3,000/3,000 mixed commands in a row, 1,200/1,200 held-out sentences with 144/144 refusals, and 300/300 hand-driven sessions; all 674 automated tests pass in CI; the live v5 link passes 51/51 real-browser checks on laptop and phone; 10 visitors at once, each with their own robot, 330/330 commands and 330/330 hand-drives with an 11th waiting in line. The 24 problems found during development are all fixed, each with a root cause and a regression test.
+> **Status (21 Dec 2026): 0 open failures, every test passed.** Every gate (Phases 2–10, driving by hand, Stage 2) passed with 0 failures, including 7,200/7,200 full-chain runs, 3,000/3,000 mixed commands in a row, 1,200/1,200 held-out sentences with 144/144 refusals, and 300/300 hand-driven sessions; all 676 automated tests pass in CI; 10 visitors at once, each with their own robot, 330/330 commands and 330/330 hand-drives with an 11th waiting in line, and 33/33 commands and 33/33 hand-drives on the live v6 link; the real-browser check passes 54/54 on laptop and phone (3 runs out of 3). The 25 problems found during development are all fixed, each with a root cause and a regression test (F25, found by the browser check on the live v6 link, goes live with v7).
 
 <img src="projects/pickplace-abcd/assets/abcd-demo.gif" width="800" alt="The ABCD web page, playing in a loop: a Panda arm between four stations, A (green), B (blue), C (purple) and D (yellow), with the red block at A. Move the block to station C is typed; a plan (Find, Pick, Place at C, End) from the planner service is ticked off as the arm picks the block, swings round and sets it down at C. Make me a cup of tea is refused and nothing moves. Put it in the yellow zone moves the block to D, and please take the red block to the back-left corner moves it to B">
 
@@ -76,8 +76,8 @@ flowchart LR
 ```
 
 - **Reuses Vision-RL's trained skills unchanged** at all four stations; the new parts (turns, swings, checks) are maths tested exactly.
-- **Drive it by hand** on a laptop (keyboard), a phone (touch) or a gamepad, with a 360° camera; every move goes through safety limits in code, and the live link passes a real-browser check (51/51).
-- **All 24 development failures fixed**, each with a root cause, a fix and a regression test in CI; none open ([failures](projects/pickplace-abcd/docs/failures.md)).
+- **Drive it by hand** on a laptop (keyboard), a phone (touch) or a gamepad, with a 360° camera; every move goes through safety limits in code, and the page passes a real-browser check (54/54, laptop and phone).
+- **All 25 development failures fixed**, each with a root cause, a fix and a regression test in CI; none open ([failures](projects/pickplace-abcd/docs/failures.md)).
 - **Next, learned policies:** a LeRobot-format recorder and an expert dataset are ready (Stage 2 done); the staged plan is in the [Physical AI direction](projects/pickplace-abcd/docs/physical_ai_direction.md).
 
 **[Try the live demo](https://abcd.yellowsea-1b2af215.centralindia.azurecontainerapps.io/)** · [Write-up](projects/pickplace-abcd/README.md) · [Results](projects/pickplace-abcd/docs/results.md) · [Web demo](projects/pickplace-abcd/docs/web_demo.md) · [Code](projects/pickplace-abcd)
@@ -128,7 +128,7 @@ Python · FastAPI · Gemini API · ChromaDB · multilingual-e5 · RAG · Server-
 |---|---|---|
 | **Learning AI from the basics** | [Engineering notes](docs/README.md), from [CPU](docs/01-cpu.md) | Run each example, then read its *In our project* section |
 | **Looking at the robot** | [Vision-RL write-up](projects/vision-rl-pickplace/README.md) | [Engineering challenges](projects/vision-rl-pickplace/docs/engineering-challenges.md): problems, root causes and measured fixes |
-| **Interested in reliability** | [ABCD write-up](projects/pickplace-abcd/README.md) → [Results](projects/pickplace-abcd/docs/results.md) | [Failures](projects/pickplace-abcd/docs/failures.md): all 24 fixed, each with a regression test |
+| **Interested in reliability** | [ABCD write-up](projects/pickplace-abcd/README.md) → [Results](projects/pickplace-abcd/docs/results.md) | [Failures](projects/pickplace-abcd/docs/failures.md): all 25 fixed, each with a regression test |
 | **Interested in language-to-robot** | [Instructions and the planner link](projects/vision-rl-pickplace/docs/instructions.md) | The shared [plan spec](projects/vision-rl-pickplace/tests/fixtures/plan_spec_v1/PLAN_SPEC.md) |
 | **Looking at LLM apps** | [Yodha write-up](projects/telugu-voice-assistant/README.md) | [Security](projects/telugu-voice-assistant/docs/security.md) and the [Telugu model](projects/telugu-voice-assistant/docs/telugu-model.md) |
 | **Short on time** | The demos above | The [roadmap](ROADMAP.md) |
@@ -148,7 +148,7 @@ My-AI-Engineering-Journey/
 └── .github/                    CI workflows, checks, Dependabot
 ```
 
-**Checked on every change:** every note's sections and examples, every internal link and image, every Mermaid diagram, both robots' test suites (772 and 674 tests), CodeQL and pip-audit. Results are reported as measured, under the [zero-failure quality bar](ROADMAP.md#quality-bar-zero-failures).
+**Checked on every change:** every note's sections and examples, every internal link and image, every Mermaid diagram, both robots' test suites (772 and 676 tests), CodeQL and pip-audit. Results are reported as measured, under the [zero-failure quality bar](ROADMAP.md#quality-bar-zero-failures).
 
 ## Contact
 

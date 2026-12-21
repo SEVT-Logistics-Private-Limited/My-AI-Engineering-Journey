@@ -203,6 +203,48 @@ async function laptop(browser) {
   await page.close();
 }
 
+// F25: the robot model arrives late (as over the internet), so the 3D view starts drawing just before someone can
+// take the controls. Without a GPU its first, sharpest frames took 300 ms or more; the held-key messages (every
+// 100 ms) waited behind them and the robot stops 300 ms after the last one, so the first key pressed did nothing.
+// The controls must be offered only once the view is drawn, the first key must move the hand, and held-key
+// messages must never be more than HELD_GAP_MAX_MS apart. Timed inside the page (the send itself), not from
+// the browser's network events, which the same busy thread delays.
+const LATE_MODEL_MS = 2500;
+const HELD_GAP_MAX_MS = 250;
+async function lateView(browser) {
+  const page = await browser.newPage({ viewport: { width: 1366, height: 820 } });
+  await page.addInitScript(() => {
+    window.__sent = [];
+    const send = WebSocket.prototype.send;
+    WebSocket.prototype.send = function (d) {
+      if (typeof d === "string" && d.includes('"controls"')) window.__sent.push([performance.now(), d]);
+      return send.call(this, d);
+    };
+  });
+  await page.route("**/panda.glb", async (r) => { await new Promise((res) => setTimeout(res, LATE_MODEL_MS)); await r.continue(); });
+  const t = tracker(page);
+  await page.goto(URL);
+  await page.waitForSelector("#take:not([disabled])", { timeout: 90000 });
+  check("late 3D view: the controls are offered only once the robot is drawn", await page.isVisible("#view canvas"));
+  await page.click("#take");
+  await waitFor(() => t.manual.on === true && t.manual.mode === "station", 60000);
+  await waitFor(() => t.hand !== null, 5000);
+  const before = t.hand.slice();
+  await page.evaluate(() => { window.__sent.length = 0; });
+  await holdKey(page, "KeyW", 700);
+  const moved = dist(before, t.hand);
+  check("late 3D view: the first W pressed moves the hand", moved > 0.004, `${(moved * 1000).toFixed(1)} mm`);
+  const sent = await page.evaluate(() => window.__sent);
+  const held = sent.filter(([, d]) => d.includes("forward"));
+  const times = [...held.map(([ms]) => ms), ...sent.filter(([ms, d]) => ms > (held.at(-1)?.[0] ?? 0) && !d.includes("forward")).slice(0, 1).map(([ms]) => ms)];
+  const gaps = times.slice(1).map((ms, i) => ms - times[i]);
+  const worst = gaps.length ? Math.max(...gaps) : Infinity;
+  check(`late 3D view: held-key messages at most ${HELD_GAP_MAX_MS} ms apart`, worst <= HELD_GAP_MAX_MS,
+    `${held.length} sent, longest gap ${Number.isFinite(worst) ? Math.round(worst) : "none"} ms`);
+  await page.click("#done").catch(() => {});
+  await page.close();
+}
+
 async function phone(browser) {
   const ctx = await browser.newContext({ ...devices["iPhone 13"] });
   const page = await ctx.newPage();
@@ -258,6 +300,7 @@ async function phone(browser) {
 (async () => {
   const browser = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"] });
   try {
+    await lateView(browser);
     await laptop(browser);
     await phone(browser);
   } catch (e) {

@@ -105,6 +105,20 @@ when it gets there") and acts on arrival. A low hand first rises to 15 cm. Turn 
   pick area and flat; otherwise the world is reset and the page says why (F17). A driver who leaves, or sends nothing
   for 60 s (5 min at most per turn), is handed back by force: the gripper opens first.
 
+### Slow devices: the 3D view settles before the controls (F25, 21 Dec 2026)
+
+Without a GPU (software WebGL, a weak laptop or phone) the 3D view's sharpest frames take 300 ms or more, and the
+page's held-key messages (every 100 ms) wait behind them; the robot stops 300 ms after the last one. The page's
+viewer (`web/viewer.js`, the live viewer extended) times the gap between frames and, after two slow ones, drops
+straight to the picture size that fits 30 ms; *Take the controls* is offered once frames are smooth (at most 5 s
+after the robot appears). The browser check's *late 3D view* part holds the robot model back 2.5 s, as over the
+internet: the first W must move the hand and held-key messages must stay within 250 ms of each other.
+
+| Page | Held-key messages while W is held | Result |
+|---|---|---|
+| v6 (live link, old page) | gaps up to 413 ms and 1,650 ms; the controls offered before the robot was drawn | 52/54, 2 of 2 runs |
+| v7 (local, fixed page) | longest gap 164, 174 and 166 ms | **54/54**, 3 of 3 runs |
+
 ### Manual-control gate v3, no dead controls (21 Dec 2026): PASS
 
 After F24 (a screen recording of the deployed v4: the arm left between stations with the hand keys dead for about
@@ -362,11 +376,22 @@ of the app `abcd`. All deployed by the user from Azure Cloud Shell.
 
 | Version | Date | From `main` at | Revision | What changed |
 |---|---|---|---|---|
-| **v5 (live)** | 21 Dec 2026 | `c99239a` | `abcd--0000006` | F24: let go of the turn anywhere and the arm glides onto a station; every key works again (manual gate v3, 300/300) |
+| **v6 (live)** | 21 Dec 2026 | `a8c3438` | `abcd--0000007` | One robot per visitor: up to 10 at once, the 11th waits in line; an unused robot is handed on after 120 s (F25 found here: fixed in v7) |
+| v5 | 21 Dec 2026 | `c99239a` | `abcd--0000006` | F24: let go of the turn anywhere and the arm glides onto a station; every key works again (manual gate v3, 300/300) |
 | v4 | 21 Dec 2026 | `0952506` | `abcd--0000005` | Crane turn by hand (J/L, ↶ ↷), 360° orbit camera, laptop and phone layouts (manual gate v2, 300/300) |
 | v3 | 21 Dec 2026 | `3c56207` | `abcd--0000004` | Drive the arm by hand: keyboard, touch, gamepad (manual gate v1, 300/300) |
 | v2 | 18 Dec 2026 | `8723510` | `abcd--0000002`, `abcd--0000003` | Public link (no token), idle pause |
 | v1 | 18 Dec 2026 | `fe42440` | `abcd--0000001` | First deploy (token link) |
+
+**v6 checked live** (21 Dec 2026): image `abcd:v6` built in 1 min 30 s, revision `abcd--0000007`; `/healthz` ok,
+`max_robots: 10`, planner `mode: service`, `healthy: true`, `version: 2.1.0`; the page served is the new one (the line
+and "your own robot" texts). `multi_user_check.py` against the live link, 10 pages and 1 more over the cap, 3 rounds
+(184 s): 10/10 pages got their own robot; **33/33 commands *Done*, 33/33 hand-drives handed back, 0 failures**; command
+time median 17.4 s, slowest 27.6 s; slowest robot start 6.6 s; the 11th page waited at number 1 in line and got a robot
+after 87 s. The real-browser check: **first run 50/51**. The first W pressed after taking the controls moved the hand
+0.0 mm: [F25](failures.md) (slow first 3D frames delayed the held-key messages past the robot's 300 ms dead-man),
+root-caused and fixed for v7. Two later runs, with F25's new *late 3D view* checks added: the 51 earlier checks
+passed both times; the new checks failed on this page as expected (held-key gaps 413 ms and 1,650 ms).
 
 **v5 checked live** (21 Dec 2026): image `abcd:v5`, digest `sha256:304a817a…`, built in 2 min 12 s; `/healthz` ok,
 planner `mode: service`, `healthy: true`, `version: 2.1.0`; 20/20 requests served the v5 page; the real-browser
