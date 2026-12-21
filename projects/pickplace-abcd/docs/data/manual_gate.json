@@ -27,16 +27,16 @@
   "abusive": {
    "sessions": 100,
    "command_ok": 100,
-   "reset": 33,
+   "reset": 34,
    "station_changes": 0
   }
  },
  "max_step_mm": 10.0,
  "max_outside_mm": 2.037,
  "min_joint1_margin_deg": 2.0,
- "manual_ticks": 122244,
+ "manual_ticks": 122546,
  "failures": [],
- "wall_minutes": 6.7,
+ "wall_minutes": 7.8,
  "sessions_detail": [
   {
    "index": 0,
@@ -64,7 +64,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.49
+   "seconds": 5.41
   },
   {
    "index": 1,
@@ -74,7 +74,7 @@
    "target": null,
    "ticks": 348,
    "max_step_mm": 10.0,
-   "max_outside_mm": 0.091,
+   "max_outside_mm": 0.092,
    "min_joint1_margin_deg": 28.1,
    "station_changes": 3,
    "refusals": [
@@ -94,7 +94,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 5.39
+   "seconds": 6.39
   },
   {
    "index": 2,
@@ -126,7 +126,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 6.45
+   "seconds": 7.47
   },
   {
    "index": 3,
@@ -154,7 +154,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 4.07
+   "seconds": 5.7
   },
   {
    "index": 4,
@@ -164,7 +164,7 @@
    "target": null,
    "ticks": 250,
    "max_step_mm": 10.0,
-   "max_outside_mm": 0.708,
+   "max_outside_mm": 0.709,
    "min_joint1_margin_deg": 7.58,
    "station_changes": 0,
    "refusals": [],
@@ -182,7 +182,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.71
+   "seconds": 4.58
   },
   {
    "index": 5,
@@ -214,7 +214,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 6.45
+   "seconds": 8.63
   },
   {
    "index": 6,
@@ -242,7 +242,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.32
+   "seconds": 4.9
   },
   {
    "index": 7,
@@ -270,7 +270,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 3.95
+   "seconds": 5.35
   },
   {
    "index": 8,
@@ -302,7 +302,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 7.44
+   "seconds": 8.7
   },
   {
    "index": 9,
@@ -330,7 +330,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.4
+   "seconds": 5.09
   },
   {
    "index": 10,
@@ -340,7 +340,7 @@
    "target": null,
    "ticks": 349,
    "max_step_mm": 10.0,
-   "max_outside_mm": 0.101,
+   "max_outside_mm": 0.111,
    "min_joint1_margin_deg": 28.03,
    "station_changes": 0,
    "refusals": [],
@@ -358,7 +358,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 4.44
+   "seconds": 5.66
   },
   {
    "index": 11,
@@ -390,7 +390,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 7.44
+   "seconds": 9.98
   },
   {
    "index": 12,
@@ -418,7 +418,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.22
+   "seconds": 5.48
   },
   {
    "index": 13,
@@ -448,7 +448,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 5.31
+   "seconds": 7.68
   },
   {
    "index": 14,
@@ -478,7 +478,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 6.86
+   "seconds": 9.34
   },
   {
    "index": 15,
@@ -506,7 +506,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 4.47
+   "seconds": 5.83
   },
   {
    "index": 16,
@@ -534,7 +534,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 3.43
+   "seconds": 4.58
   },
   {
    "index": 17,
@@ -566,7 +566,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 5.93
+   "seconds": 8.41
   },
   {
    "index": 18,
@@ -594,7 +594,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 4.15
+   "seconds": 5.76
   },
   {
    "index": 19,
@@ -624,7 +624,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 3.72
+   "seconds": 4.23
   },
   {
    "index": 20,
@@ -632,9 +632,9 @@
    "kind": "abusive",
    "start": "STATION_A",
    "target": null,
-   "ticks": 683,
+   "ticks": 682,
    "max_step_mm": 10.0,
-   "max_outside_mm": 0.035,
+   "max_outside_mm": 0.042,
    "min_joint1_margin_deg": 93.25,
    "station_changes": 0,
    "refusals": [
@@ -656,7 +656,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 5.23
+   "seconds": 7.35
   },
   {
    "index": 21,
@@ -684,7 +684,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 4.2
+   "seconds": 4.72
   },
   {
    "index": 22,
@@ -712,7 +712,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 3.62
+   "seconds": 4.61
   },
   {
    "index": 23,
@@ -742,7 +742,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 6.69
+   "seconds": 9.5
   },
   {
    "index": 24,
@@ -770,7 +770,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 4.14
+   "seconds": 5.54
   },
   {
    "index": 25,
@@ -798,7 +798,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 3.73
+   "seconds": 4.83
   },
   {
    "index": 26,
@@ -830,7 +830,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 5.16
+   "seconds": 7.1
   },
   {
    "index": 27,
@@ -858,7 +858,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 3.87
+   "seconds": 4.81
   },
   {
    "index": 28,
@@ -888,7 +888,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.98
+   "seconds": 7.04
   },
   {
    "index": 29,
@@ -896,10 +896,10 @@
    "kind": "abusive",
    "start": "STATION_B",
    "target": null,
-   "ticks": 679,
+   "ticks": 678,
    "max_step_mm": 10.0,
    "max_outside_mm": 0.532,
-   "min_joint1_margin_deg": 2.11,
+   "min_joint1_margin_deg": 2.12,
    "station_changes": 0,
    "refusals": [
     "go B: the arm already faces B",
@@ -920,7 +920,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 5.31
+   "seconds": 6.52
   },
   {
    "index": 30,
@@ -948,7 +948,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 4.01
+   "seconds": 5.63
   },
   {
    "index": 31,
@@ -976,7 +976,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.43
+   "seconds": 5.43
   },
   {
    "index": 32,
@@ -1008,7 +1008,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 5.21
+   "seconds": 6.06
   },
   {
    "index": 33,
@@ -1019,7 +1019,7 @@
    "ticks": 225,
    "max_step_mm": 10.0,
    "max_outside_mm": 0.0,
-   "min_joint1_margin_deg": 23.45,
+   "min_joint1_margin_deg": 23.46,
    "station_changes": 1,
    "refusals": [],
    "end": {
@@ -1036,7 +1036,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.39
+   "seconds": 5.42
   },
   {
    "index": 34,
@@ -1066,7 +1066,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 5.26
+   "seconds": 7.76
   },
   {
    "index": 35,
@@ -1096,7 +1096,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 9.52
+   "seconds": 13.28
   },
   {
    "index": 36,
@@ -1124,7 +1124,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 4.19
+   "seconds": 4.81
   },
   {
    "index": 37,
@@ -1152,7 +1152,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.94
+   "seconds": 7.25
   },
   {
    "index": 38,
@@ -1184,7 +1184,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 5.8
+   "seconds": 9.68
   },
   {
    "index": 39,
@@ -1212,7 +1212,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.89
+   "seconds": 5.34
   },
   {
    "index": 40,
@@ -1240,7 +1240,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.92
+   "seconds": 6.24
   },
   {
    "index": 41,
@@ -1272,7 +1272,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 7.65
+   "seconds": 10.11
   },
   {
    "index": 42,
@@ -1300,7 +1300,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 4.21
+   "seconds": 4.68
   },
   {
    "index": 43,
@@ -1330,7 +1330,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.51
+   "seconds": 4.56
   },
   {
    "index": 44,
@@ -1362,7 +1362,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 5.49
+   "seconds": 6.62
   },
   {
    "index": 45,
@@ -1390,7 +1390,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.8
+   "seconds": 6.59
   },
   {
    "index": 46,
@@ -1420,7 +1420,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 3.96
+   "seconds": 4.63
   },
   {
    "index": 47,
@@ -1431,7 +1431,7 @@
    "ticks": 679,
    "max_step_mm": 10.0,
    "max_outside_mm": 0.844,
-   "min_joint1_margin_deg": 2.07,
+   "min_joint1_margin_deg": 2.06,
    "station_changes": 0,
    "refusals": [
     "go C: the arm already faces C",
@@ -1452,7 +1452,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 6.79
+   "seconds": 7.11
   },
   {
    "index": 48,
@@ -1463,7 +1463,7 @@
    "ticks": 224,
    "max_step_mm": 10.0,
    "max_outside_mm": 0.0,
-   "min_joint1_margin_deg": 23.11,
+   "min_joint1_margin_deg": 23.1,
    "station_changes": 1,
    "refusals": [],
    "end": {
@@ -1480,7 +1480,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.6
+   "seconds": 4.64
   },
   {
    "index": 49,
@@ -1508,7 +1508,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 5.18
+   "seconds": 6.2
   },
   {
    "index": 50,
@@ -1538,7 +1538,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 7.66
+   "seconds": 8.16
   },
   {
    "index": 51,
@@ -1566,7 +1566,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.44
+   "seconds": 4.43
   },
   {
    "index": 52,
@@ -1594,7 +1594,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.07
+   "seconds": 5.07
   },
   {
    "index": 53,
@@ -1626,7 +1626,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 6.05
+   "seconds": 6.86
   },
   {
    "index": 54,
@@ -1654,7 +1654,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 5.08
+   "seconds": 4.71
   },
   {
    "index": 55,
@@ -1682,7 +1682,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 4.89
+   "seconds": 4.78
   },
   {
    "index": 56,
@@ -1714,7 +1714,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 9.84
+   "seconds": 10.04
   },
   {
    "index": 57,
@@ -1742,7 +1742,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 6.11
+   "seconds": 5.88
   },
   {
    "index": 58,
@@ -1773,7 +1773,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 5.12
+   "seconds": 5.49
   },
   {
    "index": 59,
@@ -1805,7 +1805,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 7.58
+   "seconds": 7.73
   },
   {
    "index": 60,
@@ -1833,7 +1833,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 5.42
+   "seconds": 4.2
   },
   {
    "index": 61,
@@ -1863,7 +1863,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 5.26
+   "seconds": 5.04
   },
   {
    "index": 62,
@@ -1895,7 +1895,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 7.45
+   "seconds": 8.07
   },
   {
    "index": 63,
@@ -1923,7 +1923,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 5.15
+   "seconds": 5.48
   },
   {
    "index": 64,
@@ -1951,7 +1951,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.88
+   "seconds": 4.25
   },
   {
    "index": 65,
@@ -1983,7 +1983,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 7.68
+   "seconds": 9.47
   },
   {
    "index": 66,
@@ -1994,7 +1994,7 @@
    "ticks": 181,
    "max_step_mm": 10.0,
    "max_outside_mm": 0.0,
-   "min_joint1_margin_deg": 26.22,
+   "min_joint1_margin_deg": 26.23,
    "station_changes": 1,
    "refusals": [],
    "end": {
@@ -2011,7 +2011,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.43
+   "seconds": 4.55
   },
   {
    "index": 67,
@@ -2039,7 +2039,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 4.96
+   "seconds": 5.49
   },
   {
    "index": 68,
@@ -2047,10 +2047,10 @@
    "kind": "abusive",
    "start": "STATION_A",
    "target": null,
-   "ticks": 682,
+   "ticks": 683,
    "max_step_mm": 10.0,
    "max_outside_mm": 0.076,
-   "min_joint1_margin_deg": 89.08,
+   "min_joint1_margin_deg": 88.95,
    "station_changes": 0,
    "refusals": [
     "go A: the arm already faces A",
@@ -2071,7 +2071,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 5.01
+   "seconds": 6.17
   },
   {
    "index": 69,
@@ -2099,7 +2099,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 4.32
+   "seconds": 4.57
   },
   {
    "index": 70,
@@ -2109,7 +2109,7 @@
    "target": null,
    "ticks": 169,
    "max_step_mm": 10.0,
-   "max_outside_mm": 0.338,
+   "max_outside_mm": 0.339,
    "min_joint1_margin_deg": 113.27,
    "station_changes": 0,
    "refusals": [],
@@ -2127,7 +2127,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 3.62
+   "seconds": 3.89
   },
   {
    "index": 71,
@@ -2159,7 +2159,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 6.36
+   "seconds": 6.39
   },
   {
    "index": 72,
@@ -2170,7 +2170,7 @@
    "ticks": 204,
    "max_step_mm": 10.0,
    "max_outside_mm": 0.0,
-   "min_joint1_margin_deg": 27.56,
+   "min_joint1_margin_deg": 27.57,
    "station_changes": 1,
    "refusals": [],
    "end": {
@@ -2187,7 +2187,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 5.05
+   "seconds": 4.94
   },
   {
    "index": 73,
@@ -2215,7 +2215,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 5.23
+   "seconds": 5.2
   },
   {
    "index": 74,
@@ -2247,7 +2247,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 7.93
+   "seconds": 8.93
   },
   {
    "index": 75,
@@ -2275,7 +2275,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 3.81
+   "seconds": 4.97
   },
   {
    "index": 76,
@@ -2303,7 +2303,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 4.92
+   "seconds": 4.78
   },
   {
    "index": 77,
@@ -2313,7 +2313,7 @@
    "target": null,
    "ticks": 678,
    "max_step_mm": 10.0,
-   "max_outside_mm": 0.1,
+   "max_outside_mm": 0.101,
    "min_joint1_margin_deg": 93.25,
    "station_changes": 0,
    "refusals": [
@@ -2335,7 +2335,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 5.23
+   "seconds": 6.17
   },
   {
    "index": 78,
@@ -2363,7 +2363,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 3.77
+   "seconds": 4.28
   },
   {
    "index": 79,
@@ -2391,7 +2391,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.49
+   "seconds": 4.99
   },
   {
    "index": 80,
@@ -2423,7 +2423,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 6.86
+   "seconds": 9.82
   },
   {
    "index": 81,
@@ -2451,7 +2451,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 3.85
+   "seconds": 4.59
   },
   {
    "index": 82,
@@ -2479,7 +2479,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 4.52
+   "seconds": 5.47
   },
   {
    "index": 83,
@@ -2511,7 +2511,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 5.64
+   "seconds": 6.56
   },
   {
    "index": 84,
@@ -2539,7 +2539,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 4.52
+   "seconds": 5.9
   },
   {
    "index": 85,
@@ -2549,7 +2549,7 @@
    "target": null,
    "ticks": 356,
    "max_step_mm": 10.0,
-   "max_outside_mm": 1.169,
+   "max_outside_mm": 1.17,
    "min_joint1_margin_deg": 28.16,
    "station_changes": 1,
    "refusals": [],
@@ -2567,7 +2567,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 4.63
+   "seconds": 4.66
   },
   {
    "index": 86,
@@ -2599,7 +2599,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 7.13
+   "seconds": 7.49
   },
   {
    "index": 87,
@@ -2610,7 +2610,7 @@
    "ticks": 210,
    "max_step_mm": 10.0,
    "max_outside_mm": 0.0,
-   "min_joint1_margin_deg": 24.66,
+   "min_joint1_margin_deg": 24.65,
    "station_changes": 1,
    "refusals": [],
    "end": {
@@ -2627,7 +2627,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 4.96
+   "seconds": 5.47
   },
   {
    "index": 88,
@@ -2655,7 +2655,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 3.54
+   "seconds": 4.11
   },
   {
    "index": 89,
@@ -2687,7 +2687,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 7.55
+   "seconds": 8.6
   },
   {
    "index": 90,
@@ -2715,7 +2715,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 4.63
+   "seconds": 4.94
   },
   {
    "index": 91,
@@ -2743,7 +2743,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 3.76
+   "seconds": 5.03
   },
   {
    "index": 92,
@@ -2751,7 +2751,7 @@
    "kind": "abusive",
    "start": "STATION_C",
    "target": null,
-   "ticks": 695,
+   "ticks": 696,
    "max_step_mm": 10.0,
    "max_outside_mm": 0.844,
    "min_joint1_margin_deg": 2.05,
@@ -2775,7 +2775,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 6.2
+   "seconds": 9.04
   },
   {
    "index": 93,
@@ -2803,7 +2803,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 3.94
+   "seconds": 4.79
   },
   {
    "index": 94,
@@ -2833,7 +2833,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 5.75
+   "seconds": 5.54
   },
   {
    "index": 95,
@@ -2863,7 +2863,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 13.48
+   "seconds": 10.47
   },
   {
    "index": 96,
@@ -2891,7 +2891,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 4.34
+   "seconds": 4.97
   },
   {
    "index": 97,
@@ -2919,7 +2919,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 3.54
+   "seconds": 4.0
   },
   {
    "index": 98,
@@ -2951,7 +2951,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 7.08
+   "seconds": 6.71
   },
   {
    "index": 99,
@@ -2979,7 +2979,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 5.19
+   "seconds": 5.02
   },
   {
    "index": 100,
@@ -3007,7 +3007,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 4.98
+   "seconds": 6.2
   },
   {
    "index": 101,
@@ -3039,7 +3039,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 7.51
+   "seconds": 7.55
   },
   {
    "index": 102,
@@ -3067,7 +3067,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 5.9
+   "seconds": 5.28
   },
   {
    "index": 103,
@@ -3097,7 +3097,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 4.26
+   "seconds": 5.18
   },
   {
    "index": 104,
@@ -3129,7 +3129,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 8.8
+   "seconds": 8.86
   },
   {
    "index": 105,
@@ -3157,7 +3157,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 4.54
+   "seconds": 4.27
   },
   {
    "index": 106,
@@ -3188,7 +3188,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 4.71
+   "seconds": 5.29
   },
   {
    "index": 107,
@@ -3218,7 +3218,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 10.3
+   "seconds": 11.09
   },
   {
    "index": 108,
@@ -3246,7 +3246,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 4.36
+   "seconds": 5.96
   },
   {
    "index": 109,
@@ -3274,7 +3274,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 5.31
+   "seconds": 6.13
   },
   {
    "index": 110,
@@ -3304,7 +3304,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 7.53
+   "seconds": 7.28
   },
   {
    "index": 111,
@@ -3312,7 +3312,7 @@
    "kind": "competent",
    "start": "STATION_C",
    "target": "STATION_B",
-   "ticks": 208,
+   "ticks": 207,
    "max_step_mm": 10.0,
    "max_outside_mm": 0.0,
    "min_joint1_margin_deg": 17.69,
@@ -3332,7 +3332,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 5.36
+   "seconds": 5.32
   },
   {
    "index": 112,
@@ -3360,7 +3360,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 4.64
+   "seconds": 5.34
   },
   {
    "index": 113,
@@ -3390,7 +3390,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 10.53
+   "seconds": 13.38
   },
   {
    "index": 114,
@@ -3418,7 +3418,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 4.91
+   "seconds": 5.64
   },
   {
    "index": 115,
@@ -3428,7 +3428,7 @@
    "target": null,
    "ticks": 294,
    "max_step_mm": 10.0,
-   "max_outside_mm": 0.386,
+   "max_outside_mm": 0.377,
    "min_joint1_margin_deg": 5.89,
    "station_changes": 0,
    "refusals": [],
@@ -3446,7 +3446,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.39
+   "seconds": 4.74
   },
   {
    "index": 116,
@@ -3476,7 +3476,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 6.78
+   "seconds": 8.17
   },
   {
    "index": 117,
@@ -3484,7 +3484,7 @@
    "kind": "competent",
    "start": "STATION_C",
    "target": "STATION_B",
-   "ticks": 227,
+   "ticks": 226,
    "max_step_mm": 10.0,
    "max_outside_mm": 0.0,
    "min_joint1_margin_deg": 28.03,
@@ -3504,7 +3504,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.56
+   "seconds": 5.04
   },
   {
    "index": 118,
@@ -3532,7 +3532,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 3.88
+   "seconds": 5.14
   },
   {
    "index": 119,
@@ -3562,7 +3562,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 10.76
+   "seconds": 12.34
   },
   {
    "index": 120,
@@ -3590,7 +3590,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 4.31
+   "seconds": 5.11
   },
   {
    "index": 121,
@@ -3600,7 +3600,7 @@
    "target": null,
    "ticks": 189,
    "max_step_mm": 10.0,
-   "max_outside_mm": 0.585,
+   "max_outside_mm": 0.586,
    "min_joint1_margin_deg": 91.53,
    "station_changes": 0,
    "refusals": [],
@@ -3618,7 +3618,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 3.68
+   "seconds": 3.98
   },
   {
    "index": 122,
@@ -3650,7 +3650,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 5.53
+   "seconds": 7.23
   },
   {
    "index": 123,
@@ -3678,7 +3678,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.01
+   "seconds": 5.38
   },
   {
    "index": 124,
@@ -3708,7 +3708,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.42
+   "seconds": 6.47
   },
   {
    "index": 125,
@@ -3740,7 +3740,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 6.96
+   "seconds": 7.15
   },
   {
    "index": 126,
@@ -3768,7 +3768,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.45
+   "seconds": 5.97
   },
   {
    "index": 127,
@@ -3778,7 +3778,7 @@
    "target": null,
    "ticks": 291,
    "max_step_mm": 10.0,
-   "max_outside_mm": 0.566,
+   "max_outside_mm": 0.565,
    "min_joint1_margin_deg": 93.8,
    "station_changes": 1,
    "refusals": [],
@@ -3796,7 +3796,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 4.41
+   "seconds": 4.73
   },
   {
    "index": 128,
@@ -3828,7 +3828,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 6.15
+   "seconds": 7.84
   },
   {
    "index": 129,
@@ -3856,7 +3856,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 4.37
+   "seconds": 5.93
   },
   {
    "index": 130,
@@ -3867,7 +3867,7 @@
    "ticks": 155,
    "max_step_mm": 10.0,
    "max_outside_mm": 0.089,
-   "min_joint1_margin_deg": 2.09,
+   "min_joint1_margin_deg": 2.08,
    "station_changes": 1,
    "refusals": [],
    "end": {
@@ -3884,7 +3884,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 4.04
+   "seconds": 5.36
   },
   {
    "index": 131,
@@ -3892,10 +3892,10 @@
    "kind": "abusive",
    "start": "STATION_A",
    "target": null,
-   "ticks": 692,
+   "ticks": 695,
    "max_step_mm": 10.0,
    "max_outside_mm": 0.076,
-   "min_joint1_margin_deg": 81.93,
+   "min_joint1_margin_deg": 81.95,
    "station_changes": 0,
    "refusals": [
     "go A: the arm already faces A",
@@ -3916,7 +3916,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 5.36
+   "seconds": 7.12
   },
   {
    "index": 132,
@@ -3927,7 +3927,7 @@
    "ticks": 224,
    "max_step_mm": 10.0,
    "max_outside_mm": 0.0,
-   "min_joint1_margin_deg": 23.59,
+   "min_joint1_margin_deg": 23.6,
    "station_changes": 1,
    "refusals": [],
    "end": {
@@ -3944,7 +3944,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 4.48
+   "seconds": 4.96
   },
   {
    "index": 133,
@@ -3972,7 +3972,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 3.76
+   "seconds": 4.32
   },
   {
    "index": 134,
@@ -4002,7 +4002,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 7.95
+   "seconds": 9.2
   },
   {
    "index": 135,
@@ -4013,7 +4013,7 @@
    "ticks": 210,
    "max_step_mm": 10.0,
    "max_outside_mm": 0.0,
-   "min_joint1_margin_deg": 31.26,
+   "min_joint1_margin_deg": 31.25,
    "station_changes": 1,
    "refusals": [],
    "end": {
@@ -4030,7 +4030,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.01
+   "seconds": 5.0
   },
   {
    "index": 136,
@@ -4058,7 +4058,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 4.88
+   "seconds": 5.26
   },
   {
    "index": 137,
@@ -4090,7 +4090,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 7.66
+   "seconds": 7.47
   },
   {
    "index": 138,
@@ -4118,7 +4118,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 4.73
+   "seconds": 5.69
   },
   {
    "index": 139,
@@ -4146,7 +4146,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 4.58
+   "seconds": 5.17
   },
   {
    "index": 140,
@@ -4178,7 +4178,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 7.71
+   "seconds": 10.07
   },
   {
    "index": 141,
@@ -4189,7 +4189,7 @@
    "ticks": 213,
    "max_step_mm": 10.0,
    "max_outside_mm": 0.0,
-   "min_joint1_margin_deg": 29.28,
+   "min_joint1_margin_deg": 29.27,
    "station_changes": 1,
    "refusals": [],
    "end": {
@@ -4206,7 +4206,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 5.29
+   "seconds": 4.34
   },
   {
    "index": 142,
@@ -4234,7 +4234,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 7.01
+   "seconds": 7.93
   },
   {
    "index": 143,
@@ -4264,7 +4264,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 10.62
+   "seconds": 9.75
   },
   {
    "index": 144,
@@ -4292,7 +4292,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 5.57
+   "seconds": 6.3
   },
   {
    "index": 145,
@@ -4302,7 +4302,7 @@
    "target": null,
    "ticks": 353,
    "max_step_mm": 10.0,
-   "max_outside_mm": 0.765,
+   "max_outside_mm": 0.775,
    "min_joint1_margin_deg": 16.01,
    "station_changes": 1,
    "refusals": [
@@ -4322,7 +4322,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 6.02
+   "seconds": 7.18
   },
   {
    "index": 146,
@@ -4354,7 +4354,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 7.25
+   "seconds": 6.71
   },
   {
    "index": 147,
@@ -4382,7 +4382,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 4.2
+   "seconds": 5.4
   },
   {
    "index": 148,
@@ -4391,9 +4391,9 @@
    "start": "STATION_C",
    "target": null,
    "ticks": 267,
-   "max_step_mm": 4.706,
+   "max_step_mm": 4.705,
    "max_outside_mm": 0.08,
-   "min_joint1_margin_deg": 25.15,
+   "min_joint1_margin_deg": 25.16,
    "station_changes": 1,
    "refusals": [],
    "end": {
@@ -4410,7 +4410,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 5.01
+   "seconds": 6.21
   },
   {
    "index": 149,
@@ -4442,7 +4442,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 7.22
+   "seconds": 7.27
   },
   {
    "index": 150,
@@ -4470,7 +4470,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 3.71
+   "seconds": 4.11
   },
   {
    "index": 151,
@@ -4500,7 +4500,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 3.9
+   "seconds": 4.9
   },
   {
    "index": 152,
@@ -4532,7 +4532,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 6.32
+   "seconds": 6.98
   },
   {
    "index": 153,
@@ -4560,7 +4560,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.28
+   "seconds": 4.64
   },
   {
    "index": 154,
@@ -4588,7 +4588,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 4.39
+   "seconds": 5.71
   },
   {
    "index": 155,
@@ -4620,7 +4620,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 5.93
+   "seconds": 6.35
   },
   {
    "index": 156,
@@ -4648,7 +4648,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.01
+   "seconds": 4.67
   },
   {
    "index": 157,
@@ -4659,7 +4659,7 @@
    "ticks": 222,
    "max_step_mm": 10.0,
    "max_outside_mm": 0.0,
-   "min_joint1_margin_deg": 111.08,
+   "min_joint1_margin_deg": 111.09,
    "station_changes": 0,
    "refusals": [],
    "end": {
@@ -4676,7 +4676,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 4.35
+   "seconds": 5.94
   },
   {
    "index": 158,
@@ -4684,10 +4684,10 @@
    "kind": "abusive",
    "start": "STATION_C",
    "target": null,
-   "ticks": 1002,
+   "ticks": 1003,
    "max_step_mm": 10.0,
    "max_outside_mm": 0.844,
-   "min_joint1_margin_deg": 2.0,
+   "min_joint1_margin_deg": 2.73,
    "station_changes": 0,
    "refusals": [
     "go C: the arm already faces C"
@@ -4706,7 +4706,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 15.45
+   "seconds": 14.44
   },
   {
    "index": 159,
@@ -4734,7 +4734,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 6.54
+   "seconds": 4.43
   },
   {
    "index": 160,
@@ -4764,7 +4764,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 3.76
+   "seconds": 4.84
   },
   {
    "index": 161,
@@ -4772,31 +4772,29 @@
    "kind": "abusive",
    "start": "STATION_A",
    "target": null,
-   "ticks": 679,
+   "ticks": 979,
    "max_step_mm": 10.0,
-   "max_outside_mm": 0.085,
+   "max_outside_mm": 0.086,
    "min_joint1_margin_deg": 93.25,
    "station_changes": 0,
    "refusals": [
-    "go A: the arm already faces A",
-    "go B: lift the block at least 5 cm first",
-    "done while holding"
+    "go A: the arm already faces A"
    ],
    "end": {
     "reason": "the driver left",
     "forced": true,
-    "block_at": "STATION_A",
-    "reset": null,
+    "block_at": null,
+    "reset": "the block is outside station A's pick area",
     "stopped": null
    },
    "command_result": {
     "outcome": "success",
     "stage": null,
     "reason": "",
-    "found_at": "STATION_A",
-    "destination": "STATION_B"
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
    },
-   "seconds": 7.03
+   "seconds": 6.61
   },
   {
    "index": 162,
@@ -4807,7 +4805,7 @@
    "ticks": 213,
    "max_step_mm": 10.0,
    "max_outside_mm": 0.0,
-   "min_joint1_margin_deg": 27.36,
+   "min_joint1_margin_deg": 27.37,
    "station_changes": 1,
    "refusals": [],
    "end": {
@@ -4824,7 +4822,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 4.3
+   "seconds": 5.25
   },
   {
    "index": 163,
@@ -4852,7 +4850,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 5.62
+   "seconds": 5.12
   },
   {
    "index": 164,
@@ -4882,7 +4880,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 11.73
+   "seconds": 12.51
   },
   {
    "index": 165,
@@ -4910,7 +4908,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 4.03
+   "seconds": 4.62
   },
   {
    "index": 166,
@@ -4920,8 +4918,8 @@
    "target": null,
    "ticks": 320,
    "max_step_mm": 10.0,
-   "max_outside_mm": 1.168,
-   "min_joint1_margin_deg": 10.7,
+   "max_outside_mm": 1.169,
+   "min_joint1_margin_deg": 10.69,
    "station_changes": 0,
    "refusals": [],
    "end": {
@@ -4938,7 +4936,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 6.67
+   "seconds": 6.07
   },
   {
    "index": 167,
@@ -4970,7 +4968,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 7.31
+   "seconds": 7.99
   },
   {
    "index": 168,
@@ -4981,7 +4979,7 @@
    "ticks": 221,
    "max_step_mm": 10.0,
    "max_outside_mm": 0.0,
-   "min_joint1_margin_deg": 31.34,
+   "min_joint1_margin_deg": 31.33,
    "station_changes": 1,
    "refusals": [],
    "end": {
@@ -4998,7 +4996,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 6.38
+   "seconds": 5.34
   },
   {
    "index": 169,
@@ -5028,7 +5026,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 4.65
+   "seconds": 4.88
   },
   {
    "index": 170,
@@ -5060,7 +5058,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 5.82
+   "seconds": 7.19
   },
   {
    "index": 171,
@@ -5088,7 +5086,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 4.88
+   "seconds": 4.77
   },
   {
    "index": 172,
@@ -5098,7 +5096,7 @@
    "target": null,
    "ticks": 295,
    "max_step_mm": 10.0,
-   "max_outside_mm": 0.129,
+   "max_outside_mm": 0.128,
    "min_joint1_margin_deg": 28.31,
    "station_changes": 1,
    "refusals": [],
@@ -5116,7 +5114,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 4.43
+   "seconds": 5.23
   },
   {
    "index": 173,
@@ -5146,7 +5144,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 7.11
+   "seconds": 9.56
   },
   {
    "index": 174,
@@ -5174,7 +5172,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 5.53
+   "seconds": 4.51
   },
   {
    "index": 175,
@@ -5202,7 +5200,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 7.07
+   "seconds": 6.78
   },
   {
    "index": 176,
@@ -5232,7 +5230,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 8.0
+   "seconds": 8.26
   },
   {
    "index": 177,
@@ -5260,7 +5258,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 5.65
+   "seconds": 5.93
   },
   {
    "index": 178,
@@ -5270,7 +5268,7 @@
    "target": null,
    "ticks": 297,
    "max_step_mm": 10.0,
-   "max_outside_mm": 1.651,
+   "max_outside_mm": 1.645,
    "min_joint1_margin_deg": 92.99,
    "station_changes": 1,
    "refusals": [],
@@ -5288,7 +5286,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 6.7
+   "seconds": 9.24
   },
   {
    "index": 179,
@@ -5320,7 +5318,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 5.72
+   "seconds": 6.2
   },
   {
    "index": 180,
@@ -5348,7 +5346,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.22
+   "seconds": 5.73
   },
   {
    "index": 181,
@@ -5378,7 +5376,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 4.2
+   "seconds": 5.58
   },
   {
    "index": 182,
@@ -5410,7 +5408,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 6.03
+   "seconds": 6.87
   },
   {
    "index": 183,
@@ -5438,7 +5436,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 4.08
+   "seconds": 4.44
   },
   {
    "index": 184,
@@ -5466,7 +5464,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 4.62
+   "seconds": 5.61
   },
   {
    "index": 185,
@@ -5474,7 +5472,7 @@
    "kind": "abusive",
    "start": "STATION_A",
    "target": null,
-   "ticks": 699,
+   "ticks": 698,
    "max_step_mm": 10.0,
    "max_outside_mm": 0.076,
    "min_joint1_margin_deg": 81.01,
@@ -5498,7 +5496,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 5.35
+   "seconds": 5.97
   },
   {
    "index": 186,
@@ -5526,7 +5524,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 5.32
+   "seconds": 6.4
   },
   {
    "index": 187,
@@ -5556,7 +5554,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 4.79
+   "seconds": 7.57
   },
   {
    "index": 188,
@@ -5588,7 +5586,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 6.28
+   "seconds": 5.55
   },
   {
    "index": 189,
@@ -5616,7 +5614,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 3.97
+   "seconds": 5.32
   },
   {
    "index": 190,
@@ -5647,7 +5645,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 4.18
+   "seconds": 5.86
   },
   {
    "index": 191,
@@ -5679,7 +5677,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 6.28
+   "seconds": 7.66
   },
   {
    "index": 192,
@@ -5690,7 +5688,7 @@
    "ticks": 208,
    "max_step_mm": 10.0,
    "max_outside_mm": 0.0,
-   "min_joint1_margin_deg": 24.66,
+   "min_joint1_margin_deg": 24.65,
    "station_changes": 1,
    "refusals": [],
    "end": {
@@ -5707,7 +5705,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 4.32
+   "seconds": 5.18
   },
   {
    "index": 193,
@@ -5738,7 +5736,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 4.95
+   "seconds": 5.98
   },
   {
    "index": 194,
@@ -5768,7 +5766,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 6.62
+   "seconds": 10.6
   },
   {
    "index": 195,
@@ -5796,7 +5794,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 4.1
+   "seconds": 4.69
   },
   {
    "index": 196,
@@ -5824,7 +5822,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 4.59
+   "seconds": 5.34
   },
   {
    "index": 197,
@@ -5856,7 +5854,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 4.96
+   "seconds": 5.87
   },
   {
    "index": 198,
@@ -5867,7 +5865,7 @@
    "ticks": 216,
    "max_step_mm": 10.0,
    "max_outside_mm": 0.0,
-   "min_joint1_margin_deg": 31.72,
+   "min_joint1_margin_deg": 31.75,
    "station_changes": 1,
    "refusals": [],
    "end": {
@@ -5884,7 +5882,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 4.18
+   "seconds": 4.82
   },
   {
    "index": 199,
@@ -5912,7 +5910,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 3.71
+   "seconds": 4.5
   },
   {
    "index": 200,
@@ -5944,7 +5942,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 6.54
+   "seconds": 8.33
   },
   {
    "index": 201,
@@ -5972,7 +5970,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 4.4
+   "seconds": 4.45
   },
   {
    "index": 202,
@@ -6000,7 +5998,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.19
+   "seconds": 6.79
   },
   {
    "index": 203,
@@ -6008,7 +6006,7 @@
    "kind": "abusive",
    "start": "STATION_C",
    "target": null,
-   "ticks": 679,
+   "ticks": 681,
    "max_step_mm": 10.0,
    "max_outside_mm": 0.844,
    "min_joint1_margin_deg": 2.05,
@@ -6032,7 +6030,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 5.85
+   "seconds": 6.75
   },
   {
    "index": 204,
@@ -6060,7 +6058,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 4.61
+   "seconds": 4.66
   },
   {
    "index": 205,
@@ -6088,7 +6086,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.08
+   "seconds": 5.11
   },
   {
    "index": 206,
@@ -6120,7 +6118,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 5.2
+   "seconds": 5.63
   },
   {
    "index": 207,
@@ -6148,7 +6146,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 4.3
+   "seconds": 4.75
   },
   {
    "index": 208,
@@ -6176,7 +6174,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.04
+   "seconds": 5.05
   },
   {
    "index": 209,
@@ -6208,7 +6206,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 7.8
+   "seconds": 9.06
   },
   {
    "index": 210,
@@ -6236,7 +6234,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 3.9
+   "seconds": 3.93
   },
   {
    "index": 211,
@@ -6266,7 +6264,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 3.94
+   "seconds": 4.12
   },
   {
    "index": 212,
@@ -6298,7 +6296,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 8.21
+   "seconds": 9.16
   },
   {
    "index": 213,
@@ -6326,7 +6324,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.36
+   "seconds": 5.12
   },
   {
    "index": 214,
@@ -6354,7 +6352,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 4.05
+   "seconds": 4.61
   },
   {
    "index": 215,
@@ -6386,7 +6384,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 5.36
+   "seconds": 5.86
   },
   {
    "index": 216,
@@ -6414,7 +6412,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 4.23
+   "seconds": 4.62
   },
   {
    "index": 217,
@@ -6424,8 +6422,8 @@
    "target": null,
    "ticks": 306,
    "max_step_mm": 10.0,
-   "max_outside_mm": 0.075,
-   "min_joint1_margin_deg": 7.69,
+   "max_outside_mm": 0.113,
+   "min_joint1_margin_deg": 7.68,
    "station_changes": 0,
    "refusals": [],
    "end": {
@@ -6442,7 +6440,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 4.2
+   "seconds": 4.81
   },
   {
    "index": 218,
@@ -6472,7 +6470,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 9.84
+   "seconds": 11.55
   },
   {
    "index": 219,
@@ -6500,7 +6498,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 4.22
+   "seconds": 4.69
   },
   {
    "index": 220,
@@ -6528,7 +6526,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 3.53
+   "seconds": 3.41
   },
   {
    "index": 221,
@@ -6558,7 +6556,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 9.44
+   "seconds": 11.28
   },
   {
    "index": 222,
@@ -6569,7 +6567,7 @@
    "ticks": 159,
    "max_step_mm": 10.0,
    "max_outside_mm": 0.0,
-   "min_joint1_margin_deg": 26.67,
+   "min_joint1_margin_deg": 26.66,
    "station_changes": 1,
    "refusals": [],
    "end": {
@@ -6586,7 +6584,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.65
+   "seconds": 4.93
   },
   {
    "index": 223,
@@ -6614,7 +6612,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.69
+   "seconds": 5.46
   },
   {
    "index": 224,
@@ -6646,7 +6644,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 5.36
+   "seconds": 7.24
   },
   {
    "index": 225,
@@ -6674,7 +6672,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 4.08
+   "seconds": 4.42
   },
   {
    "index": 226,
@@ -6702,7 +6700,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 5.07
+   "seconds": 5.64
   },
   {
    "index": 227,
@@ -6734,7 +6732,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 6.01
+   "seconds": 7.79
   },
   {
    "index": 228,
@@ -6762,7 +6760,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.8
+   "seconds": 5.31
   },
   {
    "index": 229,
@@ -6790,7 +6788,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 5.43
+   "seconds": 7.38
   },
   {
    "index": 230,
@@ -6798,9 +6796,9 @@
    "kind": "abusive",
    "start": "STATION_A",
    "target": null,
-   "ticks": 682,
+   "ticks": 681,
    "max_step_mm": 10.0,
-   "max_outside_mm": 0.041,
+   "max_outside_mm": 0.031,
    "min_joint1_margin_deg": 93.25,
    "station_changes": 0,
    "refusals": [
@@ -6822,7 +6820,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 5.23
+   "seconds": 6.46
   },
   {
    "index": 231,
@@ -6850,7 +6848,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 4.3
+   "seconds": 4.23
   },
   {
    "index": 232,
@@ -6878,7 +6876,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 3.97
+   "seconds": 4.72
   },
   {
    "index": 233,
@@ -6910,7 +6908,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 7.5
+   "seconds": 9.61
   },
   {
    "index": 234,
@@ -6938,7 +6936,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 3.78
+   "seconds": 4.19
   },
   {
    "index": 235,
@@ -6966,7 +6964,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 3.41
+   "seconds": 4.33
   },
   {
    "index": 236,
@@ -6974,10 +6972,10 @@
    "kind": "abusive",
    "start": "STATION_C",
    "target": null,
-   "ticks": 672,
+   "ticks": 674,
    "max_step_mm": 10.0,
    "max_outside_mm": 0.844,
-   "min_joint1_margin_deg": 2.07,
+   "min_joint1_margin_deg": 2.06,
    "station_changes": 0,
    "refusals": [
     "go C: the arm already faces C",
@@ -6998,7 +6996,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 5.85
+   "seconds": 7.54
   },
   {
    "index": 237,
@@ -7026,7 +7024,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 3.73
+   "seconds": 4.05
   },
   {
    "index": 238,
@@ -7054,7 +7052,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 4.58
+   "seconds": 6.24
   },
   {
    "index": 239,
@@ -7086,7 +7084,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 5.25
+   "seconds": 6.81
   },
   {
    "index": 240,
@@ -7114,7 +7112,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 3.99
+   "seconds": 4.84
   },
   {
    "index": 241,
@@ -7142,7 +7140,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 4.53
+   "seconds": 5.92
   },
   {
    "index": 242,
@@ -7150,7 +7148,7 @@
    "kind": "abusive",
    "start": "STATION_C",
    "target": null,
-   "ticks": 681,
+   "ticks": 682,
    "max_step_mm": 10.0,
    "max_outside_mm": 0.844,
    "min_joint1_margin_deg": 2.06,
@@ -7174,7 +7172,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 5.87
+   "seconds": 8.03
   },
   {
    "index": 243,
@@ -7202,7 +7200,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 3.88
+   "seconds": 4.89
   },
   {
    "index": 244,
@@ -7232,7 +7230,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.43
+   "seconds": 6.31
   },
   {
    "index": 245,
@@ -7264,7 +7262,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 7.52
+   "seconds": 9.73
   },
   {
    "index": 246,
@@ -7292,7 +7290,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 3.92
+   "seconds": 5.45
   },
   {
    "index": 247,
@@ -7320,7 +7318,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 4.56
+   "seconds": 6.04
   },
   {
    "index": 248,
@@ -7350,7 +7348,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 6.14
+   "seconds": 8.8
   },
   {
    "index": 249,
@@ -7361,7 +7359,7 @@
    "ticks": 218,
    "max_step_mm": 10.0,
    "max_outside_mm": 0.0,
-   "min_joint1_margin_deg": 31.57,
+   "min_joint1_margin_deg": 31.58,
    "station_changes": 1,
    "refusals": [],
    "end": {
@@ -7378,7 +7376,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 4.21
+   "seconds": 5.49
   },
   {
    "index": 250,
@@ -7388,7 +7386,7 @@
    "target": null,
    "ticks": 302,
    "max_step_mm": 10.0,
-   "max_outside_mm": 0.088,
+   "max_outside_mm": 0.087,
    "min_joint1_margin_deg": 28.03,
    "station_changes": 0,
    "refusals": [],
@@ -7406,7 +7404,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 4.46
+   "seconds": 5.57
   },
   {
    "index": 251,
@@ -7438,7 +7436,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 5.9
+   "seconds": 7.15
   },
   {
    "index": 252,
@@ -7466,7 +7464,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 3.91
+   "seconds": 4.9
   },
   {
    "index": 253,
@@ -7497,7 +7495,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 4.36
+   "seconds": 5.41
   },
   {
    "index": 254,
@@ -7529,7 +7527,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 5.3
+   "seconds": 8.81
   },
   {
    "index": 255,
@@ -7557,7 +7555,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 3.99
+   "seconds": 4.18
   },
   {
    "index": 256,
@@ -7585,7 +7583,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.38
+   "seconds": 5.61
   },
   {
    "index": 257,
@@ -7593,10 +7591,10 @@
    "kind": "abusive",
    "start": "STATION_B",
    "target": null,
-   "ticks": 678,
+   "ticks": 679,
    "max_step_mm": 10.0,
    "max_outside_mm": 0.532,
-   "min_joint1_margin_deg": 2.09,
+   "min_joint1_margin_deg": 2.06,
    "station_changes": 0,
    "refusals": [
     "go B: the arm already faces B",
@@ -7617,7 +7615,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 5.54
+   "seconds": 6.12
   },
   {
    "index": 258,
@@ -7625,7 +7623,7 @@
    "kind": "competent",
    "start": "STATION_B",
    "target": "STATION_C",
-   "ticks": 219,
+   "ticks": 218,
    "max_step_mm": 10.0,
    "max_outside_mm": 0.0,
    "min_joint1_margin_deg": 17.33,
@@ -7645,7 +7643,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 5.23
+   "seconds": 5.92
   },
   {
    "index": 259,
@@ -7675,7 +7673,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 4.38
+   "seconds": 4.9
   },
   {
    "index": 260,
@@ -7685,8 +7683,8 @@
    "target": null,
    "ticks": 679,
    "max_step_mm": 10.0,
-   "max_outside_mm": 0.078,
-   "min_joint1_margin_deg": 92.42,
+   "max_outside_mm": 0.079,
+   "min_joint1_margin_deg": 92.54,
    "station_changes": 0,
    "refusals": [
     "go A: the arm already faces A",
@@ -7707,7 +7705,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 4.94
+   "seconds": 6.37
   },
   {
    "index": 261,
@@ -7735,7 +7733,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 3.67
+   "seconds": 4.19
   },
   {
    "index": 262,
@@ -7763,7 +7761,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 4.82
+   "seconds": 5.62
   },
   {
    "index": 263,
@@ -7795,7 +7793,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 5.43
+   "seconds": 6.23
   },
   {
    "index": 264,
@@ -7823,7 +7821,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.33
+   "seconds": 4.6
   },
   {
    "index": 265,
@@ -7833,7 +7831,7 @@
    "target": null,
    "ticks": 191,
    "max_step_mm": 10.0,
-   "max_outside_mm": 0.131,
+   "max_outside_mm": 0.132,
    "min_joint1_margin_deg": 19.2,
    "station_changes": 0,
    "refusals": [],
@@ -7851,7 +7849,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 3.75
+   "seconds": 4.52
   },
   {
    "index": 266,
@@ -7883,7 +7881,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 6.05
+   "seconds": 8.02
   },
   {
    "index": 267,
@@ -7911,7 +7909,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 3.9
+   "seconds": 4.39
   },
   {
    "index": 268,
@@ -7939,7 +7937,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 3.41
+   "seconds": 3.86
   },
   {
    "index": 269,
@@ -7971,7 +7969,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 6.51
+   "seconds": 7.69
   },
   {
    "index": 270,
@@ -7999,7 +7997,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.78
+   "seconds": 5.05
   },
   {
    "index": 271,
@@ -8029,7 +8027,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 4.13
+   "seconds": 4.65
   },
   {
    "index": 272,
@@ -8061,7 +8059,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 7.54
+   "seconds": 9.92
   },
   {
    "index": 273,
@@ -8089,7 +8087,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.43
+   "seconds": 5.69
   },
   {
    "index": 274,
@@ -8099,7 +8097,7 @@
    "target": null,
    "ticks": 164,
    "max_step_mm": 10.0,
-   "max_outside_mm": 0.189,
+   "max_outside_mm": 0.19,
    "min_joint1_margin_deg": 2.46,
    "station_changes": 1,
    "refusals": [],
@@ -8117,7 +8115,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.37
+   "seconds": 5.26
   },
   {
    "index": 275,
@@ -8147,7 +8145,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 6.94
+   "seconds": 8.1
   },
   {
    "index": 276,
@@ -8158,7 +8156,7 @@
    "ticks": 166,
    "max_step_mm": 10.0,
    "max_outside_mm": 0.0,
-   "min_joint1_margin_deg": 27.51,
+   "min_joint1_margin_deg": 27.53,
    "station_changes": 1,
    "refusals": [],
    "end": {
@@ -8203,7 +8201,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 4.99
+   "seconds": 6.01
   },
   {
    "index": 278,
@@ -8235,7 +8233,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 6.34
+   "seconds": 6.98
   },
   {
    "index": 279,
@@ -8263,7 +8261,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.06
+   "seconds": 4.8
   },
   {
    "index": 280,
@@ -8291,7 +8289,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 4.93
+   "seconds": 5.92
   },
   {
    "index": 281,
@@ -8323,7 +8321,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 5.69
+   "seconds": 7.02
   },
   {
    "index": 282,
@@ -8351,7 +8349,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 3.94
+   "seconds": 4.8
   },
   {
    "index": 283,
@@ -8361,7 +8359,7 @@
    "target": null,
    "ticks": 213,
    "max_step_mm": 10.0,
-   "max_outside_mm": 0.215,
+   "max_outside_mm": 0.214,
    "min_joint1_margin_deg": 27.97,
    "station_changes": 0,
    "refusals": [
@@ -8381,7 +8379,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 3.61
+   "seconds": 3.8
   },
   {
    "index": 284,
@@ -8413,7 +8411,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 5.53
+   "seconds": 5.74
   },
   {
    "index": 285,
@@ -8441,7 +8439,7 @@
     "found_at": "STATION_D",
     "destination": "STATION_A"
    },
-   "seconds": 4.32
+   "seconds": 4.82
   },
   {
    "index": 286,
@@ -8469,7 +8467,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.45
+   "seconds": 5.71
   },
   {
    "index": 287,
@@ -8501,7 +8499,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 6.31
+   "seconds": 7.48
   },
   {
    "index": 288,
@@ -8529,7 +8527,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.92
+   "seconds": 5.16
   },
   {
    "index": 289,
@@ -8557,7 +8555,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.4
+   "seconds": 4.78
   },
   {
    "index": 290,
@@ -8589,7 +8587,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 5.73
+   "seconds": 7.0
   },
   {
    "index": 291,
@@ -8600,7 +8598,7 @@
    "ticks": 215,
    "max_step_mm": 10.0,
    "max_outside_mm": 0.0,
-   "min_joint1_margin_deg": 31.49,
+   "min_joint1_margin_deg": 31.43,
    "station_changes": 1,
    "refusals": [],
    "end": {
@@ -8617,7 +8615,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.37
+   "seconds": 4.89
   },
   {
    "index": 292,
@@ -8627,8 +8625,8 @@
    "target": null,
    "ticks": 302,
    "max_step_mm": 10.0,
-   "max_outside_mm": 0.584,
-   "min_joint1_margin_deg": 10.85,
+   "max_outside_mm": 0.557,
+   "min_joint1_margin_deg": 10.75,
    "station_changes": 0,
    "refusals": [],
    "end": {
@@ -8645,7 +8643,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.2
+   "seconds": 6.0
   },
   {
    "index": 293,
@@ -8653,7 +8651,7 @@
    "kind": "abusive",
    "start": "STATION_B",
    "target": null,
-   "ticks": 681,
+   "ticks": 678,
    "max_step_mm": 10.0,
    "max_outside_mm": 0.532,
    "min_joint1_margin_deg": 2.14,
@@ -8677,7 +8675,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 5.6
+   "seconds": 7.88
   },
   {
    "index": 294,
@@ -8705,7 +8703,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 4.84
+   "seconds": 5.22
   },
   {
    "index": 295,
@@ -8733,7 +8731,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.89
+   "seconds": 5.72
   },
   {
    "index": 296,
@@ -8765,7 +8763,7 @@
     "found_at": "STATION_C",
     "destination": "STATION_A"
    },
-   "seconds": 5.85
+   "seconds": 7.01
   },
   {
    "index": 297,
@@ -8776,7 +8774,7 @@
    "ticks": 209,
    "max_step_mm": 10.0,
    "max_outside_mm": 0.0,
-   "min_joint1_margin_deg": 23.84,
+   "min_joint1_margin_deg": 23.83,
    "station_changes": 1,
    "refusals": [],
    "end": {
@@ -8793,7 +8791,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.4
+   "seconds": 5.73
   },
   {
    "index": 298,
@@ -8821,7 +8819,7 @@
     "found_at": "STATION_B",
     "destination": "STATION_A"
    },
-   "seconds": 4.02
+   "seconds": 4.61
   },
   {
    "index": 299,
@@ -8853,7 +8851,7 @@
     "found_at": "STATION_A",
     "destination": "STATION_B"
    },
-   "seconds": 5.09
+   "seconds": 5.82
   }
  ]
 }

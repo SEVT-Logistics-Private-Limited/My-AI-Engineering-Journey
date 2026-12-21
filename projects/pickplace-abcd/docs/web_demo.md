@@ -101,16 +101,20 @@ python scripts/manual_gate.py --seeds 56200-56499 --workers 4 --json docs/data/m
 | Safety | every commanded step ≤ 1 cm; the measured hand never more than 1 cm outside the box; joint 1 inside its margin; wrist within 90° | **300/300** (max step 10.0 mm; hand at most 2.04 mm outside; joint-1 margin ≥ 2.0°) |
 | Stops | no labelled stop during manual control | **300/300** |
 | Refusals | the abusive operator's unsafe asks refused, nothing moved station | **100/100** |
-| World | competent: block at its target; others: at one station, or reset with a reason | **300/300** (33 resets, all after an abusive operator's forced hand-back) |
+| World | competent: block at its target; others: at one station, or reset with a reason | **300/300** (34 resets, all after an abusive operator's forced hand-back) |
 | Command | the typed command after manual control succeeds | **300/300** |
 | Events | the page's event stream in order, ticks rising, a manual-off event at the end | **300/300** |
 
-Seeds 56200–56499 (gate range, unused before), 122,244 manual ticks, 6.7 min on 4 workers. Along the way the filter
-scaled 70,999 steps down to 1 cm and clipped 21,949 targets to the box; the joint-1 guard acted on 4,815 ticks; 4,300
-targets were refused for an inexact joint solution; the let-go assist ran once; 188 station changes.
+Seeds 56200–56499 (gate range, unused before), commit `04b09c7`: 122,546 manual ticks, 7.8 min on 4 workers. Along
+the way the filter scaled 70,966 steps down to 1 cm and clipped 22,326 targets to the box; the joint-1 guard acted on
+4,816 ticks; 4,303 targets were refused for an inexact joint solution; the let-go assist ran once; 188 station
+changes. The same seeds were first run on the working tree just before the joint solve moved into `motion.py`: also
+300/300 on every test (33 resets, hand ≤ 2.04 mm outside). 61 of those 300 sessions took a slightly different path
+after the move (the same maths with different floating-point rounding, which the contact physics amplifies), so the
+table reports the run at the commit.
 **What this supports:** for these three operator styles, a safety or hand-back failure rate below 1% (95%
 confidence), in simulation. Not every possible person. Found on tuning seeds before the gate: F15–F18
-([Failures](failures.md)); the gate itself ran once, with 0 failures.
+([Failures](failures.md)); the gate had 0 failures in both runs.
 Data: [data/manual_gate.json](data/manual_gate.json). Unit tests: `tests/test_manual.py`, `tests/test_web.py`.
 
 Checked in Chromium too (local server): on a laptop viewport (1366×820), take the controls, keys, grip, fast speed,
