@@ -141,7 +141,7 @@ const session = {
   role: null, viewers: 0, position: null, turnEndsAt: null,
   seq: 0, speed: 2, bannerEpisode: null, bannerTimer: 0, rttMs: null, hasFrame: false,
   view: params.view !== "video" && webgl2Available() ? "3d" : "video",
-  statesSinceAck: 0, loading3d: null,
+  statesSinceAck: 0, loading3d: null, viewSettled: false,
   task: "place", driver: "human", aiAvailable: false, aiText: "",
   // The AI's camera inset: open by default where there is room for it; the choice is kept for the tab.
   cameraWanted: (storage.get("camera") ?? (matchMedia("(min-width: 700px)").matches ? "1" : "0")) === "1",
@@ -262,7 +262,8 @@ function renderStatus() {
   let overlay = session.linkText;
   if (link === "closed") status = overlay = retryText();
   if (link === "open") {
-    overlay = session.hasFrame ? null : session.loading3d ?? "Starting the simulation…";
+    overlay = !session.hasFrame ? session.loading3d ?? "Starting the simulation…"
+      : session.view === "3d" && !session.viewSettled ? "Getting the 3D view ready…" : null;
     const ai = session.driver === "ai";
     if (session.role === "controller") {
       const waiting = session.viewers;
@@ -293,10 +294,12 @@ function onScene(scene) {
     .then(async ({ Viewer }) => {
       const v = new Viewer(ui.view3d, scene, {
         onFirstFrame: () => { session.hasFrame = true; renderStatus(); },
+        // Held keys need smooth frames: the view is offered once it draws them (at most 5 s after the first frame).
+        onSettled: () => { session.viewSettled = true; renderStatus(); },
         onDisplay: (s) => latency.onFrame(s.input_seq ?? 0),
         onRender: () => fps.tick(),
         onFail: (e) => fallbackToVideo(e),
-      }, ["high", "low"].includes(params.quality) ? params.quality : "auto");
+      }, ["high", "low"].includes(params.quality) ? params.quality : "auto", { pace: true });
       viewer = v;
       await v.load((share) => {
         session.loading3d = `Loading the 3D view… ${Math.round(share * 100)}%`;
