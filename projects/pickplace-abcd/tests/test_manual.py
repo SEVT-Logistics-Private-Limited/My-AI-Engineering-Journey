@@ -597,28 +597,53 @@ def test_a_press_right_after_the_turn_lands_on_a_station_stays_inside_the_limits
     assert m.finish().ok
 
 
-def test_the_gate_operator_sets_the_block_down_before_letting_go(sim):
-    """F21, gate seed 56512 (the gate's operator, not the robot): at the slow speed the competent operator let go
-    with the block 10 cm up; it bounced out of the pick area and the hand-back reset the world. ``set_down``
-    lowers it until it rests first, at any speed."""
+def _gate():
     import sys
     from pathlib import Path
 
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-    from manual_gate import Session
+    import manual_gate
 
+    return manual_gate
+
+
+def test_the_gate_operator_sets_the_block_down_inside_the_pick_area_before_letting_go(sim):
+    """F22, F23 (the gate's operator, not the robot). Gate seed 56512: at the slow speed the competent operator let
+    go with the block 10 cm up; it bounced out of the pick area. 58187: it put a block gripped 0.1 mm inside the
+    pick area's edge back where it gripped it, and it came to rest 0.8 mm outside. ``set_down`` brings it 2 cm
+    inside the pick area and lowers it until it rests, at any speed. Here: gripped, then held over the edge."""
+    from pickplace.task import spawn_region
+
+    g = _gate()
     sim.new_block("STATION_C", seed=13125)
     assert sim.drive_start()
-    s = Session(sim, 13125)
+    s = g.Session(sim, 13125)
     b = s.block()
     assert s.toward(np.r_[b[:2], 0.12]) and s.toward(b)
     assert s.event("toggle_gripper") and s.ticks(20)
-    assert s.toward(np.r_[b[:2], 0.15]) and s.m.status().holding
+    area = spawn_region(sim.env.cfg)
+    assert s.toward(np.r_[area.low[0] + 0.002, b[1], 0.15]) and s.m.status().holding    # over the near edge
     assert s.event("speed", 0)
-    held_xy = s.block()[:2]
     assert s.set_down(float(b[2]))
     assert s.m.frame_hand()[2] <= b[2] + 0.01                 # let go within 1 cm of the height it rests at
     assert s.ticks(20) and s.ticks(10, {"up"})
-    assert np.linalg.norm(s.block()[:2] - held_xy) < 0.005      # it stayed where it was put
+    xy = s.block()[:2]
+    assert np.all(xy >= area.low + 0.015) and np.all(xy <= area.high - 0.015), xy
     assert sim.drive_stop()
     assert s._last_manual().get("block_at") == "STATION_C"
+
+
+def test_the_gate_lists_every_failed_session_with_the_tests_it_failed():
+    """F23: the gate's failure list left out a world failure (only crashes, stops, commands and events were
+    listed), so the failing seed was not printed."""
+    g = _gate()
+    ok = {"kind": "competent", "target": "STATION_A", "max_step_mm": 10.0, "max_outside_mm": 0.0,
+          "min_joint1_margin_deg": 20.0, "max_wrist_deg": 0.0, "stopped": None, "refusals": [], "unexpected": [],
+          "end": {"block_at": "STATION_A", "reset": None}, "command_result": {"outcome": "success"},
+          "events_ok": True}
+    world = {**ok, "seed": 2, "end": {"block_at": None, "reset": "the block is outside station A's pick area"}}
+    fast = {**ok, "seed": 3, "turn_peak_acc_deg_s2": 99.1}
+    recs = [{**ok, "seed": 1}, world, fast]
+    v = g.verdict(recs)
+    assert v["tests"]["world"] == "2/3" and v["tests"]["safety"] == "2/3" and not v["passed"]
+    assert [(f["seed"], f["failed"]) for f in g.failures(recs)] == [(2, ["world"]), (3, ["safety"])]

@@ -15,7 +15,7 @@
 
 | 0 failures | 1,200 / 1,200 | 3,000 / 3,000 |
 |:---:|:---:|:---:|
-| in every gate, Phases 2–10, manual control and Stage 2 (22 failures found during development, all fixed, none open) | held-out typed sentences read by the planner service and carried out, all 12 station pairs | mixed commands in a row through the whole robot side, refusals included |
+| in every gate, Phases 2–10, manual control and Stage 2 (23 failures found during development, all fixed, none open) | held-out typed sentences read by the planner service and carried out, all 12 station pairs | mixed commands in a row through the whole robot side, refusals included |
 
 **[Try the live demo](https://abcd.yellowsea-1b2af215.centralindia.azurecontainerapps.io/)**: no sign-in. After a quiet spell the first visit takes about 25 seconds (24.3 s measured) while the app starts.
 
@@ -61,7 +61,7 @@ Problems found and fixed along the way:
 | Off-centre holds turn or slide during the swing, invisible to the robot (F9) | Transport re-grasp: set down, look, centred pick before every swing | Every swing 300/300 |
 | An HTTP keep-alive race made 1 plan in 3,600 fall back (F12) | One safe retry on a new connection; shorter idle pool | Every plan from the planner, 0 fallbacks |
 
-All twenty-two, with root causes, fixes and regression tests: [Failures](docs/failures.md).
+All twenty-three, with root causes, fixes and regression tests: [Failures](docs/failures.md).
 
 ## Results
 
@@ -230,7 +230,7 @@ Next ([roadmap](ROADMAP.md)): a staged move to a learned (VLA) Physical AI stack
 |---|---|
 | [Results](docs/results.md) | Phase 8 and 9 in full: every number, the release run, the planner side's release |
 | [Design](docs/design.md) | Layout, joint-limit audit, adapters, every decision, Phases 1–7 gate results |
-| [Failures](docs/failures.md) | All 22 failures found during development: root cause, fix and regression test |
+| [Failures](docs/failures.md) | All 23 failures found during development: root cause, fix and regression test |
 | [Planner integration](docs/planner_integration.md) | The Plan Spec v2.1 contract and how to test a planner against it |
 | [Web demo](docs/web_demo.md) | What runs, the Phase 10 gate, manual control and its gate, deploy to Azure, cost, the deployed record |
 | [Stage 2 data](docs/stage2_data.md) | The LeRobot-format recorder, the takeover switch, the expert dataset |
