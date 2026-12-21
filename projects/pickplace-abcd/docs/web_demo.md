@@ -102,7 +102,51 @@ stations and it stays there until you turn on or press *Go to*. A low hand first
   pick area and flat; otherwise the world is reset and the page says why (F17). A driver who leaves, or sends nothing
   for 60 s (5 min at most per turn), is handed back by force: the gripper opens first.
 
-### Manual-control gate (21 Dec 2026): PASS
+### Manual-control gate v2, crane turn and camera (21 Dec 2026): PASS
+
+The same gate after the crane turn, the orbit camera and "forward follows the camera" were added. Every session
+looks through a camera at a random angle (its forward heading sent with the controls, as the page does); the
+competent operator carries the block half the time by *Go to* (the swing) and half by the crane turn (hold the turn
+towards the target, let go near it); the wander operator turns, moves the camera and changes speed as it goes; the
+abusive operator also turns from low down (it must rise first), into joint 1's guard (it must stop there), toggles
+the gripper mid-turn and turns holding the block with the wrist twisted past 45° (both refused). New safety rule:
+every turn within the swing's speed (45°/s) and acceleration (90°/s²), measured on joint 1.
+
+```bash
+python scripts/manual_gate.py --seeds 58301-58600 --workers 4 --json docs/data/manual_gate_v2.json
+```
+
+| Test | Rule | Result |
+|---|---|---|
+| Safety | every commanded step ≤ 1 cm; the measured hand never more than 1 cm outside the box (mid-turn: the box turned with the arm); joint 1 inside its margin; wrist within 90°; every turn ≤ 45°/s and ≤ 90°/s² | **300/300** (max step 10.0 mm; hand at most 5.91 mm outside; joint-1 margin ≥ 2.0°; turns at most 30.0°/s and 61.5°/s²; block slip in the hand at most 1.58 mm) |
+| Stops | no labelled stop during manual control | **300/300** |
+| Refusals | the abusive operator's unsafe asks refused, nothing moved station | **100/100** (77 turns into the guard stopped there, 77 grips mid-turn and 39 twisted carries refused, 39 *Done* while holding, 165 unsafe *Go to*) |
+| World | competent: block at its target; others: at one station, or reset with a reason | **300/300** (24 resets: 23 after an abusive operator's forced hand-back, 1 wander) |
+| Command | the typed command after manual control succeeds | **300/300** |
+| Events | the page's event stream in order, ticks rising, a manual-off event at the end | **300/300** |
+
+Seeds 58301–58600 (gate range, unused before), commit `73fe857`: 228,128 manual ticks, 305 crane turns, 490 camera
+angles, 7.2 min on 4 workers; the competent operator carried 54 blocks by the swing and 46 by the crane turn. The
+hand's 5.91 mm outside (abusive operator, 58303) is tracking error while pushed at the fastest speed into the box's
+far corner, which the random camera angles now reach more often (v1: 2.04 mm); the rule is 10 mm.
+
+**This took three gate runs, as measured:**
+
+| Run | Seeds, commit | Result | Failures |
+|---|---|---|---|
+| 1 | 56500–56799, `49af8ce` | failed: safety 299/300, stops 299/300, world 298/300 | F21 (robot: turn command, 99.1°/s²), F22 (gate operator let go 10 cm up) |
+| 2 | 58001–58300, `8674587` | failed: world 299/300 | F23 (gate operator set the block on its pick area's edge) |
+| 3 | 58301–58600, `73fe857` | **300/300 on every test** | none |
+
+Each failure has its root cause, fix and regression test in [Failures](failures.md); each rerun used new gate seeds.
+Before each run, the same 300-session gate on tuning seeds (20100–20249, 22000–22299, 23000–23299): all passed
+after the fixes they followed. **What this supports:** for these three operator styles, with the crane turn and any
+camera angle, a safety or hand-back failure rate below 1% (95% confidence), in simulation.
+Data: [data/manual_gate_v2.json](data/manual_gate_v2.json). Unit tests: `tests/test_manual.py`, `tests/test_web.py`.
+
+### Manual-control gate v1 (21 Dec 2026): PASS
+
+Before the crane turn and the orbit camera.
 
 `scripts/manual_gate.py` drives the web demo's own code path (`DemoSim`, as the server does) with three scripted
 operators in turn, then sends a typed command from the world each one left:

@@ -79,14 +79,14 @@ Every gate as measured, each on fresh seeds and at a fixed commit, 0 failures re
 | 8 | Release verification: the whole robot side at one commit | **PASS** matrices 3,600/3,600 × 2 · **3,000/3,000** mixed in a row ([results](docs/results.md#phase-8-release-verification)) |
 | 9 | The planner service reads held-out sentences, end to end | **PASS** 60/60 · **1,200/1,200** moves · **144/144** refusals ([results](docs/results.md#phase-9-the-planner-sides-release)) |
 | 10 | The web demo's own code path, with the planner service | **PASS** 300/300: 252/252 moves, 48/48 refusals, 0 fallbacks ([web demo](docs/web_demo.md#phase-10-gate-18-dec-2026-pass)) |
-| Manual | Drive by hand (careful, wandering and abusive operators), then a typed command | **PASS** 300/300 safety, hand-back and next command · 100/100 refusals ([manual control](docs/web_demo.md#manual-control-gate-21-dec-2026-pass)) |
+| Manual | Drive by hand (careful, wandering and abusive operators), with the crane turn and any camera angle, then a typed command | **PASS** 300/300 safety, hand-back and next command · 100/100 refusals, on the third run (2 earlier runs failed: F21–F23, fixed) ([manual control](docs/web_demo.md#manual-control-gate-v2-crane-turn-and-camera-21-dec-2026-pass)) |
 | Stage 2 | Recording, takeover and an expert dataset | **PASS** 300/300 · 300/300 · 144/144 ([data](docs/stage2_data.md#gate-results)) |
 
 - **Phase 8** (commit `611d0d9`, 10,200 commands): 3,000 mixed commands in a row (2,435 moves, 565 refusals of five kinds), 0 fallbacks; place error 3.91 mm mean, 23.82 mm max (zone half-width 50 mm); the most any refusal moved the arm or block was 7.88e-06 (rule < 1e-4).
 - **Phase 9** (`planner-v2.1.0`, commit `2d93d7d`): sentences drawn from the release commit, so neither side could tune on them; every pair 100/100, every refusal category 24/24; place error 4.00 mm mean; 2.79 s per move.
 - **What "0 in 3,000" means:** the failure rate is below 0.1% (95% confidence). For Phase 9, moves below 0.25% and refusals below 2.1%.
 - **Deployed** (18 Dec 2026, [record](docs/web_demo.md#deployed-18-dec-2026)): health ok with planner v2.1.0; browser smoke test 3/3 moves and 2/2 refusals, all read by the planner service.
-- **Tests:** 641 unit, regression and integration tests in CI on Python 3.10 and 3.12; every PR also runs the live project's 770 tests and proves no live file changed ([`check_live_untouched.sh`](scripts/check_live_untouched.sh)).
+- **Tests:** 665 unit, regression and integration tests in CI on Python 3.10 and 3.12; every PR also runs the live project's 770 tests and proves no live file changed ([`check_live_untouched.sh`](scripts/check_live_untouched.sh)).
 
 Every number, every decision and the data: [Results](docs/results.md), [Design](docs/design.md), [docs/data](docs/data).
 
