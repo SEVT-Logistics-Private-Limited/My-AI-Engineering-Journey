@@ -85,6 +85,7 @@ CLOSE_BAD_TOKEN = 4401
 CLOSE_FORBIDDEN = 4403         # cross-site page; refused before the handshake, so browsers see 1006
 CLOSE_TIMEOUT = 4408           # no hello in time, or a connection gone silent
 CLOSE_REPLACED = 4409          # the same tab connected again; this older connection is stale
+CLOSE_RECLAIMED = 4410         # every simulation was in use and this one unused: handed to a new visitor
 CLOSE_RATE_LIMITED = 4429      # too many messages, or too slow to read its own
 CLOSE_WORKER_CRASHED = 4500    # the simulation died; reconnecting starts a new one
 CLOSE_FULL = 4503              # server at max_sessions, or room at max_viewers

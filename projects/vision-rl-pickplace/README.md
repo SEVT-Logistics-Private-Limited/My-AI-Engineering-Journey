@@ -207,7 +207,7 @@ flowchart LR
     subgraph AZ["Azure Container Apps, scale to zero"]
         subgraph APP["teleop app"]
             SRV["FastAPI + uvicorn<br/>/ws, /healthz, static page<br/>rooms, turns, rate limits"]
-            SIM["Simulation process, 24 Hz<br/>PyBullet + numpy SAC actors<br/>driver: a person or the AI"]
+            SIM["One simulation process per visitor<br/>(up to 10), 24 Hz, PyBullet + numpy SAC actors<br/>driver: a person or the AI"]
         end
         PLN["planner app, internal only<br/>trained 551M Transformer"]
     end
@@ -218,7 +218,7 @@ flowchart LR
 
 - **Sends what moved, not pictures:** the server streams the pose of every link 24 times a second (about 21 KB/s) and the browser draws the scene at the screen's own resolution; a 480×360 JPEG video stream remains as the fallback for browsers without WebGL.
 - **No PyTorch on the server:** the live demo runs numpy copies of the two SAC actors (about 0.5 MB, actions within 0.00001 of Stable-Baselines3).
-- **One driver at a time:** others watch the same live view and queue for a turn.
+- **A robot each:** every browser tab gets its own simulation, so up to 10 people on the same link each drive their own arm. With all 10 in use, a robot nobody has touched for 2 minutes is handed to the newcomer; otherwise the page waits and retries by itself. A `#room=<name>` link still shares one robot on purpose (one driver, the others watch). Sizing: [Runbook](deploy/RUNBOOK.md).
 
 Controls, latency, safety and measurements: [Remote control](docs/remote-control.md). Deployment: [Runbook](deploy/RUNBOOK.md).
 

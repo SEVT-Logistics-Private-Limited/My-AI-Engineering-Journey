@@ -45,7 +45,8 @@ const ERRORS = {
   version_mismatch: "This page is out of date. Reload it.",
   bad_room: "That room name is not valid (use a-z, 0-9 and -).",
   hello_required: "The server did not understand this page. Reload it.",
-  server_full: "All simulations are busy.",
+  server_full: "All robots are in use. Yours starts as soon as one is free.",
+  reclaimed: "Your robot was handed to a new visitor after 2 minutes unused. Reload the page for a new one.",
   room_full: "This room is full.",
   too_many_connections: "Too many pages open from your network. Close one and this page reconnects.",
   worker_crashed: "The simulation stopped.",
@@ -56,7 +57,7 @@ const ERRORS = {
   server_shutdown: "The server is restarting.",
   replaced: "This page was opened again in another tab or window. Reload to drive from here.",
 };
-const FATAL_CLOSE = new Set([4400, 4401, 4409]);   // a retry cannot fix these
+const FATAL_CLOSE = new Set([4400, 4401, 4409, 4410]);   // a retry cannot fix these (4410: handed on, unused)
 const STATE_ACK_EVERY = 2;                         // 3D view: acknowledge every second state (cumulative)
 
 const $ = (id) => document.getElementById(id);
@@ -84,11 +85,22 @@ const storage = {
 // The token comes from the link: #token=... (never sent to any server) or ?token=...
 // It is moved out of the address bar so it isn't shared by accident, and kept
 // for this tab so a reload still works.
+function privateRoom() {
+  const kept = storage.get("room");
+  if (kept && /^t-[a-z0-9]{12}$/.test(kept)) return kept;
+  const bytes = crypto.getRandomValues(new Uint8Array(12));
+  const room = `t-${Array.from(bytes, (b) => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("")}`;
+  storage.set("room", room);
+  return room;
+}
+
 function readLink() {
   const hash = new URLSearchParams(location.hash.slice(1));
   const query = new URLSearchParams(location.search);
   let token = hash.get("token") ?? query.get("token");
-  const room = hash.get("room") ?? query.get("room") ?? "main";
+  // Every tab gets its own robot: a private room kept for the tab (a reload resumes it). ?room=<name> or
+  // #room=<name> shares one room between people on purpose.
+  const room = hash.get("room") ?? query.get("room") ?? privateRoom();
   const view = hash.get("view") ?? query.get("view");
   const quality = hash.get("quality") ?? query.get("quality") ?? "auto";   // auto | high | low (3D view)
   if (token !== null) {

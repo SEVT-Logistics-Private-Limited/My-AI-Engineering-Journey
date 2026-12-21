@@ -2,8 +2,12 @@
 
 A room is one simulation worker process plus the people connected to it. The
 first person in controls; later arrivals watch and take over in turn
-(``sessions.Room``). ``/ws?room=<name>`` picks the room ("main" by default),
-so one server runs up to ``remote.max_sessions`` simulations at once.
+(``sessions.Room``). ``/ws?room=<name>`` picks the room ("main" by default);
+the page asks for a private room per browser tab, so every visitor gets their
+own simulation, up to ``remote.max_sessions`` at once. When all are in use, a
+new visitor gets the slot of a room nobody is in, else of one nobody has
+driven or instructed for ``remote.reclaim_s`` (its page is told and stays
+closed), else is refused as full and the page retries by itself.
 
 Each connection has two tasks:
     receive: parse with pydantic -> controller input goes to the worker,
@@ -64,8 +68,9 @@ from ..teleop import SIMS, resolve_renderer, scene_description
 from ..zones import Zone, zones_from_config
 from .logs import log_event, setup_logging
 from .protocol import (
-    CLOSE_BAD_REQUEST, CLOSE_BAD_TOKEN, CLOSE_FORBIDDEN, CLOSE_FULL, CLOSE_RATE_LIMITED, CLOSE_REPLACED,
-    CLOSE_TIMEOUT, CLOSE_WORKER_CRASHED, AckMsg, CameraMsg, HelloMsg, InstructMsg, PingMsg, ProtocolError,
+    CLOSE_BAD_REQUEST, CLOSE_BAD_TOKEN, CLOSE_FORBIDDEN, CLOSE_FULL, CLOSE_RATE_LIMITED, CLOSE_RECLAIMED,
+    CLOSE_REPLACED, CLOSE_TIMEOUT, CLOSE_WORKER_CRASHED, AckMsg, CameraMsg, ControlsMsg, EventMsg, HelloMsg,
+    InstructMsg, PingMsg, ProtocolError,
     episode_end_msg, error_msg, pack_camera, pack_frame, parse_client_message, plan_error_msg, plan_msg,
     plan_wait_msg, pong_msg, raw_msg, role_msg, scene_msg, state_msg,
 )
@@ -277,6 +282,7 @@ class LiveRoom:
         self.worker_started = 0.0
         self.metrics_t = time.monotonic()
         self.created = time.monotonic()
+        self.last_active = self.created        # a person's last move, grip or instruction (not the AI's)
         self.retired = False
         self.outcomes: dict[str, int] = {}
         self.watchers_sent: dict[str, int] | None = None  # last counts told to the worker (it renders only for video)
@@ -493,6 +499,9 @@ class RemoteServer:
                               code=exc.code, detail=exc.detail[:200])
                 client.push(error_msg(exc.code, exc.detail))
                 continue
+            if client.role == CONTROLLER and (isinstance(msg, (InstructMsg, EventMsg))
+                                              or (isinstance(msg, ControlsMsg) and msg.held)):
+                room.last_active = time.monotonic()
             if isinstance(msg, InstructMsg):
                 self._instruct(room, client, msg.text)
             elif isinstance(msg, CameraMsg):
@@ -575,7 +584,8 @@ class RemoteServer:
     def _join(self, name: str, client: Client, resume: str | None = None) -> LiveRoom:
         room = self.rooms.get(name)
         if room is None:
-            if len(self.rooms) >= self.rcfg.max_sessions and not self._evict_idle():
+            if (len(self.rooms) >= self.rcfg.max_sessions and not self._evict_idle()
+                    and not self._reclaim_unused()):
                 raise Full("server_full")
             room = LiveRoom(name, Room(self.public, self.rcfg.session_limit_s, self.rcfg.max_viewers,
                                        self.rcfg.resume_grace_s))
@@ -647,6 +657,19 @@ class RemoteServer:
                 self._retire(room, "evicted")
                 return True
         return False
+
+    def _reclaim_unused(self) -> bool:
+        """At max_sessions with every room occupied: free the room nobody has driven or instructed for longest,
+        if that is ``reclaim_s`` or more. Its pages are closed with a code the page does not retry on."""
+        now = time.monotonic()
+        unused = [r for r in self.rooms.values() if now - r.last_active >= self.rcfg.reclaim_s]
+        if not unused:
+            return False
+        room = min(unused, key=lambda r: r.last_active)
+        for c in list(room.clients.values()):
+            c.close(CLOSE_RECLAIMED, "reclaimed")
+        self._retire(room, "reclaimed")
+        return True
 
     def _retire(self, room: LiveRoom, reason: str) -> None:
         room.retired = True

@@ -116,7 +116,7 @@ The browser draws the scene itself ([`viewer3d.js`](../web/viewer3d.js), with [t
 
 What the live demo protects, from whom, and what is left. It covers the remote-control server and its planner; the repository's CI and supply chain are in [SECURITY.md](../../../SECURITY.md).
 
-**What matters:** the demo staying up and fair to share (one simulation, one driver at a time), the server and its container not being taken over, and, in private mode, the token. There are no accounts, no personal data and no stored files: the server keeps sessions in memory only, and its logs hold event names, counters and the visitor's address, never the token.
+**What matters:** the demo staying up and fair to share (a simulation per visitor, at most 10, and one driver per simulation), the server and its container not being taken over, and, in private mode, the token. There are no accounts, no personal data and no stored files: the server keeps sessions in memory only, and its logs hold event names, counters and the visitor's address, never the token.
 
 **Who it defends against:** anyone on the internet who opens the page (public mode lets anyone drive, on purpose), a script that talks to the WebSocket directly, another website trying to use a visitor's browser, and a misbehaving or compromised planner.
 
@@ -126,7 +126,7 @@ What the live demo protects, from whom, and what is left. It covers the remote-c
 | Another website opens a socket from a visitor's browser | The WebSocket's `Origin` must match the page's own host, checked before the connection is accepted | `origin_allowed` |
 | The page is framed, injected into or leaks the token | CSP with `script-src 'self'` and `frame-ancestors 'none'`, `nosniff`, `Referrer-Policy: no-referrer`, COOP and CORP `same-origin`, HSTS, and camera, microphone and location off | `_security_headers` |
 | Flooding: many messages, big messages, idle sockets | 50 messages/s per client (cut off past that), 4 KB per message (64 KB per frame at the WebSocket layer), a hello within 3 s, closed after 15 s of silence | `TokenBucket`, `parse_client_message`, `--ws-max-size` |
-| One visitor holds every slot (many tabs, a script) | At most 8 open connections per address, counted by the address the ingress saw (a forged `X-Forwarded-For` is ignored); 1 simulation, 20 viewers, and a 3-minute turn in public mode | `address_for_limits`, `max_conns_per_ip`, `Room` |
+| One visitor holds every slot (many tabs, a script) | At most 12 open connections per address, counted by the address the ingress saw (a forged `X-Forwarded-For` is ignored); 10 simulations (one per tab), and when all are in use, one nobody has driven for 2 minutes goes to the newcomer; 20 viewers and a 3-minute turn in a shared room | `address_for_limits`, `max_conns_per_ip`, `Room` |
 | Commands that reach beyond the robot | The protocol carries control names (`up`, `grip`) and instructions only, validated by a schema; there is no path to files, the shell or the simulation's internals | `protocol.py` |
 | Instructions used to abuse the planner | Driver only, 200 characters, one at a time, one every 3 s per person | `_instruct` |
 | A bad planner answer moves the arm wrongly | The answer must be valid JSON of at most 64 KB within 5 s, use only the scene's object and zone names, in a legal order, and at most 8 steps, and the zone must be reachable; anything else is refused or replaced by the built-in rules before the arm moves | `PlannerClient`, `validate_plan`, `ground_plan` |

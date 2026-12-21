@@ -224,6 +224,7 @@ class RemoteConfig:
     heartbeat_s: float
     hello_timeout_s: float
     idle_timeout_s: float
+    reclaim_s: float
     resume_grace_s: float
     public: bool
     session_limit_s: float
@@ -406,7 +407,8 @@ def _validate_remote(cfg: Config, check) -> None:
     check(0 < r.heartbeat_s < r.deadman_s,
           "remote.heartbeat_s must be shorter than remote.deadman_s, or a healthy connection trips the dead-man")
     check(1 <= r.port <= 65535, "remote.port must be a TCP port")
-    check(min(r.hello_timeout_s, r.idle_timeout_s, r.session_limit_s) > 0, "remote timeouts must be positive")
+    check(min(r.hello_timeout_s, r.idle_timeout_s, r.session_limit_s, r.reclaim_s) > 0,
+          "remote timeouts must be positive")
     check(r.max_sessions >= 1 and r.max_msgs_per_s >= 1 and r.max_msg_bytes >= 256,
           "remote.max_sessions, max_msgs_per_s and max_msg_bytes (>= 256) must be positive")
     check(r.max_viewers >= 0, "remote.max_viewers must be non-negative")
