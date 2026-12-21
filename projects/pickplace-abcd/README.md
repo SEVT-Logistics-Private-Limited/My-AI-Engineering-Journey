@@ -13,6 +13,8 @@
 
 *The deployed web demo, re-rendered frame by frame from a logged session at 2× speed: the planner service reads each typed sentence, the arm carries out the plan, and an impossible request is refused without moving anything. [Full-resolution video](assets/abcd-demo.mp4).*
 
+> **Status (21 Dec 2026): 0 open failures, every test passed.** Every gate (Phases 2–10, driving by hand, Stage 2) passed with 0 failures, including 7,200/7,200 full-chain runs, 3,000/3,000 mixed commands in a row, 1,200/1,200 held-out sentences with 144/144 refusals, and 300/300 hand-driven sessions; all 670 automated tests pass in CI; the live v5 link passes 51/51 real-browser checks on laptop and phone. The 24 problems found during development are all fixed, each with a root cause and a regression test.
+
 | 0 failures | 1,200 / 1,200 | 3,000 / 3,000 |
 |:---:|:---:|:---:|
 | in every gate, Phases 2–10, manual control and Stage 2 (24 failures found during development, all fixed, none open) | held-out typed sentences read by the planner service and carried out, all 12 station pairs | mixed commands in a row through the whole robot side, refusals included |

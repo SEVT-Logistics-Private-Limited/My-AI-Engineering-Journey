@@ -57,6 +57,8 @@ PyTorch · Stable-Baselines3 (SAC) · Gymnasium · PyBullet · OpenCV · FastAPI
 
 **Tell a robot arm which of four stations to move a block to. It finds the block with four cameras, picks it up, swings it round and places it, and refuses anything it can't do.**
 
+> **Status (21 Dec 2026): 0 open failures, every test passed.** Every gate (Phases 2–10, driving by hand, Stage 2) passed with 0 failures, including 7,200/7,200 full-chain runs, 3,000/3,000 mixed commands in a row, 1,200/1,200 held-out sentences with 144/144 refusals, and 300/300 hand-driven sessions; all 670 automated tests pass in CI; the live v5 link passes 51/51 real-browser checks on laptop and phone. The 24 problems found during development are all fixed, each with a root cause and a regression test.
+
 <img src="projects/pickplace-abcd/assets/abcd-demo.gif" width="800" alt="The ABCD web page, playing in a loop: a Panda arm between four stations, A (green), B (blue), C (purple) and D (yellow), with the red block at A. Move the block to station C is typed; a plan (Find, Pick, Place at C, End) from the planner service is ticked off as the arm picks the block, swings round and sets it down at C. Make me a cup of tea is refused and nothing moves. Put it in the yellow zone moves the block to D, and please take the red block to the back-left corner moves it to B">
 
 | Gate, 0 failures allowed | Result |
