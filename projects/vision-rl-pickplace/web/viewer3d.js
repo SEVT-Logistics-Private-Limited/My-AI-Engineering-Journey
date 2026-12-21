@@ -33,6 +33,28 @@ const PRESETS = [
   { ratio: 1, shadows: true }, { ratio: 1, shadows: false }, { ratio: 0.75, shadows: false },
   { ratio: 0.5, shadows: false },
 ];
+// Pacing (the `pace` option, for a page driven by held keys): the fps steps above react after 2 s per level,
+// and without a GPU (software WebGL, a weak laptop or phone) the sharpest frames take 300 ms or more. Held-key
+// messages (every 100 ms) wait behind them and the arm stops 300 ms after the last one. Paced, two slow frames
+// in a row jump straight to the level whose frames fit (a frame's cost follows its pixel count), and
+// onSettled() tells the page once frames are smooth. Frames are judged by the gap between animation frames,
+// not the time inside one: WebGL hands the drawing to the GPU process, so a draw returns early and its cost
+// shows up as the wait for the next frame, which is exactly how long the page could not send held keys.
+export const FRAME_BUDGET_MS = 60;  // a longer frame delays the 100 ms held-key messages noticeably
+const PACE_TARGET_MS = FRAME_BUDGET_MS / 2;
+const SLOW_IN_A_ROW = 2;            // one slow frame can be a one-off (shader compile, a resize)
+const WARMUP_FRAMES = 1;            // the first frame at a size compiles shaders and uploads meshes on every device
+const SMOOTH_IN_A_ROW = 3;          // settled: this many frames in a row within the budget
+const SETTLE_MAX_MS = 5000;         // or this long after the first frame, whatever the device: never locks anyone out
+
+/** The level to jump to from `current` after a frame that took `cost` ms: the first expected under target. */
+export function levelFor(presets, current, cost) {
+  const pixels = (p) => p.ratio * p.ratio;
+  for (let i = current + 1; i < presets.length; i += 1) {
+    if (cost * (pixels(presets[i]) / pixels(presets[current])) <= PACE_TARGET_MS) return i;
+  }
+  return presets.length - 1;
+}
 
 const simToThree = ([x, y, z]) => new THREE.Vector3(x, z, -y);
 
@@ -81,10 +103,11 @@ export class Viewer {
   /**
    * @param {HTMLElement} container  filled by the canvas: the page's view box, of any shape
    * @param {object} scene           the server's "scene" message
-   * @param {object} hooks           onFirstFrame(), onDisplay(state), onRender(), onFail(error)
+   * @param {object} hooks           onFirstFrame(), onDisplay(state), onRender(), onFail(error), onSettled()
    * @param {string} quality         "auto" (adapts to the device), "high" or "low" (fixed)
+   * @param {object} options         pace: true to drop at once to a picture the device draws smoothly (see above)
    */
-  constructor(container, scene, hooks = {}, quality = "auto") {
+  constructor(container, scene, hooks = {}, quality = "auto", { pace = false } = {}) {
     this.container = container;
     this.scene = scene;
     this.hooks = hooks;
@@ -103,6 +126,7 @@ export class Viewer {
     this.preset = quality === "low" ? this.presets.length - 1 : 0;
     this.quality = { since: performance.now(), frames: 0, changed: 0 };
     this.nextFrameAt = 0;
+    this.pacing = pace ? { last: null, first: null, seen: 0, smooth: 0, slow: 0, settled: false } : null;
     this.tmp = { p: new THREE.Vector3(), q: new THREE.Quaternion(), pa: new THREE.Vector3(),
                  pb: new THREE.Vector3(), qa: new THREE.Quaternion(), qb: new THREE.Quaternion() };
   }
@@ -307,6 +331,7 @@ export class Viewer {
   }
 
   frame(now) {
+    if (this.pacing) this.pace(now);
     // After a slow frame, skip frames for as long as it took: drawing never takes more than half
     // the page's main thread, so messages (and their acks) and input always get their turn.
     if (now < this.nextFrameAt) return;
@@ -380,11 +405,38 @@ export class Viewer {
     let next = this.preset;
     if (fps < 40 && next < this.presets.length - 1) next += 1;
     else if (fps > 57 && next > 0 && now - q.changed > 10000) next -= 1;
-    if (next === this.preset) return;
-    q.changed = now;
+    if (next !== this.preset) this.setPreset(next);
+  }
+
+  setPreset(next) {
+    this.quality.changed = performance.now();         // steps back up only after 10 s at the display's rate
     this.preset = next;
     this.key.castShadow = this.presets[next].shadows;
     this.resize();                                     // takes the new pixel ratio
+  }
+
+  /** Paced: judge the gap since the last animation frame; jump down after two slow ones; report when settled. */
+  pace(now) {
+    const p = this.pacing;
+    const gap = p.last == null ? 0 : now - p.last;
+    p.last = now;
+    if (document.hidden) return;
+    p.first ??= now;
+    p.seen += 1;
+    if (p.seen > WARMUP_FRAMES) {
+      const slow = gap > FRAME_BUDGET_MS;
+      p.smooth = slow ? 0 : p.smooth + 1;
+      p.slow = slow ? p.slow + 1 : 0;
+      if (this.mode === "auto" && p.slow >= SLOW_IN_A_ROW && this.preset < this.presets.length - 1) {
+        p.slow = p.smooth = p.seen = 0;                // the new size gets its own warm-up
+        this.setPreset(levelFor(this.presets, this.preset, gap));
+      }
+    }
+    const lowest = this.preset >= this.presets.length - 1 && p.seen > WARMUP_FRAMES + SMOOTH_IN_A_ROW;
+    if (!p.settled && (p.smooth >= SMOOTH_IN_A_ROW || lowest || now - p.first > SETTLE_MAX_MS)) {
+      p.settled = true;
+      this.hooks.onSettled?.();
+    }
   }
 
   fail(error) {
