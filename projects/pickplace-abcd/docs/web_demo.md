@@ -1,8 +1,9 @@
 # Phase 10: the web demo and its own Azure app
 
 Type an instruction in a browser and watch the ABCD robot carry it out in 3D: *"move the block to the back-left
-corner"*, *"put it in the purple zone"*. One shared robot: anyone with the link watches it; one command runs at a
-time. The planner side's service (release `planner-v2.1.0`) reads the sentences, as in Phase 9. Or take the
+corner"*, *"put it in the purple zone"*. Every visitor gets their own robot: up to 10 people on the same link at
+once, each with their own simulation; an 11th waits in line for the next free robot
+([Many visitors at once](#many-visitors-at-once-one-robot-each)). The planner side's service (release `planner-v2.1.0`) reads the sentences, as in Phase 9. Or take the
 controls and drive the arm by hand from a laptop keyboard, a phone's touch stick or a gamepad, then hand back to
 typed commands ([Manual control](#manual-control-drive-it-by-hand)).
 
@@ -14,8 +15,8 @@ typed commands ([Manual control](#manual-control-drive-it-by-hand)).
 |---|---|---|
 | Page | `web/` (`index.html`, `app.js`, `drive.js`, `camera.js`, `style.css`, `favicon.svg`) | The command panel (instruction box, A–D shortcuts, the plan's FIND → PICK → PLACE → END as it runs, the result with its stage label, the session's history), the *Drive by hand* panel and the 3D view with its orbit camera and readout (station or turn heading, reach and height, wrist, gripper) |
 | 3D view | the live project's `web/viewer3d.js`, `vendor/three`, `models/panda.glb` | Served read-only from the live checkout (`/live/...`, an allowlist of those files), never copied or edited. The page adds the four stations (boxes, drop zones, letters) to the viewer's world |
-| Server | `src/pickplace_abcd/web/server.py` | FastAPI: the page, `/healthz`, one WebSocket. Token in the link (`#token=`), constant-time check; 200 characters per instruction, one every 3 s per page, one command at a time; 20 pages (4 per address); the live server's security headers (CSP `'self'` only) |
-| Simulation | `src/pickplace_abcd/web/sim.py`, `worker.py` | Its own process: `StationPickPlaceEnv` + `ABCDExecutor` exactly as the gates run them (camera mode, release switches on, block at any yaw, block kept between commands). Poses at 24 Hz, paced to real time. A stop after the arm moved resets the world and says so; a crash restarts the process |
+| Server | `src/pickplace_abcd/web/server.py` | FastAPI: the page, `/healthz`, one WebSocket. Token in the link (`#token=`), constant-time check; 200 characters per instruction, one every 3 s per page, one command at a time per robot; one robot per page, 10 robots and 20 pages at once (12 per address), the rest wait in line; the live server's security headers (CSP `'self'` only) |
+| Simulation | `src/pickplace_abcd/web/sim.py`, `worker.py` | One process per page (started when the page gets its robot, stopped when it leaves): `StationPickPlaceEnv` + `ABCDExecutor` exactly as the gates run them (camera mode, release switches on, block at any yaw, block kept between commands). Poses at 24 Hz, paced to real time. A stop after the arm moved resets the world and says so; a crash restarts the process |
 | Planner | `planner/spec_v2` in the image | `planner-v2.1.0` (commit `2d93d7d`), its runtime files only, on 127.0.0.1:8100 inside the container. Down or slow: the robot's rule planner answers and the page labels it "fallback" |
 
 The pick policy runs on the numpy runtime the live demo uses (`agent.MlpActor`: no PyTorch in the image). That is
@@ -51,9 +52,9 @@ headers are present; files outside the allowlist return 404. Unit tests: `tests/
 
 ## Manual control: drive it by hand
 
-Press **Take the controls** and the arm is yours until you press **Done** (or Esc). One driver at a time; everyone
-else watches and sees who is driving. Typed commands wait while someone drives, and the next command starts from
-the world the driver left.
+Press **Take the controls** and the arm is yours until you press **Done** (or Esc). It is your own robot: nobody
+else's commands or controls reach it. Typed commands wait while you drive, and the next command starts from the
+world you left.
 
 | Input | Move | Up / down | Twist wrist | Turn the arm | Gripper | Speed | Go to a station | Done |
 |---|---|---|---|---|---|---|---|---|
@@ -237,6 +238,49 @@ Checked in Chromium too (local server): on a laptop viewport (1366×820), take t
 Esc hands back, then a typed command runs from there; on a phone (Pixel 7), the stick moves the hand, *Done* is on
 screen without scrolling, and the page has no sideways scroll.
 
+## Many visitors at once: one robot each
+
+Everyone who opens the link gets their own robot: a separate simulation process with its own block, commands and
+controls. Nobody's commands or controls reach anyone else's robot.
+
+- **How:** the server keeps one `Room` per page (its simulation process, the command and drive state). The robot
+  starts when the page is let in (about a second alone; at most 3.9 s with 10 starting at once, measured below) and
+  stops when the page leaves. The planner service is shared: it answers each sentence in milliseconds.
+- **Cap and line:** at most 10 robots (`ABCD_MAX_ROBOTS`). An 11th page waits in line: the page says "All 10 robots
+  are in use. You are number 1 in line" and the robot starts when one frees up. While someone waits, a robot whose
+  page has sent no command for 2 minutes is handed on (its page pauses with Resume, which joins the line).
+- **Per address:** 12 pages (an office's visitors often share one public address); 20 pages in all with the line.
+- **Size:** the same app (2 vCPU / 4 GiB), so the same cost per hour, whether 1 or 10 people use it.
+
+### Multi-user check (21 Dec 2026): PASS
+
+`scripts/multi_user_check.py`: 10 pages join at once, then each, 10 times: types a move to a station other than
+its own block's and requires "Done" there with its block at that station, then takes the controls, holds
+"forward" for 2 s and hands back. An 11th page joins while all 10 robots are busy: it must be told it is in line,
+get a robot when a page leaves and do the same 10 rounds. Local server pinned to 2 cores (`taskset -c 0,1`, the
+app's 2 vCPU), planner service `planner-v2.1.0` inside, from `main` at `dfad8da` plus this change. Random worlds
+(the server seeds each robot itself), so no gate seeds are used.
+
+```bash
+ABCD_PUBLIC=1 PLANNER_DIR=<planner checkout>/spec_v2 taskset -c 0,1 uvicorn --factory pickplace_abcd.web.server:serve --port 8000
+python scripts/multi_user_check.py --pages 10 --extra 1 --rounds 10 --pid <server pid>    # 3 runs
+```
+
+| Run | Commands "Done" | Drives handed back | Failures | Command time: median / slowest | Slowest robot start | 11th page in line | Memory, server + robots (max) | CPU (2 cores) |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 110/110 | 110/110 | 0 | 13.9 s / 27.7 s | 3.7 s | position 1, robot after 257 s | 2,021 MiB | max 2.01 cores |
+| 2 | 110/110 | 110/110 | 0 | 14.0 s / 27.8 s | 3.8 s | position 1, robot after 259 s | 2,023 MiB | max 2.01 cores |
+| 3 | 110/110 | 110/110 | 0 | 14.0 s / 27.2 s | 3.9 s | position 1, robot after 262 s | 2,024 MiB | max 2.00 cores |
+| **All** | **330/330** | **330/330** | **0** | | | | | |
+
+With 10 robots busy the 2 cores are fully used at peaks, so a command takes longer (27.8 s at worst, against 22 s at
+worst with one robot on the same machine); every one still ended "Done". Memory stays at half the app's 4 GiB. Before these three runs, one run
+of the check itself stopped: its waiting page sent no pings, so after 90 s the server closed it as silent (the real
+page pings every 20 s), and the check missed the clean close and waited out its limit. The check now pings like
+the page and treats a clean close as the end; the server was not changed. Unit tests (`tests/test_web.py`): each
+page its own robot, a page leaving stops only its robot, the line and its order, an unused robot handed on, the
+page cap. The real-browser check (`scripts/browser_drive_check.cjs`) on the new page: 51/51.
+
 ## Run it locally
 
 ```bash
@@ -294,8 +338,12 @@ The demo's link is **https://abcd.yellowsea-1b2af215.centralindia.azurecontainer
 - **A forgotten tab can't keep it running.** A page with no command for 10 minutes (`ABCD_IDLE_S`, 600) is closed by
   the server; the page shows "Paused while idle" and a Resume button and does not reconnect on its own. Pings do not
   count as activity, and a page is never paused while the robot is moving.
-- **It can't grow.** At most 1 replica (2 vCPU / 4 GiB); 20 pages at once, 4 per address; one command at a time,
-  one every 3 s per page, 200 characters. Public mode only drops the token; these limits stay.
+- **It can't grow past what was measured.** At most 1 replica (2 vCPU / 4 GiB); 10 robots at once (one per page,
+  `ABCD_MAX_ROBOTS`), 20 pages at once with the line (`ABCD_MAX_CLIENTS`), 12 per address; one command at a time per
+  robot, one every 3 s per page, 200 characters. Public mode only drops the token; these limits stay.
+- **Cost with 10 people:** the same app size as before (2 vCPU / 4 GiB), so the same price per hour while anyone has
+  it open (about US$0.22 an hour in Central India at pay-as-you-go rates; check the Azure pricing page for your
+  account), whether 1 or 10 people use it. Still $0 while nobody does.
 
 Switch an existing deploy to the public link (after `git pull`, with the GitHub sign-in above for the planner):
 

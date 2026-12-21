@@ -1,4 +1,4 @@
-// Pick & Place ABCD web demo: one shared robot. The 3D view is the live project's viewer (served from its
+// Pick & Place ABCD web demo: every visitor gets their own robot (a line forms when all are in use). The 3D view is the live project's viewer (served from its
 // checkout under /live/); this page adds the four stations, an orbit camera, a live readout and the panel.
 import * as THREE from "/live/vendor/three/three.module.min.js";
 import { RoundedBoxGeometry } from "/live/vendor/three/RoundedBoxGeometry.js";
@@ -26,6 +26,7 @@ const QUALITY = ["high", "low"].find((q) => q === new URLSearchParams(location.s
 const token = new URLSearchParams(location.hash.slice(1)).get("token") || "";
 
 let ws = null, viewer = null, sceneKey = null, stationViz = new Map(), status = {}, retry = 0, pingTimer = null;
+let queued = 0;                      // > 0: every robot is in use and this page is that number in line
 let tally = { done: 0, stopped: 0, refused: 0 };
 const orbit = createOrbit(() => viewer?.camera, els.view, { onChange: renderViewbar });
 const drive = createDrive({
@@ -50,6 +51,7 @@ function connect() {
   };
   ws.onclose = (e) => {
     clearInterval(pingTimer);
+    queued = 0;
     drive.disconnect();
     setControls(false);
     if (e.reason === "token") return setPill("bad", "Link not valid");
@@ -73,6 +75,7 @@ function send(msg) {
 // Each message type names its handler explicitly; an unknown type is ignored.
 function dispatch(msg) {
   switch (msg?.type) {
+    case "queue": return on.queue(msg);
     case "scene": return on.scene(msg);
     case "state": return on.state(msg);
     case "status": return on.status(msg);
@@ -89,6 +92,20 @@ function dispatch(msg) {
 }
 
 const on = {
+  queue(msg) {
+    const position = Number(msg.position) || 1;
+    const robots = Number(msg.robots) || 0;
+    queued = position;
+    status = {};
+    setPill("wait", `In line · number ${position}`);
+    setControls(false);
+    drive.enable(false, "Your robot starts as soon as one is free.");
+    if (!viewer) {
+      els.loading.hidden = false;
+      els.loadingText.textContent = `All ${robots} robots are in use. You are number ${position} in line; `
+        + "your own robot starts as soon as one is free.";
+    }
+  },
   scene(msg) {
     const key = JSON.stringify(msg.stations);
     if (viewer && key === sceneKey) return;
@@ -115,6 +132,7 @@ const on = {
   state(msg) { viewer?.push(msg); },
   status(msg) {
     status = msg;
+    queued = 0;
     const p = msg.planner || {};
     refreshStatus();
     highlight(msg.block_at, null);
@@ -322,18 +340,16 @@ function setPill(tone, text) {
 
 function refreshStatus() {
   const msg = status;
-  if (ws?.readyState !== 1) return;
-  if (!msg.ready) setPill("wait", "Robot starting…");
+  if (ws?.readyState !== 1 || queued) return;
+  if (!msg.ready) setPill("wait", "Starting your robot…");
   else if (drive.mine) setPill("busy", "You are driving");
-  else if (msg.driving) setPill("busy", "Someone is driving");
   else if (msg.busy) setPill("busy", "Robot working");
-  else setPill("ok", `Ready · ${msg.viewers} watching`);
+  else setPill("ok", "Ready · your own robot");
   setControls(!!msg.ready && !msg.busy);
-  const note = !msg.ready ? "The robot is starting."
+  const note = !msg.ready ? "Your robot is starting."
     : drive.mine ? ""
-      : msg.driving ? "Someone else is driving. You can take the controls when they hand back."
-        : msg.busy ? "The robot is busy with a command; take the controls when it is done."
-          : "Take the controls to move the arm yourself. Typed commands wait until you hand back.";
+      : msg.busy ? "The robot is busy with a command; take the controls when it is done."
+        : "Take the controls to move the arm yourself. Typed commands wait until you hand back.";
   drive.enable(!!msg.ready && !msg.busy && !msg.driving, note);
 }
 

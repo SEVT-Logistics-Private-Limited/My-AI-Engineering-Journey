@@ -1,4 +1,6 @@
-"""Phase 10 web demo: the server (with a stand-in worker) and the simulation behind it (one real command)."""
+"""Phase 10 web demo: the server (with a stand-in worker) and the simulation behind it (one real command).
+
+Every page gets its own robot (``Room``); more pages than ``max_robots`` wait in line."""
 
 from __future__ import annotations
 
@@ -25,6 +27,7 @@ class FakeWorker:
     def __init__(self, planner_url, seed):
         self.q: queue.Queue = queue.Queue()
         self.sent: list[tuple] = []
+        self.stopped = False
         self.q.put(("ready", {"scene": SCENE, "block_at": "STATION_B", "planner": False}))
         FakeWorker.instances.append(self)
 
@@ -46,7 +49,7 @@ class FakeWorker:
         return True
 
     def stop(self, timeout=5.0):
-        pass
+        self.stopped = True
 
 
 @pytest.fixture
@@ -190,51 +193,145 @@ def hello(ws):
     until(ws, "scene")
 
 
-def take(ws) -> FakeWorker:
-    """Ask for the controls; the stand-in worker grants them."""
+def take(ws, worker: FakeWorker | None = None) -> FakeWorker:
+    """Ask for the controls; the page's stand-in worker (the newest, unless given) grants them."""
     ws.send_text(json.dumps({"type": "drive", "on": True}))
     assert until(ws, "drive")["you"] is True
-    worker = FakeWorker.instances[-1]
+    worker = worker or FakeWorker.instances[-1]
     assert worker.sent[-1] == ("drive_start",)
     worker.q.put(("manual", {"on": True, "station": "STATION_B", "gripper_closed": False, "message": "go"}))
     until(ws, "manual", on=True)
     return worker
 
 
-def test_one_driver_at_a_time_and_typed_commands_wait_for_the_hand_back(client):
+def test_each_page_drives_its_own_robot_and_typed_commands_wait_for_its_hand_back(client):
     with client.websocket_connect("/ws") as a, client.websocket_connect("/ws") as b:
         hello(a)
         hello(b)
-        worker = take(a)
-        assert until(b, "status", driving=True)["busy"] is True
-        b.send_text(json.dumps({"type": "drive", "on": True}))
-        assert until(b, "error")["code"] == "busy"
-        b.send_text(json.dumps({"type": "instruct", "text": "move the block to C"}))
-        assert "driving" in until(b, "error")["message"]
+        wa, wb = FakeWorker.instances                                     # one robot per page
+        take(a, wa)
         a.send_text(json.dumps({"type": "instruct", "text": "move the block to C"}))
         assert until(a, "error")["code"] == "driving"
-        # Only the driver's controls reach the robot; another page's are refused (events) or dropped (held).
+        # The other page's robot is free: it is not driving, and its command runs on its own robot.
+        b.send_text(json.dumps({"type": "instruct", "text": "move the block to C"}))
+        assert until(b, "status", busy=True)["driving"] is False
+        assert wb.sent == [("run", "move the block to C", 1)]
         b.send_text(json.dumps({"type": "event", "name": "toggle_gripper"}))
-        assert until(b, "error")["code"] == "not_driver"
-        b.send_text(json.dumps({"type": "controls", "held": ["up"]}))
+        assert until(b, "error")["code"] == "not_driver"                   # b has not taken its controls
         a.send_text(json.dumps({"type": "controls", "held": ["up", "forward", "up"]}))
         a.send_text(json.dumps({"type": "event", "name": "speed", "value": 2}))
         a.send_text(json.dumps({"type": "go", "station": "STATION_D"}))
         a.send_text(json.dumps({"type": "ping"}))
         until(a, "pong")
-        assert worker.sent[1:] == [("controls", ["forward", "up"], None), ("event", "speed", 2), ("go", "STATION_D")]
+        assert wa.sent[1:] == [("controls", ["forward", "up"], None), ("event", "speed", 2), ("go", "STATION_D")]
         time.sleep(web.DRIVE_GAP_S)
         a.send_text(json.dumps({"type": "drive", "on": False}))
         a.send_text(json.dumps({"type": "ping"}))
         until(a, "pong")
-        assert worker.sent[-1] == ("drive_stop", False, "handed back")
-        worker.q.put(("manual", {"on": False, "reason": "handed back", "block_at": "STATION_D"}))
-        worker.q.put(("idle", {"block_at": "STATION_D"}))
+        assert wa.sent[-1] == ("drive_stop", False, "handed back")
+        wa.q.put(("manual", {"on": False, "reason": "handed back", "block_at": "STATION_D"}))
+        wa.q.put(("idle", {"block_at": "STATION_D"}))
         assert until(a, "drive")["you"] is False
-        until(b, "status", driving=False, busy=False)
-        b.send_text(json.dumps({"type": "instruct", "text": "move the block to C"}))
-        until(b, "status", busy=True)
-        assert worker.sent[-1] == ("run", "move the block to C", 1)
+        until(a, "status", driving=False, busy=False)
+        time.sleep(web.INSTRUCT_GAP_S)
+        a.send_text(json.dumps({"type": "instruct", "text": "move the block to C"}))
+        until(a, "status", busy=True)
+        assert wa.sent[-1] == ("run", "move the block to C", 1)
+        assert all(m[0] == "run" for m in wb.sent)                       # nothing of a's reached b's robot
+
+
+def test_a_page_leaving_hands_back_by_force_and_stops_only_its_own_robot(client):
+    with client.websocket_connect("/ws") as a:
+        hello(a)
+        with client.websocket_connect("/ws") as b:
+            hello(b)
+            wa, wb = FakeWorker.instances
+            take(b, wb)
+        a.send_text(json.dumps({"type": "ping"}))
+        until(a, "pong")
+        assert wb.sent[-1] == ("drive_stop", True, "the driver left")
+        for _ in range(50):
+            if wb.stopped:
+                break
+            time.sleep(0.02)
+        assert wb.stopped and not wa.stopped
+        assert client.get("/healthz").json()["robots"] == 1
+
+
+def line_app(max_robots: int, max_clients: int = 20, idle_s: float = 600.0, reclaim_s: float | None = None):
+    FakeWorker.instances.clear()
+    return web.create_app(public=True, planner_url="", planner_dir="", max_robots=max_robots,
+                          max_clients=max_clients, idle_s=idle_s, reclaim_s=reclaim_s, worker_factory=FakeWorker)
+
+
+def test_a_page_over_the_robot_cap_waits_in_line_and_gets_the_next_free_robot():
+    with TestClient(line_app(2)) as c, c.websocket_connect("/ws") as a, c.websocket_connect("/ws") as b:
+        for ws in (a, b):
+            ws.send_text(json.dumps({"type": "hello"}))
+            until(ws, "scene")
+        with c.websocket_connect("/ws") as late:
+            late.send_text(json.dumps({"type": "hello"}))
+            assert until(late, "queue") == {"type": "queue", "position": 1, "robots": 2}
+            late.send_text(json.dumps({"type": "instruct", "text": "move the block to C"}))
+            assert until(late, "error")["code"] == "waiting"             # nothing to command yet
+            late.send_text(json.dumps({"type": "ping"}))
+            until(late, "pong")
+            health = c.get("/healthz").json()
+            assert (health["ok"], health["robots"], health["max_robots"], health["waiting"]) == (True, 2, 2, 1)
+            assert len(FakeWorker.instances) == 2                         # no third robot was started
+            a.close()
+            assert until(late, "scene")["stations"] == SCENE["stations"]  # a's robot freed: late gets a fresh one
+            assert until(late, "status", ready=True)["robots"] == 2
+            assert len(FakeWorker.instances) == 3 and FakeWorker.instances[0].stopped
+            late.send_text(json.dumps({"type": "instruct", "text": "move the block to C"}))
+            until(late, "status", busy=True)
+            assert FakeWorker.instances[2].sent == [("run", "move the block to C", 1)]
+        assert c.get("/healthz").json()["waiting"] == 0
+
+
+def test_the_line_moves_up_when_a_waiting_page_leaves():
+    with TestClient(line_app(1)) as c, c.websocket_connect("/ws") as a:
+        a.send_text(json.dumps({"type": "hello"}))
+        until(a, "scene")
+        with c.websocket_connect("/ws") as second, c.websocket_connect("/ws") as third:
+            second.send_text(json.dumps({"type": "hello"}))
+            assert until(second, "queue")["position"] == 1
+            third.send_text(json.dumps({"type": "hello"}))
+            assert until(third, "queue")["position"] == 2
+            second.close()
+            assert until(third, "queue")["position"] == 1
+            assert len(FakeWorker.instances) == 1
+
+
+def test_an_unused_robot_is_handed_on_when_someone_waits():
+    with TestClient(line_app(1, reclaim_s=0.3)) as c, c.websocket_connect("/ws") as a:
+        a.send_text(json.dumps({"type": "hello"}))
+        until(a, "scene")
+        time.sleep(0.6)                                                   # nobody waits: a keeps its robot
+        a.send_text(json.dumps({"type": "ping"}))
+        until(a, "pong")
+        with c.websocket_connect("/ws") as late:
+            late.send_text(json.dumps({"type": "hello"}))
+            until(late, "queue")
+            with pytest.raises(WebSocketDisconnect) as closed:
+                for _ in range(200):
+                    a.receive_text()
+            assert (closed.value.code, closed.value.reason) == (4000, "idle")
+            assert until(late, "scene", limit=200)
+            assert FakeWorker.instances[0].stopped and len(FakeWorker.instances) == 2
+
+
+def test_pages_over_the_page_cap_are_refused_and_bad_caps_do_not_start():
+    with TestClient(line_app(1, max_clients=2)) as c, c.websocket_connect("/ws") as a, \
+            c.websocket_connect("/ws") as b:
+        for ws in (a, b):
+            ws.send_text(json.dumps({"type": "hello"}))
+        until(b, "queue")
+        with pytest.raises(WebSocketDisconnect) as closed, c.websocket_connect("/ws") as third:
+            third.receive_text()
+        assert (closed.value.code, closed.value.reason) == (1013, "full")
+    with pytest.raises(RuntimeError):
+        line_app(5, max_clients=4)
 
 
 @pytest.mark.parametrize("msg", [
@@ -258,16 +355,6 @@ def test_bad_control_messages_are_refused_and_nothing_reaches_the_robot(client, 
         ws.send_text(json.dumps(msg))
         assert until(ws, "error")["code"] in ("bad_message", "bad_station")
     assert worker.sent[1:] == [("drive_stop", True, "the driver left")]
-
-
-def test_the_driver_leaving_hands_back_by_force_and_a_late_page_sees_the_drive(client):
-    with client.websocket_connect("/ws") as a:
-        hello(a)
-        worker = take(a)
-        with client.websocket_connect("/ws") as late:
-            late.send_text(json.dumps({"type": "hello", "token": TOKEN}))
-            assert until(late, "manual")["on"] is True                   # the drive's latest status on joining
-    assert worker.sent[-1] == ("drive_stop", True, "the driver left")
 
 
 def test_the_camera_heading_reaches_the_robot_wrapped_and_a_bad_one_is_refused(client):
