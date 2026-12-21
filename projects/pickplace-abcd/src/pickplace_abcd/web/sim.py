@@ -10,6 +10,8 @@ left it, as in ``scripts/run_task.py``. It reports through ``emit(kind, payload)
     step     {"index", "status"}                            running | done | failed, from the plan's FIND PICK PLACE END
     result   {"outcome", "stage", "reason", ...}            how the command ended (``outcome`` "success" or a stage)
     block    {"station", "reason"}                          where the block is now (new block, reset after a stop)
+    manual   {"on", ...}                                    manual control: started, its status when it changes
+                                                            (gripper, speed, holding, ...), a message, or ended
 
 Ticks follow the wall clock (``tick = elapsed / period``), so a page that idles between commands keeps interpolating
 smoothly when the next one starts; with ``pace`` the simulation waits for the clock (it runs ~8x faster than real
@@ -31,6 +33,8 @@ import numpy as np
 STATION_LETTERS = "ABCD"
 STATE_DIGITS = 4                  # 0.1 mm, ~0.01 degrees: the live viewer's precision
 LIFT_MARGIN = 0.03                # the block counts as picked once its centre is this far above resting
+REST_DITHER = 2.5 * 10 ** -STATE_DIGITS   # driving: a pose change below this is the arm at rest jittering
+REST_RESEND_TICKS = 24            # driving at rest: the poses once a second all the same
 SEED_BASE = 1_000_000             # demo sessions: outside every reserved seed range (tuning, gates, mixed run)
 
 Emit = Callable[[str, dict], None]
@@ -145,6 +149,10 @@ class DemoSim:
         self.seed = SEED_BASE + (int(seed) if seed is not None else int(np.random.default_rng().integers(1_000_000)))
         self.block_at: str | None = None
         self.commands = 0
+        self.manual = None                            # a ManualControl while someone drives
+        self._manual_key: tuple | None = None
+        self._last_poses: dict | None = None
+        self._last_pose_tick = 0
         self.scene = scene_description(self.env, self.cfg)
 
     # -------------------------------------------------------------- world
@@ -256,6 +264,114 @@ class DemoSim:
             # Stopped after moving: the world is not a clean start. Recover by starting over, and say so.
             self.new_block(reason="reset after a stop")
         return result
+
+    # -------------------------------------------------------------- manual control
+    @property
+    def driving(self) -> bool:
+        return self.manual is not None and self.manual.active
+
+    def _manual_status(self, status, message: str | None = None, refused: bool = False, force: bool = False) -> None:
+        """The status when what the page shows changes (not the hand position: the 3D view shows that)."""
+        d = status.to_dict()
+        key = tuple(d[k] for k in ("station", "gripper_closed", "speed", "holding", "touching", "lifted", "clamped"))
+        if force or message is not None or key != self._manual_key:
+            self._manual_key = key
+            self.emit("manual", {"on": True, **d, "message": message, "refused": refused})
+
+    def _manual_ended(self, payload: dict, reset: str | None) -> None:
+        stats = self.manual.stats() if self.manual is not None else {}
+        self.manual, self._manual_key = None, None
+        self.emit("manual", {"on": False, **payload, "stats": stats})
+        if reset is not None:
+            self.new_block(reason=reset)
+
+    def drive_start(self) -> bool:
+        """Hand the arm to a person: face the block's station, hand above its box. False: it could not start (the
+        reason is emitted and the world reset)."""
+        from ..manual import ManualControl, ManualError
+
+        if self.manual is not None:
+            raise RuntimeError("manual control is already active")
+        self.manual = ManualControl(self.env, self.executor, on_motion=self._motion_tick)
+        try:
+            with self._tap():
+                status = self.manual.start()
+        except ManualError as e:
+            self._manual_ended({"stopped": e.stage, "reason": e.reason}, "reset after manual control stopped")
+            return False
+        self._last_poses = None
+        self._manual_status(status, message="You have the controls", force=True)
+        return True
+
+    def drive_tick(self, held=(), events=()) -> bool:
+        """One manual control tick at the wall clock's next tick. False: manual control stopped (limit)."""
+        from ..manual import ManualError
+
+        tick = self.wall_tick()
+        if self.pace:
+            delay = self.clock0 + tick * self.period - time.monotonic()
+            if delay > 0:
+                time.sleep(delay)
+        try:
+            status = self.manual.tick(held, events)
+        except ManualError as e:
+            self._emit_drive_state(max(tick, self.last_tick + 1), always=True)
+            self._manual_ended({"stopped": e.stage, "reason": e.reason}, "reset after manual control stopped")
+            return False
+        self._emit_drive_state(max(tick, self.last_tick + 1))    # after any assist ticks inside this one
+        self._manual_status(status, message=status.assist)
+        return True
+
+    def _motion_tick(self) -> None:
+        """A tick of an automatic motion inside a manual tick (the let-go assist): paced and shown like any other."""
+        tick = self.wall_tick()
+        if self.pace:
+            delay = self.clock0 + tick * self.period - time.monotonic()
+            if delay > 0:
+                time.sleep(delay)
+        self._emit_drive_state(tick, always=True)
+
+    def _emit_drive_state(self, tick: int, always: bool = False) -> None:
+        """Poses when they moved by more than the rounding's dither, and at least once a second (an arm at rest
+        sends ~1 state a second, not 24)."""
+        self.last_tick = tick
+        poses = self.poses()
+        last = self._last_poses
+        moved = last is None or tick - self._last_pose_tick >= REST_RESEND_TICKS or max(
+            abs(a - b) for new, old in zip((*poses["links"], poses["cube_pose"]), (*last["links"], last["cube_pose"]))
+            for a, b in zip(new, old)) > REST_DITHER
+        if always or moved:
+            self._last_poses, self._last_pose_tick = poses, tick
+            self.emit("state", {"tick": tick, **poses})
+
+    def drive_go(self, station: str) -> bool:
+        """Carry the held block to ``station``, or turn there empty-handed. False: manual control stopped."""
+        from ..manual import ManualError
+
+        try:
+            with self._tap():
+                moved, message = self.manual.go_to(station)
+        except ManualError as e:
+            self._manual_ended({"stopped": e.stage, "reason": e.reason}, "reset after manual control stopped")
+            return False
+        self._last_poses = None
+        self._manual_status(self.manual.status(), message=message, refused=not moved)
+        return True
+
+    def drive_stop(self, force: bool = False, reason: str = "handed back") -> bool:
+        """Hand back to typed commands. False: refused (the block is in the gripper; not forced), still driving."""
+        with self._tap():
+            res = self.manual.finish(force)
+        if not res.ok and self.manual.active:
+            self._manual_status(self.manual.status(), message=res.reason, refused=True)
+            return False
+        payload = {"reason": reason, "forced": force, "block_at": res.block_at}
+        if res.ok:
+            self.block_at = res.block_at
+            self._manual_ended(payload, None)
+        else:
+            self._manual_ended({**payload, "reset": res.reason}, f"reset after manual control: {res.reason}")
+        return True
 
     def close(self) -> None:
         self.planner.close()

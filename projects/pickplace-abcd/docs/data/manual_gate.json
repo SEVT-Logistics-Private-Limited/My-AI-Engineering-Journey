@@ -1,0 +1,8859 @@
+{
+ "gate": "manual control (web demo)",
+ "seeds": "56200-56499",
+ "sessions": 300,
+ "tests": {
+  "safety": "300/300",
+  "stops": "300/300",
+  "refusals": "100/100",
+  "world": "300/300",
+  "command": "300/300",
+  "events": "300/300"
+ },
+ "passed": true,
+ "by_kind": {
+  "competent": {
+   "sessions": 100,
+   "command_ok": 100,
+   "reset": 0,
+   "station_changes": 100
+  },
+  "wander": {
+   "sessions": 100,
+   "command_ok": 100,
+   "reset": 0,
+   "station_changes": 88
+  },
+  "abusive": {
+   "sessions": 100,
+   "command_ok": 100,
+   "reset": 33,
+   "station_changes": 0
+  }
+ },
+ "max_step_mm": 10.0,
+ "max_outside_mm": 2.037,
+ "min_joint1_margin_deg": 2.0,
+ "manual_ticks": 122244,
+ "failures": [],
+ "wall_minutes": 6.7,
+ "sessions_detail": [
+  {
+   "index": 0,
+   "seed": 56200,
+   "kind": "competent",
+   "start": "STATION_C",
+   "target": "STATION_B",
+   "ticks": 197,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 25.01,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.49
+  },
+  {
+   "index": 1,
+   "seed": 56201,
+   "kind": "wander",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 348,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.091,
+   "min_joint1_margin_deg": 28.1,
+   "station_changes": 3,
+   "refusals": [
+    "go C: the arm already faces C"
+   ],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.39
+  },
+  {
+   "index": 2,
+   "seed": 56202,
+   "kind": "abusive",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 724,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.844,
+   "min_joint1_margin_deg": 2.06,
+   "station_changes": 0,
+   "refusals": [
+    "go C: the arm already faces C",
+    "go B: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": null,
+    "reset": "the block is outside station C's pick area",
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 6.45
+  },
+  {
+   "index": 3,
+   "seed": 56203,
+   "kind": "competent",
+   "start": "STATION_C",
+   "target": "STATION_D",
+   "ticks": 169,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 11.4,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.07
+  },
+  {
+   "index": 4,
+   "seed": 56204,
+   "kind": "wander",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 250,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.708,
+   "min_joint1_margin_deg": 7.58,
+   "station_changes": 0,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.71
+  },
+  {
+   "index": 5,
+   "seed": 56205,
+   "kind": "abusive",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 700,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.844,
+   "min_joint1_margin_deg": 2.06,
+   "station_changes": 0,
+   "refusals": [
+    "go C: the arm already faces C",
+    "go D: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": null,
+    "reset": "the block is outside station C's pick area",
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 6.45
+  },
+  {
+   "index": 6,
+   "seed": 56206,
+   "kind": "competent",
+   "start": "STATION_C",
+   "target": "STATION_B",
+   "ticks": 210,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 28.03,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.32
+  },
+  {
+   "index": 7,
+   "seed": 56207,
+   "kind": "wander",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 319,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.019,
+   "min_joint1_margin_deg": 103.75,
+   "station_changes": 0,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 3.95
+  },
+  {
+   "index": 8,
+   "seed": 56208,
+   "kind": "abusive",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 749,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.842,
+   "min_joint1_margin_deg": 90.52,
+   "station_changes": 0,
+   "refusals": [
+    "go D: the arm already faces D",
+    "go C: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 7.44
+  },
+  {
+   "index": 9,
+   "seed": 56209,
+   "kind": "competent",
+   "start": "STATION_C",
+   "target": "STATION_B",
+   "ticks": 211,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 21.07,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.4
+  },
+  {
+   "index": 10,
+   "seed": 56210,
+   "kind": "wander",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 349,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.101,
+   "min_joint1_margin_deg": 28.03,
+   "station_changes": 0,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.44
+  },
+  {
+   "index": 11,
+   "seed": 56211,
+   "kind": "abusive",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 746,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.806,
+   "min_joint1_margin_deg": 90.52,
+   "station_changes": 0,
+   "refusals": [
+    "go D: the arm already faces D",
+    "go C: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 7.44
+  },
+  {
+   "index": 12,
+   "seed": 56212,
+   "kind": "competent",
+   "start": "STATION_A",
+   "target": "STATION_B",
+   "ticks": 221,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 27.08,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.22
+  },
+  {
+   "index": 13,
+   "seed": 56213,
+   "kind": "wander",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 246,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 23.12,
+   "station_changes": 4,
+   "refusals": [
+    "go C: the arm already faces C"
+   ],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.31
+  },
+  {
+   "index": 14,
+   "seed": 56214,
+   "kind": "abusive",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 978,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.532,
+   "min_joint1_margin_deg": 2.03,
+   "station_changes": 0,
+   "refusals": [
+    "go B: the arm already faces B"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 6.86
+  },
+  {
+   "index": 15,
+   "seed": 56215,
+   "kind": "competent",
+   "start": "STATION_B",
+   "target": "STATION_C",
+   "ticks": 191,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 9.81,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.47
+  },
+  {
+   "index": 16,
+   "seed": 56216,
+   "kind": "wander",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 199,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 112.97,
+   "station_changes": 0,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_A",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 3.43
+  },
+  {
+   "index": 17,
+   "seed": 56217,
+   "kind": "abusive",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 680,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.844,
+   "min_joint1_margin_deg": 2.06,
+   "station_changes": 0,
+   "refusals": [
+    "go C: the arm already faces C",
+    "go D: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.93
+  },
+  {
+   "index": 18,
+   "seed": 56218,
+   "kind": "competent",
+   "start": "STATION_D",
+   "target": "STATION_C",
+   "ticks": 213,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 30.15,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.15
+  },
+  {
+   "index": 19,
+   "seed": 56219,
+   "kind": "wander",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 251,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.111,
+   "min_joint1_margin_deg": 95.45,
+   "station_changes": 0,
+   "refusals": [
+    "go A: the arm already faces A"
+   ],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_A",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 3.72
+  },
+  {
+   "index": 20,
+   "seed": 56220,
+   "kind": "abusive",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 683,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.035,
+   "min_joint1_margin_deg": 93.25,
+   "station_changes": 0,
+   "refusals": [
+    "go A: the arm already faces A",
+    "go B: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_A",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 5.23
+  },
+  {
+   "index": 21,
+   "seed": 56221,
+   "kind": "competent",
+   "start": "STATION_D",
+   "target": "STATION_C",
+   "ticks": 214,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 30.94,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.2
+  },
+  {
+   "index": 22,
+   "seed": 56222,
+   "kind": "wander",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 206,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.074,
+   "min_joint1_margin_deg": 108.75,
+   "station_changes": 0,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_A",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 3.62
+  },
+  {
+   "index": 23,
+   "seed": 56223,
+   "kind": "abusive",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 979,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.532,
+   "min_joint1_margin_deg": 2.0,
+   "station_changes": 0,
+   "refusals": [
+    "go B: the arm already faces B"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 6.69
+  },
+  {
+   "index": 24,
+   "seed": 56224,
+   "kind": "competent",
+   "start": "STATION_D",
+   "target": "STATION_C",
+   "ticks": 200,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 25.5,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.14
+  },
+  {
+   "index": 25,
+   "seed": 56225,
+   "kind": "wander",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 157,
+   "max_step_mm": 4.688,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 24.11,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_A",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 3.73
+  },
+  {
+   "index": 26,
+   "seed": 56226,
+   "kind": "abusive",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 673,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.077,
+   "min_joint1_margin_deg": 93.25,
+   "station_changes": 0,
+   "refusals": [
+    "go A: the arm already faces A",
+    "go B: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_A",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 5.16
+  },
+  {
+   "index": 27,
+   "seed": 56227,
+   "kind": "competent",
+   "start": "STATION_A",
+   "target": "STATION_B",
+   "ticks": 209,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 30.39,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 3.87
+  },
+  {
+   "index": 28,
+   "seed": 56228,
+   "kind": "wander",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 289,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.285,
+   "min_joint1_margin_deg": 10.92,
+   "station_changes": 2,
+   "refusals": [
+    "go B: the arm already faces B"
+   ],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.98
+  },
+  {
+   "index": 29,
+   "seed": 56229,
+   "kind": "abusive",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 679,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.532,
+   "min_joint1_margin_deg": 2.11,
+   "station_changes": 0,
+   "refusals": [
+    "go B: the arm already faces B",
+    "go A: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.31
+  },
+  {
+   "index": 30,
+   "seed": 56230,
+   "kind": "competent",
+   "start": "STATION_C",
+   "target": "STATION_D",
+   "ticks": 214,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 18.6,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.01
+  },
+  {
+   "index": 31,
+   "seed": 56231,
+   "kind": "wander",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 273,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.059,
+   "min_joint1_margin_deg": 15.9,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.43
+  },
+  {
+   "index": 32,
+   "seed": 56232,
+   "kind": "abusive",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 692,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.076,
+   "min_joint1_margin_deg": 81.67,
+   "station_changes": 0,
+   "refusals": [
+    "go A: the arm already faces A",
+    "go B: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_A",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 5.21
+  },
+  {
+   "index": 33,
+   "seed": 56233,
+   "kind": "competent",
+   "start": "STATION_C",
+   "target": "STATION_B",
+   "ticks": 225,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 23.45,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.39
+  },
+  {
+   "index": 34,
+   "seed": 56234,
+   "kind": "wander",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 272,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.017,
+   "min_joint1_margin_deg": 27.3,
+   "station_changes": 2,
+   "refusals": [
+    "go D: the arm already faces D"
+   ],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.26
+  },
+  {
+   "index": 35,
+   "seed": 56235,
+   "kind": "abusive",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 978,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.806,
+   "min_joint1_margin_deg": 90.52,
+   "station_changes": 0,
+   "refusals": [
+    "go D: the arm already faces D"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 9.52
+  },
+  {
+   "index": 36,
+   "seed": 56236,
+   "kind": "competent",
+   "start": "STATION_D",
+   "target": "STATION_C",
+   "ticks": 207,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 28.79,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.19
+  },
+  {
+   "index": 37,
+   "seed": 56237,
+   "kind": "wander",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 269,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 13.78,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.94
+  },
+  {
+   "index": 38,
+   "seed": 56238,
+   "kind": "abusive",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 686,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.076,
+   "min_joint1_margin_deg": 93.25,
+   "station_changes": 0,
+   "refusals": [
+    "go A: the arm already faces A",
+    "go B: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": null,
+    "reset": "the block is outside station A's pick area",
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.8
+  },
+  {
+   "index": 39,
+   "seed": 56239,
+   "kind": "competent",
+   "start": "STATION_C",
+   "target": "STATION_B",
+   "ticks": 213,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 19.72,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.89
+  },
+  {
+   "index": 40,
+   "seed": 56240,
+   "kind": "wander",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 257,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.02,
+   "min_joint1_margin_deg": 5.01,
+   "station_changes": 2,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.92
+  },
+  {
+   "index": 41,
+   "seed": 56241,
+   "kind": "abusive",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 760,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.842,
+   "min_joint1_margin_deg": 90.52,
+   "station_changes": 0,
+   "refusals": [
+    "go D: the arm already faces D",
+    "go C: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 7.65
+  },
+  {
+   "index": 42,
+   "seed": 56242,
+   "kind": "competent",
+   "start": "STATION_C",
+   "target": "STATION_D",
+   "ticks": 215,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 12.11,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.21
+  },
+  {
+   "index": 43,
+   "seed": 56243,
+   "kind": "wander",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 194,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.438,
+   "min_joint1_margin_deg": 20.57,
+   "station_changes": 1,
+   "refusals": [
+    "go A: the arm already faces A"
+   ],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.51
+  },
+  {
+   "index": 44,
+   "seed": 56244,
+   "kind": "abusive",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 680,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.532,
+   "min_joint1_margin_deg": 2.14,
+   "station_changes": 0,
+   "refusals": [
+    "go B: the arm already faces B",
+    "go C: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.49
+  },
+  {
+   "index": 45,
+   "seed": 56245,
+   "kind": "competent",
+   "start": "STATION_C",
+   "target": "STATION_B",
+   "ticks": 214,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 28.03,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.8
+  },
+  {
+   "index": 46,
+   "seed": 56246,
+   "kind": "wander",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 199,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.011,
+   "min_joint1_margin_deg": 96.58,
+   "station_changes": 1,
+   "refusals": [
+    "go A: the arm already faces A"
+   ],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_A",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 3.96
+  },
+  {
+   "index": 47,
+   "seed": 56247,
+   "kind": "abusive",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 679,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.844,
+   "min_joint1_margin_deg": 2.07,
+   "station_changes": 0,
+   "refusals": [
+    "go C: the arm already faces C",
+    "go B: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 6.79
+  },
+  {
+   "index": 48,
+   "seed": 56248,
+   "kind": "competent",
+   "start": "STATION_A",
+   "target": "STATION_B",
+   "ticks": 224,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 23.11,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.6
+  },
+  {
+   "index": 49,
+   "seed": 56249,
+   "kind": "wander",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 284,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 27.97,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.18
+  },
+  {
+   "index": 50,
+   "seed": 56250,
+   "kind": "abusive",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 979,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.532,
+   "min_joint1_margin_deg": 2.0,
+   "station_changes": 0,
+   "refusals": [
+    "go B: the arm already faces B"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 7.66
+  },
+  {
+   "index": 51,
+   "seed": 56251,
+   "kind": "competent",
+   "start": "STATION_A",
+   "target": "STATION_B",
+   "ticks": 215,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 26.93,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.44
+  },
+  {
+   "index": 52,
+   "seed": 56252,
+   "kind": "wander",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 203,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.12,
+   "min_joint1_margin_deg": 14.71,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.07
+  },
+  {
+   "index": 53,
+   "seed": 56253,
+   "kind": "abusive",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 701,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.532,
+   "min_joint1_margin_deg": 2.14,
+   "station_changes": 0,
+   "refusals": [
+    "go B: the arm already faces B",
+    "go C: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": null,
+    "reset": "the block is outside station B's pick area",
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 6.05
+  },
+  {
+   "index": 54,
+   "seed": 56254,
+   "kind": "competent",
+   "start": "STATION_A",
+   "target": "STATION_B",
+   "ticks": 202,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 25.41,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.08
+  },
+  {
+   "index": 55,
+   "seed": 56255,
+   "kind": "wander",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 337,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 7.81,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.89
+  },
+  {
+   "index": 56,
+   "seed": 56256,
+   "kind": "abusive",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 754,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.806,
+   "min_joint1_margin_deg": 90.52,
+   "station_changes": 0,
+   "refusals": [
+    "go D: the arm already faces D",
+    "go C: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 9.84
+  },
+  {
+   "index": 57,
+   "seed": 56257,
+   "kind": "competent",
+   "start": "STATION_B",
+   "target": "STATION_C",
+   "ticks": 211,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 27.97,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 6.11
+  },
+  {
+   "index": 58,
+   "seed": 56258,
+   "kind": "wander",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 328,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.722,
+   "min_joint1_margin_deg": 13.11,
+   "station_changes": 2,
+   "refusals": [
+    "go A: the arm already faces A",
+    "go C: the arm already faces C"
+   ],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.12
+  },
+  {
+   "index": 59,
+   "seed": 56259,
+   "kind": "abusive",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 701,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.844,
+   "min_joint1_margin_deg": 2.06,
+   "station_changes": 0,
+   "refusals": [
+    "go C: the arm already faces C",
+    "go B: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 7.58
+  },
+  {
+   "index": 60,
+   "seed": 56260,
+   "kind": "competent",
+   "start": "STATION_A",
+   "target": "STATION_B",
+   "ticks": 170,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 26.89,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.42
+  },
+  {
+   "index": 61,
+   "seed": 56261,
+   "kind": "wander",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 325,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.107,
+   "min_joint1_margin_deg": 16.71,
+   "station_changes": 0,
+   "refusals": [
+    "go C: the arm already faces C"
+   ],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.26
+  },
+  {
+   "index": 62,
+   "seed": 56262,
+   "kind": "abusive",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 701,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.532,
+   "min_joint1_margin_deg": 2.14,
+   "station_changes": 0,
+   "refusals": [
+    "go B: the arm already faces B",
+    "go C: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": null,
+    "reset": "the block is outside station B's pick area",
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 7.45
+  },
+  {
+   "index": 63,
+   "seed": 56263,
+   "kind": "competent",
+   "start": "STATION_B",
+   "target": "STATION_C",
+   "ticks": 211,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 23.03,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.15
+  },
+  {
+   "index": 64,
+   "seed": 56264,
+   "kind": "wander",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 252,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.229,
+   "min_joint1_margin_deg": 23.62,
+   "station_changes": 0,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.88
+  },
+  {
+   "index": 65,
+   "seed": 56265,
+   "kind": "abusive",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 746,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.806,
+   "min_joint1_margin_deg": 90.52,
+   "station_changes": 0,
+   "refusals": [
+    "go D: the arm already faces D",
+    "go C: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 7.68
+  },
+  {
+   "index": 66,
+   "seed": 56266,
+   "kind": "competent",
+   "start": "STATION_A",
+   "target": "STATION_B",
+   "ticks": 181,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 26.22,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.43
+  },
+  {
+   "index": 67,
+   "seed": 56267,
+   "kind": "wander",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 268,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 27.02,
+   "station_changes": 3,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.96
+  },
+  {
+   "index": 68,
+   "seed": 56268,
+   "kind": "abusive",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 682,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.076,
+   "min_joint1_margin_deg": 89.08,
+   "station_changes": 0,
+   "refusals": [
+    "go A: the arm already faces A",
+    "go B: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_A",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 5.01
+  },
+  {
+   "index": 69,
+   "seed": 56269,
+   "kind": "competent",
+   "start": "STATION_D",
+   "target": "STATION_C",
+   "ticks": 225,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 23.11,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.32
+  },
+  {
+   "index": 70,
+   "seed": 56270,
+   "kind": "wander",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 169,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.338,
+   "min_joint1_margin_deg": 113.27,
+   "station_changes": 0,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_A",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 3.62
+  },
+  {
+   "index": 71,
+   "seed": 56271,
+   "kind": "abusive",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 733,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.844,
+   "min_joint1_margin_deg": 2.06,
+   "station_changes": 0,
+   "refusals": [
+    "go C: the arm already faces C",
+    "go B: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": null,
+    "reset": "the block is outside station C's pick area",
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 6.36
+  },
+  {
+   "index": 72,
+   "seed": 56272,
+   "kind": "competent",
+   "start": "STATION_D",
+   "target": "STATION_C",
+   "ticks": 204,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 27.56,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.05
+  },
+  {
+   "index": 73,
+   "seed": 56273,
+   "kind": "wander",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 327,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 15.42,
+   "station_changes": 2,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.23
+  },
+  {
+   "index": 74,
+   "seed": 56274,
+   "kind": "abusive",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 784,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.806,
+   "min_joint1_margin_deg": 90.52,
+   "station_changes": 0,
+   "refusals": [
+    "go D: the arm already faces D",
+    "go C: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 7.93
+  },
+  {
+   "index": 75,
+   "seed": 56275,
+   "kind": "competent",
+   "start": "STATION_C",
+   "target": "STATION_D",
+   "ticks": 210,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 17.12,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 3.81
+  },
+  {
+   "index": 76,
+   "seed": 56276,
+   "kind": "wander",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 278,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.043,
+   "min_joint1_margin_deg": 101.15,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.92
+  },
+  {
+   "index": 77,
+   "seed": 56277,
+   "kind": "abusive",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 678,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.1,
+   "min_joint1_margin_deg": 93.25,
+   "station_changes": 0,
+   "refusals": [
+    "go A: the arm already faces A",
+    "go B: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_A",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 5.23
+  },
+  {
+   "index": 78,
+   "seed": 56278,
+   "kind": "competent",
+   "start": "STATION_B",
+   "target": "STATION_A",
+   "ticks": 223,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 27.97,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_A",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 3.77
+  },
+  {
+   "index": 79,
+   "seed": 56279,
+   "kind": "wander",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 245,
+   "max_step_mm": 4.686,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 26.16,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.49
+  },
+  {
+   "index": 80,
+   "seed": 56280,
+   "kind": "abusive",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 731,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.844,
+   "min_joint1_margin_deg": 2.06,
+   "station_changes": 0,
+   "refusals": [
+    "go C: the arm already faces C",
+    "go B: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": null,
+    "reset": "the block is outside station C's pick area",
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 6.86
+  },
+  {
+   "index": 81,
+   "seed": 56281,
+   "kind": "competent",
+   "start": "STATION_A",
+   "target": "STATION_B",
+   "ticks": 220,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 23.8,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 3.85
+  },
+  {
+   "index": 82,
+   "seed": 56282,
+   "kind": "wander",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 189,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 26.45,
+   "station_changes": 3,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_A",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 4.52
+  },
+  {
+   "index": 83,
+   "seed": 56283,
+   "kind": "abusive",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 708,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.076,
+   "min_joint1_margin_deg": 88.16,
+   "station_changes": 0,
+   "refusals": [
+    "go A: the arm already faces A",
+    "go B: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": null,
+    "reset": "the block is outside station A's pick area",
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.64
+  },
+  {
+   "index": 84,
+   "seed": 56284,
+   "kind": "competent",
+   "start": "STATION_B",
+   "target": "STATION_C",
+   "ticks": 217,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 27.97,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.52
+  },
+  {
+   "index": 85,
+   "seed": 56285,
+   "kind": "wander",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 356,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 1.169,
+   "min_joint1_margin_deg": 28.16,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.63
+  },
+  {
+   "index": 86,
+   "seed": 56286,
+   "kind": "abusive",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 707,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.532,
+   "min_joint1_margin_deg": 2.14,
+   "station_changes": 0,
+   "refusals": [
+    "go B: the arm already faces B",
+    "go A: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": null,
+    "reset": "the block is outside station B's pick area",
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 7.13
+  },
+  {
+   "index": 87,
+   "seed": 56287,
+   "kind": "competent",
+   "start": "STATION_B",
+   "target": "STATION_C",
+   "ticks": 210,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 24.66,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.96
+  },
+  {
+   "index": 88,
+   "seed": 56288,
+   "kind": "wander",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 169,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 99.33,
+   "station_changes": 0,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_A",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 3.54
+  },
+  {
+   "index": 89,
+   "seed": 56289,
+   "kind": "abusive",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 707,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.806,
+   "min_joint1_margin_deg": 90.52,
+   "station_changes": 0,
+   "refusals": [
+    "go D: the arm already faces D",
+    "go C: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": null,
+    "reset": "the block is outside station D's pick area",
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 7.55
+  },
+  {
+   "index": 90,
+   "seed": 56290,
+   "kind": "competent",
+   "start": "STATION_D",
+   "target": "STATION_C",
+   "ticks": 232,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 23.37,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.63
+  },
+  {
+   "index": 91,
+   "seed": 56291,
+   "kind": "wander",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 124,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 102.63,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_A",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 3.76
+  },
+  {
+   "index": 92,
+   "seed": 56292,
+   "kind": "abusive",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 695,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.844,
+   "min_joint1_margin_deg": 2.05,
+   "station_changes": 0,
+   "refusals": [
+    "go C: the arm already faces C",
+    "go B: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": null,
+    "reset": "the block is outside station C's pick area",
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 6.2
+  },
+  {
+   "index": 93,
+   "seed": 56293,
+   "kind": "competent",
+   "start": "STATION_C",
+   "target": "STATION_D",
+   "ticks": 208,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 25.81,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 3.94
+  },
+  {
+   "index": 94,
+   "seed": 56294,
+   "kind": "wander",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 336,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.074,
+   "min_joint1_margin_deg": 19.52,
+   "station_changes": 2,
+   "refusals": [
+    "go A: the arm already faces A"
+   ],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.75
+  },
+  {
+   "index": 95,
+   "seed": 56295,
+   "kind": "abusive",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 978,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.806,
+   "min_joint1_margin_deg": 90.52,
+   "station_changes": 0,
+   "refusals": [
+    "go D: the arm already faces D"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 13.48
+  },
+  {
+   "index": 96,
+   "seed": 56296,
+   "kind": "competent",
+   "start": "STATION_D",
+   "target": "STATION_C",
+   "ticks": 167,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 27.09,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.34
+  },
+  {
+   "index": 97,
+   "seed": 56297,
+   "kind": "wander",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 160,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.049,
+   "min_joint1_margin_deg": 96.05,
+   "station_changes": 0,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_A",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 3.54
+  },
+  {
+   "index": 98,
+   "seed": 56298,
+   "kind": "abusive",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 676,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.844,
+   "min_joint1_margin_deg": 2.06,
+   "station_changes": 0,
+   "refusals": [
+    "go C: the arm already faces C",
+    "go B: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 7.08
+  },
+  {
+   "index": 99,
+   "seed": 56299,
+   "kind": "competent",
+   "start": "STATION_C",
+   "target": "STATION_B",
+   "ticks": 191,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 25.33,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.19
+  },
+  {
+   "index": 100,
+   "seed": 56300,
+   "kind": "wander",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 299,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 91.3,
+   "station_changes": 2,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.98
+  },
+  {
+   "index": 101,
+   "seed": 56301,
+   "kind": "abusive",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 708,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.844,
+   "min_joint1_margin_deg": 2.06,
+   "station_changes": 0,
+   "refusals": [
+    "go C: the arm already faces C",
+    "go D: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": null,
+    "reset": "the block is outside station C's pick area",
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 7.51
+  },
+  {
+   "index": 102,
+   "seed": 56302,
+   "kind": "competent",
+   "start": "STATION_C",
+   "target": "STATION_D",
+   "ticks": 212,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 20.61,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.9
+  },
+  {
+   "index": 103,
+   "seed": 56303,
+   "kind": "wander",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 154,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.07,
+   "min_joint1_margin_deg": 20.45,
+   "station_changes": 2,
+   "refusals": [
+    "go B: the arm already faces B"
+   ],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_A",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 4.26
+  },
+  {
+   "index": 104,
+   "seed": 56304,
+   "kind": "abusive",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 704,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.806,
+   "min_joint1_margin_deg": 90.52,
+   "station_changes": 0,
+   "refusals": [
+    "go D: the arm already faces D",
+    "go C: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": null,
+    "reset": "the block is outside station D's pick area",
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 8.8
+  },
+  {
+   "index": 105,
+   "seed": 56305,
+   "kind": "competent",
+   "start": "STATION_D",
+   "target": "STATION_C",
+   "ticks": 220,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 29.48,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.54
+  },
+  {
+   "index": 106,
+   "seed": 56306,
+   "kind": "wander",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 284,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.008,
+   "min_joint1_margin_deg": 107.87,
+   "station_changes": 1,
+   "refusals": [
+    "go D: the arm already faces D",
+    "go A: the arm already faces A"
+   ],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.71
+  },
+  {
+   "index": 107,
+   "seed": 56307,
+   "kind": "abusive",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 978,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.806,
+   "min_joint1_margin_deg": 90.52,
+   "station_changes": 0,
+   "refusals": [
+    "go D: the arm already faces D"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 10.3
+  },
+  {
+   "index": 108,
+   "seed": 56308,
+   "kind": "competent",
+   "start": "STATION_D",
+   "target": "STATION_C",
+   "ticks": 212,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 30.96,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.36
+  },
+  {
+   "index": 109,
+   "seed": 56309,
+   "kind": "wander",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 218,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.1,
+   "min_joint1_margin_deg": 27.97,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.31
+  },
+  {
+   "index": 110,
+   "seed": 56310,
+   "kind": "abusive",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 978,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.532,
+   "min_joint1_margin_deg": 2.14,
+   "station_changes": 0,
+   "refusals": [
+    "go B: the arm already faces B"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 7.53
+  },
+  {
+   "index": 111,
+   "seed": 56311,
+   "kind": "competent",
+   "start": "STATION_C",
+   "target": "STATION_B",
+   "ticks": 208,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 17.69,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.36
+  },
+  {
+   "index": 112,
+   "seed": 56312,
+   "kind": "wander",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 288,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.08,
+   "min_joint1_margin_deg": 28.21,
+   "station_changes": 2,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.64
+  },
+  {
+   "index": 113,
+   "seed": 56313,
+   "kind": "abusive",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 978,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.806,
+   "min_joint1_margin_deg": 90.52,
+   "station_changes": 0,
+   "refusals": [
+    "go D: the arm already faces D"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 10.53
+  },
+  {
+   "index": 114,
+   "seed": 56314,
+   "kind": "competent",
+   "start": "STATION_B",
+   "target": "STATION_C",
+   "ticks": 224,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 9.9,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.91
+  },
+  {
+   "index": 115,
+   "seed": 56315,
+   "kind": "wander",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 294,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.386,
+   "min_joint1_margin_deg": 5.89,
+   "station_changes": 0,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.39
+  },
+  {
+   "index": 116,
+   "seed": 56316,
+   "kind": "abusive",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 978,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.532,
+   "min_joint1_margin_deg": 2.14,
+   "station_changes": 0,
+   "refusals": [
+    "go B: the arm already faces B"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 6.78
+  },
+  {
+   "index": 117,
+   "seed": 56317,
+   "kind": "competent",
+   "start": "STATION_C",
+   "target": "STATION_B",
+   "ticks": 227,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 28.03,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.56
+  },
+  {
+   "index": 118,
+   "seed": 56318,
+   "kind": "wander",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 229,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.06,
+   "min_joint1_margin_deg": 23.11,
+   "station_changes": 0,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 3.88
+  },
+  {
+   "index": 119,
+   "seed": 56319,
+   "kind": "abusive",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 978,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.806,
+   "min_joint1_margin_deg": 90.52,
+   "station_changes": 0,
+   "refusals": [
+    "go D: the arm already faces D"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 10.76
+  },
+  {
+   "index": 120,
+   "seed": 56320,
+   "kind": "competent",
+   "start": "STATION_B",
+   "target": "STATION_A",
+   "ticks": 201,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 14.63,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_A",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 4.31
+  },
+  {
+   "index": 121,
+   "seed": 56321,
+   "kind": "wander",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 189,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.585,
+   "min_joint1_margin_deg": 91.53,
+   "station_changes": 0,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_A",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 3.68
+  },
+  {
+   "index": 122,
+   "seed": 56322,
+   "kind": "abusive",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 704,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.076,
+   "min_joint1_margin_deg": 76.81,
+   "station_changes": 0,
+   "refusals": [
+    "go A: the arm already faces A",
+    "go B: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": null,
+    "reset": "the block is outside station A's pick area",
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 5.53
+  },
+  {
+   "index": 123,
+   "seed": 56323,
+   "kind": "competent",
+   "start": "STATION_A",
+   "target": "STATION_B",
+   "ticks": 184,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 29.73,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.01
+  },
+  {
+   "index": 124,
+   "seed": 56324,
+   "kind": "wander",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 265,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 27.96,
+   "station_changes": 1,
+   "refusals": [
+    "go A: the arm already faces A"
+   ],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.42
+  },
+  {
+   "index": 125,
+   "seed": 56325,
+   "kind": "abusive",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 697,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.076,
+   "min_joint1_margin_deg": 77.36,
+   "station_changes": 0,
+   "refusals": [
+    "go A: the arm already faces A",
+    "go B: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_A",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 6.96
+  },
+  {
+   "index": 126,
+   "seed": 56326,
+   "kind": "competent",
+   "start": "STATION_C",
+   "target": "STATION_B",
+   "ticks": 212,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 22.2,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.45
+  },
+  {
+   "index": 127,
+   "seed": 56327,
+   "kind": "wander",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 291,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.566,
+   "min_joint1_margin_deg": 93.8,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.41
+  },
+  {
+   "index": 128,
+   "seed": 56328,
+   "kind": "abusive",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 699,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.844,
+   "min_joint1_margin_deg": 2.06,
+   "station_changes": 0,
+   "refusals": [
+    "go C: the arm already faces C",
+    "go B: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 6.15
+  },
+  {
+   "index": 129,
+   "seed": 56329,
+   "kind": "competent",
+   "start": "STATION_D",
+   "target": "STATION_C",
+   "ticks": 194,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 25.77,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.37
+  },
+  {
+   "index": 130,
+   "seed": 56330,
+   "kind": "wander",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 155,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.089,
+   "min_joint1_margin_deg": 2.09,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_A",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 4.04
+  },
+  {
+   "index": 131,
+   "seed": 56331,
+   "kind": "abusive",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 692,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.076,
+   "min_joint1_margin_deg": 81.93,
+   "station_changes": 0,
+   "refusals": [
+    "go A: the arm already faces A",
+    "go B: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_A",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 5.36
+  },
+  {
+   "index": 132,
+   "seed": 56332,
+   "kind": "competent",
+   "start": "STATION_D",
+   "target": "STATION_C",
+   "ticks": 224,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 23.59,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.48
+  },
+  {
+   "index": 133,
+   "seed": 56333,
+   "kind": "wander",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 233,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.141,
+   "min_joint1_margin_deg": 25.41,
+   "station_changes": 0,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 3.76
+  },
+  {
+   "index": 134,
+   "seed": 56334,
+   "kind": "abusive",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 979,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.532,
+   "min_joint1_margin_deg": 2.0,
+   "station_changes": 0,
+   "refusals": [
+    "go B: the arm already faces B"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 7.95
+  },
+  {
+   "index": 135,
+   "seed": 56335,
+   "kind": "competent",
+   "start": "STATION_A",
+   "target": "STATION_B",
+   "ticks": 210,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 31.26,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.01
+  },
+  {
+   "index": 136,
+   "seed": 56336,
+   "kind": "wander",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 340,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.909,
+   "min_joint1_margin_deg": 110.09,
+   "station_changes": 0,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.88
+  },
+  {
+   "index": 137,
+   "seed": 56337,
+   "kind": "abusive",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 702,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.532,
+   "min_joint1_margin_deg": 2.14,
+   "station_changes": 0,
+   "refusals": [
+    "go B: the arm already faces B",
+    "go C: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": null,
+    "reset": "the block is outside station B's pick area",
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 7.66
+  },
+  {
+   "index": 138,
+   "seed": 56338,
+   "kind": "competent",
+   "start": "STATION_B",
+   "target": "STATION_A",
+   "ticks": 216,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 19.36,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_A",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 4.73
+  },
+  {
+   "index": 139,
+   "seed": 56339,
+   "kind": "wander",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 300,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.087,
+   "min_joint1_margin_deg": 28.03,
+   "station_changes": 0,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.58
+  },
+  {
+   "index": 140,
+   "seed": 56340,
+   "kind": "abusive",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 723,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.842,
+   "min_joint1_margin_deg": 90.52,
+   "station_changes": 0,
+   "refusals": [
+    "go D: the arm already faces D",
+    "go C: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": null,
+    "reset": "the block is outside station D's pick area",
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 7.71
+  },
+  {
+   "index": 141,
+   "seed": 56341,
+   "kind": "competent",
+   "start": "STATION_A",
+   "target": "STATION_B",
+   "ticks": 213,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 29.28,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.29
+  },
+  {
+   "index": 142,
+   "seed": 56342,
+   "kind": "wander",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 328,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.185,
+   "min_joint1_margin_deg": 8.52,
+   "station_changes": 2,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 7.01
+  },
+  {
+   "index": 143,
+   "seed": 56343,
+   "kind": "abusive",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 978,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.532,
+   "min_joint1_margin_deg": 2.14,
+   "station_changes": 0,
+   "refusals": [
+    "go B: the arm already faces B"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 10.62
+  },
+  {
+   "index": 144,
+   "seed": 56344,
+   "kind": "competent",
+   "start": "STATION_B",
+   "target": "STATION_C",
+   "ticks": 196,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 17.86,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.57
+  },
+  {
+   "index": 145,
+   "seed": 56345,
+   "kind": "wander",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 353,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.765,
+   "min_joint1_margin_deg": 16.01,
+   "station_changes": 1,
+   "refusals": [
+    "go C: the arm already faces C"
+   ],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 6.02
+  },
+  {
+   "index": 146,
+   "seed": 56346,
+   "kind": "abusive",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 688,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.076,
+   "min_joint1_margin_deg": 84.14,
+   "station_changes": 0,
+   "refusals": [
+    "go A: the arm already faces A",
+    "go B: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_A",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 7.25
+  },
+  {
+   "index": 147,
+   "seed": 56347,
+   "kind": "competent",
+   "start": "STATION_D",
+   "target": "STATION_C",
+   "ticks": 234,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 31.9,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.2
+  },
+  {
+   "index": 148,
+   "seed": 56348,
+   "kind": "wander",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 267,
+   "max_step_mm": 4.706,
+   "max_outside_mm": 0.08,
+   "min_joint1_margin_deg": 25.15,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.01
+  },
+  {
+   "index": 149,
+   "seed": 56349,
+   "kind": "abusive",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 686,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.532,
+   "min_joint1_margin_deg": 2.02,
+   "station_changes": 0,
+   "refusals": [
+    "go B: the arm already faces B",
+    "go A: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 7.22
+  },
+  {
+   "index": 150,
+   "seed": 56350,
+   "kind": "competent",
+   "start": "STATION_A",
+   "target": "STATION_B",
+   "ticks": 162,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 27.66,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 3.71
+  },
+  {
+   "index": 151,
+   "seed": 56351,
+   "kind": "wander",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 237,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.046,
+   "min_joint1_margin_deg": 20.0,
+   "station_changes": 1,
+   "refusals": [
+    "go B: the arm already faces B"
+   ],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_A",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 3.9
+  },
+  {
+   "index": 152,
+   "seed": 56352,
+   "kind": "abusive",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 721,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.844,
+   "min_joint1_margin_deg": 2.06,
+   "station_changes": 0,
+   "refusals": [
+    "go C: the arm already faces C",
+    "go D: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": null,
+    "reset": "the block is outside station C's pick area",
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 6.32
+  },
+  {
+   "index": 153,
+   "seed": 56353,
+   "kind": "competent",
+   "start": "STATION_A",
+   "target": "STATION_B",
+   "ticks": 229,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 23.71,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.28
+  },
+  {
+   "index": 154,
+   "seed": 56354,
+   "kind": "wander",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 311,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 104.94,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.39
+  },
+  {
+   "index": 155,
+   "seed": 56355,
+   "kind": "abusive",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 689,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.532,
+   "min_joint1_margin_deg": 2.14,
+   "station_changes": 0,
+   "refusals": [
+    "go B: the arm already faces B",
+    "go A: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.93
+  },
+  {
+   "index": 156,
+   "seed": 56356,
+   "kind": "competent",
+   "start": "STATION_A",
+   "target": "STATION_B",
+   "ticks": 222,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 23.31,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.01
+  },
+  {
+   "index": 157,
+   "seed": 56357,
+   "kind": "wander",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 222,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 111.08,
+   "station_changes": 0,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": true,
+    "block_at": "STATION_A",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 4.35
+  },
+  {
+   "index": 158,
+   "seed": 56358,
+   "kind": "abusive",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 1002,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.844,
+   "min_joint1_margin_deg": 2.0,
+   "station_changes": 0,
+   "refusals": [
+    "go C: the arm already faces C"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": null,
+    "reset": "the block is outside station C's pick area",
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 15.45
+  },
+  {
+   "index": 159,
+   "seed": 56359,
+   "kind": "competent",
+   "start": "STATION_D",
+   "target": "STATION_C",
+   "ticks": 214,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 26.98,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 6.54
+  },
+  {
+   "index": 160,
+   "seed": 56360,
+   "kind": "wander",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 177,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 27.97,
+   "station_changes": 1,
+   "refusals": [
+    "go A: the arm already faces A"
+   ],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_A",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 3.76
+  },
+  {
+   "index": 161,
+   "seed": 56361,
+   "kind": "abusive",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 679,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.085,
+   "min_joint1_margin_deg": 93.25,
+   "station_changes": 0,
+   "refusals": [
+    "go A: the arm already faces A",
+    "go B: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_A",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 7.03
+  },
+  {
+   "index": 162,
+   "seed": 56362,
+   "kind": "competent",
+   "start": "STATION_D",
+   "target": "STATION_C",
+   "ticks": 213,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 27.36,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.3
+  },
+  {
+   "index": 163,
+   "seed": 56363,
+   "kind": "wander",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 214,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.155,
+   "min_joint1_margin_deg": 19.52,
+   "station_changes": 0,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.62
+  },
+  {
+   "index": 164,
+   "seed": 56364,
+   "kind": "abusive",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 978,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.806,
+   "min_joint1_margin_deg": 90.52,
+   "station_changes": 0,
+   "refusals": [
+    "go D: the arm already faces D"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 11.73
+  },
+  {
+   "index": 165,
+   "seed": 56365,
+   "kind": "competent",
+   "start": "STATION_B",
+   "target": "STATION_A",
+   "ticks": 165,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 14.46,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_A",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 4.03
+  },
+  {
+   "index": 166,
+   "seed": 56366,
+   "kind": "wander",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 320,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 1.168,
+   "min_joint1_margin_deg": 10.7,
+   "station_changes": 0,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 6.67
+  },
+  {
+   "index": 167,
+   "seed": 56367,
+   "kind": "abusive",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 704,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.844,
+   "min_joint1_margin_deg": 2.06,
+   "station_changes": 0,
+   "refusals": [
+    "go C: the arm already faces C",
+    "go B: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 7.31
+  },
+  {
+   "index": 168,
+   "seed": 56368,
+   "kind": "competent",
+   "start": "STATION_A",
+   "target": "STATION_B",
+   "ticks": 221,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 31.34,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 6.38
+  },
+  {
+   "index": 169,
+   "seed": 56369,
+   "kind": "wander",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 329,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.045,
+   "min_joint1_margin_deg": 86.22,
+   "station_changes": 1,
+   "refusals": [
+    "go A: the arm already faces A"
+   ],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.65
+  },
+  {
+   "index": 170,
+   "seed": 56370,
+   "kind": "abusive",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 702,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.532,
+   "min_joint1_margin_deg": 2.01,
+   "station_changes": 0,
+   "refusals": [
+    "go B: the arm already faces B",
+    "go C: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.82
+  },
+  {
+   "index": 171,
+   "seed": 56371,
+   "kind": "competent",
+   "start": "STATION_B",
+   "target": "STATION_C",
+   "ticks": 212,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 22.97,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.88
+  },
+  {
+   "index": 172,
+   "seed": 56372,
+   "kind": "wander",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 295,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.129,
+   "min_joint1_margin_deg": 28.31,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.43
+  },
+  {
+   "index": 173,
+   "seed": 56373,
+   "kind": "abusive",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 978,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.532,
+   "min_joint1_margin_deg": 2.14,
+   "station_changes": 0,
+   "refusals": [
+    "go B: the arm already faces B"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 7.11
+  },
+  {
+   "index": 174,
+   "seed": 56374,
+   "kind": "competent",
+   "start": "STATION_D",
+   "target": "STATION_C",
+   "ticks": 225,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 28.65,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.53
+  },
+  {
+   "index": 175,
+   "seed": 56375,
+   "kind": "wander",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 266,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.029,
+   "min_joint1_margin_deg": 26.46,
+   "station_changes": 2,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 7.07
+  },
+  {
+   "index": 176,
+   "seed": 56376,
+   "kind": "abusive",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 979,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.082,
+   "min_joint1_margin_deg": 93.25,
+   "station_changes": 0,
+   "refusals": [
+    "go A: the arm already faces A"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": null,
+    "reset": "the block is outside station A's pick area",
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 8.0
+  },
+  {
+   "index": 177,
+   "seed": 56377,
+   "kind": "competent",
+   "start": "STATION_B",
+   "target": "STATION_C",
+   "ticks": 206,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 10.43,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.65
+  },
+  {
+   "index": 178,
+   "seed": 56378,
+   "kind": "wander",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 297,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 1.651,
+   "min_joint1_margin_deg": 92.99,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 6.7
+  },
+  {
+   "index": 179,
+   "seed": 56379,
+   "kind": "abusive",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 693,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.532,
+   "min_joint1_margin_deg": 2.06,
+   "station_changes": 0,
+   "refusals": [
+    "go B: the arm already faces B",
+    "go C: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.72
+  },
+  {
+   "index": 180,
+   "seed": 56380,
+   "kind": "competent",
+   "start": "STATION_C",
+   "target": "STATION_B",
+   "ticks": 207,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 25.08,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.22
+  },
+  {
+   "index": 181,
+   "seed": 56381,
+   "kind": "wander",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 316,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 21.28,
+   "station_changes": 0,
+   "refusals": [
+    "go C: the arm already faces C"
+   ],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.2
+  },
+  {
+   "index": 182,
+   "seed": 56382,
+   "kind": "abusive",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 703,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.076,
+   "min_joint1_margin_deg": 76.43,
+   "station_changes": 0,
+   "refusals": [
+    "go A: the arm already faces A",
+    "go B: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_A",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 6.03
+  },
+  {
+   "index": 183,
+   "seed": 56383,
+   "kind": "competent",
+   "start": "STATION_C",
+   "target": "STATION_D",
+   "ticks": 147,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 28.03,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.08
+  },
+  {
+   "index": 184,
+   "seed": 56384,
+   "kind": "wander",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 318,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.259,
+   "min_joint1_margin_deg": 97.3,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.62
+  },
+  {
+   "index": 185,
+   "seed": 56385,
+   "kind": "abusive",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 699,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.076,
+   "min_joint1_margin_deg": 81.01,
+   "station_changes": 0,
+   "refusals": [
+    "go A: the arm already faces A",
+    "go B: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_A",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 5.35
+  },
+  {
+   "index": 186,
+   "seed": 56386,
+   "kind": "competent",
+   "start": "STATION_B",
+   "target": "STATION_C",
+   "ticks": 202,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 21.32,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.32
+  },
+  {
+   "index": 187,
+   "seed": 56387,
+   "kind": "wander",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 242,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 28.3,
+   "station_changes": 1,
+   "refusals": [
+    "go A: the arm already faces A"
+   ],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.79
+  },
+  {
+   "index": 188,
+   "seed": 56388,
+   "kind": "abusive",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 680,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.532,
+   "min_joint1_margin_deg": 2.14,
+   "station_changes": 0,
+   "refusals": [
+    "go B: the arm already faces B",
+    "go C: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 6.28
+  },
+  {
+   "index": 189,
+   "seed": 56389,
+   "kind": "competent",
+   "start": "STATION_D",
+   "target": "STATION_C",
+   "ticks": 208,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 25.46,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 3.97
+  },
+  {
+   "index": 190,
+   "seed": 56390,
+   "kind": "wander",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 299,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.199,
+   "min_joint1_margin_deg": 25.88,
+   "station_changes": 1,
+   "refusals": [
+    "go D: the arm already faces D",
+    "go D: the arm already faces D"
+   ],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.18
+  },
+  {
+   "index": 191,
+   "seed": 56391,
+   "kind": "abusive",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 696,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.844,
+   "min_joint1_margin_deg": 2.06,
+   "station_changes": 0,
+   "refusals": [
+    "go C: the arm already faces C",
+    "go D: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 6.28
+  },
+  {
+   "index": 192,
+   "seed": 56392,
+   "kind": "competent",
+   "start": "STATION_D",
+   "target": "STATION_C",
+   "ticks": 208,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 24.66,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.32
+  },
+  {
+   "index": 193,
+   "seed": 56393,
+   "kind": "wander",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 267,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.055,
+   "min_joint1_margin_deg": 28.03,
+   "station_changes": 2,
+   "refusals": [
+    "go C: the arm already faces C",
+    "go D: the arm already faces D"
+   ],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.95
+  },
+  {
+   "index": 194,
+   "seed": 56394,
+   "kind": "abusive",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 979,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.532,
+   "min_joint1_margin_deg": 2.0,
+   "station_changes": 0,
+   "refusals": [
+    "go B: the arm already faces B"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 6.62
+  },
+  {
+   "index": 195,
+   "seed": 56395,
+   "kind": "competent",
+   "start": "STATION_D",
+   "target": "STATION_C",
+   "ticks": 178,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 26.44,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.1
+  },
+  {
+   "index": 196,
+   "seed": 56396,
+   "kind": "wander",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 265,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.022,
+   "min_joint1_margin_deg": 28.05,
+   "station_changes": 2,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.59
+  },
+  {
+   "index": 197,
+   "seed": 56397,
+   "kind": "abusive",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 689,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.076,
+   "min_joint1_margin_deg": 82.69,
+   "station_changes": 0,
+   "refusals": [
+    "go A: the arm already faces A",
+    "go B: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_A",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 4.96
+  },
+  {
+   "index": 198,
+   "seed": 56398,
+   "kind": "competent",
+   "start": "STATION_D",
+   "target": "STATION_C",
+   "ticks": 216,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 31.72,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.18
+  },
+  {
+   "index": 199,
+   "seed": 56399,
+   "kind": "wander",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 208,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.158,
+   "min_joint1_margin_deg": 108.45,
+   "station_changes": 0,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_A",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 3.71
+  },
+  {
+   "index": 200,
+   "seed": 56400,
+   "kind": "abusive",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 716,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.844,
+   "min_joint1_margin_deg": 2.06,
+   "station_changes": 0,
+   "refusals": [
+    "go C: the arm already faces C",
+    "go D: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": null,
+    "reset": "the block is outside station C's pick area",
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 6.54
+  },
+  {
+   "index": 201,
+   "seed": 56401,
+   "kind": "competent",
+   "start": "STATION_C",
+   "target": "STATION_D",
+   "ticks": 214,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 17.59,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.4
+  },
+  {
+   "index": 202,
+   "seed": 56402,
+   "kind": "wander",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 285,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.001,
+   "min_joint1_margin_deg": 9.4,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.19
+  },
+  {
+   "index": 203,
+   "seed": 56403,
+   "kind": "abusive",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 679,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.844,
+   "min_joint1_margin_deg": 2.05,
+   "station_changes": 0,
+   "refusals": [
+    "go C: the arm already faces C",
+    "go B: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.85
+  },
+  {
+   "index": 204,
+   "seed": 56404,
+   "kind": "competent",
+   "start": "STATION_B",
+   "target": "STATION_C",
+   "ticks": 149,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 27.97,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.61
+  },
+  {
+   "index": 205,
+   "seed": 56405,
+   "kind": "wander",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 232,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.179,
+   "min_joint1_margin_deg": 8.6,
+   "station_changes": 0,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.08
+  },
+  {
+   "index": 206,
+   "seed": 56406,
+   "kind": "abusive",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 708,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.076,
+   "min_joint1_margin_deg": 93.25,
+   "station_changes": 0,
+   "refusals": [
+    "go A: the arm already faces A",
+    "go B: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": null,
+    "reset": "block seen at 2 stations: STATION_A, STATION_D",
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.2
+  },
+  {
+   "index": 207,
+   "seed": 56407,
+   "kind": "competent",
+   "start": "STATION_D",
+   "target": "STATION_C",
+   "ticks": 225,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 24.78,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.3
+  },
+  {
+   "index": 208,
+   "seed": 56408,
+   "kind": "wander",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 273,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.055,
+   "min_joint1_margin_deg": 8.75,
+   "station_changes": 0,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.04
+  },
+  {
+   "index": 209,
+   "seed": 56409,
+   "kind": "abusive",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 738,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.842,
+   "min_joint1_margin_deg": 90.52,
+   "station_changes": 0,
+   "refusals": [
+    "go D: the arm already faces D",
+    "go C: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": null,
+    "reset": "the block is outside station D's pick area",
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 7.8
+  },
+  {
+   "index": 210,
+   "seed": 56410,
+   "kind": "competent",
+   "start": "STATION_C",
+   "target": "STATION_D",
+   "ticks": 188,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 23.71,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 3.9
+  },
+  {
+   "index": 211,
+   "seed": 56411,
+   "kind": "wander",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 163,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.302,
+   "min_joint1_margin_deg": 93.85,
+   "station_changes": 1,
+   "refusals": [
+    "go A: the arm already faces A"
+   ],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_A",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 3.94
+  },
+  {
+   "index": 212,
+   "seed": 56412,
+   "kind": "abusive",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 722,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.806,
+   "min_joint1_margin_deg": 90.52,
+   "station_changes": 0,
+   "refusals": [
+    "go D: the arm already faces D",
+    "go C: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": null,
+    "reset": "the block is outside station D's pick area",
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 8.21
+  },
+  {
+   "index": 213,
+   "seed": 56413,
+   "kind": "competent",
+   "start": "STATION_C",
+   "target": "STATION_B",
+   "ticks": 227,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 14.47,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.36
+  },
+  {
+   "index": 214,
+   "seed": 56414,
+   "kind": "wander",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 300,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 113.03,
+   "station_changes": 0,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.05
+  },
+  {
+   "index": 215,
+   "seed": 56415,
+   "kind": "abusive",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 688,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.532,
+   "min_joint1_margin_deg": 2.14,
+   "station_changes": 0,
+   "refusals": [
+    "go B: the arm already faces B",
+    "go C: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.36
+  },
+  {
+   "index": 216,
+   "seed": 56416,
+   "kind": "competent",
+   "start": "STATION_D",
+   "target": "STATION_C",
+   "ticks": 209,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 31.03,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.23
+  },
+  {
+   "index": 217,
+   "seed": 56417,
+   "kind": "wander",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 306,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.075,
+   "min_joint1_margin_deg": 7.69,
+   "station_changes": 0,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.2
+  },
+  {
+   "index": 218,
+   "seed": 56418,
+   "kind": "abusive",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 978,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.806,
+   "min_joint1_margin_deg": 90.52,
+   "station_changes": 0,
+   "refusals": [
+    "go D: the arm already faces D"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 9.84
+  },
+  {
+   "index": 219,
+   "seed": 56419,
+   "kind": "competent",
+   "start": "STATION_D",
+   "target": "STATION_C",
+   "ticks": 210,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 23.9,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.22
+  },
+  {
+   "index": 220,
+   "seed": 56420,
+   "kind": "wander",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 185,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 106.84,
+   "station_changes": 0,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_A",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 3.53
+  },
+  {
+   "index": 221,
+   "seed": 56421,
+   "kind": "abusive",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 978,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.806,
+   "min_joint1_margin_deg": 90.52,
+   "station_changes": 0,
+   "refusals": [
+    "go D: the arm already faces D"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 9.44
+  },
+  {
+   "index": 222,
+   "seed": 56422,
+   "kind": "competent",
+   "start": "STATION_C",
+   "target": "STATION_B",
+   "ticks": 159,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 26.67,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.65
+  },
+  {
+   "index": 223,
+   "seed": 56423,
+   "kind": "wander",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 218,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 28.0,
+   "station_changes": 2,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.69
+  },
+  {
+   "index": 224,
+   "seed": 56424,
+   "kind": "abusive",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 681,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.009,
+   "min_joint1_margin_deg": 93.25,
+   "station_changes": 0,
+   "refusals": [
+    "go A: the arm already faces A",
+    "go B: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_A",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 5.36
+  },
+  {
+   "index": 225,
+   "seed": 56425,
+   "kind": "competent",
+   "start": "STATION_D",
+   "target": "STATION_C",
+   "ticks": 225,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 31.63,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.08
+  },
+  {
+   "index": 226,
+   "seed": 56426,
+   "kind": "wander",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 284,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.104,
+   "min_joint1_margin_deg": 25.19,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.07
+  },
+  {
+   "index": 227,
+   "seed": 56427,
+   "kind": "abusive",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 698,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.844,
+   "min_joint1_margin_deg": 2.06,
+   "station_changes": 0,
+   "refusals": [
+    "go C: the arm already faces C",
+    "go B: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 6.01
+  },
+  {
+   "index": 228,
+   "seed": 56428,
+   "kind": "competent",
+   "start": "STATION_C",
+   "target": "STATION_B",
+   "ticks": 210,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 22.85,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.8
+  },
+  {
+   "index": 229,
+   "seed": 56429,
+   "kind": "wander",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 362,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.072,
+   "min_joint1_margin_deg": 28.08,
+   "station_changes": 2,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.43
+  },
+  {
+   "index": 230,
+   "seed": 56430,
+   "kind": "abusive",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 682,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.041,
+   "min_joint1_margin_deg": 93.25,
+   "station_changes": 0,
+   "refusals": [
+    "go A: the arm already faces A",
+    "go B: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_A",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 5.23
+  },
+  {
+   "index": 231,
+   "seed": 56431,
+   "kind": "competent",
+   "start": "STATION_D",
+   "target": "STATION_C",
+   "ticks": 182,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 29.73,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.3
+  },
+  {
+   "index": 232,
+   "seed": 56432,
+   "kind": "wander",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 198,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.113,
+   "min_joint1_margin_deg": 94.44,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_A",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 3.97
+  },
+  {
+   "index": 233,
+   "seed": 56433,
+   "kind": "abusive",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 743,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.842,
+   "min_joint1_margin_deg": 90.52,
+   "station_changes": 0,
+   "refusals": [
+    "go D: the arm already faces D",
+    "go C: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": null,
+    "reset": "the block is outside station D's pick area",
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 7.5
+  },
+  {
+   "index": 234,
+   "seed": 56434,
+   "kind": "competent",
+   "start": "STATION_D",
+   "target": "STATION_C",
+   "ticks": 174,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 27.8,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 3.78
+  },
+  {
+   "index": 235,
+   "seed": 56435,
+   "kind": "wander",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 199,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.124,
+   "min_joint1_margin_deg": 107.72,
+   "station_changes": 0,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_A",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 3.41
+  },
+  {
+   "index": 236,
+   "seed": 56436,
+   "kind": "abusive",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 672,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.844,
+   "min_joint1_margin_deg": 2.07,
+   "station_changes": 0,
+   "refusals": [
+    "go C: the arm already faces C",
+    "go B: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.85
+  },
+  {
+   "index": 237,
+   "seed": 56437,
+   "kind": "competent",
+   "start": "STATION_B",
+   "target": "STATION_A",
+   "ticks": 162,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 27.97,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_A",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 3.73
+  },
+  {
+   "index": 238,
+   "seed": 56438,
+   "kind": "wander",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 315,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.077,
+   "min_joint1_margin_deg": 89.67,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.58
+  },
+  {
+   "index": 239,
+   "seed": 56439,
+   "kind": "abusive",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 683,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.532,
+   "min_joint1_margin_deg": 2.05,
+   "station_changes": 0,
+   "refusals": [
+    "go B: the arm already faces B",
+    "go C: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.25
+  },
+  {
+   "index": 240,
+   "seed": 56440,
+   "kind": "competent",
+   "start": "STATION_C",
+   "target": "STATION_D",
+   "ticks": 208,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 28.03,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 3.99
+  },
+  {
+   "index": 241,
+   "seed": 56441,
+   "kind": "wander",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 306,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.038,
+   "min_joint1_margin_deg": 16.04,
+   "station_changes": 3,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.53
+  },
+  {
+   "index": 242,
+   "seed": 56442,
+   "kind": "abusive",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 681,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.844,
+   "min_joint1_margin_deg": 2.06,
+   "station_changes": 0,
+   "refusals": [
+    "go C: the arm already faces C",
+    "go D: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.87
+  },
+  {
+   "index": 243,
+   "seed": 56443,
+   "kind": "competent",
+   "start": "STATION_D",
+   "target": "STATION_C",
+   "ticks": 155,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 28.27,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 3.88
+  },
+  {
+   "index": 244,
+   "seed": 56444,
+   "kind": "wander",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 217,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.154,
+   "min_joint1_margin_deg": 28.3,
+   "station_changes": 1,
+   "refusals": [
+    "go C: the arm already faces C"
+   ],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.43
+  },
+  {
+   "index": 245,
+   "seed": 56445,
+   "kind": "abusive",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 705,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.806,
+   "min_joint1_margin_deg": 90.52,
+   "station_changes": 0,
+   "refusals": [
+    "go D: the arm already faces D",
+    "go C: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": null,
+    "reset": "the block is outside station D's pick area",
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 7.52
+  },
+  {
+   "index": 246,
+   "seed": 56446,
+   "kind": "competent",
+   "start": "STATION_D",
+   "target": "STATION_C",
+   "ticks": 219,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 32.09,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 3.92
+  },
+  {
+   "index": 247,
+   "seed": 56447,
+   "kind": "wander",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 268,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 2.037,
+   "min_joint1_margin_deg": 4.17,
+   "station_changes": 0,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.56
+  },
+  {
+   "index": 248,
+   "seed": 56448,
+   "kind": "abusive",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 979,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.077,
+   "min_joint1_margin_deg": 93.25,
+   "station_changes": 0,
+   "refusals": [
+    "go A: the arm already faces A"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": null,
+    "reset": "the block is outside station A's pick area",
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 6.14
+  },
+  {
+   "index": 249,
+   "seed": 56449,
+   "kind": "competent",
+   "start": "STATION_D",
+   "target": "STATION_C",
+   "ticks": 218,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 31.57,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.21
+  },
+  {
+   "index": 250,
+   "seed": 56450,
+   "kind": "wander",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 302,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.088,
+   "min_joint1_margin_deg": 28.03,
+   "station_changes": 0,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.46
+  },
+  {
+   "index": 251,
+   "seed": 56451,
+   "kind": "abusive",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 720,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.844,
+   "min_joint1_margin_deg": 2.06,
+   "station_changes": 0,
+   "refusals": [
+    "go C: the arm already faces C",
+    "go D: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": null,
+    "reset": "the block is outside station C's pick area",
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.9
+  },
+  {
+   "index": 252,
+   "seed": 56452,
+   "kind": "competent",
+   "start": "STATION_D",
+   "target": "STATION_C",
+   "ticks": 164,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 27.95,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 3.91
+  },
+  {
+   "index": 253,
+   "seed": 56453,
+   "kind": "wander",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 258,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.175,
+   "min_joint1_margin_deg": 28.28,
+   "station_changes": 0,
+   "refusals": [
+    "go C: the arm already faces C",
+    "go C: the arm already faces C"
+   ],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.36
+  },
+  {
+   "index": 254,
+   "seed": 56454,
+   "kind": "abusive",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 715,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.076,
+   "min_joint1_margin_deg": 93.25,
+   "station_changes": 0,
+   "refusals": [
+    "go A: the arm already faces A",
+    "go B: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": null,
+    "reset": "block seen at 2 stations: STATION_A, STATION_D",
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.3
+  },
+  {
+   "index": 255,
+   "seed": 56455,
+   "kind": "competent",
+   "start": "STATION_B",
+   "target": "STATION_A",
+   "ticks": 211,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 24.4,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_A",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 3.99
+  },
+  {
+   "index": 256,
+   "seed": 56456,
+   "kind": "wander",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 224,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 28.26,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.38
+  },
+  {
+   "index": 257,
+   "seed": 56457,
+   "kind": "abusive",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 678,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.532,
+   "min_joint1_margin_deg": 2.09,
+   "station_changes": 0,
+   "refusals": [
+    "go B: the arm already faces B",
+    "go C: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.54
+  },
+  {
+   "index": 258,
+   "seed": 56458,
+   "kind": "competent",
+   "start": "STATION_B",
+   "target": "STATION_C",
+   "ticks": 219,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 17.33,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.23
+  },
+  {
+   "index": 259,
+   "seed": 56459,
+   "kind": "wander",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 339,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.113,
+   "min_joint1_margin_deg": 10.46,
+   "station_changes": 0,
+   "refusals": [
+    "go C: the arm already faces C"
+   ],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.38
+  },
+  {
+   "index": 260,
+   "seed": 56460,
+   "kind": "abusive",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 679,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.078,
+   "min_joint1_margin_deg": 92.42,
+   "station_changes": 0,
+   "refusals": [
+    "go A: the arm already faces A",
+    "go B: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_A",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 4.94
+  },
+  {
+   "index": 261,
+   "seed": 56461,
+   "kind": "competent",
+   "start": "STATION_A",
+   "target": "STATION_B",
+   "ticks": 167,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 27.76,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 3.67
+  },
+  {
+   "index": 262,
+   "seed": 56462,
+   "kind": "wander",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 382,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 1.399,
+   "min_joint1_margin_deg": 87.79,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.82
+  },
+  {
+   "index": 263,
+   "seed": 56463,
+   "kind": "abusive",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 682,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.532,
+   "min_joint1_margin_deg": 2.14,
+   "station_changes": 0,
+   "refusals": [
+    "go B: the arm already faces B",
+    "go C: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.43
+  },
+  {
+   "index": 264,
+   "seed": 56464,
+   "kind": "competent",
+   "start": "STATION_C",
+   "target": "STATION_B",
+   "ticks": 207,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 25.47,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.33
+  },
+  {
+   "index": 265,
+   "seed": 56465,
+   "kind": "wander",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 191,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.131,
+   "min_joint1_margin_deg": 19.2,
+   "station_changes": 0,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 3.75
+  },
+  {
+   "index": 266,
+   "seed": 56466,
+   "kind": "abusive",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 715,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.844,
+   "min_joint1_margin_deg": 2.06,
+   "station_changes": 0,
+   "refusals": [
+    "go C: the arm already faces C",
+    "go B: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": null,
+    "reset": "the block is outside station C's pick area",
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 6.05
+  },
+  {
+   "index": 267,
+   "seed": 56467,
+   "kind": "competent",
+   "start": "STATION_B",
+   "target": "STATION_A",
+   "ticks": 183,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 27.97,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_A",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 3.9
+  },
+  {
+   "index": 268,
+   "seed": 56468,
+   "kind": "wander",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 158,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.072,
+   "min_joint1_margin_deg": 112.32,
+   "station_changes": 0,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_A",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 3.41
+  },
+  {
+   "index": 269,
+   "seed": 56469,
+   "kind": "abusive",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 707,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.844,
+   "min_joint1_margin_deg": 2.06,
+   "station_changes": 0,
+   "refusals": [
+    "go C: the arm already faces C",
+    "go D: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": null,
+    "reset": "the block is outside station C's pick area",
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 6.51
+  },
+  {
+   "index": 270,
+   "seed": 56470,
+   "kind": "competent",
+   "start": "STATION_C",
+   "target": "STATION_B",
+   "ticks": 177,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 28.03,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.78
+  },
+  {
+   "index": 271,
+   "seed": 56471,
+   "kind": "wander",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 317,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.054,
+   "min_joint1_margin_deg": 111.0,
+   "station_changes": 0,
+   "refusals": [
+    "go D: the arm already faces D"
+   ],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.13
+  },
+  {
+   "index": 272,
+   "seed": 56472,
+   "kind": "abusive",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 749,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.806,
+   "min_joint1_margin_deg": 90.52,
+   "station_changes": 0,
+   "refusals": [
+    "go D: the arm already faces D",
+    "go C: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 7.54
+  },
+  {
+   "index": 273,
+   "seed": 56473,
+   "kind": "competent",
+   "start": "STATION_C",
+   "target": "STATION_B",
+   "ticks": 209,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 23.76,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.43
+  },
+  {
+   "index": 274,
+   "seed": 56474,
+   "kind": "wander",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 164,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.189,
+   "min_joint1_margin_deg": 2.46,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.37
+  },
+  {
+   "index": 275,
+   "seed": 56475,
+   "kind": "abusive",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 978,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.532,
+   "min_joint1_margin_deg": 2.1,
+   "station_changes": 0,
+   "refusals": [
+    "go B: the arm already faces B"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 6.94
+  },
+  {
+   "index": 276,
+   "seed": 56476,
+   "kind": "competent",
+   "start": "STATION_A",
+   "target": "STATION_B",
+   "ticks": 166,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 27.51,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 3.84
+  },
+  {
+   "index": 277,
+   "seed": 56477,
+   "kind": "wander",
+   "start": "STATION_D",
+   "target": null,
+   "ticks": 314,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.046,
+   "min_joint1_margin_deg": 18.79,
+   "station_changes": 2,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.99
+  },
+  {
+   "index": 278,
+   "seed": 56478,
+   "kind": "abusive",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 709,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.532,
+   "min_joint1_margin_deg": 2.14,
+   "station_changes": 0,
+   "refusals": [
+    "go B: the arm already faces B",
+    "go C: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": null,
+    "reset": "the block is outside station B's pick area",
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 6.34
+  },
+  {
+   "index": 279,
+   "seed": 56479,
+   "kind": "competent",
+   "start": "STATION_A",
+   "target": "STATION_B",
+   "ticks": 215,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 31.95,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.06
+  },
+  {
+   "index": 280,
+   "seed": 56480,
+   "kind": "wander",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 243,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.294,
+   "min_joint1_margin_deg": 19.02,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.93
+  },
+  {
+   "index": 281,
+   "seed": 56481,
+   "kind": "abusive",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 703,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.076,
+   "min_joint1_margin_deg": 74.92,
+   "station_changes": 0,
+   "refusals": [
+    "go A: the arm already faces A",
+    "go B: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": null,
+    "reset": "the block is outside station A's pick area",
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 5.69
+  },
+  {
+   "index": 282,
+   "seed": 56482,
+   "kind": "competent",
+   "start": "STATION_A",
+   "target": "STATION_B",
+   "ticks": 163,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 28.46,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 3.94
+  },
+  {
+   "index": 283,
+   "seed": 56483,
+   "kind": "wander",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 213,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.215,
+   "min_joint1_margin_deg": 27.97,
+   "station_changes": 0,
+   "refusals": [
+    "go B: the arm already faces B"
+   ],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 3.61
+  },
+  {
+   "index": 284,
+   "seed": 56484,
+   "kind": "abusive",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 695,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.532,
+   "min_joint1_margin_deg": 2.14,
+   "station_changes": 0,
+   "refusals": [
+    "go B: the arm already faces B",
+    "go C: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.53
+  },
+  {
+   "index": 285,
+   "seed": 56485,
+   "kind": "competent",
+   "start": "STATION_C",
+   "target": "STATION_D",
+   "ticks": 168,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 28.03,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_D",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_D",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.32
+  },
+  {
+   "index": 286,
+   "seed": 56486,
+   "kind": "wander",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 247,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.128,
+   "min_joint1_margin_deg": 27.97,
+   "station_changes": 0,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.45
+  },
+  {
+   "index": 287,
+   "seed": 56487,
+   "kind": "abusive",
+   "start": "STATION_C",
+   "target": null,
+   "ticks": 696,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.844,
+   "min_joint1_margin_deg": 2.06,
+   "station_changes": 0,
+   "refusals": [
+    "go C: the arm already faces C",
+    "go B: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 6.31
+  },
+  {
+   "index": 288,
+   "seed": 56488,
+   "kind": "competent",
+   "start": "STATION_C",
+   "target": "STATION_B",
+   "ticks": 186,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 24.36,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.92
+  },
+  {
+   "index": 289,
+   "seed": 56489,
+   "kind": "wander",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 213,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.042,
+   "min_joint1_margin_deg": 24.58,
+   "station_changes": 0,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.4
+  },
+  {
+   "index": 290,
+   "seed": 56490,
+   "kind": "abusive",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 687,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.532,
+   "min_joint1_margin_deg": 2.14,
+   "station_changes": 0,
+   "refusals": [
+    "go B: the arm already faces B",
+    "go A: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.73
+  },
+  {
+   "index": 291,
+   "seed": 56491,
+   "kind": "competent",
+   "start": "STATION_A",
+   "target": "STATION_B",
+   "ticks": 215,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 31.49,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.37
+  },
+  {
+   "index": 292,
+   "seed": 56492,
+   "kind": "wander",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 302,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.584,
+   "min_joint1_margin_deg": 10.85,
+   "station_changes": 0,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.2
+  },
+  {
+   "index": 293,
+   "seed": 56493,
+   "kind": "abusive",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 681,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.532,
+   "min_joint1_margin_deg": 2.14,
+   "station_changes": 0,
+   "refusals": [
+    "go B: the arm already faces B",
+    "go A: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.6
+  },
+  {
+   "index": 294,
+   "seed": 56494,
+   "kind": "competent",
+   "start": "STATION_B",
+   "target": "STATION_C",
+   "ticks": 156,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 27.8,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_C",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.84
+  },
+  {
+   "index": 295,
+   "seed": 56495,
+   "kind": "wander",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 227,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 24.29,
+   "station_changes": 2,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.89
+  },
+  {
+   "index": 296,
+   "seed": 56496,
+   "kind": "abusive",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 694,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.532,
+   "min_joint1_margin_deg": 2.14,
+   "station_changes": 0,
+   "refusals": [
+    "go B: the arm already faces B",
+    "go C: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": null,
+    "reset": "the block is outside station B's pick area",
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_C",
+    "destination": "STATION_A"
+   },
+   "seconds": 5.85
+  },
+  {
+   "index": 297,
+   "seed": 56497,
+   "kind": "competent",
+   "start": "STATION_C",
+   "target": "STATION_B",
+   "ticks": 209,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 23.84,
+   "station_changes": 1,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.4
+  },
+  {
+   "index": 298,
+   "seed": 56498,
+   "kind": "wander",
+   "start": "STATION_B",
+   "target": null,
+   "ticks": 281,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.0,
+   "min_joint1_margin_deg": 18.16,
+   "station_changes": 0,
+   "refusals": [],
+   "end": {
+    "reason": "handed back",
+    "forced": false,
+    "block_at": "STATION_B",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_B",
+    "destination": "STATION_A"
+   },
+   "seconds": 4.02
+  },
+  {
+   "index": 299,
+   "seed": 56499,
+   "kind": "abusive",
+   "start": "STATION_A",
+   "target": null,
+   "ticks": 678,
+   "max_step_mm": 10.0,
+   "max_outside_mm": 0.076,
+   "min_joint1_margin_deg": 89.31,
+   "station_changes": 0,
+   "refusals": [
+    "go A: the arm already faces A",
+    "go B: lift the block at least 5 cm first",
+    "done while holding"
+   ],
+   "end": {
+    "reason": "the driver left",
+    "forced": true,
+    "block_at": "STATION_A",
+    "reset": null,
+    "stopped": null
+   },
+   "command_result": {
+    "outcome": "success",
+    "stage": null,
+    "reason": "",
+    "found_at": "STATION_A",
+    "destination": "STATION_B"
+   },
+   "seconds": 5.09
+  }
+ ]
+}

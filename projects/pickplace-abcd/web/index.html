@@ -41,6 +41,45 @@
         </div>
       </form>
 
+      <section class="card drive" id="drive" aria-labelledby="drive-title">
+        <div class="card-head">
+          <h2 id="drive-title">Drive by hand</h2>
+          <span class="tag">keyboard · touch · gamepad</span>
+        </div>
+        <div id="drive-idle">
+          <p class="hint" id="drive-note">Take the controls to move the arm yourself. Typed commands wait until you hand back.</p>
+          <button type="button" class="primary wide" id="take" disabled>Take the controls</button>
+        </div>
+        <div id="drive-on" hidden>
+          <div class="drive-status" id="drive-status" aria-live="polite"></div>
+          <div class="pad">
+            <div class="stick" id="stick" role="application" aria-label="Move the hand: drag in any direction">
+              <div class="knob" id="knob"></div>
+            </div>
+            <div class="pad-buttons">
+              <button type="button" class="hold" data-hold="up" aria-label="Up (hold)">Up</button>
+              <button type="button" class="hold" data-hold="twist_left" aria-label="Turn the wrist left (hold)">⟲</button>
+              <button type="button" class="hold" data-hold="down" aria-label="Down (hold)">Down</button>
+              <button type="button" class="hold" data-hold="twist_right" aria-label="Turn the wrist right (hold)">⟳</button>
+              <button type="button" class="grip" id="grip">Grip</button>
+              <button type="button" class="chip" id="speed">Speed: medium</button>
+            </div>
+          </div>
+          <div class="go" id="go">
+            <span class="label">Go to</span>
+            <button type="button" class="chip" data-go="A">A</button>
+            <button type="button" class="chip" data-go="B">B</button>
+            <button type="button" class="chip" data-go="C">C</button>
+            <button type="button" class="chip" data-go="D">D</button>
+          </div>
+          <button type="button" class="primary wide" id="done">Done: hand back</button>
+          <p class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows move · <kbd>E</kbd> up · <kbd>Q</kbd> down ·
+            <kbd>Z</kbd>/<kbd>X</kbd> wrist · <kbd>Space</kbd> grip · <kbd>1</kbd>–<kbd>3</kbd> speed · <kbd>Esc</kbd> hand back.
+            Gamepad: left stick, RT/LT up/down, A grip, LB/RB speed, Start hand back.
+            “Go to” carries a held, lifted block to that station, or turns there with an empty hand.</p>
+        </div>
+      </section>
+
       <section class="card" aria-labelledby="plan-title">
         <div class="card-head">
           <h2 id="plan-title">Plan</h2>
@@ -64,7 +103,8 @@
       </section>
 
       <p class="foot">Simulation (PyBullet). The robot finds the red block with its camera, picks it with a trained
-        policy and places it in the target station's zone. <span id="planner-note"></span></p>
+        policy and places it in the target station's zone. Or take the controls and do it yourself: the arm stays inside
+        its workspace and speed limits whatever you press. <span id="planner-note"></span></p>
     </aside>
   </main>
 </body>
