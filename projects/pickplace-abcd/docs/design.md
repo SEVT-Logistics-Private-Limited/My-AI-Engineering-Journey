@@ -161,7 +161,7 @@ The live supervisor's own recoveries fired as usual (diagonal 88 in each sweep; 
 
 | Gate | Criterion | Result |
 |---|---|---|
-| E0 | No reused live module calls PyBullet outside scene / controller / camera | PASS: 17 live modules reached, 0 bypasses |
+| E0 | No reused live module calls PyBullet outside scene / controller / camera | PASS: 17 live modules reached, 0 bypasses (rechecked 21 Dec 2026 with manual control: still 17, 0 bypasses) |
 | E-IK | 4 × 1,000 reachable targets: joint 1 = front + θ, joints 2–7 equal, within 1e-4 rad | PASS: max error 2.35e-08 rad |
 | E2-free | Contact-free motion per station vs the front: 0 contacts, within 1 mm | PASS: 0 contact ticks, max 0.000 mm over 2,586 ticks |
 | E1 | Station env at 0° vs the live env, camera, pure live loop: bit-identical | PASS: 300/300 bit-identical (both 300/300 success) |
@@ -172,6 +172,7 @@ Earlier runs, each stopped by one failure and rerun on fresh seeds after the fix
 ## Phase 3: four cameras and the station world
 
 - **Station world (`world.py`):** the four drop zones drawn on the floor, one colour per station. Visual only: no collision shape and no mass, so the physics is bit-identical with or without them (`test_station_world_leaves_the_physics_bit_identical`). E0 allows `world` for that reason.
+- **Manual control and E0 (21 Dec 2026):** manual control (`manual.py`, web demo) takes only the live teleop's pure input mapping (`CONTROLS`, `TeleopState`, `to_action`); the `teleop` module also runs the live web app's own simulator, so E0 does not follow it and refuses any other name imported from it (`boundary.LIVE_PURE`, `test_e0_only_the_pure_teleop_names_may_be_imported`). Its joint solve (`motion.solve_pose`, F18) sets joint states between a saved and a restored world, inside `motion`, which E0 already allows.
 - **Station cameras (`cameras.StationCameras`):** one live camera per station, turned with it (eye, target and up). Built on first use; only the cameras a step needs are rendered.
 - **Neighbour masks (D5a):** each mask is the neighbour's box grown by the cube's reach, from the floor to the cube's height. `FramedCamera` projects it with the live detector's own camera model, fills it, grows it by one pixel and blacks those pixels out before anything reads the image. Each station masks 38 pixels: a sliver at one image corner. A test checks that no point of the station's own grown box, floor or cube height, is ever masked.
 - **FIND (`StationCameras.find`):** renders all four cameras and names the station only if exactly one camera sees the block. Otherwise it says why (`no block at any station` or `block seen at N stations`), which is a `perception` failure.

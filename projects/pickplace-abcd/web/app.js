@@ -3,6 +3,7 @@
 import * as THREE from "/live/vendor/three/three.module.min.js";
 import { RoundedBoxGeometry } from "/live/vendor/three/RoundedBoxGeometry.js";
 import { Viewer } from "/live/viewer3d.js";
+import { createDrive } from "./drive.js";
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -19,6 +20,7 @@ const token = new URLSearchParams(location.hash.slice(1)).get("token") || "";
 
 let ws = null, viewer = null, sceneKey = null, stationViz = new Map(), status = {}, retry = 0, pingTimer = null;
 let tally = { done: 0, stopped: 0, refused: 0 };
+const drive = createDrive({ send, toast, onChange: () => refreshStatus() });
 const pending = { text: null };
 
 // ------------------------------------------------------------------ connection
@@ -37,6 +39,7 @@ function connect() {
   };
   ws.onclose = (e) => {
     clearInterval(pingTimer);
+    drive.disconnect();
     setControls(false);
     if (e.reason === "token") return setPill("bad", "Link not valid");
     if (e.reason === "idle") {           // no command for a while: stay closed so the app can scale to zero
@@ -67,6 +70,8 @@ function dispatch(msg) {
     case "step": return on.step(msg);
     case "result": return on.result(msg);
     case "block": return on.block(msg);
+    case "manual": return drive.manual(msg);
+    case "drive": return drive.you(!!msg.you);
     case "error": return on.error(msg);
     default: return undefined;   // pong and anything unknown
   }
@@ -93,10 +98,7 @@ const on = {
   status(msg) {
     status = msg;
     const p = msg.planner || {};
-    if (!msg.ready) setPill("wait", "Robot starting…");
-    else if (msg.busy) setPill("busy", "Robot working");
-    else setPill("ok", `Ready · ${msg.viewers} watching`);
-    setControls(msg.ready && !msg.busy);
+    refreshStatus();
     highlight(msg.block_at, null);
     els.plannerNote.textContent = p.mode === "service"
       ? (p.healthy ? `Sentences are read by the planner service${p.version ? ` v${p.version}` : ""}.`
@@ -238,6 +240,23 @@ const letter = (station) => (station ? station.replace("STATION_", "") : "?");
 function setPill(tone, text) {
   els.status.dataset.tone = tone;
   els.statusText.textContent = text;
+}
+
+function refreshStatus() {
+  const msg = status;
+  if (ws?.readyState !== 1) return;
+  if (!msg.ready) setPill("wait", "Robot starting…");
+  else if (drive.mine) setPill("busy", "You are driving");
+  else if (msg.driving) setPill("busy", "Someone is driving");
+  else if (msg.busy) setPill("busy", "Robot working");
+  else setPill("ok", `Ready · ${msg.viewers} watching`);
+  setControls(!!msg.ready && !msg.busy);
+  const note = !msg.ready ? "The robot is starting."
+    : drive.mine ? ""
+      : msg.driving ? "Someone else is driving. You can take the controls when they hand back."
+        : msg.busy ? "The robot is busy with a command; take the controls when it is done."
+          : "Take the controls to move the arm yourself. Typed commands wait until you hand back.";
+  drive.enable(!!msg.ready && !msg.busy && !msg.driving, note);
 }
 
 function setControls(enabled) {

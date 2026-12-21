@@ -16,10 +16,21 @@ Browser -> server (JSON text, at most 4 KiB):
     {"type":"hello","token":"..."}                      first
     {"type":"instruct","text":"move the block to C"}    at most 200 characters, one every 3 s per page
     {"type":"new_block","station":"STATION_B"|null}     a fresh world (idle only)
+    {"type":"drive","on":true|false}                    take the controls (idle, nobody driving) / hand back
+    {"type":"controls","held":["forward","up",...]}     the driver's held controls, resent every 100 ms
+    {"type":"event","name":"toggle_gripper"|"speed","value":0..2}
+    {"type":"go","station":"STATION_C"}                 the driver: carry the held block there, or turn there
     {"type":"ping"}
 Server -> browser: ``scene`` (first), ``status``, ``state`` (24 Hz while the arm moves, 1 Hz idle), ``command``,
-``plan``, ``step``, ``result``, ``block``, ``error`` ({"code","message"}). A page that joins mid-command is sent the
-command's messages so far. The protocol carries instructions and station names only: no path to files or code.
+``plan``, ``step``, ``result``, ``block``, ``manual`` (manual control's status, to every page), ``drive``
+({"you": true|false}: to the page that asked), ``error`` ({"code","message"}). A page that joins mid-command is sent
+the command's messages so far. The protocol carries instructions, control names and station names only: no path to
+files or code.
+
+Manual control: one driver at a time, and never during a command (typed commands wait until the driver hands back).
+Only the driver's control messages are accepted, at most ``CONTROL_RATE`` a second. The driver is handed back by
+force (the gripper opens where it is) after ``DRIVE_IDLE_S`` without input, after ``DRIVE_MAX_S`` in all, or when
+its page leaves.
 """
 
 from __future__ import annotations
@@ -45,6 +56,7 @@ import httpx
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse, Response
 
+from ..controls import EVENTS, HELD, SPEED
 from .worker import WorkerHandle
 
 log = logging.getLogger("pickplace_abcd.web")
@@ -59,10 +71,15 @@ SILENCE_S = 90.0               # a page pings every 20 s
 IDLE_S = 600.0                 # no command from a page for this long: it is closed ("idle"); pings do not count
 PLANNER_PORT = 8100
 PLANNER_CHECK_S = 30.0
+DRIVE_IDLE_S = 60.0            # the driver touches nothing for this long: handed back
+DRIVE_MAX_S = 300.0            # one drive at most this long, so others get a turn
+DRIVE_GAP_S = 2.0              # take / hand back at most this often per page
+CONTROL_RATE = 40.0            # control messages per second per driver (the page sends ~10 plus key changes)
+SPEEDS = 3                     # teleop.speeds
 STATIONS = ("STATION_A", "STATION_B", "STATION_C", "STATION_D")
 # The page's own files, and the live project's viewer files it uses (served read-only from the live checkout, never
 # copied or edited). Requests only look up these fixed tables, built at start: no request text becomes a path.
-PAGE_FILES = ("app.js", "style.css")
+PAGE_FILES = ("app.js", "drive.js", "style.css")
 LIVE_FILES = ("viewer3d.js", "models/panda.glb")
 LIVE_DIRS = ("vendor/three",)                     # its .js files
 PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
@@ -119,8 +136,20 @@ class Client:
         self.wake = asyncio.Event()
         self.last_instruct = 0.0
         self.last_rx = time.monotonic()
-        self.last_active = self.last_rx        # joined, or last instruct / new_block
+        self.last_active = self.last_rx        # joined, or last instruct / new_block / control input
+        self.last_drive = 0.0
+        self.last_input = 0.0                  # the driver's last non-empty control
+        self.bucket, self.bucket_t = CONTROL_RATE, self.last_rx
         self.closing = False
+
+    def allow_control(self, now: float) -> bool:
+        """Token bucket: at most ``CONTROL_RATE`` control messages a second (bursts up to one second's worth)."""
+        self.bucket = min(CONTROL_RATE, self.bucket + (now - self.bucket_t) * CONTROL_RATE)
+        self.bucket_t = now
+        if self.bucket < 1.0:
+            return False
+        self.bucket -= 1.0
+        return True
 
     def push(self, text: str, is_state: bool = False) -> None:
         if self.closing:
@@ -161,6 +190,11 @@ class Hub:
         self.current: list[str] = []          # this command's messages so far (for pages that join mid-command)
         self.last_state: str | None = None
         self.next_id = 0
+        self.driver: Client | None = None     # the page that asked for (or has) the controls
+        self.driving = False                  # manual control is on in the worker
+        self.drive_started = 0.0
+        self.drive_ending = False             # a hand-back was sent; waiting for the worker
+        self.last_manual: str | None = None   # the drive's latest status (for pages that join mid-drive)
         self.planner_proc: subprocess.Popen | None = None
         self.planner_info: dict[str, Any] = {"mode": "service" if planner_url or planner_dir else "rules"}
         self.counts: Counter = Counter()
@@ -222,8 +256,11 @@ class Hub:
         if self.busy:
             self._broadcast({"type": "result", "outcome": "stopped", "stage": "error", "refused": False,
                              "reason": "the simulation restarted", "block_at": None})
+        if self.driver is not None or self.driving:
+            self._broadcast({"type": "manual", "on": False, "stopped": "error", "reason": "the simulation restarted"})
         self.busy = False
         self.current = []
+        self._end_drive()
         self._status()
         with contextlib.suppress(Exception):
             self.worker.stop(1.0)
@@ -247,6 +284,7 @@ class Hub:
             return
         if kind == "idle":
             self.busy, self.current = False, []
+            self._end_drive()
             self.block_at = payload.get("block_at", self.block_at)
             self._status()
             return
@@ -258,6 +296,17 @@ class Hub:
             return
         if kind == "block":
             self.block_at = payload["station"]
+        if kind == "manual":
+            if payload.get("on"):
+                if not self.driving:
+                    self.driving, self.drive_started = True, time.monotonic()
+                    self.counts["drives"] += 1
+                    self._status()
+            else:
+                self.driving = False
+                self.counts[f"drive_end_{payload.get('stopped') or ('reset' if payload.get('reset') else 'ok')}"] += 1
+                log.info(json.dumps({"event": "drive_end", **{k: payload.get(k) for k in (
+                    "reason", "stopped", "forced", "reset", "block_at", "stats")}}, default=str))
         if kind == "result":
             self.counts["commands"] += 1
             self.counts[f"outcome_{payload.get('stage') or 'success'}"] += 1
@@ -265,6 +314,8 @@ class Hub:
                 "outcome", "stage", "refused", "reason", "found_at", "destination", "answer_source", "answer_detail",
                 "error_code", "seconds", "robot_seconds")}}))
         text = self._broadcast({"type": kind, **payload})
+        if kind == "manual":
+            self.last_manual = text if payload.get("on") else None
         if self.busy and kind in ("command", "plan", "step"):
             self.current.append(text)
 
@@ -274,9 +325,22 @@ class Hub:
             c.push(text)
         return text
 
+    def _end_drive(self) -> None:
+        if self.driver is not None:
+            self.driver.push(json.dumps({"type": "drive", "you": False}))
+        self.driver, self.driving, self.drive_ending, self.last_manual = None, False, False, None
+
+    def end_drive(self, reason: str, force: bool = True) -> None:
+        """Ask the worker to hand back (forced: the gripper opens where it is). Once per drive when forced."""
+        if self.driver is None or (force and self.drive_ending):
+            return
+        self.drive_ending = self.drive_ending or force
+        self.worker.send("drive_stop", force, reason)
+
     def status(self) -> dict:
         return {"type": "status", "ready": self.ready, "busy": self.busy, "block_at": self.block_at,
-                "viewers": len(self.clients), "planner": self.planner_info}
+                "viewers": len(self.clients), "planner": self.planner_info,
+                "driving": self.driver is not None}
 
     def _status(self) -> None:
         self._broadcast(self.status())
@@ -296,6 +360,10 @@ class Hub:
                 return self._error(client, "bad_text", f"Type an instruction of 1-{MAX_TEXT} characters.")
             if not self.ready:
                 return self._error(client, "starting", "The robot is starting; try again in a few seconds.")
+            if self.driver is client:
+                return self._error(client, "driving", "Hand back the controls first (Done), then type a command.")
+            if self.driver is not None:
+                return self._error(client, "busy", "Someone is driving the arm; type when they hand back.")
             if self.busy:
                 return self._error(client, "busy", "The robot is busy with another command; watch it finish.")
             if now - client.last_instruct < INSTRUCT_GAP_S:
@@ -316,7 +384,68 @@ class Hub:
             self._status()
             self.worker.send("new", station)
             return
+        if kind == "drive":
+            return self._drive(client, msg.get("on"))
+        if kind in ("controls", "event", "go"):
+            return self._control(client, kind, msg)
         self._error(client, "bad_message", "Unknown message.")
+
+    def _drive(self, client: Client, on: Any) -> None:
+        now = time.monotonic()
+        if not isinstance(on, bool):
+            return self._error(client, "bad_message", "drive: on must be true or false.")
+        if now - client.last_drive < DRIVE_GAP_S:
+            return self._error(client, "rate", "One moment, please.")
+        client.last_drive = client.last_active = now
+        if not on:
+            if self.driver is not client:
+                return self._error(client, "not_driver", "You do not have the controls.")
+            return self.end_drive("handed back", force=False)
+        if not self.ready:
+            return self._error(client, "starting", "The robot is starting; try again in a few seconds.")
+        if self.driver is client:
+            return
+        if self.driver is not None:
+            return self._error(client, "busy", "Someone else is driving the arm; wait for them to hand back.")
+        if self.busy:
+            return self._error(client, "busy", "The robot is busy with a command; take the controls when it is done.")
+        self.driver, self.busy, self.current, self.drive_ending = client, True, [], False
+        client.last_input = now
+        client.push(json.dumps({"type": "drive", "you": True}))
+        self._status()
+        self.worker.send("drive_start")
+
+    def _control(self, client: Client, kind: str, msg: dict) -> None:
+        if self.driver is not client or self.drive_ending:
+            if kind == "controls":
+                return                                 # resends in flight as a drive ends: nothing to say
+            return self._error(client, "not_driver", "You do not have the controls.")
+        now = time.monotonic()
+        if not client.allow_control(now):
+            return                                     # over the rate: dropped (the next resend catches up)
+        if kind == "controls":
+            held = msg.get("held")
+            if (not isinstance(held, list) or len(held) > len(HELD)
+                    or not all(isinstance(h, str) and h in HELD for h in held)):
+                return self._error(client, "bad_message", "controls: held must list known control names.")
+            if held:
+                client.last_input = client.last_active = now
+            return self.worker.send("controls", sorted(set(held)))
+        client.last_input = client.last_active = now
+        if kind == "event":
+            name, value = msg.get("name"), msg.get("value")
+            if name not in EVENTS:
+                return self._error(client, "bad_message", "event: toggle_gripper or speed.")
+            if name == SPEED:
+                if not (isinstance(value, int) and not isinstance(value, bool) and 0 <= value < SPEEDS):
+                    return self._error(client, "bad_message", f"speed: 0-{SPEEDS - 1}.")
+            else:
+                value = None
+            return self.worker.send("event", name, value)
+        station = msg.get("station")
+        if station not in STATIONS:
+            return self._error(client, "bad_station", "Pick station A, B, C or D.")
+        self.worker.send("go", station)
 
     def _error(self, client: Client, code: str, message: str) -> None:
         client.push(json.dumps({"type": "error", "code": code, "message": message}))
@@ -427,6 +556,8 @@ def create_app(token: str | None = None, public: bool | None = None, planner_url
             client.push(json.dumps({"type": "scene", **hub.scene}, separators=(",", ":")))
         for text in hub.current:
             client.push(text)
+        if hub.driving and hub.last_manual is not None:
+            client.push(hub.last_manual)
         if hub.last_state is not None:
             client.push(hub.last_state, is_state=True)
         hub._status()
@@ -450,6 +581,8 @@ def create_app(token: str | None = None, public: bool | None = None, planner_url
             client.closing = True
             client.wake.set()
             hub.clients.discard(client)
+            if hub.driver is client:
+                hub.end_drive("the driver left")
             sender.cancel()
             with contextlib.suppress(BaseException):
                 await sender
@@ -478,6 +611,12 @@ async def _housekeeping(hub: Hub) -> None:
                 c.closing = True
                 log.info(json.dumps({"event": "idle_close", "after_s": round(now - c.last_active)}))
                 await _close(c.ws, 4000, "idle")
+        d = hub.driver
+        if d is not None and hub.driving and not hub.drive_ending:
+            if now - d.last_input > DRIVE_IDLE_S:
+                hub.end_drive(f"no input for {DRIVE_IDLE_S:.0f} s")
+            elif now - hub.drive_started > DRIVE_MAX_S:
+                hub.end_drive(f"time is up ({DRIVE_MAX_S / 60:.0f} minutes a turn)")
         if now - last_check >= PLANNER_CHECK_S or (hub.planner_url and hub.planner_info.get("healthy") is None):
             last_check = now
             await hub.check_planner()

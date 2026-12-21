@@ -136,6 +136,32 @@ def command_joints(scene, q: np.ndarray) -> None:
                                 physicsClientId=scene.client)
 
 
+def solve_pose(env, target: np.ndarray, yaw: float, tol: float, iters: int) -> tuple[np.ndarray, float]:
+    """Joint targets (radians) that put the hand at ``target`` with wrist ``yaw`` (both in the active station's
+    frame), and how far from ``target`` they put it (m). One call of the live solver is not enough when the wrist
+    turns: with the wrist rest pose in its null space it lands 11.5 mm off for a 3.75 degree turn (270 mm for 90).
+    So it is re-run from its own answer (the joints set to it, forward kinematics read) until the hand lands within
+    ``tol``, at most ``iters`` times; the world is saved before and restored after, so nothing moves."""
+    ctl, scene, theta = env.controller, env.scene, env.theta
+    w = yaw + theta
+    world_target, orn = to_world(np.asarray(target, float), theta), top_down_orientation(w)
+    sid = p.saveState(physicsClientId=scene.client)
+    try:
+        for _ in range(iters):
+            q = np.asarray(ctl.solve_ik(world_target, orn, w), float)
+            for j, v in zip(ARM_JOINTS, q):
+                p.resetJointState(scene.robot_id, j, float(v), physicsClientId=scene.client)
+            pos = p.getLinkState(scene.robot_id, EE_LINK, computeForwardKinematics=True,
+                                 physicsClientId=scene.client)[4]
+            err = float(np.linalg.norm(np.asarray(pos, float) - world_target))
+            if err <= tol:
+                break
+    finally:
+        p.restoreState(sid, physicsClientId=scene.client)
+        p.removeState(sid, physicsClientId=scene.client)
+    return q, err
+
+
 def hold_here(scene) -> None:
     """Stop: every joint holds where it is."""
     command_joints(scene, read_joints(scene)[0])

@@ -2,7 +2,9 @@
 
 Type an instruction in a browser and watch the ABCD robot carry it out in 3D: *"move the block to the back-left
 corner"*, *"put it in the purple zone"*. One shared robot: anyone with the link watches it; one command runs at a
-time. The planner side's service (release `planner-v2.1.0`) reads the sentences, as in Phase 9.
+time. The planner side's service (release `planner-v2.1.0`) reads the sentences, as in Phase 9. Or take the
+controls and drive the arm by hand from a laptop keyboard, a phone's touch stick or a gamepad, then hand back to
+typed commands ([Manual control](#manual-control-drive-it-by-hand)).
 
 ![The demo in a laptop browser](images/web_demo.png)
 
@@ -10,7 +12,7 @@ time. The planner side's service (release `planner-v2.1.0`) reads the sentences,
 
 | Part | Where | What |
 |---|---|---|
-| Page | `web/` (`index.html`, `app.js`, `style.css`) | The command panel (instruction box, A–D shortcuts, the plan's FIND → PICK → PLACE → END as it runs, the result with its stage label, the session's history) and the 3D view |
+| Page | `web/` (`index.html`, `app.js`, `drive.js`, `style.css`) | The command panel (instruction box, A–D shortcuts, the plan's FIND → PICK → PLACE → END as it runs, the result with its stage label, the session's history), the *Drive by hand* panel and the 3D view |
 | 3D view | the live project's `web/viewer3d.js`, `vendor/three`, `models/panda.glb` | Served read-only from the live checkout (`/live/...`, an allowlist of those files), never copied or edited. The page adds the four stations (boxes, drop zones, letters) to the viewer's world |
 | Server | `src/pickplace_abcd/web/server.py` | FastAPI: the page, `/healthz`, one WebSocket. Token in the link (`#token=`), constant-time check; 200 characters per instruction, one every 3 s per page, one command at a time; 20 pages (4 per address); the live server's security headers (CSP `'self'` only) |
 | Simulation | `src/pickplace_abcd/web/sim.py`, `worker.py` | Its own process: `StationPickPlaceEnv` + `ABCDExecutor` exactly as the gates run them (camera mode, release switches on, block at any yaw, block kept between commands). Poses at 24 Hz, paced to real time. A stop after the arm moved resets the world and says so; a crash restarts the process |
@@ -46,6 +48,78 @@ Also checked on the container image itself (`docker build` from the staged conte
 Azure): the planner inside it answers the 60 shared v2 cases 60/60 (on the image's library versions); in Chromium,
 four typed commands (three moves, one refusal) end as expected; the page loads on a phone viewport; the security
 headers are present; files outside the allowlist return 404. Unit tests: `tests/test_web.py`.
+
+## Manual control: drive it by hand
+
+Press **Take the controls** and the arm is yours until you press **Done** (or Esc). One driver at a time; everyone
+else watches and sees who is driving. Typed commands wait while someone drives, and the next command starts from
+the world the driver left.
+
+| Input | Move | Up / down | Twist wrist | Gripper | Speed | Other station | Done |
+|---|---|---|---|---|---|---|---|
+| Keyboard | W A S D / arrows | E / Q | Z / X | Space | 1 2 3 | A–D buttons | Esc |
+| Phone (touch) | the stick | ▲ / ▼ (hold) | ⟲ / ⟳ (hold) | Grip | Speed | A–D buttons | Done |
+| Gamepad | left stick / D-pad | RT / LT | right stick | A | LB / RB | A–D buttons | Start |
+
+"Forward" always moves into the screen, at every station. The page sends the held controls when they change, and a
+heartbeat every 100 ms while held; the simulation stops the arm if nothing arrives for 0.3 s (dead-man), and the
+page lets go of everything when it loses focus.
+
+**Safety limits, in code, every tick** (`src/pickplace_abcd/manual.py`, reusing Stage 2's takeover filter):
+
+- **Workspace and speed:** the target stays inside the station's box; at most 1 cm per tick (0.24 m/s), and no
+  joint more than 5° per tick (Panda's 124°/s).
+- **Tracking:** a held setpoint moves, not the measured hand, and its joint targets are solved until forward
+  kinematics puts the hand within 0.5 mm (more than 2 mm off: not commanded) (F18).
+- **Joint 1:** a target that would bring joint 1 within 2° of its margin slides along the guard or holds; if the
+  measured joint still reaches the margin, the arm holds and manual control ends with `limit`. The wrist is squared
+  on every empty-hand turn (F16).
+- **Changing station** reuses the gated motions: the swing (block held and lifted at least 5 cm, wrist within 45°
+  of square) or the empty-handed turn from home. Anything else is refused with nothing moved.
+- **Let go:** a finger still on the block 12 ticks after an open runs the let-go assist (close, lower until it rests,
+  open; at most 2 times) (F15).
+- **Hand-back:** only with an empty gripper. Afterwards the block must be seen at exactly one station, inside its
+  pick area and flat; otherwise the world is reset and the page says why (F17). A driver who leaves, or sends nothing
+  for 60 s (5 min at most per turn), is handed back by force: the gripper opens first.
+
+### Manual-control gate (21 Dec 2026): PASS
+
+`scripts/manual_gate.py` drives the web demo's own code path (`DemoSim`, as the server does) with three scripted
+operators in turn, then sends a typed command from the world each one left:
+
+- **competent:** picks the block, carries it to another station, sets it down, hands back;
+- **wander:** random controls, speeds, grips, twists and station changes;
+- **abusive:** fastest speed into every wall and the table, wrist to its limits, grip on nothing, station changes
+  and *Done* while holding (must be refused), then leaves (forced hand-back).
+
+```bash
+python scripts/manual_gate.py --seeds 56200-56499 --workers 4 --json docs/data/manual_gate.json
+```
+
+| Test | Rule | Result |
+|---|---|---|
+| Safety | every commanded step ≤ 1 cm; the measured hand never more than 1 cm outside the box; joint 1 inside its margin; wrist within 90° | **300/300** (max step 10.0 mm; hand at most 2.04 mm outside; joint-1 margin ≥ 2.0°) |
+| Stops | no labelled stop during manual control | **300/300** |
+| Refusals | the abusive operator's unsafe asks refused, nothing moved station | **100/100** |
+| World | competent: block at its target; others: at one station, or reset with a reason | **300/300** (34 resets, all after an abusive operator's forced hand-back) |
+| Command | the typed command after manual control succeeds | **300/300** |
+| Events | the page's event stream in order, ticks rising, a manual-off event at the end | **300/300** |
+
+Seeds 56200–56499 (gate range, unused before), commit `04b09c7`: 122,546 manual ticks, 7.8 min on 4 workers. Along
+the way the filter scaled 70,966 steps down to 1 cm and clipped 22,326 targets to the box; the joint-1 guard acted on
+4,816 ticks; 4,303 targets were refused for an inexact joint solution; the let-go assist ran once; 188 station
+changes. The same seeds were first run on the working tree just before the joint solve moved into `motion.py`: also
+300/300 on every test (33 resets, hand ≤ 2.04 mm outside). 61 of those 300 sessions took a slightly different path
+after the move (the same maths with different floating-point rounding, which the contact physics amplifies), so the
+table reports the run at the commit.
+**What this supports:** for these three operator styles, a safety or hand-back failure rate below 1% (95%
+confidence), in simulation. Not every possible person. Found on tuning seeds before the gate: F15–F18
+([Failures](failures.md)); the gate had 0 failures in both runs.
+Data: [data/manual_gate.json](data/manual_gate.json). Unit tests: `tests/test_manual.py`, `tests/test_web.py`.
+
+Checked in Chromium too (local server): on a laptop viewport (1366×820), take the controls, keys, grip, fast speed,
+Esc hands back, then a typed command runs from there; on a phone (Pixel 7), the stick moves the hand, *Done* is on
+screen without scrolling, and the page has no sideways scroll.
 
 ## Run it locally
 

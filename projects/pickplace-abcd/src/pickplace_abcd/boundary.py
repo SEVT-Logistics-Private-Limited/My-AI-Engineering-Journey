@@ -4,6 +4,11 @@ The adapters turn every world-frame value that passes through ``scene``, ``contr
 module that called PyBullet directly would bypass them and see the real world frame. This scans, by parsing the
 source (nothing is imported or run), every live module the station environment and the gate scripts can reach,
 and reports each one that imports ``pybullet`` other than the three the adapters wrap.
+
+One live module is reused for a few pure names only: ``teleop`` (the live web app, which also runs its own
+simulator) for its input mapping, ``CONTROLS``, ``TeleopState`` and ``to_action`` (held keys -> a hand step, numpy
+only), used by manual control. ``LIVE_PURE`` lists them; importing any other name from such a module is a bypass,
+and the module is not followed further.
 """
 
 from __future__ import annotations
@@ -29,7 +34,10 @@ LIVE_SCRIPTS = (LIVE_PROJECT / "scripts" / "evaluate.py",)
 # environment imports it), and the station world (it draws the drop zones as visual-only bodies with no collision
 # shape and no mass, so they cannot touch the physics: test_world.py checks both), and the scripted joint-1 moves
 # (motion.turn_to commands joint positions directly; the live controller only commands hand poses).
+# motion.solve_pose also sets joint states, between a saved and a restored world, to iterate the IK for manual control.
 OWN_ALLOWED = frozenset({"adapters", "equivalence", "motion", "world"})
+# Live modules this project takes only pure names from (see the module docstring), and the names allowed.
+LIVE_PURE = {"teleop": frozenset({"CONTROLS", "TeleopState", "to_action"})}
 SIM_MODULES = frozenset({"pybullet", "pybullet_data", "pybullet_utils", "pybullet_envs"})
 
 
@@ -71,6 +79,26 @@ def _imports(path: Path) -> tuple[set[str], set[str]]:
     return live, other
 
 
+def _pure_imports(path: Path) -> dict[str, set[str]]:
+    """Names one source file imports from each ``LIVE_PURE`` module (``import pickplace.teleop`` counts as ``*``)."""
+    out: dict[str, set[str]] = {}
+    for node in ast.walk(ast.parse(path.read_text(), filename=str(path))):
+        if isinstance(node, ast.ImportFrom) and not node.level and node.module:
+            parts = node.module.split(".")
+            if parts[0] == "pickplace" and len(parts) > 1 and parts[1] in LIVE_PURE:
+                out.setdefault(parts[1], set()).update(a.name for a in node.names)
+            elif node.module == "pickplace":
+                for a in node.names:
+                    if a.name in LIVE_PURE:
+                        out.setdefault(a.name, set()).add("*")
+        elif isinstance(node, ast.Import):
+            for a in node.names:
+                parts = a.name.split(".")
+                if parts[0] == "pickplace" and len(parts) > 1 and parts[1] in LIVE_PURE:
+                    out.setdefault(parts[1], set()).add("*")
+    return out
+
+
 def _live_module(name: str) -> Path | None:
     path = LIVE_PACKAGE / f"{name}.py"
     return path if path.is_file() else None
@@ -78,8 +106,15 @@ def _live_module(name: str) -> Path | None:
 
 def scan() -> ScanResult:
     entry: set[str] = set()
+    impure: list[str] = []
     for path in sorted(OWN_PACKAGE.glob("*.py")) + list(LIVE_SCRIPTS):
-        entry |= _imports(path)[0]
+        live = _imports(path)[0]
+        for mod, names in _pure_imports(path).items():
+            extra = sorted(names - LIVE_PURE[mod])
+            impure += [f"{path.stem}: {mod}.{n}" for n in extra]
+            if not extra:
+                live.discard(mod)
+        entry |= live
     reached, todo = set(), sorted(entry)
     while todo:
         name = todo.pop()
@@ -91,4 +126,4 @@ def scan() -> ScanResult:
     bypasses += [str(s.relative_to(LIVE_PROJECT)) for s in LIVE_SCRIPTS if _imports(s)[1] & SIM_MODULES]
     own = sorted(p.stem for p in OWN_PACKAGE.glob("*.py")
                  if p.stem not in OWN_ALLOWED and _imports(p)[1] & SIM_MODULES)
-    return ScanResult(tuple(sorted(reached)), tuple(bypasses), tuple(own))
+    return ScanResult(tuple(sorted(reached)), tuple(bypasses), tuple(own + impure))

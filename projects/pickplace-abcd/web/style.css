@@ -138,6 +138,56 @@ h2 { margin: 0; white-space: nowrap; font-size: 13px; font-weight: 650; letter-s
 .history .meta { color: var(--muted); font-family: var(--mono); font-size: 11.5px; white-space: nowrap; }
 .foot { margin: 0; color: var(--muted); font-size: 12.5px; }
 
+/* Drive by hand */
+.hint { margin: 0 0 10px; color: var(--muted); font-size: 13px; }
+.wide { width: 100%; min-height: 42px; }
+.drive-status { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.dpill {
+  padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--bg-raised);
+  border: 1px solid var(--line);
+}
+.dpill[data-tone="ok"] { color: var(--ok); border-color: rgba(70, 211, 154, 0.4); }
+.dpill[data-tone="watch"] { color: var(--watch); border-color: rgba(242, 184, 75, 0.4); }
+.pad { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: center; }
+.stick {
+  position: relative; width: 132px; height: 132px; border-radius: 50%; touch-action: none; user-select: none;
+  background: radial-gradient(circle at 50% 50%, #1b2027 0, #14171c 70%); border: 1px solid var(--line-strong);
+  box-shadow: inset 0 0 0 18px rgba(255, 255, 255, 0.015);
+}
+.stick::before, .stick::after {
+  content: ""; position: absolute; left: 50%; top: 50%; background: var(--line); transform: translate(-50%, -50%);
+}
+.stick::before { width: 1px; height: 70%; }
+.stick::after { width: 70%; height: 1px; }
+.knob {
+  position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%;
+  background: #2a313b; border: 1px solid var(--line-strong); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  transition: transform .08s ease-out; z-index: 1;
+}
+.pad-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.hold, .grip {
+  min-height: 44px; border-radius: 10px; background: var(--bg-raised); border: 1px solid var(--line-strong);
+  font-weight: 650; touch-action: none; user-select: none; -webkit-user-select: none;
+  transition: background .1s, transform .1s;
+}
+.hold.down, .hold:active { background: #262d36; transform: scale(.97); }
+.grip { background: var(--text); color: #0c0e11; }
+.go { display: flex; align-items: center; gap: 8px; margin: 14px 0 12px; flex-wrap: wrap; }
+.go .label { margin: 0 4px 0 0; }
+.go .chip { min-width: 44px; min-height: 36px; }
+.keys { margin: 12px 0 0; color: var(--muted); font-size: 12px; line-height: 1.7; }
+kbd {
+  font-family: var(--mono); font-size: 11px; padding: 1px 5px; border-radius: 5px; border: 1px solid var(--line-strong);
+  background: var(--bg-raised); color: var(--text);
+}
+/* Phones while driving: the view and the pad on one screen; the rest comes back on hand-back. */
+@media (max-width: 959px) {
+  body.driving .stage { min-height: 42dvh; }
+  body.driving .panel > :not(.drive) { display: none; }
+  body.driving .keys { display: none; }
+}
+@media (hover: none) { .keys { display: none; } }
+
 @media (min-width: 960px) {
   body { height: 100dvh; }
   .layout { grid-template-columns: minmax(0, 1fr) 380px; }
