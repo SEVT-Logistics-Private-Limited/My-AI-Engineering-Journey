@@ -4,7 +4,7 @@ Every failure in any gate gets an entry here before it is fixed: what happened (
 why (the root cause), the fix, and the regression test that reproduces it. Labels: `plan` · `perception` ·
 `turn` · `grasp` · `transit` · `limit` · `place`.
 
-**Status (21 Dec 2026): all 25 fixed, none open** (F25's fix goes live with v7). Each fix has its regression test in CI, and every gate now
+**Status (21 Dec 2026): all 25 fixed, none open** (F25's fix is live since v7: the live browser check passed 54/54, 2 of 2 runs). Each fix has its regression test in CI, and every gate now
 passes with 0 failures. F5 is fixed in ABCD by the F4 place check; the live project's own loop is left unchanged
 by design (it was reported to the live project's owner).
 

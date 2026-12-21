@@ -105,7 +105,7 @@ class ABCDChain:
 
         sw = swing(env, b, lay.swing, lay.limits.joint1_limit_deg, lay.limits.margin_deg, on_step=self.on_step)
         ep.swing = {"rotate_deg": sw.rotate_deg, "max_slip_mm": 1000 * sw.max_slip_m, "phase": sw.phase,
-                    "peak_speed_deg_s": sw.peak_speed_deg_s}
+                    "peak_speed_deg_s": sw.peak_speed_deg_s, "shortest_deg": sw.shortest_deg, "long_way": sw.long_way}
         if not sw.ok:
             return ep.fail(sw.stage, sw.reason, f"swing {sw.phase}")
 
