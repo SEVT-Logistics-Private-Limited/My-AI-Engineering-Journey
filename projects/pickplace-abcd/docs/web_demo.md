@@ -95,7 +95,7 @@ stations and it stays there until you turn on or press *Go to*. A low hand first
   the block still gripped and slipping < 1 cm, no contact but the grip; empty, no contact but the gripper's own
   (F20); the rest of the arm within 0.5° of where it was held. Any breach holds the arm and ends manual control with
   `transit`. The gripper and the hand-back wait until the arm is on a station; a forced hand-back first glides to
-  the nearest one (F19).
+  the nearest one (F19, F21: every commanded step within 60°/s² of the last).
 - **Let go:** a finger still on the block 12 ticks after an open runs the let-go assist (close, lower until it rests,
   open; at most 2 times) (F15).
 - **Hand-back:** only with an empty gripper. Afterwards the block must be seen at exactly one station, inside its
