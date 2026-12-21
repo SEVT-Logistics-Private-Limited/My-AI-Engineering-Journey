@@ -1,7 +1,7 @@
 """Manual-control gate (web demo): people drive the arm by hand between typed commands, inside the safety limits.
 
     python scripts/manual_gate.py --seeds 20000-20029 --out /tmp/mg            # a quick look (tuning seeds)
-    python scripts/manual_gate.py --seeds 56500-56799 --json docs/data/manual_gate.json
+    python scripts/manual_gate.py --seeds 58001-58300 --json docs/data/manual_gate_v2.json
 
 300 sessions through the demo's own code path (``DemoSim.drive_start / drive_tick / drive_go / drive_stop``, paced off),
 three scripted operators in turn, then one typed command from the world the operator left. Every session looks
@@ -10,8 +10,8 @@ wander operator moves the camera as it goes:
 
     competent   above the block, turn the wrist to its yaw, down, grip, lift, then carry to another station: half
                 the sessions by "Go to" (the swing), half by the crane turn (hold the turn towards it, the long way
-                round through the front when that is the way, let go near it); down, open, hand back. The block
-                must end at that station.
+                round through the front when that is the way, let go near it); set it down (lowered until it
+                rests), open, hand back. The block must end at that station.
     wander      random held controls (1-3 at once, the turn among them, 5-40 ticks), camera moves, speed changes,
                 grip toggles, empty-hand "Go to" (from between stations too); hand back (forced if the gripper
                 still touches the block or the arm is between stations)
@@ -164,6 +164,15 @@ class Session:
                 return False
         return False
 
+    def set_down(self, rest_z: float) -> bool:
+        """Lower the held block until it rests (the hand back at the height it gripped at, ``rest_z``, plus 5 mm),
+        then let go: as a person sets a block down. Not a fixed number of ticks: at the slow speed 12 ticks lower
+        the hand 3.5 cm and the block fell 10 cm, bounced 3 cm and left the pick area (gate seed 56512, F21)."""
+        hand = self.m.frame_hand()
+        if not self.toward(np.r_[hand[:2], rest_z + 0.005]):
+            return False
+        return self.event("toggle_gripper")
+
     def block(self) -> np.ndarray:
         from pickplace_abcd.frames import to_station
 
@@ -209,8 +218,8 @@ def competent(s: Session) -> str | None:
         s.event("speed", int(s.rng.integers(0, 3)))
         if not s.turn_to(target):
             return target
-    s.ticks(12, {"down"})
-    s.event("toggle_gripper")
+    if not s.set_down(float(b[2])):
+        return target
     s.ticks(20)
     s.ticks(10, {"up"})
     return target

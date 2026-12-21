@@ -13,7 +13,8 @@ import pytest
 
 from pickplace_abcd.data.takeover import SafetyLimits
 from pickplace_abcd.frames import to_station
-from pickplace_abcd.manual import ManualControl, ManualError
+from pickplace_abcd.manual import (SNAP_DEG, TURN_ACC_DEG_S2, TURN_SPEEDS_DEG_S, ManualControl, ManualError,
+                                   _brake_speed, _turn_step)
 from pickplace_abcd.motion import read_joints
 
 
@@ -504,3 +505,120 @@ def test_an_empty_turn_with_the_gripper_closed_on_nothing_is_not_a_collision(sim
     let_go(m)
     assert m.active and sim.env.station == "STATION_A" and m.station_changes == 1
     assert m.finish().ok
+
+
+def _turn_profile(rng: np.random.Generator, ticks: int, lim: float, stations: list[float]) -> list[float]:
+    """Joint-1 commands from ``_turn_step`` under random presses, let-gos and speed changes, as ``_turn_tick``
+    drives it (held: full speed; let go: glide onto a station within SNAP_DEG, else stop; capped at the guard)."""
+    acc, dt = math.radians(TURN_ACC_DEG_S2), 1 / 24
+    q, v, d, speed, goal = float(rng.uniform(-lim, lim)), 0.0, 0, 2, None
+    out = [q]
+    for _ in range(ticks):
+        if rng.random() < 0.08:
+            d = int(rng.choice([-1, 0, 0, 1]))
+        if rng.random() < 0.02:
+            speed = int(rng.integers(0, 3))
+        vmax = math.radians(TURN_SPEEDS_DEG_S[speed])
+        if d:
+            goal, v_des = None, d * vmax
+        else:
+            if goal is None:
+                near = [x for x in stations if abs(x - q) <= math.radians(SNAP_DEG)]
+                goal = min(near, key=lambda x: abs(x - q)) if near else None
+            v_des = 0.0
+            if goal is not None:
+                v_des = math.copysign(min(vmax, _brake_speed(abs(goal - q), acc, dt)), goal - q)
+        cap = _brake_speed(lim - q if v_des > 0 else lim + q, acc, dt)
+        if abs(v_des) > cap:
+            v_des = math.copysign(cap, v_des)
+        q2, v2 = _turn_step(q, v, v_des, goal, lim, acc, dt)
+        assert v2 == pytest.approx((q2 - q) / dt, abs=1e-9)      # the speed kept is the step's own
+        q, v = q2, v2
+        out.append(q)
+    return out
+
+
+def test_the_turn_command_never_changes_speed_faster_than_its_limit_and_stops_on_the_guard():
+    """F19, F21: every commanded step's speed is within 60 deg/s^2 of the last, through presses, let-gos onto a
+    station (and a press the tick after), speed changes and braking onto the guard; never past the guard."""
+    lim, acc = math.radians(156.0), math.radians(TURN_ACC_DEG_S2)
+    stations = [math.radians(a) for a in (45.0, 130.0, -130.0, -45.0)]
+    rng = np.random.default_rng(13124)
+    worst = 0.0
+    for _ in range(300):
+        q = np.asarray(_turn_profile(rng, 600, lim, stations))
+        s = np.diff(q) * 24
+        worst = max(worst, float(np.max(np.abs(np.diff(s))) * 24))
+        assert np.max(np.abs(q)) <= lim + 1e-12
+    assert worst <= acc * (1 + 1e-9), f"{math.degrees(worst):.2f} deg/s^2"
+
+
+def test_the_brake_speed_is_exact_for_whole_ticks():
+    """Slowing by acc*dt a tick from the brake speed stops within the room, and any faster does not (F21: the
+    smooth formula allowed up to 12% too much speed between whole multiples of acc*dt)."""
+    acc, dt = math.radians(TURN_ACC_DEG_S2), 1 / 24
+
+    def stop_distance(v):
+        d = 0.0
+        while v > 1e-15:
+            d += v * dt
+            v -= acc * dt
+        return d
+
+    for room in np.linspace(0.0, math.radians(20), 401):
+        v = _brake_speed(float(room), acc, dt)
+        assert stop_distance(v) <= room + 1e-12
+        assert stop_distance(v + 1e-6) > room
+
+
+def test_a_press_right_after_the_turn_lands_on_a_station_stays_inside_the_limits(sim):
+    """F21, gate seed 56588: let go near C, it glides onto C, and the operator presses the other way the very
+    tick the command lands (before the arm is still): the reverse starts from the speed of the last step."""
+    m = fresh(sim, "STATION_D", 13124)
+    m.start()
+    m.tick(events=[("speed", 1)])
+    hold_turn(m, "turn_cw", lambda st: st.heading_deg < -115)                # 15 degrees short of C
+    goal = None
+    for _ in range(24 * 10):                                    # let go: it glides; stop the tick it lands
+        m.tick()
+        t = m._turn
+        if t is None:
+            break
+        if t.goal is not None and t.q1 == m._station_q1(t.goal):
+            goal = t.goal
+            break
+    assert goal is not None, "the glide did not land on a station before the arm came to rest"
+    for _ in range(12):                                         # the other way at once, then let go again
+        m.tick({"turn_ccw"})
+    let_go(m)
+    s = m.stats()
+    assert s["turn_peak_acc_deg_s2"] <= sim.env.layout.swing.max_acc_deg_s2, s
+    assert m.active and m.mode == "station"
+    assert m.finish().ok
+
+
+def test_the_gate_operator_sets_the_block_down_before_letting_go(sim):
+    """F21, gate seed 56512 (the gate's operator, not the robot): at the slow speed the competent operator let go
+    with the block 10 cm up; it bounced out of the pick area and the hand-back reset the world. ``set_down``
+    lowers it until it rests first, at any speed."""
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+    from manual_gate import Session
+
+    sim.new_block("STATION_C", seed=13125)
+    assert sim.drive_start()
+    s = Session(sim, 13125)
+    b = s.block()
+    assert s.toward(np.r_[b[:2], 0.12]) and s.toward(b)
+    assert s.event("toggle_gripper") and s.ticks(20)
+    assert s.toward(np.r_[b[:2], 0.15]) and s.m.status().holding
+    assert s.event("speed", 0)
+    held_xy = s.block()[:2]
+    assert s.set_down(float(b[2]))
+    assert s.m.frame_hand()[2] <= b[2] + 0.01                 # let go within 1 cm of the height it rests at
+    assert s.ticks(20) and s.ticks(10, {"up"})
+    assert np.linalg.norm(s.block()[:2] - held_xy) < 0.005      # it stayed where it was put
+    assert sim.drive_stop()
+    assert s._last_manual().get("block_at") == "STATION_C"

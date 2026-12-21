@@ -144,12 +144,41 @@ class FinishResult:
 
 
 def _brake_speed(room: float, acc: float, dt: float) -> float:
-    """The highest speed (commanded per tick, then held for the tick) that can still stop within ``room`` slowing
-    by ``acc * dt`` a tick: v = n acc dt with acc dt^2 n (n + 1) / 2 <= room."""
+    """The highest speed for this tick's step from which the turn can still stop within ``room``, slowing by
+    ``acc * dt`` a tick. Exact for the discrete steps: the distance to stop from v = x acc dt (this step
+    included) is acc dt^2 ((n + 1) x - n (n + 1) / 2), n = floor(x), linear between whole n. A smooth formula
+    that matches it only at whole n allows a little too much speed in between, which the guard then has to clip
+    (F21). With v at most this every tick, slowing by acc dt always stops in time."""
     if room <= 0:
         return 0.0
-    step = acc * dt * dt
-    return acc * dt * (math.sqrt(0.25 + 2 * room / step) - 0.5)
+    u = room / (acc * dt * dt)
+    n = math.floor((math.sqrt(1 + 8 * u) - 1) / 2)
+    while (n + 1) * (n + 2) / 2 <= u:                       # floating-point guard on the floor
+        n += 1
+    while n > 0 and n * (n + 1) / 2 > u:
+        n -= 1
+    return acc * dt * (u + n * (n + 1) / 2) / (n + 1)
+
+
+def _turn_step(q1: float, v: float, v_des: float, goal: float | None, lim: float, acc: float,
+               dt: float) -> tuple[float, float]:
+    """One tick of the turn's joint-1 command: the new angle, and the speed of the step actually taken to it.
+
+    The speed moves towards ``v_des`` by at most ``acc * dt``. A step that reaches or passes ``goal`` lands on it
+    only if that step and the stop after it each stay within ``acc * dt`` of the speed before (else it passes and
+    glides back); a step past ``lim`` stops on it. The returned speed is always that of the step taken, never one
+    set to zero by a clamp: a clamp that zeroes it makes the next step jump (F19, F21)."""
+    dv = acc * dt
+    v_new = v + float(np.clip(v_des - v, -dv, dv))
+    q_new = q1 + v_new * dt
+    if goal is not None and (goal - q_new) * (goal - q1) <= 0:
+        s = (goal - q1) / dt
+        if abs(s) <= dv + 1e-12 and abs(s - v) <= dv + 1e-12:
+            return goal, s
+    if abs(q_new) > lim:
+        q_new = math.copysign(lim, q_new)
+        v_new = (q_new - q1) / dt
+    return q_new, v_new
 
 
 @dataclass
@@ -475,22 +504,13 @@ class ManualControl:
                 v_des = math.copysign(min(vmax, _brake_speed(abs(err), acc, dt)), err)
         if rotating:
             room = lim - t.q1 if v_des > 0 else lim + t.q1
-            cap = _brake_speed(room, acc, dt)
+            cap = _brake_speed(room, acc, dt)            # brakes to stop on the guard, held or gliding
             t.at_limit = direction != 0 and abs(v_des) > cap
-            if t.at_limit:
+            if abs(v_des) > cap:
                 v_des = math.copysign(cap, v_des)
+            if t.at_limit:
                 notice = self._say("That's as far as the arm turns: go round the other way", True) or notice
-            t.v += float(np.clip(v_des - t.v, -acc * dt, acc * dt))
-            q1 = t.q1 + t.v * dt
-            # On the goal once it can stop there within a tick; faster, it brakes past it and glides back (a let
-            # go at speed just short of a station: setting the speed to zero at once is a 370 deg/s^2 jolt).
-            if (goal_q1 is not None and (goal_q1 - q1) * (goal_q1 - t.q1) <= 0
-                    and abs(t.v) <= acc * dt + 1e-12):
-                q1, t.v = goal_q1, 0.0
-            if abs(q1) >= lim:                 # the last step lands on the guard: keep the speed it used (setting
-                q1 = math.copysign(lim, q1)    # it to zero at once jolts: 92 deg/s^2 measured), it stops next tick
-                t.v = (q1 - t.q1) / dt
-            t.q1 = q1
+            t.q1, t.v = _turn_step(t.q1, t.v, v_des, goal_q1, lim, acc, dt)
         t.last_dir = direction if rotating else t.last_dir
         command_joints(world, np.r_[t.q1, t.hold[1:]])
         env.controller.set_gripper(self.state.gripper_closed)
