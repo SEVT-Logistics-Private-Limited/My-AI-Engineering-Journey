@@ -12,7 +12,7 @@ typed commands ([Manual control](#manual-control-drive-it-by-hand)).
 
 | Part | Where | What |
 |---|---|---|
-| Page | `web/` (`index.html`, `app.js`, `drive.js`, `style.css`) | The command panel (instruction box, A–D shortcuts, the plan's FIND → PICK → PLACE → END as it runs, the result with its stage label, the session's history), the *Drive by hand* panel and the 3D view |
+| Page | `web/` (`index.html`, `app.js`, `drive.js`, `camera.js`, `style.css`, `favicon.svg`) | The command panel (instruction box, A–D shortcuts, the plan's FIND → PICK → PLACE → END as it runs, the result with its stage label, the session's history), the *Drive by hand* panel and the 3D view with its orbit camera and readout (station or turn heading, reach and height, wrist, gripper) |
 | 3D view | the live project's `web/viewer3d.js`, `vendor/three`, `models/panda.glb` | Served read-only from the live checkout (`/live/...`, an allowlist of those files), never copied or edited. The page adds the four stations (boxes, drop zones, letters) to the viewer's world |
 | Server | `src/pickplace_abcd/web/server.py` | FastAPI: the page, `/healthz`, one WebSocket. Token in the link (`#token=`), constant-time check; 200 characters per instruction, one every 3 s per page, one command at a time; 20 pages (4 per address); the live server's security headers (CSP `'self'` only) |
 | Simulation | `src/pickplace_abcd/web/sim.py`, `worker.py` | Its own process: `StationPickPlaceEnv` + `ABCDExecutor` exactly as the gates run them (camera mode, release switches on, block at any yaw, block kept between commands). Poses at 24 Hz, paced to real time. A stop after the arm moved resets the world and says so; a crash restarts the process |
@@ -55,15 +55,29 @@ Press **Take the controls** and the arm is yours until you press **Done** (or Es
 else watches and sees who is driving. Typed commands wait while someone drives, and the next command starts from
 the world the driver left.
 
-| Input | Move | Up / down | Twist wrist | Gripper | Speed | Other station | Done |
-|---|---|---|---|---|---|---|---|
-| Keyboard | W A S D / arrows | E / Q | Z / X | Space | 1 2 3 | A–D buttons | Esc |
-| Phone (touch) | the stick | ▲ / ▼ (hold) | ⟲ / ⟳ (hold) | Grip | Speed | A–D buttons | Done |
-| Gamepad | left stick / D-pad | RT / LT | right stick | A | LB / RB | A–D buttons | Start |
+| Input | Move | Up / down | Twist wrist | Turn the arm | Gripper | Speed | Go to a station | Done |
+|---|---|---|---|---|---|---|---|---|
+| Laptop keyboard | W A S D / arrows | E / Q | Z / X | J / L (hold) | Space | 1 2 3 | A–D buttons | Esc |
+| Phone (touch) | the stick | ▲ / ▼ (hold) | ⟲ / ⟳ (hold) | ↶ / ↷ (hold) | Grip | Speed | A–D buttons | Done |
+| Gamepad | left stick / D-pad | RT / LT | right stick | LB / RB | A | X / Y | A–D buttons | Start |
 
-"Forward" always moves into the screen, at every station. The page sends the held controls when they change, and a
-heartbeat every 100 ms while held; the simulation stops the arm if nothing arrives for 0.3 s (dead-man), and the
-page lets go of everything when it loses focus.
+**Laptop or phone.** A touch screen gets the stick and hold buttons; a laptop gets a key guide whose keycaps light
+up while held (the on-screen controls are one switch away and the choice is remembered). The *Go to* buttons say
+why one is not available ("Lift the block 5 cm to carry it", "Square the wrist (within 45°) to carry", …), and the
+panel says when the wrist is at its limit.
+
+**Camera.** Drag to orbit (a mouse also tilts), wheel or pinch to zoom, double-click to reset; presets Front, A–D
+and Top; *Follow* (on by default) keeps the camera behind the arm. Keys: F follow, R reset, V next view.
+**"Forward" always moves into the screen**, at every station and from every camera angle: the page sends the
+camera's forward heading with the held controls, and the simulation turns the controls by it. The page sends the
+held controls when they change, and a heartbeat every 100 ms while held; the simulation stops the arm if nothing
+arrives for 0.3 s (dead-man), and the page lets go of everything when it loses focus.
+
+**Turning the arm (crane turn).** Hold J or L (↶ ↷, LB/RB) to turn the arm about its base, empty or carrying the
+block (lifted, wrist within 45° of square). Turn left or right is as seen on screen, fixed for the length of the
+press. Let go within 30° of a station and the arm glides onto it and the controls work there; let go between
+stations and it stays there until you turn on or press *Go to*. A low hand first rises to 15 cm. Turn speeds 10,
+20 and 30°/s, at most 60°/s².
 
 **Safety limits, in code, every tick** (`src/pickplace_abcd/manual.py`, reusing Stage 2's takeover filter):
 
@@ -76,6 +90,12 @@ page lets go of everything when it loses focus.
   on every empty-hand turn (F16).
 - **Changing station** reuses the gated motions: the swing (block held and lifted at least 5 cm, wrist within 45°
   of square) or the empty-handed turn from home. Anything else is refused with nothing moved.
+- **Crane turn:** joint 1 only, the rest of the arm held; speed and acceleration within the swing's limits (45°/s,
+  90°/s²); it brakes to stop 2° inside joint 1's margin ("That's as far as the arm turns"). Every tick: holding,
+  the block still gripped and slipping < 1 cm, no contact but the grip; empty, no contact but the gripper's own
+  (F20); the rest of the arm within 0.5° of where it was held. Any breach holds the arm and ends manual control with
+  `transit`. The gripper and the hand-back wait until the arm is on a station; a forced hand-back first glides to
+  the nearest one (F19).
 - **Let go:** a finger still on the block 12 ticks after an open runs the let-go assist (close, lower until it rests,
   open; at most 2 times) (F15).
 - **Hand-back:** only with an empty gripper. Afterwards the block must be seen at exactly one station, inside its
