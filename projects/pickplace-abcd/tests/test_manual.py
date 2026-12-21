@@ -13,7 +13,7 @@ import pytest
 
 from pickplace_abcd.data.takeover import SafetyLimits
 from pickplace_abcd.frames import to_station
-from pickplace_abcd.manual import (SNAP_DEG, TURN_ACC_DEG_S2, TURN_SPEEDS_DEG_S, ManualControl, ManualError,
+from pickplace_abcd.manual import (GLIDE_SPEED_DEG_S, TURN_ACC_DEG_S2, TURN_SPEEDS_DEG_S, ManualControl, ManualError,
                                    _brake_speed, _turn_step)
 from pickplace_abcd.motion import read_joints
 
@@ -435,26 +435,123 @@ def test_a_slip_or_collision_during_the_turn_stops_with_the_transit_label(sim, m
         stop.value.reason
 
 
-def test_go_to_glides_from_between_stations_and_the_hand_back_waits_for_a_station(sim):
-    m = fresh(sim, "STATION_A", 13120)
+GLIDE_MAX_TICKS = 24 * 5            # let go of a turn: back on a station within 5 s (the gate's rule, F24)
+
+
+def arrive(m: ManualControl, held=frozenset()) -> int:
+    """Ticks (holding ``held``, no turn key) until the arm is back on a station; fails past GLIDE_MAX_TICKS."""
+    for k in range(1, GLIDE_MAX_TICKS + 1):
+        m.tick(held)
+        if m.mode == "station":
+            return k
+    raise AssertionError(f"still turning {GLIDE_MAX_TICKS} ticks after the turn key was let go: the hand keys are dead")
+
+
+def hand_works(m: ManualControl) -> None:
+    """Every hand control acts: move, up, wrist, gripper (the controls the video showed dead, F24)."""
+    before = m.env.controller.ee_position().copy()
+    for _ in range(12):
+        m.tick({"back", "up"})
+    assert np.linalg.norm(m.env.controller.ee_position() - before) > 0.01, "the hand did not move"
+    yaw = m.yaw
+    for _ in range(12):
+        m.tick({"twist_left" if yaw < 0 else "twist_right"})
+    assert abs(m.yaw - yaw) > math.radians(2), "the wrist did not turn"
+    closed = m.state.gripper_closed
+    st = m.tick(events=[("toggle_gripper", None)])
+    assert m.state.gripper_closed != closed and not st.refused, st
+
+
+def test_let_go_in_front_between_a_and_d_glides_onto_a_station_and_every_control_works(sim):
+    """F24, the user's video: let go of the turn at 3 degrees (in front, 42 from A and 48 from D). It used to stay
+    there, in turn mode, where only J / L and Go to worked: W A S D Q E Z X and Space lit their keys and did
+    nothing for 40 s. Now it glides onto the nearest station and every control works."""
+    m = fresh(sim, "STATION_D", 13126)
+    m.start()
+    m.tick(events=[("speed", 0)])                                     # slow, so it lets go near 3 degrees
+    hold_turn(m, "turn_ccw", lambda st: st.heading_deg >= 3)
+    assert m.mode == "turn"
+    k = arrive(m)
+    assert m.mode == "station" and sim.env.station in ("STATION_A", "STATION_D"), sim.env.station
+    assert k <= GLIDE_MAX_TICKS and m.turn_glides == 1
+    hand_works(m)
+    s = m.stats()
+    assert s["turn_peak_acc_deg_s2"] <= sim.env.layout.swing.max_acc_deg_s2
+    m.tick(events=[("toggle_gripper", None)]) if m.state.gripper_closed else None
+    for _ in range(12):
+        m.tick()
+    assert m.finish().ok
+
+
+@pytest.mark.parametrize("speed", [0, 2])
+def test_letting_go_anywhere_in_the_turn_range_comes_back_to_a_station_within_5_s(sim, speed):
+    """F24, every heading: let go of the turn every 15 degrees across the whole range, both ways, at the slowest
+    and the fastest speed; each time it is on a station within 5 s, inside the acceleration limit."""
+    m = fresh(sim, "STATION_A", 13127 + speed)
+    m.start()
+    m.tick(events=[("speed", speed)])
+    h0, lets = m.status().heading_deg, 0
+    for name, sign in (("turn_ccw", 1), ("turn_cw", -1)):
+        for step in range(1, 25):                                   # let go 15, 30, 45 ... degrees from A
+            goal = h0 + sign * 15 * step
+            if sign * (m.status().heading_deg - goal) >= 0:             # it glided past this heading already
+                continue
+            out = hold_turn(m, name, lambda st: st.refused or (st.mode == "turn" and sign * (st.heading_deg - goal) >= 0))
+            arrive(m)
+            lets += 1
+            assert m.mode == "station"
+            if out[-1].refused:                                         # reached the guard: this way is done
+                break
+        else:
+            raise AssertionError(f"{name} never reached joint 1's guard")
+    assert lets >= 10 and m.turn_glides == lets, (lets, m.turn_glides)
+    assert m.stats()["turn_peak_acc_deg_s2"] <= sim.env.layout.swing.max_acc_deg_s2
+    hand_works(m)
+    m.tick(events=[("toggle_gripper", None)]) if m.state.gripper_closed else None
+    for _ in range(12):
+        m.tick()
+    assert m.finish().ok
+
+
+def test_a_hand_key_while_gliding_is_said_once_and_acts_on_arrival(sim):
+    """Never silent: a hand key held while the arm glides says why once; the gripper waits with a refusal; the
+    held key moves the hand as soon as the arm is on the station; Go to redirects the glide; Done mid-turn glides
+    onto a station first, then hands back."""
+    m = fresh(sim, "STATION_A", 13129)
     m.start()
     m.tick(events=[("speed", 2)])
-    hold_turn(m, "turn_ccw", lambda st: st.heading_deg > 88)          # half-way to B (130): no station within 30
-    st = let_go(m, 48)[-1]
-    assert m.mode == "turn" and m.turn_stops == 1, st
-    f = m.finish()
-    assert not f.ok and m.active and "station" in f.reason
-    assert m.go_to("STATION_A")[0] and let_go(m)[-1].station == "STATION_A"
-    hold_turn(m, "turn_cw", lambda st: st.heading_deg < 0)            # towards D
-    for _ in range(30):
-        m.tick()
-    moved, msg = m.go_to("STATION_D") if m.mode == "turn" else (True, "")
+    hold_turn(m, "turn_ccw", lambda st: st.heading_deg > 88)            # half-way to B
+    msgs = []
+    st = m.tick({"forward"})
+    msgs.append(st.message)
+    assert m.mode == "turn" and st.goal in ("STATION_A", "STATION_B")
+    for _ in range(6):
+        msgs.append(m.tick({"forward"}).message)
+    said = [x for x in msgs if x and "hand moves when it gets there" in x]
+    assert len(said) == 1, msgs
+    st = m.tick(events=[("toggle_gripper", None)])
+    assert st.refused and "then use the gripper" in st.message and not m.state.gripper_closed
+    before = None
+    for _ in range(GLIDE_MAX_TICKS):
+        m.tick({"forward"})
+        if m.mode == "station" and before is None:
+            before = m.env.controller.ee_position().copy()
+            break
+    assert before is not None
+    for _ in range(10):
+        m.tick({"forward"})
+    assert np.linalg.norm(m.env.controller.ee_position() - before) > 0.01      # the held key acted on arrival
+    here = sim.env.station
+    hold_turn(m, "turn_cw" if here == "STATION_B" else "turn_ccw", lambda st: st.mode == "turn" and abs(
+        st.heading_deg - 87.5) < 4)                                     # half-way between A and B again
+    other = "STATION_A" if here == "STATION_B" else "STATION_B"
+    moved, msg = m.go_to(other)
     assert moved, msg
-    let_go(m)
-    assert sim.env.station == "STATION_D" and m.mode == "station"
-    hold_turn(m, "turn_ccw", lambda st: st.heading_deg > -10)
-    f = m.finish(force=True)                                           # forced: glides onto a station first
-    assert f.forced and f.rehome_ok and f.ok and f.block_at == "STATION_A", f
+    arrive(m)
+    assert sim.env.station == other
+    hold_turn(m, "turn_cw", lambda st: st.mode == "turn" and st.heading_deg < 20)
+    f = m.finish()                                                     # Done mid-turn: glides first, not refused
+    assert f.ok and f.rehome_ok and f.block_at == "STATION_A", f
 
 
 @pytest.mark.parametrize("station", ["STATION_A", "STATION_B", "STATION_C", "STATION_D"])
@@ -509,7 +606,7 @@ def test_an_empty_turn_with_the_gripper_closed_on_nothing_is_not_a_collision(sim
 
 def _turn_profile(rng: np.random.Generator, ticks: int, lim: float, stations: list[float]) -> list[float]:
     """Joint-1 commands from ``_turn_step`` under random presses, let-gos and speed changes, as ``_turn_tick``
-    drives it (held: full speed; let go: glide onto a station within SNAP_DEG, else stop; capped at the guard)."""
+    drives it (held: its speed; let go: glide onto the station nearest where it would stop; capped at the guard)."""
     acc, dt = math.radians(TURN_ACC_DEG_S2), 1 / 24
     q, v, d, speed, goal = float(rng.uniform(-lim, lim)), 0.0, 0, 2, None
     out = [q]
@@ -523,11 +620,10 @@ def _turn_profile(rng: np.random.Generator, ticks: int, lim: float, stations: li
             goal, v_des = None, d * vmax
         else:
             if goal is None:
-                near = [x for x in stations if abs(x - q) <= math.radians(SNAP_DEG)]
-                goal = min(near, key=lambda x: abs(x - q)) if near else None
-            v_des = 0.0
-            if goal is not None:
-                v_des = math.copysign(min(vmax, _brake_speed(abs(goal - q), acc, dt)), goal - q)
+                stop = q + math.copysign(v * v / (2 * acc), v)
+                goal = min((x for x in stations if abs(x) <= lim), key=lambda x: abs(x - stop))
+            v_des = math.copysign(min(math.radians(GLIDE_SPEED_DEG_S), _brake_speed(abs(goal - q), acc, dt)),
+                                  goal - q)
         cap = _brake_speed(lim - q if v_des > 0 else lim + q, acc, dt)
         if abs(v_des) > cap:
             v_des = math.copysign(cap, v_des)
@@ -647,3 +743,40 @@ def test_the_gate_lists_every_failed_session_with_the_tests_it_failed():
     v = g.verdict(recs)
     assert v["tests"]["world"] == "2/3" and v["tests"]["safety"] == "2/3" and not v["passed"]
     assert [(f["seed"], f["failed"]) for f in g.failures(recs)] == [(2, ["world"]), (3, ["safety"])]
+
+
+def test_the_gate_bounds_a_let_go_glide_and_a_go_to_mid_turn_separately():
+    """F24's gate rule: a let-go must be back on a station within 5 s; a Go to pressed mid-turn is a journey the
+    operator asked for (up to 312 degrees round) and gets 12 s. The rule's first version timed both against 5 s."""
+    g = _gate()
+    ok = {"kind": "abusive", "max_step_mm": 10.0, "max_outside_mm": 0.0, "min_joint1_margin_deg": 20.0,
+          "max_wrist_deg": 0.0, "stopped": None, "refusals": [], "unexpected": [],
+          "end": {"block_at": "STATION_A", "reset": None}, "command_result": {"outcome": "success"},
+          "events_ok": True, "max_glide_ticks": g.GLIDE_MAX_TICKS, "max_goto_ticks": g.GOTO_MAX_TICKS}
+    assert g.checks(ok)["controls"]
+    assert not g.checks({**ok, "max_glide_ticks": g.GLIDE_MAX_TICKS + 1})["controls"]
+    assert not g.checks({**ok, "max_goto_ticks": g.GOTO_MAX_TICKS + 1})["controls"]
+    assert g.GOTO_MAX_TICKS / 24 >= (2 * 156 / GLIDE_SPEED_DEG_S) + 1          # the longest path, plus braking
+
+
+def test_the_gate_times_a_go_to_mid_turn_apart_from_a_let_go(sim):
+    """Tracing the rehearsal's 10 slow sessions (24005, 24095, ...): each was a Go to pressed mid-glide, timed as
+    a let-go. The gate's session now times them apart."""
+    g = _gate()
+    sim.new_block("STATION_A", seed=13128)
+    assert sim.drive_start()
+    s = g.Session(sim, 13128)
+    s.event("speed", 2)
+    for _ in range(24 * 20):
+        assert s.tick({"turn_ccw"})
+        if (s._last_manual().get("message") or "").startswith("That's as far"):
+            break
+    assert s.m.mode == "turn" and s.go("STATION_D")
+    for _ in range(24 * 15):
+        if s.m.mode == "station":
+            break
+        assert s.tick()
+    assert sim.env.station == "STATION_D"
+    assert s.max_goto > g.GLIDE_MAX_TICKS >= s.max_glide, (s.max_goto, s.max_glide)
+    assert s.max_goto <= g.GOTO_MAX_TICKS
+    assert sim.drive_stop()

@@ -82,7 +82,7 @@ export function createOrbit(getCamera, el, { onChange } = {}) {
   el.addEventListener("pointerdown", (e) => {
     if (e.button !== 0 && e.pointerType === "mouse") return;
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType });
-    el.setPointerCapture(e.pointerId);
+    try { el.setPointerCapture(e.pointerId); } catch { /* the orbit still follows this pointer */ }
     el.classList.add("grabbing");
     if (pointers.size === 2) {
       const [a, b] = [...pointers.values()];

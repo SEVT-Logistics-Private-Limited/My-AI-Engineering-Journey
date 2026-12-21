@@ -112,7 +112,8 @@ export function createDrive({ send, toast, onChange, view = () => Math.PI, armYa
       const turning = m.mode === "turn";
       const wristAtLimit = Math.abs(m.wrist_deg ?? 0) >= WRIST_LIMIT_DEG - 0.5;
       els.status.replaceChildren(
-        pill(turning ? "Turning the arm" : `At ${letter(m.station)}`, turning ? "watch" : ""),
+        pill(turning ? (m.goal ? `Gliding onto ${letter(m.goal)}` : "Turning the arm") : `At ${letter(m.station)}`,
+          turning ? "watch" : ""),
         pill(m.gripper_closed ? "Gripper closed" : "Gripper open", m.gripper_closed ? "watch" : ""),
         pill(m.holding ? (m.lifted ? "Holding, lifted" : "Holding") : "Hand empty", m.holding ? "ok" : ""),
         ...(m.clamped ? [pill("At the workspace edge", "watch")] : []),
@@ -129,7 +130,10 @@ export function createDrive({ send, toast, onChange, view = () => Math.PI, armYa
         b.classList.toggle("here", `STATION_${b.dataset.go}` === m.station && !turning);
         if (!s.ok && s.why !== "You are here") hints.push(s.why);
       }
-      els.why.textContent = turning ? "Let go near a station to stop there, or press Go to."
+      els.keymap.classList.toggle("turning", turning);
+      els.why.textContent = turning
+        ? (m.goal ? `Gliding onto ${letter(m.goal)}: the hand keys work again when it gets there.`
+          : "Let go and the arm glides onto the nearest station. Or press Go to.")
         : hints.length ? hints[0] : "";
       const turnKeys = COARSE && onscreen ? "hold ↶ ↷" : "hold J / L";
       els.tip.textContent = m.holding && !m.lifted ? `Lift ${LIFT_CM} cm, then Go to (or ${turnKeys} to turn).`
@@ -175,12 +179,21 @@ export function createDrive({ send, toast, onChange, view = () => Math.PI, armYa
       if (!latched.has(e.code)) { sources.keys.add(latchTurn(e.code, side)); push(); }
       return;
     }
+    if (e.code === "Space") e.preventDefault();      // a held Space repeats: never scroll the page or press a button
     if (e.repeat) return;
-    if (e.code === "Space") { e.preventDefault(); keycap("Space", true); event("toggle_gripper"); }
+    if (e.code === "Space") {
+      e.preventDefault();
+      if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
+      keycap("Space", true);
+      event("toggle_gripper");
+    }
     else if (/^Digit[1-3]$/.test(e.code)) { keycap(e.code, true); setSpeed(Number(e.code.slice(5)) - 1); }
     else if (e.code === "Escape") handBack();
   });
   window.addEventListener("keyup", (e) => {
+    // Space on a focused button would also "click" it on keyup (Go to, Done, a speed): while driving, Space is
+    // only the gripper.
+    if (e.code === "Space" && driving() && !typing(e)) e.preventDefault();
     down.delete(e.code);
     const c = KEYS[e.code];
     // Another key for the same control (W and ArrowUp) may still be down: keep it (and its keycap) then.
@@ -216,10 +229,13 @@ export function createDrive({ send, toast, onChange, view = () => Math.PI, armYa
     }
     push();
   }
+  // Capture keeps a held control held when the finger slides off it. Some browsers refuse it (a pointer that
+  // already ended); the control must still work, so a refusal is not allowed to abort the press.
+  const capture = (el, id) => { try { el.setPointerCapture(id); } catch { /* still held until pointerup */ } };
   els.stick.addEventListener("pointerdown", (e) => {
     if (!driving() || stickId !== null) return;
     stickId = e.pointerId;
-    els.stick.setPointerCapture(e.pointerId);
+    capture(els.stick, e.pointerId);
     stickMove(e);
   });
   els.stick.addEventListener("pointermove", (e) => { if (e.pointerId === stickId) stickMove(e); });
@@ -243,7 +259,7 @@ export function createDrive({ send, toast, onChange, view = () => Math.PI, armYa
     b.addEventListener("pointerdown", (e) => {
       if (!driving()) return;
       e.preventDefault();
-      b.setPointerCapture(e.pointerId);
+      capture(b, e.pointerId);
       b.classList.add("down");
       sources.buttons.add(b.dataset.turn ? latchTurn(id, b.dataset.turn) : b.dataset.hold);
       push();

@@ -274,7 +274,7 @@ class DemoSim:
         """The status when what the page shows changes (not the hand position: the 3D view shows that)."""
         d = status.to_dict()
         key = tuple(d[k] for k in ("station", "gripper_closed", "speed", "holding", "touching", "lifted", "clamped",
-                                   "mode"))
+                                   "mode", "goal"))
         if force or message is not None or key != self._manual_key:
             self._manual_key = key
             self.emit("manual", {"on": True, **d, "message": message, "refused": refused})

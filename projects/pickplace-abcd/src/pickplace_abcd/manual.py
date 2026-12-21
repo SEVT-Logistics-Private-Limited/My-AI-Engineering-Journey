@@ -49,9 +49,11 @@ Safety limits enforced in code, every tick:
                 Every tick: joint 1 within its margin (``limit``); measured speed and acceleration within the
                 swing's limits, joints 2-7 within its drift tolerance; with the block: still grasped, moved less
                 than the swing's ``max_slip`` in the hand, no contact but the hold; without: no contact but the
-                gripper's own (fingers closed on nothing touch each other) (``transit``). Let go within ``SNAP_DEG`` of a station: it glides onto it and works there (the
-                env is rebased, as after the swing); further away it stops between stations, where only the
-                turn, Go to and the speed work
+                gripper's own (fingers closed on nothing touch each other) (``transit``). Let go: it always glides
+                onto the nearest station it can reach (at ``GLIDE_SPEED_DEG_S``, at most 45 degrees away) and works
+                there (the env is rebased, as after the swing). The arm is never left between stations, where the
+                hand controls could not work (F24); a hand control held during the glide is said once and acts on
+                arrival
     hand-back   only with an empty gripper (a forced hand-back opens the gripper first); afterwards the block
                 must be where a command can start from, judged by the cameras: seen at exactly one station, inside
                 its pick area (the box new blocks are drawn in) and lying flat (``pick.FLAT_Z_MARGIN``). Else the
@@ -94,7 +96,7 @@ RELEASE_CHECK_TICKS = 12                        # after an open: the fingers mus
 TURN_MIN_Z = 0.15                               # the crane turn starts with the hand at least this high (m)
 TURN_SPEEDS_DEG_S = (10.0, 20.0, 30.0)          # by speed level; the swing's limit is 45 (90 deg/s^2)
 TURN_ACC_DEG_S2 = 60.0
-SNAP_DEG = 30.0                                 # a turn let go within this of a station glides onto it
+GLIDE_SPEED_DEG_S = 30.0                        # a let-go turn glides onto the nearest station at most this fast
 TURN_SETTLE_TICKS = 24                          # before a turn: joints 2-7 must settle where they are held by then
 DEFAULT_VIEW = math.pi                          # the page's default camera looks along world -x
 
@@ -122,6 +124,7 @@ class ManualStatus:
     assist: str | None = None        # the let-go assist ran this tick (what it did)
     mode: str = "station"            # "station": works in the station's box; "turn": the crane turn, between
     heading_deg: float = 0.0         # the direction the arm faces (world, degrees): the station's, or mid-turn
+    goal: str | None = None          # mid-turn: the station it is gliding onto (None while a turn key is held)
     message: str | None = None       # what the page should say this tick (the assist, a turn's start or end)
     refused: bool = False            # ... and it refused something
 
@@ -230,11 +233,12 @@ class ManualControl:
         self.turn_peak_acc = 0.0
         self.turn_max_slip = 0.0
         self.turn_max_drift = 0.0
-        self.turn_stops = 0                     # turns let go away from every station (stopped between)
+        self.turn_glides = 0                    # let-go turns that glided onto a station
         self.mode = "station"
         self.view = DEFAULT_VIEW                # the page's camera: its forward heading, world radians
         self._turn: _Turn | None = None
         self._turn_msg: str | None = None       # the last turn refusal / notice, said once per press
+        self._wait_said = False                 # "the hand moves when it arrives", once per press while gliding
         self._q_cmd: np.ndarray | None = None   # the arm joints last commanded (rad)
         self._release_check = 0
         self._setpoint: np.ndarray | None = None
@@ -277,7 +281,8 @@ class ManualControl:
         return ManualStatus(self.env.station, self.state.gripper_closed, self.state.speed, bool(w.is_grasped()),
                             bool(any(w.finger_contacts())), self._lifted(),
                             tuple(float(v) for v in ctl.ee_position()), math.degrees(self.yaw), clamped, self.ticks,
-                            mode=self.mode, heading_deg=math.degrees(self.heading))
+                            mode=self.mode, heading_deg=math.degrees(self.heading),
+                            goal=self._turn.goal if self._turn is not None else None)
 
     def stats(self) -> dict[str, Any]:
         return {"ticks": self.ticks, "max_step_mm": round(1000 * self.max_step_m, 3),
@@ -287,7 +292,7 @@ class ManualControl:
                 "station_changes": self.station_changes, "let_go_assists": self.let_go_assists,
                 "joint1_guards": self.joint1_guards, "joint_step_holds": self.joint_step_holds,
                 "ik_rejects": self.ik_rejects, "turns": self.turns, "turn_ticks": self.turn_ticks,
-                "turn_stops": self.turn_stops, "turn_peak_speed_deg_s": round(self.turn_peak_speed, 2),
+                "turn_glides": self.turn_glides, "turn_peak_speed_deg_s": round(self.turn_peak_speed, 2),
                 "turn_peak_acc_deg_s2": round(self.turn_peak_acc, 1),
                 "turn_max_slip_mm": round(1000 * self.turn_max_slip, 3),
                 "turn_max_drift_deg": round(self.turn_max_drift, 3)}
@@ -350,7 +355,7 @@ class ManualControl:
         for name, value in events:
             if name == GRIPPER:
                 if self.mode == "turn":
-                    notice = ("Turn onto a station first, then use the gripper", True)
+                    notice = (self._arriving("then use the gripper"), True)
                     continue
                 self.state.gripper_closed = not self.state.gripper_closed
                 self._release_check = 0 if self.state.gripper_closed else RELEASE_CHECK_TICKS
@@ -364,7 +369,14 @@ class ManualControl:
         if not direction:
             self._turn_msg = None
         if self.mode == "turn":
+            hand = held - set(TURN)
+            if direction or not hand:
+                self._wait_said = False
+            elif not self._wait_said and notice is None:      # a hand control while gliding: say why, once
+                self._wait_said = True
+                notice = (self._arriving("the hand moves when it gets there"), False)
             return self._turn_tick(direction, self.on_step, notice)
+        self._wait_said = False
         if direction:
             why = self._turn_refusal()
             if why is not None:
@@ -435,6 +447,11 @@ class ManualControl:
         self._turn_msg = text
         return text, refused
 
+    def _arriving(self, then: str) -> str:
+        t = self._turn
+        goal = t.goal if t is not None and t.goal is not None else self._nearest_station(None)
+        return f"Gliding onto {goal[-1]}: {then}" if goal else f"Turning: {then}"
+
     def _turn_refusal(self) -> str | None:
         world = self._world()
         if world.is_grasped():
@@ -465,10 +482,11 @@ class ManualControl:
         t = self._turn
         return t.q1_0 + self.env.station_theta(name) - t.theta0
 
-    def _nearest_station(self, within_deg: float | None) -> str | None:
-        """The reachable station nearest the commanded heading (within ``within_deg``, if given)."""
+    def _nearest_station(self, within_deg: float | None, lead: float = 0.0) -> str | None:
+        """The reachable station nearest the commanded heading plus ``lead`` (rad; within ``within_deg``, if
+        given)."""
         t, lim = self._turn, self._turn_limit()
-        heading = t.theta0 + t.q1 - t.q1_0
+        heading = t.theta0 + t.q1 - t.q1_0 + lead
         best, best_d = None, math.inf
         for name in self.env.layout.names:
             d = abs(math.degrees(self.env.station_theta(name) - heading))
@@ -482,6 +500,7 @@ class ManualControl:
         sw, dt = env.layout.swing, self._dt
         acc = math.radians(TURN_ACC_DEG_S2)
         vmax = math.radians(TURN_SPEEDS_DEG_S[min(self.state.speed, len(TURN_SPEEDS_DEG_S) - 1)])
+        vglide = math.radians(GLIDE_SPEED_DEG_S)
         lim = self._turn_limit()
         rotating = t.settling < 0
         if direction:
@@ -492,16 +511,17 @@ class ManualControl:
         elif direction:
             v_des = direction * vmax
         else:
-            if t.goal is None:
-                t.goal = self._nearest_station(SNAP_DEG)
-                if t.goal is None and t.last_dir:              # let go away from every station: it stops here
-                    self.turn_stops += 1
-                    notice = notice or ("Between stations: keep turning, or press Go to", False)
-            v_des = 0.0
-            if t.goal is not None:
-                goal_q1 = self._station_q1(t.goal)
-                err = goal_q1 - t.q1
-                v_des = math.copysign(min(vmax, _brake_speed(abs(err), acc, dt)), err)
+            if t.goal is None:                 # let go: glide onto the nearest station, never stop between (F24)
+                # nearest to where it would coast to a stop: a let-go at speed keeps going the way it was
+                t.goal = self._nearest_station(None, math.copysign(t.v * t.v / (2 * acc), t.v))
+                if t.goal is None:             # cannot happen (the start station is always in reach); stop safely
+                    self._turn_stop(Stage.TRANSIT, "no station in reach to glide onto")
+                if t.last_dir:
+                    self.turn_glides += 1
+                    notice = notice or (f"Gliding onto {t.goal[-1]}", False)
+            goal_q1 = self._station_q1(t.goal)
+            err = goal_q1 - t.q1
+            v_des = math.copysign(min(vglide, _brake_speed(abs(err), acc, dt)), err)
         if rotating:
             room = lim - t.q1 if v_des > 0 else lim + t.q1
             cap = _brake_speed(room, acc, dt)            # brakes to stop on the guard, held or gliding
@@ -660,7 +680,7 @@ class ManualControl:
         env, world = self.env, self._world()
         if station not in env.layout.names:
             return False, f"unknown station {station!r}"
-        if self.mode == "turn":                # between stations: glide there (the next ticks)
+        if self.mode == "turn":                # mid-turn: glide there instead (the next ticks)
             if abs(self._station_q1(station)) > self._turn_limit():
                 return False, f"{station[-1]} is out of reach from here: go round the other way"
             self._turn.goal, self._turn.arrive_ticks = station, 0
@@ -718,10 +738,9 @@ class ManualControl:
         ``force`` (the driver left): then the gripper opens where it is first. The arm rises, opens and returns
         home facing its station; the block must then be seen at exactly one station."""
         world = self._world()
-        if self.active and self.mode == "turn":
-            if not force:
-                return FinishResult(False, None, "turn onto a station first", stats=self.stats())
-            self._turn.goal = self._nearest_station(None)
+        if self.active and self.mode == "turn":   # mid-turn: glide onto the nearest station first, then hand back
+            if self._turn.goal is None:
+                self._turn.goal = self._nearest_station(None)
             for _ in range(int(360 / TURN_SPEEDS_DEG_S[0] / self._dt)):    # at most a full turn at the slowest
                 self._turn_tick(0, self.on_step)       # the caller's step hook (the web demo taps steps)
                 if self.mode == "station":
@@ -763,5 +782,5 @@ class ManualControl:
         return None
 
 
-__all__ = ["FinishResult", "ManualControl", "ManualError", "ManualStatus", "SNAP_DEG", "TURN_MIN_Z",
+__all__ = ["FinishResult", "ManualControl", "ManualError", "ManualStatus", "GLIDE_SPEED_DEG_S", "TURN_MIN_Z",
            "TURN_SPEEDS_DEG_S"]

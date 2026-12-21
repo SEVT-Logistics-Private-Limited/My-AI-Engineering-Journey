@@ -299,7 +299,8 @@ function renderHud() {
   els.hud.hidden = !on;
   if (!on) return;
   const yaw = THREE.MathUtils.radToDeg(orbit.armYaw);
-  els.hudStation.textContent = m.mode === "turn" ? `Turning · ${Math.round(yaw)}°` : `Station ${letter(m.station)}`;
+  els.hudStation.textContent = m.mode !== "turn" ? `Station ${letter(m.station)}`
+    : m.goal ? `Gliding onto ${letter(m.goal)} · ${Math.round(yaw)}°` : `Turning · ${Math.round(yaw)}°`;
   els.hudWrist.textContent = `${Math.round(m.wrist_deg ?? 0)}°`;
   els.hudGrip.textContent = m.holding ? "Holding the block" : m.gripper_closed ? "Closed" : "Open";
   els.hudGrip.dataset.tone = m.holding ? "ok" : m.gripper_closed ? "watch" : "";
