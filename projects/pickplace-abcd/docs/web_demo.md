@@ -75,9 +75,11 @@ arrives for 0.3 s (dead-man), and the page lets go of everything when it loses f
 
 **Turning the arm (crane turn).** Hold J or L (↶ ↷, LB/RB) to turn the arm about its base, empty or carrying the
 block (lifted, wrist within 45° of square). Turn left or right is as seen on screen, fixed for the length of the
-press. Let go within 30° of a station and the arm glides onto it and the controls work there; let go between
-stations and it stays there until you turn on or press *Go to*. A low hand first rises to 15 cm. Turn speeds 10,
-20 and 30°/s, at most 60°/s².
+press. **Let go anywhere and the arm glides onto the nearest station** (at most 45° away, 30°/s, on a station
+within 5 s), where every control works again; it is never left between stations (F24). While it glides, the pill and
+the HUD say "Gliding onto A" and the hand keys are dimmed; a hand key held meanwhile is answered once ("the hand moves
+when it gets there") and acts on arrival. A low hand first rises to 15 cm. Turn speeds 10, 20 and 30°/s, at most
+60°/s².
 
 **Safety limits, in code, every tick** (`src/pickplace_abcd/manual.py`, reusing Stage 2's takeover filter):
 
@@ -94,8 +96,8 @@ stations and it stays there until you turn on or press *Go to*. A low hand first
   90°/s²); it brakes to stop 2° inside joint 1's margin ("That's as far as the arm turns"). Every tick: holding,
   the block still gripped and slipping < 1 cm, no contact but the grip; empty, no contact but the gripper's own
   (F20); the rest of the arm within 0.5° of where it was held. Any breach holds the arm and ends manual control with
-  `transit`. The gripper and the hand-back wait until the arm is on a station; a forced hand-back first glides to
-  the nearest one (F19, F21: every commanded step within 60°/s² of the last).
+  `transit`. The gripper waits until the arm is on a station (it says so); *Done* and a forced hand-back first glide
+  to the nearest one (F19, F21: every commanded step within 60°/s² of the last; F24).
 - **Let go:** a finger still on the block 12 ticks after an open runs the let-go assist (close, lower until it rests,
   open; at most 2 times) (F15).
 - **Hand-back:** only with an empty gripper. Afterwards the block must be seen at exactly one station, inside its

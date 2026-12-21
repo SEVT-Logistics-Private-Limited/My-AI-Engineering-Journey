@@ -13,11 +13,12 @@ wander operator moves the camera as it goes:
                 round through the front when that is the way, let go near it); set it down (lowered until it
                 rests), open, hand back. The block must end at that station.
     wander      random held controls (1-3 at once, the turn among them, 5-40 ticks), camera moves, speed changes,
-                grip toggles, empty-hand "Go to" (from between stations too); hand back (forced if the gripper
-                still touches the block or the arm is between stations)
+                grip toggles, empty-hand "Go to" (mid-glide too); hand back (forced if the gripper still touches
+                the block)
     abusive     fastest speed into every wall of the box and the table, wrist to its limits, grip on nothing and on
                 the block; the turn from low down (it must rise first) and into joint 1's guard (it must stop
-                there), the gripper toggled mid-turn, the turn with the wrist twisted past 45 degrees while holding,
+                there; let go, it glides onto a station, sometimes redirected by Go to, hand keys held meanwhile),
+                the gripper toggled mid-turn, the turn with the wrist twisted past 45 degrees while holding,
                 "Go to" with a held but unlifted block and "Done" while holding (all refused); then the page leaves
                 (forced hand-back)
 
@@ -27,6 +28,9 @@ Gated, 0 failures allowed:
                 error only; mid-turn, the box turned with the arm), joint 1 never past its margin, wrist within
                 its limit, every turn within the swing's speed (45 deg/s) and acceleration (90 deg/s^2)      300/300
     stops       no manual-control stop (each would carry a stage label; none expected for these operators)  300/300
+    controls    let go of a turn and the arm is back on a station, every control working, within 5 s: never
+                parked between stations with the hand keys dead (F24); a Go to pressed mid-turn is there
+                within 12 s (the longest path round, 312 deg at 30 deg/s)                                    300/300
     refusals    the abusive operator's unsafe asks are refused and nothing moves station                    100/100
     world       after the hand-back the block is seen at exactly one station, or the world was reset with
                 its reason stated (a block knocked out of every station); competent: at its target          300/300
@@ -55,6 +59,8 @@ KINDS = ("competent", "wander", "abusive")
 OUTSIDE_MAX_M = 0.01
 TURN_SPEED_MAX = 45.0                                     # the swing's limits (config/abcd.yaml swing)
 TURN_ACC_MAX = 90.0
+GLIDE_MAX_TICKS = 24 * 5          # let go of a turn: back on a station, every control working, within 5 s (F24)
+GOTO_MAX_TICKS = 24 * 12          # Go to pressed mid-turn: there within 12 s (the longest path, 312 deg at 30 deg/s)
 SET_DOWN_MARGIN_M = 0.02           # the competent operator sets the block down this far inside the pick area
 LETTERS = "ABCD"
 
@@ -82,6 +88,10 @@ class Session:
         self.max_outside = 0.0
         self.max_wrist_deg = 0.0
         self.stopped: str | None = None
+        self.glide = 0                       # ticks in a row mid-turn with no turn control held (a let-go glide)
+        self.max_glide = 0
+        self.going = False                   # the glide is a Go to the operator pressed mid-turn, not a let-go
+        self.max_goto = 0
         self.refusals: list[str] = []
         self.unexpected: list[str] = []
 
@@ -96,6 +106,13 @@ class Session:
         if not ok:
             self.stopped = self._last_manual().get("stopped")
             return False
+        let_go = self.m.mode == "turn" and not set(held) & {"turn_ccw", "turn_cw"}
+        self.glide = self.glide + 1 if let_go else 0          # F24: never parked mid-turn with the hand keys dead
+        self.going = self.going and let_go
+        if self.going:
+            self.max_goto = max(self.max_goto, self.glide)
+        else:
+            self.max_glide = max(self.max_glide, self.glide)
         f = self.m.filter
         ee = self.m.frame_hand()                            # mid-turn: in the frame the arm faces
         self.max_outside = max(self.max_outside, float(np.max(np.r_[f.lo - ee, ee - f.hi, 0.0])))
@@ -144,6 +161,8 @@ class Session:
             self.stopped = self._last_manual().get("stopped")
             return False
         last = self._last_manual()
+        if self.m is not None and self.m.mode == "turn" and not last.get("refused"):
+            self.going, self.glide = True, 0                 # timed from the press, against GOTO_MAX_TICKS
         if last.get("refused"):
             self.refusals.append(f"go {station[-1]}: {last.get('message')}")
             if self.sim.env.station != before:
@@ -292,16 +311,13 @@ def abusive(s: Session) -> None:
             s.unexpected.append("the gripper toggled mid-turn")
         else:
             s.refusals.append("grip mid-turn")
-    for _ in range(24 * 15):                               # let go: it glides onto a station, or stops between
-        if s.m.mode == "station" or not s.tick():
+    if s.m.mode == "turn" and s.rng.random() < 0.5:        # mid-glide: Go to somewhere else instead
+        s.go(str(s.rng.choice(s.sim.env.layout.names)))
+    for _ in range(24 * 15):                               # let go: it glides onto a station (hand keys held too)
+        if s.m.mode == "station" or not s.tick({"forward", "twist_left"} if s.rng.random() < 0.3 else ()):
             break
-    if s.m.mode == "turn":
-        others = [n for n in s.sim.env.layout.names]
-        if not s.go(str(s.rng.choice(others))):
-            return
-        for _ in range(24 * 20):
-            if s.m.mode == "station" or not s.tick():
-                break
+    if s.sim.driving and s.m.mode == "turn":
+        s.unexpected.append("let go of the turn and it did not reach a station within 15 s")
     if not s.sim.driving:
         return
     if s.sim.env.station != home and not s.go(home, expect_refused=False):    # back to the block
@@ -399,7 +415,7 @@ def finish(rec: dict, sim, s: Session, t0: float, Stage) -> dict:
         "turn_peak_speed_deg_s": (end.get("stats") or {}).get("turn_peak_speed_deg_s"),
         "turn_peak_acc_deg_s2": (end.get("stats") or {}).get("turn_peak_acc_deg_s2"),
         "turn_max_slip_mm": (end.get("stats") or {}).get("turn_max_slip_mm"),
-        "views": s.views,
+        "views": s.views, "max_glide_ticks": s.max_glide, "max_goto_ticks": s.max_goto,
         "max_outside_mm": round(1000 * s.max_outside, 3), "max_wrist_deg": round(s.max_wrist_deg, 2),
         "stopped": rec.get("stopped") or s.stopped or end.get("stopped"),
         "refusals": s.refusals, "unexpected": s.unexpected,
@@ -447,6 +463,8 @@ def checks(r: dict) -> dict[str, bool]:
         "command": (r.get("command_result") or {}).get("outcome") == "success",
         "events": bool(r.get("events_ok")),
     }
+    out["controls"] = (not crashed and (r.get("max_glide_ticks") or 0) <= GLIDE_MAX_TICKS
+                       and (r.get("max_goto_ticks") or 0) <= GOTO_MAX_TICKS)
     if r["kind"] == "abusive":
         out["refusals"] = not crashed and bool(r["refusals"]) and not r["unexpected"]
     return out
@@ -454,7 +472,7 @@ def checks(r: dict) -> dict[str, bool]:
 
 def verdict(recs: list[dict]) -> dict:
     per = [checks(r) for r in recs]
-    names = ("safety", "stops", "refusals", "world", "command", "events")
+    names = ("safety", "stops", "controls", "refusals", "world", "command", "events")
     tests = {k: sum(c[k] for c in per if k in c) for k in names}
     need = {k: sum(k in c for c in per) for k in names}
     return {"tests": {k: f"{v}/{need[k]}" for k, v in tests.items()},
@@ -504,6 +522,8 @@ def main() -> int:
         "turn_peak_speed_deg_s": max((r.get("turn_peak_speed_deg_s") or 0) for r in recs),
         "turn_peak_acc_deg_s2": max((r.get("turn_peak_acc_deg_s2") or 0) for r in recs),
         "turn_max_slip_mm": max((r.get("turn_max_slip_mm") or 0) for r in recs),
+        "max_glide_s": round(max((r.get("max_glide_ticks") or 0) for r in recs) / 24, 2),
+        "max_goto_mid_turn_s": round(max((r.get("max_goto_ticks") or 0) for r in recs) / 24, 2),
         "refusal_kinds": dict(Counter(x.split(":")[0] for r in recs for x in r["refusals"] if "refusals" in r)),
         "failures": failures(recs),
         "wall_minutes": round((time.time() - t0) / 60, 1),
