@@ -118,6 +118,7 @@ internet: the first W must move the hand and held-key messages must stay within 
 |---|---|---|
 | v6 (live link, old page) | gaps up to 413 ms and 1,650 ms; the controls offered before the robot was drawn | 52/54, 2 of 2 runs |
 | v7 (local, fixed page) | longest gap 164, 174 and 166 ms | **54/54**, 3 of 3 runs |
+| v7 (live link) | longest gap 238 and 120 ms; first W moved the hand 90.2 and 96.7 mm | **54/54**, 2 of 2 runs |
 
 ### Manual-control gate v3, no dead controls (21 Dec 2026): PASS
 
@@ -397,12 +398,18 @@ of the app `abcd`. All deployed by the user from Azure Cloud Shell.
 
 | Version | Date | From `main` at | Revision | What changed |
 |---|---|---|---|---|
-| **v6 (live)** | 21 Dec 2026 | `a8c3438` | `abcd--0000007` | One robot per visitor: up to 10 at once, the 11th waits in line; an unused robot is handed on after 120 s (F25 found here: fixed in v7) |
+| **v7 (live)** | 21 Dec 2026 | `7f57a41` | not read back | F25: the page drops to a picture size the device can draw smoothly and offers the controls once frames are smooth (live browser check 54/54, 2 of 2 runs) |
+| v6 | 21 Dec 2026 | `a8c3438` | `abcd--0000007` | One robot per visitor: up to 10 at once, the 11th waits in line; an unused robot is handed on after 120 s (F25 found here: fixed in v7) |
 | v5 | 21 Dec 2026 | `c99239a` | `abcd--0000006` | F24: let go of the turn anywhere and the arm glides onto a station; every key works again (manual gate v3, 300/300) |
 | v4 | 21 Dec 2026 | `0952506` | `abcd--0000005` | Crane turn by hand (J/L, ↶ ↷), 360° orbit camera, laptop and phone layouts (manual gate v2, 300/300) |
 | v3 | 21 Dec 2026 | `3c56207` | `abcd--0000004` | Drive the arm by hand: keyboard, touch, gamepad (manual gate v1, 300/300) |
 | v2 | 18 Dec 2026 | `8723510` | `abcd--0000002`, `abcd--0000003` | Public link (no token), idle pause |
 | v1 | 18 Dec 2026 | `fe42440` | `abcd--0000001` | First deploy (token link) |
+
+**v7 checked live** (21 Dec 2026): `/healthz` ok, `max_robots: 10`, planner `healthy: true`, `version: 2.1.0`; the
+page served is the new one (`viewer.js` served, `app.js` waits for the view to settle). The real-browser check against
+the live link, with the *late 3D view* checks: **54/54 in 2 of 2 runs**; longest held-key gap 238 ms and 120 ms (limit
+250 ms); the first W after taking the controls moved the hand 90.2 mm and 96.7 mm. The revision name was not read back.
 
 **v6 checked live** (21 Dec 2026): image `abcd:v6` built in 1 min 30 s, revision `abcd--0000007`; `/healthz` ok,
 `max_robots: 10`, planner `mode: service`, `healthy: true`, `version: 2.1.0`; the page served is the new one (the line

@@ -13,7 +13,7 @@
 
 *The deployed web demo, re-rendered frame by frame from a logged session at 2× speed: the planner service reads each typed sentence, the arm carries out the plan, and an impossible request is refused without moving anything. [Full-resolution video](assets/abcd-demo.mp4).*
 
-> **Status (21 Dec 2026): 0 open failures, every test passed.** Every gate (Phases 2–10, driving by hand, Stage 2) passed with 0 failures, including 7,200/7,200 full-chain runs, 3,000/3,000 mixed commands in a row, 1,200/1,200 held-out sentences with 144/144 refusals, and 300/300 hand-driven sessions; all 676 automated tests pass in CI; 10 visitors at once, each with their own robot, 330/330 commands and 330/330 hand-drives with an 11th waiting in line, and 33/33 commands and 33/33 hand-drives on the live v6 link; the real-browser check passes 54/54 on laptop and phone (3 runs out of 3). The 25 problems found during development are all fixed, each with a root cause and a regression test (F25, found by the browser check on the live v6 link, goes live with v7).
+> **Status (21 Dec 2026): 0 open failures, every test passed.** Every gate (Phases 2–10, driving by hand, Stage 2) passed with 0 failures, including 7,200/7,200 full-chain runs, 3,000/3,000 mixed commands in a row, 1,200/1,200 held-out sentences with 144/144 refusals, and 300/300 hand-driven sessions; all 692 automated tests pass in CI; 10 visitors at once, each with their own robot, 330/330 commands and 330/330 hand-drives with an 11th waiting in line, and 33/33 commands and 33/33 hand-drives on the live v6 link; the real-browser check passes 54/54 on laptop and phone (3 runs out of 3), and 54/54 on the live v7 link (2 of 2). The 25 problems found during development are all fixed, each with a root cause and a regression test (F25, found by the browser check on the live v6 link, fixed and live since v7).
 
 | 0 failures | 1,200 / 1,200 | 3,000 / 3,000 |
 |:---:|:---:|:---:|
@@ -88,7 +88,7 @@ Every gate as measured, each on fresh seeds and at a fixed commit, 0 failures re
 - **Phase 9** (`planner-v2.1.0`, commit `2d93d7d`): sentences drawn from the release commit, so neither side could tune on them; every pair 100/100, every refusal category 24/24; place error 4.00 mm mean; 2.79 s per move.
 - **What "0 in 3,000" means:** the failure rate is below 0.1% (95% confidence). For Phase 9, moves below 0.25% and refusals below 2.1%.
 - **Deployed:** v6 live since 21 Dec 2026, a robot for each visitor ([versions](docs/web_demo.md#live-versions)): health ok with planner v2.1.0; 10 visitors and an 11th in line on the live link, 33/33 commands and 33/33 hand-drives; its real-browser check found F25 (50/51), fixed for v7 (54/54 locally, 3 runs). v5 passed 51/51 on the live link. First deploy 18 Dec 2026 ([record](docs/web_demo.md#deployed-18-dec-2026)): browser smoke test 3/3 moves and 2/2 refusals, all read by the planner service.
-- **Tests:** 676 unit, regression and integration tests in CI on Python 3.10 and 3.12; every PR also runs the live project's 772 tests and proves no live file changed ([`check_live_untouched.sh`](scripts/check_live_untouched.sh)).
+- **Tests:** 692 unit, regression and integration tests in CI on Python 3.10 and 3.12, run in parallel (`pytest -n auto`); every PR also runs the live project's 772 tests and proves no live file changed ([`check_live_untouched.sh`](scripts/check_live_untouched.sh)).
 
 Every number, every decision and the data: [Results](docs/results.md), [Design](docs/design.md), [docs/data](docs/data).
 
@@ -190,7 +190,7 @@ pip install -r requirements.txt     # the live project (editable), then this pac
 ```bash
 python scripts/run_task.py --from A --to C                                     # one command; --instruct "..." (repeatable), --planner-url URL
 ABCD_PUBLIC=1 uvicorn --factory pickplace_abcd.web.server:serve --port 8000   # the web demo at http://127.0.0.1:8000/
-pytest -q                                                                      # the test suite
+pytest -q -n auto                                                              # the test suite, in parallel (as CI runs it); plain pytest -q runs it serially
 scripts/check_live_untouched.sh                                                # guard: no live file changed, live tests pass
 ```
 

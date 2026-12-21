@@ -42,5 +42,5 @@ jobs:
           pip install -r requirements.txt
       - name: Guard - the live project is untouched
         run: scripts/check_live_untouched.sh --diff-only
-      - name: Unit tests
-        run: pytest -q
+      - name: Unit tests (in parallel, one pytest-xdist worker per vCPU)
+        run: pytest -q -n auto

@@ -150,17 +150,20 @@ def test_keep_alive_race_with_a_real_server():
 
     import uvicorn
 
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        port = s.getsockname()[1]
-    server = uvicorn.Server(uvicorn.Config(create_app(), host="127.0.0.1", port=port, log_level="error",
-                                           timeout_keep_alive=0.3))
-    threading.Thread(target=server.run, daemon=True).start()
+    # The server is handed the socket it will serve on, still bound. Closing a probe socket and letting uvicorn bind
+    # the same port number again leaves a gap in which another process (a parallel pytest-xdist worker, or any
+    # outbound connection taking an ephemeral port) can take that port, and the server would never start.
+    sock = socket.socket()
+    sock.bind(("127.0.0.1", 0))
+    port = sock.getsockname()[1]
+    server = uvicorn.Server(uvicorn.Config(create_app(), log_level="error", timeout_keep_alive=0.3))
+    threading.Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True).start()
     try:
         for _ in range(100):
             if server.started:
                 break
             time.sleep(0.05)
+        assert server.started, "the planner server did not start within 5 s"
         sources = []
         with PlannerClient(f"http://127.0.0.1:{port}") as client:
             for i in range(25):
