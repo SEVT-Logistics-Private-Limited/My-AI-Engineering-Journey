@@ -273,7 +273,8 @@ class DemoSim:
     def _manual_status(self, status, message: str | None = None, refused: bool = False, force: bool = False) -> None:
         """The status when what the page shows changes (not the hand position: the 3D view shows that)."""
         d = status.to_dict()
-        key = tuple(d[k] for k in ("station", "gripper_closed", "speed", "holding", "touching", "lifted", "clamped"))
+        key = tuple(d[k] for k in ("station", "gripper_closed", "speed", "holding", "touching", "lifted", "clamped",
+                                   "mode"))
         if force or message is not None or key != self._manual_key:
             self._manual_key = key
             self.emit("manual", {"on": True, **d, "message": message, "refused": refused})
@@ -303,7 +304,7 @@ class DemoSim:
         self._manual_status(status, message="You have the controls", force=True)
         return True
 
-    def drive_tick(self, held=(), events=()) -> bool:
+    def drive_tick(self, held=(), events=(), view: float | None = None) -> bool:
         """One manual control tick at the wall clock's next tick. False: manual control stopped (limit)."""
         from ..manual import ManualError
 
@@ -313,13 +314,13 @@ class DemoSim:
             if delay > 0:
                 time.sleep(delay)
         try:
-            status = self.manual.tick(held, events)
+            status = self.manual.tick(held, events, view=view)
         except ManualError as e:
             self._emit_drive_state(max(tick, self.last_tick + 1), always=True)
             self._manual_ended({"stopped": e.stage, "reason": e.reason}, "reset after manual control stopped")
             return False
         self._emit_drive_state(max(tick, self.last_tick + 1))    # after any assist ticks inside this one
-        self._manual_status(status, message=status.assist)
+        self._manual_status(status, message=status.message, refused=status.refused)
         return True
 
     def _motion_tick(self) -> None:
@@ -359,9 +360,17 @@ class DemoSim:
         return True
 
     def drive_stop(self, force: bool = False, reason: str = "handed back") -> bool:
-        """Hand back to typed commands. False: refused (the block is in the gripper; not forced), still driving."""
-        with self._tap():
-            res = self.manual.finish(force)
+        """Hand back to typed commands. False: refused (the block is in the gripper, or the arm is between
+        stations; not forced), still driving."""
+        from ..manual import ManualError
+
+        try:
+            with self._tap():
+                res = self.manual.finish(force)
+        except ManualError as e:                       # a forced hand-back's glide onto a station stopped
+            self._manual_ended({"stopped": e.stage, "reason": e.reason, "forced": force},
+                               "reset after manual control stopped")
+            return True
         if not res.ok and self.manual.active:
             self._manual_status(self.manual.status(), message=res.reason, refused=True)
             return False

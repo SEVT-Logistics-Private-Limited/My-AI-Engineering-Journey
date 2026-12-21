@@ -1,8 +1,9 @@
 // Pick & Place ABCD web demo: one shared robot. The 3D view is the live project's viewer (served from its
-// checkout under /live/); this page adds the four stations and the command panel.
+// checkout under /live/); this page adds the four stations, an orbit camera, a live readout and the panel.
 import * as THREE from "/live/vendor/three/three.module.min.js";
 import { RoundedBoxGeometry } from "/live/vendor/three/RoundedBoxGeometry.js";
 import { Viewer } from "/live/viewer3d.js";
+import { createOrbit, linkYaw } from "./camera.js";
 import { createDrive } from "./drive.js";
 
 const $ = (id) => document.getElementById(id);
@@ -11,7 +12,13 @@ const els = {
   statusText: $("status-text"), form: $("instruct"), text: $("text"), send: $("send"), chips: $("chips"),
   newBlock: $("new-block"), steps: $("steps"), planSource: $("plan-source"), result: $("result"),
   history: $("history"), tally: $("tally"), plannerNote: $("planner-note"), resume: $("resume"),
+  loadingText: $("loading-text"), loadingBar: $("loading-bar"), views: $("views"), follow: $("follow"),
+  resetView: $("reset-view"), orbitHint: $("orbit-hint"), hud: $("hud"), hudStation: $("hud-station"),
+  hudHand: $("hud-hand"), hudWrist: $("hud-wrist"), hudGrip: $("hud-grip"),
 };
+const VIEW_CYCLE = ["front", "A", "B", "C", "D", "top"];
+const TCP_OFFSET = 0.105;            // panda_hand -> the point between the fingertips (the URDF's grasp target)
+const HAND_LINK = 8;                 // VISUAL_LINKS: panda_hand
 const STEP_DETAIL = ["the block", "turn and grasp", "swing and set down", "arm home, hand clear"];
 const PING_MS = 20000;
 // ?quality=high|low fixes the 3D view's quality (the README's replay renders use high); otherwise it adapts.
@@ -20,7 +27,11 @@ const token = new URLSearchParams(location.hash.slice(1)).get("token") || "";
 
 let ws = null, viewer = null, sceneKey = null, stationViz = new Map(), status = {}, retry = 0, pingTimer = null;
 let tally = { done: 0, stopped: 0, refused: 0 };
-const drive = createDrive({ send, toast, onChange: () => refreshStatus() });
+const orbit = createOrbit(() => viewer?.camera, els.view, { onChange: renderViewbar });
+const drive = createDrive({
+  send, toast, onChange: () => { refreshStatus(); renderHud(); },
+  view: () => orbit.heading(), armYaw: () => orbit.armYaw,
+});
 const pending = { text: null };
 
 // ------------------------------------------------------------------ connection
@@ -85,13 +96,20 @@ const on = {
     viewer?.dispose();
     els.view.replaceChildren();
     els.loading.hidden = false;
+    els.loading.classList.remove("failed");
     viewer = new Viewer(els.view, msg, {
       onFirstFrame: () => { els.loading.hidden = true; },
-      onFail: (err) => { els.loading.hidden = false; els.loading.textContent = `3D view unavailable: ${err.message}`; },
+      onDisplay: (state) => { orbit.setArm(state.links); live = state; renderHud(); },
+      onRender: () => orbit.apply(),
+      onFail: (err) => loadFailed(err),
     }, QUALITY);
-    viewer.load((f) => { els.loading.textContent = `Loading the robot… ${Math.round(f * 100)}%`; })
-      .then(() => addStations(msg.stations))
-      .catch((err) => { els.loading.textContent = `3D view unavailable: ${err.message}`; });
+    orbit.apply();
+    viewer.load((f) => {
+      els.loadingText.textContent = "Loading the robot…";
+      els.loadingBar.style.transform = `scaleX(${Math.max(0.04, f)})`;
+    }).then(() => addStations(msg.stations)).catch(loadFailed);
+    orbit.setStations(msg.stations);
+    drive.setStations(msg.stations.map((s) => ({ letter: s.letter, colour: `#${srgb(s.rgba).getHexString(THREE.SRGBColorSpace)}` })));
     buildLegend(msg.stations);
   },
   state(msg) { viewer?.push(msg); },
@@ -158,7 +176,7 @@ const on = {
     highlight(msg.station, null);
     if (msg.reason !== "new") toast(`The world was reset (${msg.reason}). The block is at ${letter(msg.station)}.`);
   },
-  error(msg) { toast(msg.message); },
+  error(msg) { toast(msg.message, "watch"); },
 };
 
 // ------------------------------------------------------------------ the scene's stations
@@ -229,9 +247,68 @@ function buildLegend(stations) {
     span.dataset.name = s.name;
     const i = document.createElement("i");
     i.style.background = `#${srgb(s.rgba).getHexString(THREE.SRGBColorSpace)}`;
-    span.append(i, `Station ${s.letter}`);
+    const word = document.createElement("span");
+    word.className = "lw";
+    word.textContent = "Station ";
+    span.append(i, word, s.letter);
     return span;
   }));
+}
+
+function loadFailed(err) {
+  els.loading.hidden = false;
+  els.loading.classList.add("failed");
+  els.loadingText.textContent = `3D view unavailable: ${err.message}`;
+}
+
+// ------------------------------------------------------------------ camera bar and live readout
+function renderViewbar() {
+  const cur = orbit.current();
+  for (const b of els.views.querySelectorAll("button")) b.setAttribute("aria-pressed", b.dataset.view === cur ? "true" : "false");
+  els.follow.setAttribute("aria-pressed", orbit.follow ? "true" : "false");
+}
+els.views.addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (b) orbit.view(b.dataset.view);
+});
+els.follow.addEventListener("click", () => orbit.setFollow(!orbit.follow));
+els.resetView.addEventListener("click", () => orbit.reset());
+window.addEventListener("keydown", (e) => {
+  if (e.target instanceof HTMLInputElement || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+  if (e.code === "KeyF") orbit.setFollow(!orbit.follow);
+  else if (e.code === "KeyR") orbit.reset();
+  else if (e.code === "KeyV") {
+    const i = VIEW_CYCLE.indexOf(orbit.current());
+    orbit.view(VIEW_CYCLE[(i + 1) % VIEW_CYCLE.length]);
+  }
+});
+let hintShown = true;
+try { hintShown = localStorage.getItem("abcd.orbited") !== "1"; } catch { /* private mode */ }
+els.orbitHint.hidden = !hintShown;
+els.view.addEventListener("pointerdown", () => {
+  if (!hintShown) return;
+  hintShown = false;
+  els.orbitHint.classList.add("gone");
+  try { localStorage.setItem("abcd.orbited", "1"); } catch { /* private mode */ }
+}, { once: true });
+
+let live = null;
+function renderHud() {
+  const m = drive.status;
+  const on = !!m.on;
+  els.hud.hidden = !on;
+  if (!on) return;
+  const yaw = THREE.MathUtils.radToDeg(orbit.armYaw);
+  els.hudStation.textContent = m.mode === "turn" ? `Turning · ${Math.round(yaw)}°` : `Station ${letter(m.station)}`;
+  els.hudWrist.textContent = `${Math.round(m.wrist_deg ?? 0)}°`;
+  els.hudGrip.textContent = m.holding ? "Holding the block" : m.gripper_closed ? "Closed" : "Open";
+  els.hudGrip.dataset.tone = m.holding ? "ok" : m.gripper_closed ? "watch" : "";
+  const hand = live?.links?.[HAND_LINK];
+  if (hand) {
+    const q = new THREE.Quaternion(hand[3], hand[4], hand[5], hand[6]);
+    const tip = new THREE.Vector3(0, 0, TCP_OFFSET).applyQuaternion(q).add(new THREE.Vector3(hand[0], hand[1], hand[2]));
+    els.hudHand.textContent = `reach ${Math.round(Math.hypot(tip.x, tip.y) * 100)} · height ${Math.max(0, Math.round(tip.z * 100))} cm`;
+  }
 }
 
 // ------------------------------------------------------------------ panel
@@ -293,8 +370,9 @@ function addHistory(msg, ok, refused) {
 }
 
 let toastTimer = null;
-function toast(text) {
+function toast(text, tone = "") {
   els.toast.textContent = text;
+  els.toast.dataset.tone = tone;
   els.toast.classList.add("show");
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => els.toast.classList.remove("show"), 3200);
@@ -321,3 +399,4 @@ els.resume.addEventListener("click", () => {
   connect();
 });
 connect();
+renderViewbar();

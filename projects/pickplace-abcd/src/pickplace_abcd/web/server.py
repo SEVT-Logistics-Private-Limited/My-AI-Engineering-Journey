@@ -40,6 +40,7 @@ import contextlib
 import hmac
 import json
 import logging
+import math
 import os
 import queue
 import re
@@ -76,10 +77,11 @@ DRIVE_MAX_S = 300.0            # one drive at most this long, so others get a tu
 DRIVE_GAP_S = 2.0              # take / hand back at most this often per page
 CONTROL_RATE = 40.0            # control messages per second per driver (the page sends ~10 plus key changes)
 SPEEDS = 3                     # teleop.speeds
+MAX_VIEW_RAD = 4 * math.pi     # a controls message's camera heading (the page sends it wrapped to +-pi)
 STATIONS = ("STATION_A", "STATION_B", "STATION_C", "STATION_D")
 # The page's own files, and the live project's viewer files it uses (served read-only from the live checkout, never
 # copied or edited). Requests only look up these fixed tables, built at start: no request text becomes a path.
-PAGE_FILES = ("app.js", "drive.js", "style.css")
+PAGE_FILES = ("app.js", "camera.js", "drive.js", "style.css", "favicon.svg")
 LIVE_FILES = ("viewer3d.js", "models/panda.glb")
 LIVE_DIRS = ("vendor/three",)                     # its .js files
 PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
@@ -428,9 +430,15 @@ class Hub:
             if (not isinstance(held, list) or len(held) > len(HELD)
                     or not all(isinstance(h, str) and h in HELD for h in held)):
                 return self._error(client, "bad_message", "controls: held must list known control names.")
+            view = msg.get("view")
+            if view is not None:
+                if (isinstance(view, bool) or not isinstance(view, (int, float)) or not math.isfinite(view)
+                        or abs(view) > MAX_VIEW_RAD):
+                    return self._error(client, "bad_message", "controls: view must be an angle in radians.")
+                view = math.remainder(float(view), math.tau)
             if held:
                 client.last_input = client.last_active = now
-            return self.worker.send("controls", sorted(set(held)))
+            return self.worker.send("controls", sorted(set(held)), view)
         client.last_input = client.last_active = now
         if kind == "event":
             name, value = msg.get("name"), msg.get("value")

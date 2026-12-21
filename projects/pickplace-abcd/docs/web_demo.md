@@ -12,7 +12,7 @@ typed commands ([Manual control](#manual-control-drive-it-by-hand)).
 
 | Part | Where | What |
 |---|---|---|
-| Page | `web/` (`index.html`, `app.js`, `drive.js`, `style.css`) | The command panel (instruction box, A–D shortcuts, the plan's FIND → PICK → PLACE → END as it runs, the result with its stage label, the session's history), the *Drive by hand* panel and the 3D view |
+| Page | `web/` (`index.html`, `app.js`, `drive.js`, `camera.js`, `style.css`, `favicon.svg`) | The command panel (instruction box, A–D shortcuts, the plan's FIND → PICK → PLACE → END as it runs, the result with its stage label, the session's history), the *Drive by hand* panel and the 3D view with its orbit camera and readout (station or turn heading, reach and height, wrist, gripper) |
 | 3D view | the live project's `web/viewer3d.js`, `vendor/three`, `models/panda.glb` | Served read-only from the live checkout (`/live/...`, an allowlist of those files), never copied or edited. The page adds the four stations (boxes, drop zones, letters) to the viewer's world |
 | Server | `src/pickplace_abcd/web/server.py` | FastAPI: the page, `/healthz`, one WebSocket. Token in the link (`#token=`), constant-time check; 200 characters per instruction, one every 3 s per page, one command at a time; 20 pages (4 per address); the live server's security headers (CSP `'self'` only) |
 | Simulation | `src/pickplace_abcd/web/sim.py`, `worker.py` | Its own process: `StationPickPlaceEnv` + `ABCDExecutor` exactly as the gates run them (camera mode, release switches on, block at any yaw, block kept between commands). Poses at 24 Hz, paced to real time. A stop after the arm moved resets the world and says so; a crash restarts the process |
@@ -55,15 +55,29 @@ Press **Take the controls** and the arm is yours until you press **Done** (or Es
 else watches and sees who is driving. Typed commands wait while someone drives, and the next command starts from
 the world the driver left.
 
-| Input | Move | Up / down | Twist wrist | Gripper | Speed | Other station | Done |
-|---|---|---|---|---|---|---|---|
-| Keyboard | W A S D / arrows | E / Q | Z / X | Space | 1 2 3 | A–D buttons | Esc |
-| Phone (touch) | the stick | ▲ / ▼ (hold) | ⟲ / ⟳ (hold) | Grip | Speed | A–D buttons | Done |
-| Gamepad | left stick / D-pad | RT / LT | right stick | A | LB / RB | A–D buttons | Start |
+| Input | Move | Up / down | Twist wrist | Turn the arm | Gripper | Speed | Go to a station | Done |
+|---|---|---|---|---|---|---|---|---|
+| Laptop keyboard | W A S D / arrows | E / Q | Z / X | J / L (hold) | Space | 1 2 3 | A–D buttons | Esc |
+| Phone (touch) | the stick | ▲ / ▼ (hold) | ⟲ / ⟳ (hold) | ↶ / ↷ (hold) | Grip | Speed | A–D buttons | Done |
+| Gamepad | left stick / D-pad | RT / LT | right stick | LB / RB | A | X / Y | A–D buttons | Start |
 
-"Forward" always moves into the screen, at every station. The page sends the held controls when they change, and a
-heartbeat every 100 ms while held; the simulation stops the arm if nothing arrives for 0.3 s (dead-man), and the
-page lets go of everything when it loses focus.
+**Laptop or phone.** A touch screen gets the stick and hold buttons; a laptop gets a key guide whose keycaps light
+up while held (the on-screen controls are one switch away and the choice is remembered). The *Go to* buttons say
+why one is not available ("Lift the block 5 cm to carry it", "Square the wrist (within 45°) to carry", …), and the
+panel says when the wrist is at its limit.
+
+**Camera.** Drag to orbit (a mouse also tilts), wheel or pinch to zoom, double-click to reset; presets Front, A–D
+and Top; *Follow* (on by default) keeps the camera behind the arm. Keys: F follow, R reset, V next view.
+**"Forward" always moves into the screen**, at every station and from every camera angle: the page sends the
+camera's forward heading with the held controls, and the simulation turns the controls by it. The page sends the
+held controls when they change, and a heartbeat every 100 ms while held; the simulation stops the arm if nothing
+arrives for 0.3 s (dead-man), and the page lets go of everything when it loses focus.
+
+**Turning the arm (crane turn).** Hold J or L (↶ ↷, LB/RB) to turn the arm about its base, empty or carrying the
+block (lifted, wrist within 45° of square). Turn left or right is as seen on screen, fixed for the length of the
+press. Let go within 30° of a station and the arm glides onto it and the controls work there; let go between
+stations and it stays there until you turn on or press *Go to*. A low hand first rises to 15 cm. Turn speeds 10,
+20 and 30°/s, at most 60°/s².
 
 **Safety limits, in code, every tick** (`src/pickplace_abcd/manual.py`, reusing Stage 2's takeover filter):
 
@@ -76,13 +90,63 @@ page lets go of everything when it loses focus.
   on every empty-hand turn (F16).
 - **Changing station** reuses the gated motions: the swing (block held and lifted at least 5 cm, wrist within 45°
   of square) or the empty-handed turn from home. Anything else is refused with nothing moved.
+- **Crane turn:** joint 1 only, the rest of the arm held; speed and acceleration within the swing's limits (45°/s,
+  90°/s²); it brakes to stop 2° inside joint 1's margin ("That's as far as the arm turns"). Every tick: holding,
+  the block still gripped and slipping < 1 cm, no contact but the grip; empty, no contact but the gripper's own
+  (F20); the rest of the arm within 0.5° of where it was held. Any breach holds the arm and ends manual control with
+  `transit`. The gripper and the hand-back wait until the arm is on a station; a forced hand-back first glides to
+  the nearest one (F19, F21: every commanded step within 60°/s² of the last).
 - **Let go:** a finger still on the block 12 ticks after an open runs the let-go assist (close, lower until it rests,
   open; at most 2 times) (F15).
 - **Hand-back:** only with an empty gripper. Afterwards the block must be seen at exactly one station, inside its
   pick area and flat; otherwise the world is reset and the page says why (F17). A driver who leaves, or sends nothing
   for 60 s (5 min at most per turn), is handed back by force: the gripper opens first.
 
-### Manual-control gate (21 Dec 2026): PASS
+### Manual-control gate v2, crane turn and camera (21 Dec 2026): PASS
+
+The same gate after the crane turn, the orbit camera and "forward follows the camera" were added. Every session
+looks through a camera at a random angle (its forward heading sent with the controls, as the page does); the
+competent operator carries the block half the time by *Go to* (the swing) and half by the crane turn (hold the turn
+towards the target, let go near it); the wander operator turns, moves the camera and changes speed as it goes; the
+abusive operator also turns from low down (it must rise first), into joint 1's guard (it must stop there), toggles
+the gripper mid-turn and turns holding the block with the wrist twisted past 45° (both refused). New safety rule:
+every turn within the swing's speed (45°/s) and acceleration (90°/s²), measured on joint 1.
+
+```bash
+python scripts/manual_gate.py --seeds 58301-58600 --workers 4 --json docs/data/manual_gate_v2.json
+```
+
+| Test | Rule | Result |
+|---|---|---|
+| Safety | every commanded step ≤ 1 cm; the measured hand never more than 1 cm outside the box (mid-turn: the box turned with the arm); joint 1 inside its margin; wrist within 90°; every turn ≤ 45°/s and ≤ 90°/s² | **300/300** (max step 10.0 mm; hand at most 5.91 mm outside; joint-1 margin ≥ 2.0°; turns at most 30.0°/s and 61.5°/s²; block slip in the hand at most 1.58 mm) |
+| Stops | no labelled stop during manual control | **300/300** |
+| Refusals | the abusive operator's unsafe asks refused, nothing moved station | **100/100** (77 turns into the guard stopped there, 77 grips mid-turn and 39 twisted carries refused, 39 *Done* while holding, 165 unsafe *Go to*) |
+| World | competent: block at its target; others: at one station, or reset with a reason | **300/300** (24 resets: 23 after an abusive operator's forced hand-back, 1 wander) |
+| Command | the typed command after manual control succeeds | **300/300** |
+| Events | the page's event stream in order, ticks rising, a manual-off event at the end | **300/300** |
+
+Seeds 58301–58600 (gate range, unused before), commit `73fe857`: 228,128 manual ticks, 305 crane turns, 490 camera
+angles, 7.2 min on 4 workers; the competent operator carried 54 blocks by the swing and 46 by the crane turn. The
+hand's 5.91 mm outside (abusive operator, 58303) is tracking error while pushed at the fastest speed into the box's
+far corner, which the random camera angles now reach more often (v1: 2.04 mm); the rule is 10 mm.
+
+**This took three gate runs, as measured:**
+
+| Run | Seeds, commit | Result | Failures |
+|---|---|---|---|
+| 1 | 56500–56799, `49af8ce` | failed: safety 299/300, stops 299/300, world 298/300 | F21 (robot: turn command, 99.1°/s²), F22 (gate operator let go 10 cm up) |
+| 2 | 58001–58300, `8674587` | failed: world 299/300 | F23 (gate operator set the block on its pick area's edge) |
+| 3 | 58301–58600, `73fe857` | **300/300 on every test** | none |
+
+Each failure has its root cause, fix and regression test in [Failures](failures.md); each rerun used new gate seeds.
+Before each run, the same 300-session gate on tuning seeds (20100–20249, 22000–22299, 23000–23299): all passed
+after the fixes they followed. **What this supports:** for these three operator styles, with the crane turn and any
+camera angle, a safety or hand-back failure rate below 1% (95% confidence), in simulation.
+Data: [data/manual_gate_v2.json](data/manual_gate_v2.json). Unit tests: `tests/test_manual.py`, `tests/test_web.py`.
+
+### Manual-control gate v1 (21 Dec 2026): PASS
+
+Before the crane turn and the orbit camera.
 
 `scripts/manual_gate.py` drives the web demo's own code path (`DemoSim`, as the server does) with three scripted
 operators in turn, then sends a typed command from the world each one left:
