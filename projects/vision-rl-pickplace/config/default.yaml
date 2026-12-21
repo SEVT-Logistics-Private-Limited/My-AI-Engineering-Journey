@@ -200,14 +200,19 @@ remote:
   heartbeat_s: 0.1                # the browser resends the held set this often
   hello_timeout_s: 3.0
   idle_timeout_s: 60              # the simulation stops after this long without a controller
+  reclaim_s: 120                  # all max_sessions in use and someone new arrives: a simulation nobody has
+                                  # moved, gripped or instructed for this long is handed on (its page is told)
   resume_grace_s: 5.0             # a dropped controller's tab can reconnect and keep control this long
   public: false                   # public mode: no token, but turn limits and a waiting room
   session_limit_s: 180            # public mode: each controller's turn
-  max_sessions: 1                 # simulations running at once (about one per vCPU)
+  # Every browser tab gets its own private room (its own simulation). Measured: 10 rooms with the AI driving
+  # in the 3D view used 3.15 cores and 6.65 GiB in all, so 10 fit the app's 4 vCPU / 8 GiB.
+  max_sessions: 10                # simulations running at once
   max_viewers: 20                 # spectators per simulation (video costs ~1 Mbit/s each)
   max_msgs_per_s: 50              # per client
   max_msg_bytes: 4096
-  max_conns_per_ip: 8             # open pages from one address (behind the ingress: the client's address)
+  max_conns_per_ip: 12            # open pages from one address (behind the ingress: the client's address);
+                                  # an office's 10 visitors often share one public address
   token_env: TELEOP_TOKEN         # name of the environment variable; never put the token in YAML
 
 autopilot:

@@ -17,6 +17,8 @@
 # Settings, as environment variables (defaults in brackets):
 #   RESOURCE_GROUP [rg-robot-teleop]  LOCATION [centralindia]  ACR_NAME (required)  APP_NAME [teleop]
 #   ENV_NAME [cae-teleop]  TAG [v1]  MIN_REPLICAS [0; 1 while demoing: no cold start]
+#   CPU [4] MEMORY [8Gi]: 10 visitors, each with their own simulation (remote.max_sessions); create, update
+#     and rollback all set it, so an existing app is resized by its next update
 #   TELEOP_TOKEN [generated]  TELEOP_PUBLIC [0; 1 = no token, waiting room and turn limits]
 #   PLANNER_URL [none: the built-in rule planner answers instructions]  the planner app's internal address
 #   BUDGET_AMOUNT and BUDGET_EMAIL [none; a monthly cost budget with e-mail alerts]
@@ -29,6 +31,8 @@ ENV_NAME="${ENV_NAME:-cae-teleop}"
 TAG="${TAG:-v1}"
 REPO="teleop"
 MIN_REPLICAS="${MIN_REPLICAS:-0}"
+CPU="${CPU:-4}"
+MEMORY="${MEMORY:-8Gi}"
 PUBLIC="${TELEOP_PUBLIC:-0}"
 DEPLOY_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "$DEPLOY_DIR")"
@@ -103,15 +107,16 @@ cmd_deploy() {
     envs+=("TELEOP_TOKEN=secretref:teleop-token")
   fi
   if exists containerapp show -n "$APP" -g "$RG"; then
-    say "app $APP exists: rolling out $(image); its token is unchanged (rotate-token changes it)"
+    say "app $APP exists: rolling out $(image) at $CPU vCPU / $MEMORY; its token is unchanged (rotate-token changes it)"
     TOKEN=""
-    az containerapp update -n "$APP" -g "$RG" --image "$(image)" --set-env-vars "$PROXY_ENV" -o none
+    az containerapp update -n "$APP" -g "$RG" --image "$(image)" --cpu "$CPU" --memory "$MEMORY" \
+      --set-env-vars "$PROXY_ENV" -o none
   else
-    say "container app $APP: 2 vCPU / 4 GiB, HTTPS ingress to port 8000, replicas $MIN_REPLICAS-1"
+    say "container app $APP: $CPU vCPU / $MEMORY, HTTPS ingress to port 8000, replicas $MIN_REPLICAS-1"
     az containerapp create -n "$APP" -g "$RG" --environment "$ENV_NAME" \
       --image "$(image)" --registry-server "${ACR_NAME}.azurecr.io" --registry-identity system \
       --ingress external --target-port 8000 \
-      --cpu 2 --memory 4Gi --min-replicas "$MIN_REPLICAS" --max-replicas 1 \
+      --cpu "$CPU" --memory "$MEMORY" --min-replicas "$MIN_REPLICAS" --max-replicas 1 \
       ${secrets[@]+"${secrets[@]}"} --env-vars "${envs[@]}" -o none     # (bash 3.2-safe empty array)
     az containerapp ingress sticky-sessions set -n "$APP" -g "$RG" --affinity sticky -o none
   fi
@@ -124,8 +129,9 @@ cmd_deploy() {
 cmd_update() {
   preflight
   build
-  say "rolling out $(image)"
-  az containerapp update -n "$APP" -g "$RG" --image "$(image)" --set-env-vars "$PROXY_ENV" -o none
+  say "rolling out $(image) at $CPU vCPU / $MEMORY"
+  az containerapp update -n "$APP" -g "$RG" --image "$(image)" --cpu "$CPU" --memory "$MEMORY" \
+    --set-env-vars "$PROXY_ENV" -o none
   cmd_status
 }
 
@@ -134,7 +140,8 @@ cmd_rollback() {
   az acr repository show-tags -n "$ACR_NAME" --repository "$REPO" -o tsv | grep -qx "$TAG" \
     || die "no image tag '$TAG' in $ACR_NAME (tags: $(az acr repository show-tags -n "$ACR_NAME" --repository "$REPO" -o tsv | tr '\n' ' '))"
   say "rolling back to $(image)"
-  az containerapp update -n "$APP" -g "$RG" --image "$(image)" --set-env-vars "$PROXY_ENV" -o none
+  az containerapp update -n "$APP" -g "$RG" --image "$(image)" --cpu "$CPU" --memory "$MEMORY" \
+    --set-env-vars "$PROXY_ENV" -o none
   cmd_status
 }
 

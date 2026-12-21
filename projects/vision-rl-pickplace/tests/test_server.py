@@ -18,8 +18,8 @@ from starlette.websockets import WebSocketDisconnect
 
 from pickplace.remote import logs
 from pickplace.remote.protocol import (
-    CLOSE_BAD_REQUEST, CLOSE_BAD_TOKEN, CLOSE_FORBIDDEN, CLOSE_FULL, CLOSE_RATE_LIMITED, CLOSE_REPLACED,
-    CLOSE_TIMEOUT, CLOSE_WORKER_CRASHED, unpack_frame,
+    CLOSE_BAD_REQUEST, CLOSE_BAD_TOKEN, CLOSE_FORBIDDEN, CLOSE_FULL, CLOSE_RATE_LIMITED, CLOSE_RECLAIMED,
+    CLOSE_REPLACED, CLOSE_TIMEOUT, CLOSE_WORKER_CRASHED, unpack_frame,
 )
 from pickplace.remote.server import (
     MAX_STATES_IN_FLIGHT, address_for_limits, check_exposure, create_app, is_loopback, origin_allowed,
@@ -506,7 +506,7 @@ def test_worker_crash_is_reported_and_reconnecting_starts_a_new_one(cfg, workers
 
 
 def test_max_sessions_caps_simulations_and_an_empty_room_gives_up_its_slot(cfg, workers):
-    with serve(cfg, workers) as client:                           # max_sessions: 1
+    with serve(remote(cfg, max_sessions=1), workers) as client:
         with client.websocket_connect("/ws?room=a") as a:
             hello(a)
             next_json(a, "role", role="controller")
@@ -518,6 +518,36 @@ def test_max_sessions_caps_simulations_and_an_empty_room_gives_up_its_slot(cfg, 
             next_json(b, "role", role="controller")
         wait_until(lambda: workers.made[0].stopped)
         assert len(workers.made) == 2
+
+
+def test_a_robot_nobody_has_used_is_handed_to_a_new_visitor_when_all_are_taken(cfg, workers):
+    """Every tab has its own room; at the cap, the room unused for ``reclaim_s`` is closed for good (4410, the page
+    does not retry) and the newcomer gets its slot. A room in use is never taken: the newcomer waits (4503)."""
+    with serve(remote(cfg, max_sessions=1, reclaim_s=0.3), workers) as client:
+        with client.websocket_connect("/ws?room=a") as a:
+            hello(a)
+            next_json(a, "role", role="controller")
+            for seq in range(1, 6):                               # driving: in use
+                send(a, {"type": "controls", "seq": seq, "held": ["up"]})
+                time.sleep(0.1)
+            with client.websocket_connect("/ws?room=b") as b:
+                hello(b)
+                assert closed_with(b) == (CLOSE_FULL, "server_full")
+            for seq in range(6, 12):                              # heartbeats with nothing held: not use
+                send(a, {"type": "controls", "seq": seq, "held": []})
+                time.sleep(0.07)
+            with client.websocket_connect("/ws?room=b") as b:
+                hello(b)
+                assert closed_with(a) == (CLOSE_RECLAIMED, "reclaimed")
+                next_json(b, "role", role="controller")
+        wait_until(lambda: workers.made[0].stopped)
+        assert len(workers.made) == 2
+
+
+def test_the_page_asks_for_a_private_room_per_tab_and_does_not_retry_once_handed_on():
+    page = (PROJECT / "web" / "app.js").read_text()
+    assert 'query.get("room") ?? privateRoom()' in page and "4410" in page
+    assert CLOSE_RECLAIMED == 4410
 
 
 def test_viewer_cap(cfg, workers):

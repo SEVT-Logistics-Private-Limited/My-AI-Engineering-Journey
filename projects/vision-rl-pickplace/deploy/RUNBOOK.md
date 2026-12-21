@@ -113,14 +113,14 @@ never go into chat or into the repository: the script uses your own login.
 | Resource group | `rg-robot-teleop`, Central India (the script checks that Container Apps is offered there) |
 | Container Registry | Basic; no admin user: the app pulls with its managed identity |
 | Container Apps environment | `cae-teleop`, Consumption plan, logs to a Log Analytics workspace |
-| Container app | `teleop`: 2 vCPU / 4 GiB, external HTTPS ingress to port 8000 (WebSockets included), automatic `*.azurecontainerapps.io` address |
+| Container app | `teleop`: 4 vCPU / 8 GiB (`CPU` / `MEMORY` in `deploy_aca.sh`; every `deploy`, `update` and `rollback` sets it), external HTTPS ingress to port 8000 (WebSockets included), automatic `*.azurecontainerapps.io` address |
 | Scaling | 0 to 1 replicas: scales to zero when idle; never more than one, because sessions live in the container's memory |
 | Session affinity | sticky |
 | Secret | `teleop-token`, passed in as `TELEOP_TOKEN` |
 | Proxy trust | `FORWARDED_ALLOW_IPS` = the private ranges the ingress connects from, set by every `deploy`, `update` and `rollback` (and `aca.bicep`) |
 | Budget | monthly, e-mail at 80% spent and at 100% forecast (optional) |
 
-**Client addresses.** The server limits each address to 8 open pages, and behind the ingress it
+**Client addresses.** The server limits each address to 12 open pages (an office's 10 visitors often share one address), and behind the ingress it
 must see the visitor's address, not the ingress's. uvicorn takes it from `X-Forwarded-For`, but only
 from the proxies in `FORWARDED_ALLOW_IPS` (the image trusts only localhost), and then it uses the entry
 the ingress appended, not one the visitor wrote. If a deploy ever runs without it, the logs show one
@@ -134,7 +134,7 @@ once; roll out again with `deploy_aca.sh update` to set it.
 | Names | resource group `rg-robot-teleop` (Central India), environment `cae-teleop`, app `teleop` |
 | Image | registry `teleop1172532610`, image `teleop:v10` (v10 turns on the five reliability enhancements: supervised pick and place in Watch the AI, wrist alignment, the occlusion check and grasp recovery, all in `config/default.yaml`; v9: v8's security hardening with Dependabot's server updates: fastapi 0.165.2, pydantic 2.14.4, PyYAML 6.0.4, uvicorn 0.55.0; v8 added the security hardening: hash-locked dependencies on a digest-pinned base, per-address connection cap, proxy trust, security headers; v7 added the full-width 3D view, v6 the instruction box, planner wake-up and studio 3D view), active revision `teleop--0000011` at 100% of traffic, `PLANNER_URL=http://planner`, `FORWARDED_ALLOW_IPS` set to the private ranges |
 | Planner | app `planner` in the same environment: image `planner:v1` (the trained 551M model from the planner's repository), 4 vCPU / 8 GiB, **internal ingress only** with plain HTTP allowed inside the environment, 0-1 replicas (scales to zero; see [section 5](#5-instructions-plan-b) for the first instruction after idle) |
-| Size | 2 vCPU / 4 GiB, 0-1 replicas (scales to zero), sticky sessions, monthly budget alert |
+| Size | 4 vCPU / 8 GiB from v11 (10 visitors, a simulation each; 2 vCPU / 4 GiB up to v10), 0-1 replicas (scales to zero), sticky sessions, monthly budget alert |
 | Build | `teleop:v10`: `az acr build` 1 min 37 s; `teleop:v9`: 1 min 39 s; `teleop:v8`: 1 min 52 s with every package checked against the lock's hashes; `teleop:v4`: 1 min 34 s, prebuilt wheels on Python 3.11 (`v1`: 6 min 46 s, about 5 of them compiling PyBullet); `deploy_aca.sh update` 2 min 57 s in all |
 | Checked (v10) | `teleop:v10`, 9 December 2026: `az containerapp revision list` shows only `teleop--0000012` active, at 100% of traffic. `/healthz` OK. `remote_smoke.py --view 3d --ai`: the AI driving, handed back, its camera works. Two instructions (blue zone, green zone) carried out end to end, both planned by the built-in rules: the planner was asleep after the rollout (it takes ~35 s to wake, the server waits 5 s); a visitor's session then logged `planner_wake` `ready: true` in 18 ms. Held 140 s without a drop. **Watch the AI with the supervisors on: 38 of 38 AI episodes ended in `SUCCESS`** (that session: 43 of 43 outcomes `SUCCESS`, no failure). |
 | Checked (v9) | `teleop:v9`, 8 December 2026: `az containerapp revision list` shows only `teleop--0000011` active, at 100% of traffic. Headers as in v8 (HSTS present, so the ingress is still trusted with uvicorn 0.55), no `proxy_untrusted` warning. `remote_smoke.py --view 3d --ai`: the AI driving, handed back, its camera works. Right after the rollout the planner was asleep: the first instructions got the built-in rules (`no answer within 5 s`), then `planner_wake` `ready: true` after 35.3 s and keep-warm wakes in 14-19 ms. |
@@ -202,10 +202,16 @@ az containerapp update -n teleop -g rg-robot-teleop --set-env-vars TELEOP_PUBLIC
 The first line switches to public; the last two switch back to private with a new token.
 
 **Access modes.** Private: a token, with links sent to chosen people. Public
-(`TELEOP_PUBLIC=1`, the live deployment): no token, but one driver at a time. Everyone
-else watches and waits in line, and while anyone waits the driver's turn lasts 3 minutes
-(`remote.session_limit_s`), then passes on. There are at most `remote.max_sessions`
-simulations, and `remote.max_viewers` spectators each.
+(`TELEOP_PUBLIC=1`, the live deployment): no token. **Every browser tab gets its own robot:**
+the page asks for a private room for the tab (kept across a reload), so up to `remote.max_sessions`
+(10) people drive their own simulations at once on the same link. With all 10 in use, a new
+visitor gets the robot of a room nobody is in, else of one nobody has moved, gripped or
+instructed for `remote.reclaim_s` (2 minutes; the AI driving on its own does not count): that
+page says its robot was handed on and stays closed until reloaded. Otherwise the newcomer sees
+"All robots are in use" and the page retries by itself. A link with `#room=<name>` still shares
+one room on purpose: one driver at a time, the others watch and wait in line, and while anyone
+waits the driver's turn lasts 3 minutes (`remote.session_limit_s`), with `remote.max_viewers`
+spectators.
 
 **Cost.** Idle cost is close to zero: the app scales to zero. An active replica is
 billed per vCPU-second and GiB-second. The registry (Basic) has a small fixed daily
@@ -272,7 +278,16 @@ and `client_fps`.
 - Rendering dominates. Operator view at 480x360: about 45 ms per frame with the EGL
   renderer (in the image) or 80 ms with TinyRenderer (frames then shrink to about
   344x258 to keep 12 fps). Physics: about 2.5 ms per 24 Hz tick. One simulation
-  needs about one vCPU, so 2 vCPU fits one simulation with room for the server.
+  needs about one vCPU when it renders video, so video viewers are the expensive case.
+- 10 visitors at once (21 Dec 2026, a 4-core machine, the server and config of v11), each in
+  their own room with the 3D view (the default page) and the AI driving, the heaviest 3D case:
+  3.15 cores and 6.65 GiB (resident memory of the server and its simulations added up) over
+  105 s, 16.6-21.4 states/s per page, 260 of 260 AI episodes `SUCCESS`. At 150 s an 11th visitor
+  arrived: the room unused longest (the AI had driven it alone since its first second) was handed
+  on with 4410, and the newcomer was driving at once. So the app runs at 4 vCPU / 8 GiB with
+  `max_sessions: 10`; manual driving and typed instructions cost less than the AI's camera. A browser without WebGL 2 falls back
+  to video, which renders frames on the server (above): a few such visitors at once slow
+  everyone's simulation down; the 3D view is what the sizing assumes.
 - Video: about 10 KB per frame at 12 fps, roughly 1 Mbit/s per viewer.
 - "Watch the AI": the AI's camera takes a picture every control step (about 40 ms on a
   CPU), so while it drives at 0.5× it costs half to three quarters of a core; the
@@ -293,12 +308,13 @@ and `client_fps`.
 |---|---|
 | "Wrong or missing token" | open the full link including `#token=...`; after a rotation, use the new one |
 | "This server has no token, so it refuses connections through a tunnel" | restart the local server with `TELEOP_TOKEN` set |
-| "All simulations are busy" | `max_sessions` reached; the page retries by itself |
-| "Too many pages open from your network" | one address has `remote.max_conns_per_ip` (8) pages open, e.g. a classroom behind one router: close some; the page retries by itself. Raise the limit in the config if a shared network needs more |
+| "All robots are in use. Yours starts as soon as one is free." | all `max_sessions` (10) rooms are in use and none has been unused for 2 minutes; the page retries by itself |
+| "Your robot was handed to a new visitor after 2 minutes unused" | all 10 robots were in use and this tab had not moved, gripped or instructed for `remote.reclaim_s`; reload for a new robot |
+| "Too many pages open from your network" | one address has `remote.max_conns_per_ip` (12) pages open, e.g. a classroom behind one router: close some; the page retries by itself. Raise the limit in the config if a shared network needs more |
 | Watching only | someone else is driving; you take over when they leave (or when their turn ends in public mode) |
 | The first visit takes long | a cold start after scale to zero, about 23 s: keep one replica warm while demoing |
 | The connection drops | a reload or a network switch (Azure's ingress held a 330 s session); the page reconnects by itself and the driver keeps the seat for 5 s |
-| My phone says "Watching · #1 in line" | another tab or device of yours is driving: close it (one driver at a time) |
+| "Watching · #1 in line" | this tab shares a room with another that is driving: a `#room=` link, or a duplicated tab (browsers copy the tab's room). Open the plain link in a new tab for a robot of your own |
 | The arm moves by itself ("AI driving") | "Watch the AI": a new simulation starts with the trained policies driving, and they drive again after 30 s without anyone pressing anything. Move or grip to take over. To turn it off: `autopilot.on_start: false` and `autopilot.resume_after_s: 0` in the config |
 | `autopilot_unavailable` in the logs | the AI's policy files didn't load (an image built without `models/*.npz`): people drive as before; rebuild the image from the current Dockerfile |
 | The new token is refused right after `rotate-token` or `private` | the restart takes about 1-2 minutes; try again then |

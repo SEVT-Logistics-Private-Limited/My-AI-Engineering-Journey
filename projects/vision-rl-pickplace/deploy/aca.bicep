@@ -127,7 +127,7 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
         {
           name: appName
           image: '${acr.properties.loginServer}/${imageRepository}:${imageTag}'
-          resources: { cpu: json('2.0'), memory: '4Gi' }  // one simulation needs about one vCPU
+          resources: { cpu: json('4.0'), memory: '8Gi' }  // 10 visitors, a simulation each (remote.max_sessions)
           env: concat(empty(teleopToken) ? [] : [ { name: 'TELEOP_TOKEN', secretRef: 'teleop-token' } ],
                       empty(plannerUrl) ? [] : [ { name: 'PLANNER_URL', value: plannerUrl } ], [
             { name: 'TELEOP_PUBLIC', value: publicMode ? '1' : '0' }
