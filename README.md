@@ -18,7 +18,7 @@ By **Rishi Sasanala** · Yodha AI, SEVT Logistics Private Limited
 | Project | What it does | Status | Try it |
 |---|---|---|---|
 | **[Vision-RL Pick-and-Place](#vision-rl-pick-and-place)** | A robot arm that sees a cube, picks it up with a policy learned by reinforcement learning, and follows typed instructions planned by a 551M-parameter Transformer | Live simulation on Azure | [Live demo](https://teleop.yellowsea-1b2af215.centralindia.azurecontainerapps.io/), no sign-in |
-| **[Pick & Place ABCD](#pick--place-abcd)** | Tell a robot arm in plain words which of four stations to move a block to: it finds, picks, swings and places it, 0 failures in every gate | Live simulation on Azure | [Live demo](https://abcd.yellowsea-1b2af215.centralindia.azurecontainerapps.io/), no sign-in |
+| **[Pick & Place ABCD](#pick--place-abcd)** | Tell a robot arm in plain words which of four stations to move a block to, or drive it by hand: it finds, picks, swings and places it, 0 failures in every gate | Live simulation on Azure | [Live demo](https://abcd.yellowsea-1b2af215.centralindia.azurecontainerapps.io/), no sign-in |
 | **[Yodha](#yodha-telugu-voice-ai-assistant)** | A Telugu voice assistant that answers vehicle questions out loud | In production on Azure | [Open](https://telugu-voice-app.gentletree-f4002f64.southindia.azurecontainerapps.io/assistant), sign-in required |
 | **[Engineering notes](#engineering-notes)** | 34 short pages from CPUs to Transformers, each with a diagram and a runnable Python example | 34 of 34 written, every example run in CI | [Start reading](docs/01-cpu.md) |
 
@@ -57,6 +57,8 @@ PyTorch · Stable-Baselines3 (SAC) · Gymnasium · PyBullet · OpenCV · FastAPI
 
 **Tell a robot arm which of four stations to move a block to. It finds the block with four cameras, picks it up, swings it round and places it, and refuses anything it can't do.**
 
+> **Status (21 Dec 2026): 0 open failures, every test passed.** Every gate (Phases 2–10, driving by hand, Stage 2) passed with 0 failures, including 7,200/7,200 full-chain runs, 3,000/3,000 mixed commands in a row, 1,200/1,200 held-out sentences with 144/144 refusals, and 300/300 hand-driven sessions; all 670 automated tests pass in CI; the live v5 link passes 51/51 real-browser checks on laptop and phone. The 24 problems found during development are all fixed, each with a root cause and a regression test.
+
 <img src="projects/pickplace-abcd/assets/abcd-demo.gif" width="800" alt="The ABCD web page, playing in a loop: a Panda arm between four stations, A (green), B (blue), C (purple) and D (yellow), with the red block at A. Move the block to station C is typed; a plan (Find, Pick, Place at C, End) from the planner service is ticked off as the arm picks the block, swings round and sets it down at C. Make me a cup of tea is refused and nothing moves. Put it in the yellow zone moves the block to D, and please take the red block to the back-left corner moves it to B">
 
 | Gate, 0 failures allowed | Result |
@@ -65,6 +67,7 @@ PyTorch · Stable-Baselines3 (SAC) · Gymnasium · PyBullet · OpenCV · FastAPI
 | Release run at one commit, mixed commands in a row | **3,000/3,000** |
 | Held-out typed sentences through the planner service (`planner-v2.1.0`) | **1,200/1,200** moves, **144/144** refusals |
 | The web demo's own code path | **300/300** |
+| Driving by hand: careful, wandering and abusive drivers, then a typed command | **300/300** |
 
 ```mermaid
 flowchart LR
@@ -72,7 +75,8 @@ flowchart LR
 ```
 
 - **Reuses Vision-RL's trained skills unchanged** at all four stations; the new parts (turns, swings, checks) are maths tested exactly.
-- **All 14 development failures fixed**, each with a root cause, a fix and a regression test in CI; none open ([failures](projects/pickplace-abcd/docs/failures.md)).
+- **Drive it by hand** on a laptop (keyboard), a phone (touch) or a gamepad, with a 360° camera; every move goes through safety limits in code, and the live link passes a real-browser check (51/51).
+- **All 24 development failures fixed**, each with a root cause, a fix and a regression test in CI; none open ([failures](projects/pickplace-abcd/docs/failures.md)).
 - **Next, learned policies:** a LeRobot-format recorder and an expert dataset are ready (Stage 2 done); the staged plan is in the [Physical AI direction](projects/pickplace-abcd/docs/physical_ai_direction.md).
 
 **[Try the live demo](https://abcd.yellowsea-1b2af215.centralindia.azurecontainerapps.io/)** · [Write-up](projects/pickplace-abcd/README.md) · [Results](projects/pickplace-abcd/docs/results.md) · [Web demo](projects/pickplace-abcd/docs/web_demo.md) · [Code](projects/pickplace-abcd)
@@ -123,7 +127,7 @@ Python · FastAPI · Gemini API · ChromaDB · multilingual-e5 · RAG · Server-
 |---|---|---|
 | **Learning AI from the basics** | [Engineering notes](docs/README.md), from [CPU](docs/01-cpu.md) | Run each example, then read its *In our project* section |
 | **Looking at the robot** | [Vision-RL write-up](projects/vision-rl-pickplace/README.md) | [Engineering challenges](projects/vision-rl-pickplace/docs/engineering-challenges.md): problems, root causes and measured fixes |
-| **Interested in reliability** | [ABCD write-up](projects/pickplace-abcd/README.md) → [Results](projects/pickplace-abcd/docs/results.md) | [Failures](projects/pickplace-abcd/docs/failures.md): all 14 fixed, each with a regression test |
+| **Interested in reliability** | [ABCD write-up](projects/pickplace-abcd/README.md) → [Results](projects/pickplace-abcd/docs/results.md) | [Failures](projects/pickplace-abcd/docs/failures.md): all 24 fixed, each with a regression test |
 | **Interested in language-to-robot** | [Instructions and the planner link](projects/vision-rl-pickplace/docs/instructions.md) | The shared [plan spec](projects/vision-rl-pickplace/tests/fixtures/plan_spec_v1/PLAN_SPEC.md) |
 | **Looking at LLM apps** | [Yodha write-up](projects/telugu-voice-assistant/README.md) | [Security](projects/telugu-voice-assistant/docs/security.md) and the [Telugu model](projects/telugu-voice-assistant/docs/telugu-model.md) |
 | **Short on time** | The demos above | The [roadmap](ROADMAP.md) |
@@ -143,7 +147,7 @@ My-AI-Engineering-Journey/
 └── .github/                    CI workflows, checks, Dependabot
 ```
 
-**Checked on every change:** every note's sections and examples, every internal link and image, every Mermaid diagram, both robots' test suites (770 and 610 tests), CodeQL and pip-audit. Results are reported as measured, under the [zero-failure quality bar](ROADMAP.md#quality-bar-zero-failures).
+**Checked on every change:** every note's sections and examples, every internal link and image, every Mermaid diagram, both robots' test suites (770 and 670 tests), CodeQL and pip-audit. Results are reported as measured, under the [zero-failure quality bar](ROADMAP.md#quality-bar-zero-failures).
 
 ## Contact
 

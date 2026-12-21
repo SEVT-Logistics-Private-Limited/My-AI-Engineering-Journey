@@ -307,6 +307,23 @@ TAG=v2 projects/pickplace-abcd/deploy/deploy_abcd.sh update
 projects/pickplace-abcd/deploy/deploy_abcd.sh public
 ```
 
+## Live versions
+
+Same link for every version: each `deploy_abcd.sh update` builds a new image and moves all traffic to a new revision
+of the app `abcd`. All deployed by the user from Azure Cloud Shell.
+
+| Version | Date | From `main` at | Revision | What changed |
+|---|---|---|---|---|
+| **v5 (live)** | 21 Dec 2026 | `c99239a` | `abcd--0000006` | F24: let go of the turn anywhere and the arm glides onto a station; every key works again (manual gate v3, 300/300) |
+| v4 | 21 Dec 2026 | `0952506` | `abcd--0000005` | Crane turn by hand (J/L, ↶ ↷), 360° orbit camera, laptop and phone layouts (manual gate v2, 300/300) |
+| v3 | 21 Dec 2026 | `3c56207` | `abcd--0000004` | Drive the arm by hand: keyboard, touch, gamepad (manual gate v1, 300/300) |
+| v2 | 18 Dec 2026 | `8723510` | `abcd--0000002`, `abcd--0000003` | Public link (no token), idle pause |
+| v1 | 18 Dec 2026 | `fe42440` | `abcd--0000001` | First deploy (token link) |
+
+**v5 checked live** (21 Dec 2026): image `abcd:v5`, digest `sha256:304a817a…`, built in 2 min 12 s; `/healthz` ok,
+planner `mode: service`, `healthy: true`, `version: 2.1.0`; 20/20 requests served the v5 page; the real-browser
+check 51/51 on the live link (see [gate v3](#manual-control-gate-v3-no-dead-controls-21-dec-2026-pass)).
+
 ## Deployed (18 Dec 2026)
 
 Deployed by the user from Azure Cloud Shell with `deploy_abcd.sh deploy` from `main` at `fe42440`: image `abcd:v1`
