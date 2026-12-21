@@ -398,7 +398,8 @@ of the app `abcd`. All deployed by the user from Azure Cloud Shell.
 
 | Version | Date | From `main` at | Revision | What changed |
 |---|---|---|---|---|
-| **v7 (live)** | 21 Dec 2026 | `7f57a41` | not read back | F25: the page drops to a picture size the device can draw smoothly and offers the controls once frames are smooth (live browser check 54/54, 2 of 2 runs) |
+| **v8 (live)** | 21 Dec 2026 | `f113126` | `abcd--0000009` | The arm takes the shorter turn whenever joint 1 allows; C↔B still turns 260° and the page says why (live C→B 260°, live browser check 54/54) |
+| v7 | 21 Dec 2026 | `7f57a41` | `abcd--0000008` | F25: the page drops to a picture size the device can draw smoothly and offers the controls once frames are smooth (live browser check 54/54, 2 of 2 runs) |
 | v6 | 21 Dec 2026 | `a8c3438` | `abcd--0000007` | One robot per visitor: up to 10 at once, the 11th waits in line; an unused robot is handed on after 120 s (F25 found here: fixed in v7) |
 | v5 | 21 Dec 2026 | `c99239a` | `abcd--0000006` | F24: let go of the turn anywhere and the arm glides onto a station; every key works again (manual gate v3, 300/300) |
 | v4 | 21 Dec 2026 | `0952506` | `abcd--0000005` | Crane turn by hand (J/L, ↶ ↷), 360° orbit camera, laptop and phone layouts (manual gate v2, 300/300) |
@@ -406,10 +407,17 @@ of the app `abcd`. All deployed by the user from Azure Cloud Shell.
 | v2 | 18 Dec 2026 | `8723510` | `abcd--0000002`, `abcd--0000003` | Public link (no token), idle pause |
 | v1 | 18 Dec 2026 | `fe42440` | `abcd--0000001` | First deploy (token link) |
 
+**v8 checked live** (21 Dec 2026): image `abcd:v8`, revision `abcd--0000009`; `/healthz` ok, `max_robots: 10`, planner
+`healthy: true`, `version: 2.1.0`; 3 of 3 fetches served the new page (the *long way* message in `app.js`). Typed
+commands over the live socket: D→C turned 85° the short way (`long_way: false`), done in 15.9 s; C→B turned 260° with
+`long_way: true`, `shortest_deg: 100`, done in 22.0 s. In a real browser C→B showed the message *"C to B: the arm turns
+260° the long way round. The short way (100°) passes behind the robot, where its base joint stops."*, the Place step
+read *at B · long way*, and the block ended at B. The real-browser check against the live link: **54/54** (1 run).
+
 **v7 checked live** (21 Dec 2026): `/healthz` ok, `max_robots: 10`, planner `healthy: true`, `version: 2.1.0`; the
 page served is the new one (`viewer.js` served, `app.js` waits for the view to settle). The real-browser check against
 the live link, with the *late 3D view* checks: **54/54 in 2 of 2 runs**; longest held-key gap 238 ms and 120 ms (limit
-250 ms); the first W after taking the controls moved the hand 90.2 mm and 96.7 mm. The revision name was not read back.
+250 ms); the first W after taking the controls moved the hand 90.2 mm and 96.7 mm. Revision `abcd--0000008`.
 
 **v6 checked live** (21 Dec 2026): image `abcd:v6` built in 1 min 30 s, revision `abcd--0000007`; `/healthz` ok,
 `max_robots: 10`, planner `mode: service`, `healthy: true`, `version: 2.1.0`; the page served is the new one (the line
