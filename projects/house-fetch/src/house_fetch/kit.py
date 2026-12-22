@@ -154,10 +154,9 @@ class Checker:
         gap, pair = math.inf, None
         n, near = d.ncon, min(self.clearance, CLEARANCE_M)
         for (g1, g2), far, upright in zip(d.contact.geom[:n], d.contact.dist[:n], np.abs(d.contact.frame[:n, 2]), strict=True):
-            if all(w.is_robot[g] or g == held for g in (g1, g2)):
-                enough = near                                      # how far it is from itself the robot always knows (H38)
-            else:
-                enough = 0.0 if held in (g1, g2) and upright > 0.7 else math.inf        # a held block may come down to a surface
+            # How far it is from itself and how high things are the robot always knows (H38); a held block may come down to a surface.
+            certain = upright > 0.7 or all(w.is_robot[g] or g == held for g in (g1, g2))
+            enough = 0.0 if held in (g1, g2) and upright > 0.7 else near if certain else math.inf
             if far < min(gap, enough) and (not w.allowed[g1, g2] or (held in (g1, g2) and not (w.is_hand[g1] or w.is_hand[g2]))):
                 gap, pair = float(far), (int(g1), int(g2))
         return gap, w.describe(pair) if pair else ""

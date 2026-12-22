@@ -70,7 +70,7 @@ These are ours, marked `ours` in the code. Changing one means running the gates 
 | motor inertia 0.1 kg m² | `world.py` | the vendored model has none (H15) |
 | wrist turning 15, 30, 45°/s | `manual.py` | follows the chosen speed (H18) |
 | wrist at most 140° each way by hand | `manual.py` | a cube can be held all four ways, so also right beside a bed (H35) |
-| arm, hand and held block: 6 mm from everything, on the robot's own moves in Stage 3 15 mm from the house | `kit.py` | twice the worst tracking error (H39); in Stage 3 its own position is a little off |
+| arm, hand and held block: 6 mm from everything; in Stage 3, on the robot's own moves, 15 mm sideways | `kit.py` | twice the worst tracking error (H39); in Stage 3 its own position is a little off |
 | by hand: along something that near, at most 2% nearer | `manual.py` | never stuck there (H36) |
 | fingers at rest: less than 0.2 mm in 0.2 s | `motion.py` | on a block they tremble by 0.1 mm (H22) |
 | 0.2 m/s after 3 m without a marker | `limits.py` | the plan says "slow down" |

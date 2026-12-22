@@ -405,14 +405,15 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
   3. The arm has one joint more than it needs. While a person moves the hand, that joint may lag behind (H15). The robot's own straight
      moves start from where it should be, so from a lagging arm each of them looked like a flip.
   4. In Stage 3 the robot's own moves keep 15 mm from everything, because its place in the house is a little uncertain. That was asked of its
-     own body too (even 30 mm, because the margins of both parts add up), and a person may bring the hand to 6 mm from it.
+     own body too (even 30 mm, because the margins of both parts add up), and straight above a table, where nothing is uncertain. A person may
+     bring the hand to 6 mm from both.
 - **Found with:** a study without physics: the hand wanders over every surface, then the arm folds or the person presses "look". Before the
-  fix, 4 of 1,000 poses could not fold or came too low, and "look" was refused in 97 of 1,000, mostly for cause 3. In Stage 3, 8 of about
-  1,300 more could not fold for cause 4.
+  fix, 4 of 1,000 poses could not fold or came too low, and "look" was refused in 97 of 1,000, mostly for cause 3. In Stage 3, 9 of about
+  3,000 more could not fold for cause 4.
 - **Fix:** while a person drives, the 5 cm rule is part of the check of every arm move. The fold tries three ways back over the body; if none
   works, it lifts the hand above everything near it, or brings it closer, step by step. On a straight move a lagging joint catches up on the
-  way. From its own body the arm keeps 6 mm in every stage. If the arm still cannot fold, the page says what helps: "bring the hand closer
-  first".
+  way. From its own body and above a surface the arm keeps 6 mm in every stage. If the arm still cannot fold, the page says what helps:
+  "bring the hand closer first".
 - **Test:** in `test_manual.py`: `test_the_arm_folds_by_itself_from_low_beside_a_table`, `test_the_elbow_may_lag_behind_the_hand`,
   `test_no_move_by_hand_takes_the_hand_low_over_a_table`, and session 46321; in `test_data.py` the takeover. The study again: RESULT
 
