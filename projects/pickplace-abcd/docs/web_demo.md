@@ -120,6 +120,9 @@ move the hand and held-key messages must stay within 250 ms of each other.
 | v6 (live link, old page) | gaps up to 413 ms and 1,650 ms; the controls offered before the robot was drawn | 52/54, 2 of 2 runs |
 | v7 (local, fixed page) | longest gap 164, 174 and 166 ms | **54/54**, 3 of 3 runs |
 | v7 (live link) | longest gap 238 and 120 ms; first W moved the hand 90.2 and 96.7 mm | **54/54**, 2 of 2 runs |
+| v9 (local, quiet machine) | longest gap 137-180 ms | **54/54**, 5 of 5 runs |
+| v9 (local, 4 cores overloaded by other test runs) | one gap of 292 ms | 54/54 in 2 of 3 runs |
+| v9 (live link) | longest gap 141, 136 and 138 ms; first W moved the hand 96.7, 90.2 and 96.7 mm | **54/54**, 3 of 3 runs |
 
 ### Manual-control gate v3, no dead controls (21 Dec 2026): PASS
 
@@ -399,7 +402,8 @@ of the app `abcd`. All deployed by the user from Azure Cloud Shell.
 
 | Version | Date | From `main` at | Revision | What changed |
 |---|---|---|---|---|
-| **v8 (live)** | 21 Dec 2026 | `f113126` | `abcd--0000009` | The arm takes the shorter turn whenever joint 1 allows; C↔B still turns 260° and the page says why (live C→B 260°, live browser check 54/54) |
+| **v9 (live)** | 22 Dec 2026 | `0f64d21` | `abcd--0000010` | The page uses the live viewer's own pacing instead of its copy; nothing changes for visitors (live browser check 54/54, 3 of 3 runs) |
+| v8 | 21 Dec 2026 | `f113126` | `abcd--0000009` | The arm takes the shorter turn whenever joint 1 allows; C↔B still turns 260° and the page says why (live C→B 260°, live browser check 54/54) |
 | v7 | 21 Dec 2026 | `7f57a41` | `abcd--0000008` | F25: the page drops to a picture size the device can draw smoothly and offers the controls once frames are smooth (live browser check 54/54, 2 of 2 runs) |
 | v6 | 21 Dec 2026 | `a8c3438` | `abcd--0000007` | One robot per visitor: up to 10 at once, the 11th waits in line; an unused robot is handed on after 120 s (F25 found here: fixed in v7) |
 | v5 | 21 Dec 2026 | `c99239a` | `abcd--0000006` | F24: let go of the turn anywhere and the arm glides onto a station; every key works again (manual gate v3, 300/300) |
@@ -407,6 +411,13 @@ of the app `abcd`. All deployed by the user from Azure Cloud Shell.
 | v3 | 21 Dec 2026 | `3c56207` | `abcd--0000004` | Drive the arm by hand: keyboard, touch, gamepad (manual gate v1, 300/300) |
 | v2 | 18 Dec 2026 | `8723510` | `abcd--0000002`, `abcd--0000003` | Public link (no token), idle pause |
 | v1 | 18 Dec 2026 | `fe42440` | `abcd--0000001` | First deploy (token link) |
+
+**v9 checked live** (22 Dec 2026): image `abcd:v9`, revision `abcd--0000010`; `/healthz` ok, `max_robots: 10`, planner
+`healthy: true`, `version: 2.1.0`; 10 of 10 fetches served the new `viewer.js` and the live project's v12 viewer. The
+real-browser check against the live link: **54/54 in 3 of 3 runs**; longest held-key gap 141, 136 and 138 ms (limit
+250 ms). `multi_user_check.py --pages 3 --rounds 2 --extra 0`: 6 of 6 typed commands done (median 16.3 s, slowest
+28.7 s) and 6 of 6 hand drives handed back. The 10-visitor and waiting-line check was not repeated: only the page's
+viewer changed since v8.
 
 **v8 checked live** (21 Dec 2026): image `abcd:v8`, revision `abcd--0000009`; `/healthz` ok, `max_robots: 10`, planner
 `healthy: true`, `version: 2.1.0`; 3 of 3 fetches served the new page (the *long way* message in `app.js`). Typed
