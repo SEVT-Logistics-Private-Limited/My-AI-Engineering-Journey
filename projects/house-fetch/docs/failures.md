@@ -45,6 +45,7 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
 | H38 | manual session 46321, takeover 49811 | limit, grasp | folding the arm by itself: the hand passed 4.7 cm above a table, or found no way at all | closed |
 | H39 | found while checking the fix of H38 | carry | a held block had no safety distance of its own: by hand it could be pushed to 3 mm from the bed | closed |
 | H40 | manual session 11425 on GitHub (Stage 3) | limit | 19 mm from a wall instead of 20: a floor marker read up to 6° wrong, and the robot believed it | closed |
+| H41 | manual session 36028 (Stage 3), then a study along a wall | limit | after much turning its heading is badly known: it looked ahead, but not at how unsure it would be there | closed |
 
 ## H1: "bedroom three"
 
@@ -445,3 +446,21 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
   look like the marker's pattern is not believed. The same 3,594 cases again: never further off than a fifth of the claim.
 - **Test:** `test_where.py::test_a_marker_far_away_does_not_mislead_the_robot`: four places where the old reader was 2.7 to 5.3 degrees off.
   `test_a_marker_that_does_not_look_like_its_number_is_not_believed`.
+
+## H41: how unsure it will be
+
+- **What:** the wandering person turned the robot by 220° at home, then pressed "Go to the kitchen". The robot passed the corner of a door at 19 mm
+  instead of 20, although its position was only 4 cm off and it claimed no better than 11.
+- **Why:** the robot knew its place to 4 cm, but its heading only to 7 degrees: 220° with wheels that may be 2% off. A wrong heading becomes a
+  wrong place while driving. Half a metre on, it was unsure by 11 cm. It looked as far ahead as braking takes (H24), but with the number of now.
+  - Driving by hand had the same look-ahead.
+  - Worse, and found by thinking it through: standing nearer to a wall than its margin, a person could drive on along the wall, because that
+    "does not get closer". With the heading and the wheels as wrong as they can be, and no marker in sight, the robot touched the wall in 4 of
+    12 tries. No session had ever done that for long enough.
+- **Fix:**
+  - The robot works out how unsure it will be at each pose it looks ahead to, and keeps the distance that needs.
+  - Near a wall it may slide along only as long as it surely keeps 2 cm. Then it edges away from the wall by itself, and the page says why. In
+    the same 12 tries it never came nearer than 31 mm.
+  - It sets off alone only if it will still be sure to 10 cm one metre further on. If not, it reads a marker first.
+- **Test:** `test_manual.py::test_along_a_wall_it_moves_away_as_it_gets_less_sure`, session 36028,
+  `test_where.py::test_it_knows_how_unsure_it_will_be_further_on` and `::test_after_much_turning_it_reads_a_marker_first`.

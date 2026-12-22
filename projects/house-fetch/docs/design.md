@@ -54,7 +54,7 @@ flowchart LR
 
 - **The arm sags and lags in the vendored model.** Gravity is compensated, the known delay of the motors is fed forward, and the motors have the inertia of their gears (H4, H6, H15 in [failures.md](failures.md)).
 - **Spare motion.** Seven joints for six directions leave one motion free. By hand it is limited to 10°/s, and the elbow always stays bent 8° (H15, H19).
-- **Unsure of its place.** In Stage 3 the robot carries a number for how far off it may be, at three standard deviations. It keeps that much more distance, slows after 3 m without a marker, and stops after 6 m or before something comes nearer than two thirds of that number and 1 cm (H14). After a person has driven, it first goes and reads a marker if it is more than 6 cm unsure (H24).
+- **Unsure of its place.** In Stage 3 the robot carries a number for how far off it may be, at three standard deviations. It keeps that much more distance, slows after 3 m without a marker, and stops after 6 m or before something comes nearer than two thirds of that number and 1 cm (H14). Looking ahead, it also works out what the number will be there: a heading it hardly knows costs centimetres within a second (H41). After a person has driven, it first goes and reads a marker if it is more than 6 cm unsure, or would be more than 10 cm one metre further on (H24, H41).
 - **Where a marker is.** One 45 cm before every surface and on both sides of every robot door. The camera sees the floor from 0.37 to 1.2 m ahead, so each is read on the way in. The whole pattern is laid over the picture, not just its corners: a corner is easily a pixel off, and far away that turns the marker by degrees (H40).
 - **Speed.** One fetch is 45 to 110 s of robot time and takes 5 to 20 s to simulate on one core. Most of that is drawing camera pictures.
 
@@ -75,5 +75,6 @@ These are ours, marked `ours` in the code. Changing one means running the gates 
 | fingers at rest: less than 0.2 mm in 0.2 s | `motion.py` | on a block they tremble by 0.1 mm (H22) |
 | 0.2 m/s after 3 m without a marker | `limits.py` | the plan says "slow down" |
 | 1 cm extra room when choosing where to stand, start 8 cm above the block where 12 is out of reach | `find.py` | the robot stands a few millimetres off (H27) |
-| at most 6 cm unsure before driving off alone | `base.py` | further off it can't pass a door (H24) |
+| at most 6 cm unsure before driving off alone, 10 cm after one more metre | `base.py` | further off it can't pass a door (H24, H41) |
+| near something, along it only while three quarters of its claim and 2 cm still fit | `where.py` | wheels that are 2% off in both ways are hardly ever further off than that (H41) |
 | wheel jitter 2 mm and 0.2° per metre | `where.py` | the plan says "plus random jitter" |

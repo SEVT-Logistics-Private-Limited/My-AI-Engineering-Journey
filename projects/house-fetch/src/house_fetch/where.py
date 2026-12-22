@@ -46,6 +46,9 @@ DISAGREE = 30.0                         # squared Mahalanobis distance: such a r
 CONVINCED = 3                           # ... unless this many follow each other
 ROUNDS = 5
 FRESH_M = 0.9                           # a surface is entered only this soon after reading a marker
+# Wheels 2% off in distance and in turning, both the same way, are 2.3 standard deviations: hardly more than this part of the claim.
+SURELY = 0.75
+SURE_M = 0.03                           # sure to this: it may slide along a table as near as it stands
 
 
 @cache
@@ -90,8 +93,28 @@ class Where:
 
     def unsure(self) -> float:
         """How far any corner of the robot may be from where it thinks (three standard deviations)."""
-        side = math.sqrt(max(float(np.linalg.eigvalsh(self.p[:2, :2])[-1]), 0.0))
-        return 3 * (side + math.sqrt(max(float(self.p[2, 2]), 0.0)) * limits.BASE_RADIUS_M)
+        return float(_claim(self.p[None])[0])
+
+    def unsure_then(self, poses: np.ndarray) -> np.ndarray:
+        """The same once it has gone on from here to each of these poses (n, 3) without reading a marker. On the way, the error of
+        its heading becomes an error of its place: after a lot of turning that is centimetres within a second (H41)."""
+        d = np.asarray(poses, float).reshape(-1, 3) - self.x[:3]
+        ex, ey, turn = d[:, 0], d[:, 1], (d[:, 2] + math.pi) % (2 * math.pi) - math.pi
+        far, f = np.hypot(ex, ey), np.tile(np.eye(5), (len(d), 1, 1))
+        f[:, 0, 2], f[:, 1, 2], f[:, 0, 3], f[:, 1, 3], f[:, 2, 4] = -ey, ex, ex, ey, turn
+        p = f @ self.p @ f.transpose(0, 2, 1)
+        for i, grown in ((0, JITTER_M ** 2 * far), (1, JITTER_M ** 2 * far),
+                         (2, JITTER_TURN ** 2 * (far + np.abs(turn) / (math.pi / 2)))):
+            p[:, i, i] += grown
+        return _claim(p)
+
+    def may_go(self, poses: np.ndarray, gaps: np.ndarray, here: float, least: float) -> np.ndarray:
+        """Is there room at these poses, ``gaps`` from the nearest thing, to stay ``least`` from it wherever the robot really is?
+        Standing nearer than that already (``here``), it may still move away, and also along things for as long as it surely keeps
+        ``least``: not for metres with a heading it hardly knows (H41)."""
+        then = self.unsure_then(poses)
+        along = (gaps >= here) & ((gaps >= least + SURELY * then) | (then <= SURE_M))
+        return (gaps >= least + then) | along | (gaps - then >= here - self.unsure())
 
     def unsure_at(self, x: float, y: float) -> tuple[float, float]:
         """The same for one point of the robot, along the map's x and y. ``x``, ``y``: from its middle, in the map's directions."""
@@ -295,6 +318,13 @@ def _fit(grey: np.ndarray, view: _View, marker: int, spot: np.ndarray, module: f
     if ok.mean() < IN_VIEW or seen.std() < 1 or np.corrcoef(seen, want[ok])[0, 1] < MATCH:
         return None
     return float(spot[0]), float(spot[1]), _wrap(float(spot[2]))
+
+
+def _claim(p: np.ndarray) -> np.ndarray:
+    """Three standard deviations of the robot's place, and of its heading as felt at its corners, for each of these covariances."""
+    a, b, c = p[:, 0, 0], p[:, 1, 1], p[:, 0, 1]
+    most = (a + b) / 2 + np.hypot((a - b) / 2, c)                  # along its longest direction
+    return 3 * (np.sqrt(np.maximum(most, 0.0)) + np.sqrt(np.maximum(p[:, 2, 2], 0.0)) * limits.BASE_RADIUS_M)
 
 
 def _wrap(a: float) -> float:

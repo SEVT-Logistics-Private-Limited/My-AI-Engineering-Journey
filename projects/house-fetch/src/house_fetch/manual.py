@@ -253,11 +253,14 @@ class ManualControl:
         poses = np.concatenate([self._braking(self.robot.limited(t)) for t in tries])
         gaps = self.near.gaps(np.vstack([self.robot.pose, poses]))
         # Already closer than 2 cm (parked at furniture): any move that does not get closer is fine.
-        need = min(self.keep, gaps[0] - 1e-6)
-        worst = gaps[1:].reshape(len(tries), -1).min(axis=1)
-        for t, w in zip(tries, worst, strict=True):
+        def clear(poses: np.ndarray, gap: np.ndarray) -> np.ndarray:
+            least, here, w = KEEP_M + SPARE_M, gaps[0] - 1e-6, self.robot.where
+            return w.may_go(poses, gap, here, least) if w else gap >= min(least, here)
+
+        good = clear(poses, gaps[1:]).reshape(len(tries), -1).all(axis=1)
+        for t, ok in zip(tries, good, strict=True):
             # Slipping past a corner, the closest point can lie between two of the points above: look again, finely (H28).
-            if w >= need and np.any(t) and self.near.gaps(self._braking(self.robot.limited(t), 64)).min() >= need:
+            if ok and np.any(t) and clear(fine := self._braking(self.robot.limited(t), 64), self.near.gaps(fine)).all():
                 return t
         return np.zeros(3)
 

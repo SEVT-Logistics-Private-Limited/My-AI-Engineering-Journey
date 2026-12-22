@@ -182,6 +182,30 @@ def test_unsure_of_its_place_it_reads_a_marker_before_it_sets_off(bench, kit, ho
     assert run(kit.robot, base.find_place(kit.robot, kit.map)) == base.NO_MARKER
 
 
+def test_after_much_turning_it_reads_a_marker_first(bench, kit):
+    """H41: it knew its place to 4 cm, but its heading only to 7 degrees. Half a metre on, that was 11 cm."""
+    bench.reset(15003, slip=True)
+    w = kit.robot.where
+    w.p[2, 2] = math.radians(2.2) ** 2
+    assert w.unsure() < base.LOST_M and not base._sure_enough(w)
+    assert run(kit.robot, base.find_place(kit.robot, kit.map)) == ""
+    assert w.read > 0 and base._sure_enough(w)
+
+
+def test_it_knows_how_unsure_it_will_be_further_on(house):
+    """H41: the forecast is what the robot really claims once it is there."""
+    now, later = (Where(house, (4.4, 0.7, 0.0), lambda: None, 1) for _ in range(2))
+    for w in (now, later):
+        for _ in range(300):
+            w._wheels(0.0, 0.0, math.radians(1))
+    assert now.unsure_then(now.x[:3])[0] == pytest.approx(now.unsure())
+    for way, turn in ((0.3, 0.0), (0.5, 0.7), (0.3, -1.2)):
+        for _ in range(50):
+            later._wheels(way / 50, 0.0, turn / 50)
+        assert now.unsure_then(later.x[:3])[0] == pytest.approx(later.unsure(), rel=0.1)
+    assert later.unsure() > 2.5 * now.unsure()
+
+
 def test_the_claim_is_honest(house):
     """Long ways on the wheels alone: the error stays within what the robot claims, and the claim is no wild guess (H25)."""
     rng, shares = np.random.default_rng(5), []

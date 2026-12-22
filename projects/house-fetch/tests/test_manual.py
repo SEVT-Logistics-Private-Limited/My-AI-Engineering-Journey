@@ -7,7 +7,7 @@ import mujoco
 import numpy as np
 import pytest
 
-from house_fetch import limits, manual, motion, operators
+from house_fetch import limits, manual, motion, operators, where
 from house_fetch.arm import READY, Hand
 from house_fetch.data.checks import put_block
 from house_fetch.failures import Touched
@@ -497,7 +497,7 @@ def test_a_person_at_the_controls(seed):
 
 
 @pytest.mark.timeout(120)
-@pytest.mark.parametrize("seed", [21006, 21010, 21032, 21132, 21147, 135114, 135019, 135112, 135154, 38174, 40208, 48323])
+@pytest.mark.parametrize("seed", [21006, 21010, 21032, 21132, 21147, 135114, 135019, 135112, 135154, 38174, 40208, 48323, 36028])
 def test_a_person_at_the_controls_with_slipping_wheels(seed):
     r = operators.session(seed, stages=(1, 2), search=True)
     assert r.ok, r
@@ -513,6 +513,22 @@ def test_unsure_of_its_place_the_robot_keeps_away_and_says_why():
     assert d.m.mode == "drive" and d.r.tucked()
     d.hold(8, "left")
     assert "Turn left to the floor marker" in d.said[-1]
+
+
+@pytest.mark.parametrize("sure,off", [(0.5, 0.8), (1.5, 2.4), (2.8, 4.5), (2.8, -4.5)])
+@pytest.mark.parametrize("y", [4.07, 4.03])
+def test_along_a_wall_it_moves_away_as_it_gets_less_sure(monkeypatch, sure, off, y):
+    """H41: heading and wheels as wrong as they can be, no marker in sight. It believed it drove along the wall, and drove into it."""
+    monkeypatch.setattr(where, "read", lambda camera: [])
+    d = Driver(start=(4.3, y, 0.0))
+    d.kit.lose_position(1)
+    w, x = d.r.where, d.kit.world.base_pose()[0]
+    w.p[2, 2] = math.radians(sure) ** 2
+    w.x[2] += math.radians(off)
+    d.r.pose, d.view = w.x[:3].copy(), 0.0
+    d.hold(8, "forward")                                             # the referee: never nearer than 2 cm to where it really is
+    assert d.kit.world.base_pose()[0] - x > 1.2 and d.referee.closest > 0.025
+    assert "Wall near, and I know my place only to" in d.said[-1]
 
 
 @pytest.mark.parametrize("off,word", [(40, "right"), (-40, "left")])
