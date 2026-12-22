@@ -14,7 +14,7 @@ from . import base, limits
 from .failures import Stop
 from .find import find
 from .house import DROP, FETCH_ROOMS, Surface
-from .kit import CLEARANCE_M, FREE_SPEED, Kit
+from .kit import CLEARANCE_M, Kit
 from .motion import tuck
 from .nav import NoRoute
 from .pick import pick
@@ -76,7 +76,7 @@ class Executor:
         self.kit.check.keep(CLEARANCE_M)
         if slip is not None:
             self.kit.lose_position(slip)
-        self.kit.free_speed = FREE_SPEED
+        self.kit.by_hand(False)
         self.slots.clear()
         self.retries.clear()
 

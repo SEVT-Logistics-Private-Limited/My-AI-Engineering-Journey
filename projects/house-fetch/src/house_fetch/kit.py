@@ -22,7 +22,8 @@ from .world import World
 Held = tuple[str, np.ndarray, np.ndarray]
 FREE_SPEED = 2 * limits.HAND_SPEED      # hand speed on moves far from everything, unless a person is at the controls
 CLEARANCE_M = 0.006                     # planned arm movements keep this far from everything: twice the worst tracking error
-CLEARANCE_UNSURE_M = 0.015              # and this far when the robot's own position may be a little off (Stage 3)
+CLEARANCE_UNSURE_M = 0.015              # and this far from the house when the robot's position may be a little off (Stage 3)
+LOW_BY_M = 0.001                        # a hand that stands at its lowest already may be this much below it
 
 
 class Kit:
@@ -44,6 +45,12 @@ class Kit:
     def floor_camera(self) -> Camera:
         return Camera(self.robot, "base")
 
+    def by_hand(self, on: bool) -> None:
+        """A person is at the controls: the hand is never faster than 0.24 m/s nor lower than 5 cm above a surface, on the robot's
+        own moves too (H38)."""
+        self.free_speed = limits.HAND_SPEED if on else FREE_SPEED
+        self.check.hand_over = limits.HAND_OVER_M if on else 0.0
+
     def lose_position(self, seed: int) -> None:
         """Stage 3: from now on the wheels are off, and the robot has to work out where it is (``where.py``)."""
         r = self.robot
@@ -58,6 +65,7 @@ class Checker:
         self.world = world
         self.model = copy.copy(world.model)
         self.keep(CLEARANCE_M)
+        self.hand_over = 0.0            # how high the grip point has to stay above furniture: a rule for driving by hand
         self.data = mujoco.MjData(self.model)
         self.finger_q = np.array([a for j, a in enumerate(world.model.jnt_qposadr)
                                   if world.is_robot[world.model.body_geomadr[world.model.jnt_bodyid[j]]]
@@ -66,10 +74,11 @@ class Checker:
         self.closing = self._closing()
 
     def keep(self, clearance: float) -> None:
-        """The arm and what it holds stay this far from everything. Not the body: arm moves can't bring it nearer to anything,
+        """The arm and a held block stay this far from everything. Not the body: arm moves can't bring it nearer to anything,
         and it may stand 2 cm from a bed or a wall (H27)."""
         w, self.clearance = self.world, clearance
         arm = w.is_robot & (w.model.geom_bodyid != w.model.body("base_link").id)
+        arm[list(w.block_of_geom)] = True
         self.model.geom_margin[arm] = clearance
         self.model.body_margin[np.unique(w.model.geom_bodyid[arm])] = clearance            # the first filter has its own
 
@@ -107,7 +116,14 @@ class Checker:
 
     def clash(self, base: np.ndarray, q: np.ndarray, holding: Held | None = None, closed: bool = False) -> str | None:
         """What would touch, or come closer than the clearance, with the robot at ``base`` and the arm at ``q``. None: nothing."""
-        return self.nearest(base, q, holding, closed)[1] or None
+        return self.nearest(base, q, holding, closed)[1] or (self.hand_over and self._too_low()) or None
+
+    def _too_low(self) -> str:
+        """The furniture that the grip point is lower over than ``hand_over``, or ''. Asked after ``nearest``, of the same pose."""
+        x, y, z = self.data.site_xpos[self.world.pinch]
+        near = 2 * self.clearance
+        return next((name for name, f in self.world.house.furniture.items() if z < f["h"] + self.hand_over - LOW_BY_M
+                     and f["box"][0] - near < x < f["box"][2] + near and f["box"][1] - near < y < f["box"][3] + near), "")
 
     def nearest(self, base: np.ndarray, q: np.ndarray, holding: Held | None = None, closed: bool = False,
                 fingers: np.ndarray | None = None) -> tuple[float, str]:
@@ -136,8 +152,13 @@ class Checker:
         mujoco.mj_collision(m, d)
         held = next((g for g, b in w.block_of_geom.items() if holding and b == holding[0]), -1)
         gap, pair = math.inf, None
-        for (g1, g2), far in zip(d.contact.geom[:d.ncon], d.contact.dist[:d.ncon], strict=True):
-            if far < gap and (not w.allowed[g1, g2] or (held in (g1, g2) and not (w.is_hand[g1] or w.is_hand[g2]))):
+        n, near = d.ncon, min(self.clearance, CLEARANCE_M)
+        for (g1, g2), far, upright in zip(d.contact.geom[:n], d.contact.dist[:n], np.abs(d.contact.frame[:n, 2]), strict=True):
+            if all(w.is_robot[g] or g == held for g in (g1, g2)):
+                enough = near                                      # how far it is from itself the robot always knows (H38)
+            else:
+                enough = 0.0 if held in (g1, g2) and upright > 0.7 else math.inf        # a held block may come down to a surface
+            if far < min(gap, enough) and (not w.allowed[g1, g2] or (held in (g1, g2) and not (w.is_hand[g1] or w.is_hand[g2]))):
                 gap, pair = float(far), (int(g1), int(g2))
         return gap, w.describe(pair) if pair else ""
 

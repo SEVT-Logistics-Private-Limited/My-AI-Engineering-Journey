@@ -7,7 +7,8 @@ import mujoco
 import numpy as np
 import pytest
 
-from house_fetch import limits, manual, operators
+from house_fetch import limits, manual, motion, operators
+from house_fetch.arm import READY, Hand
 from house_fetch.data.checks import put_block
 from house_fetch.failures import Touched
 from house_fetch.gates import bench, in_use
@@ -192,7 +193,7 @@ def test_the_surface_in_front():
             assert d.m._in_front() == (s, s.height), (name, slide)
 
 
-@pytest.mark.parametrize("y,turn,slip", [(7.15, 20, False), (7.15, 4, True), (7.009, -118, True), (6.95, 131, True)])
+@pytest.mark.parametrize("y,turn,slip", [(7.15, 20, False), (7.05, 0, False), (7.15, 4, True), (7.009, -118, True), (6.95, 131, True)])
 def test_a_floor_block_beside_the_bed_can_be_gripped(y, turn, slip, monkeypatch):
     """The edge of the floor spot is 9 cm from the bed. What is beside the hand is not below it (H35)."""
     x = 6.95
@@ -207,6 +208,12 @@ def test_a_floor_block_beside_the_bed_can_be_gripped(y, turn, slip, monkeypatch)
     s = operators.Session(b, np.random.default_rng(1))
     assert (operators._line_up(s, floor, x, y) or operators._grip(s, block, floor)) == ""
     assert b.kit.robot.carrying == block and not s.over
+    if turn == 0:                                                   # turned so, the block reaches 9 mm further than the fingers
+        assert s.hand_to(s.m.target.x, 0.0, 0.43) and s.hand_to(s.m.target.x, 0.0, 0.43, math.pi / 2)
+        s.hold(6.0, "right")                                        # held against it for a long time (H39)
+        assert "touch the bed 2" in s.last and not s.over
+        side = b.kit.world.block_pose(block)[0][0] + 0.02
+        assert b.kit.house.furniture["bed_2"]["box"][0] - side > 0.8 * CLEARANCE_M
 
 
 @pytest.mark.parametrize("slip", [False, True])
@@ -285,6 +292,55 @@ def test_the_arm_never_gets_stuck_stretched_out():
     assert d.m.target.x < t.x - 0.05
     d.hold(1.0, "up")
     assert d.m.target.z > t.z + 0.01
+
+
+def in_posture(surface, start, degrees):
+    """A person has moved the arm to these joints."""
+    d = Driver(surface=surface, start=start)
+    d.press("mode")
+    q, w = np.radians(degrees), d.kit.world
+    d.r.q, d.r.q_want, d.referee.last_q, d.referee.last_hand = q.copy(), q.copy(), q.copy(), d.r.arm.fk(q)[0]
+    w.data.qpos[w.arm_q], w.data.qvel[w.arm_v] = q, 0.0
+    mujoco.mj_forward(w.model, w.data)
+    assert w.forbidden() is None
+    d.m.target = motion.hand_now(d.kit)
+    return d
+
+
+@pytest.mark.parametrize(("surface", "start", "degrees"), [
+    ("bedside_1", (3.066, 8.26, math.pi / 2), (20.1, 94.3, 180.0, -9.0, 0.0, -76.8, 77.5)),
+    ("kitchen_low_table", (6.895, 2.85, math.pi / 2), (-25.1, 70.2, 180.0, -48.5, 0.0, -61.3, 70.7)),
+    (DROP, (4.55, 0.971, 0.0), (-27.5, 33.9, 159.2, -111.6, 18.8, -37.8, 106.5))])
+def test_the_arm_folds_by_itself_from_low_beside_a_table(surface, start, degrees):
+    """There, up is out of reach and straight back would touch the table: it brings the hand closer step by step (H38)."""
+    d = in_posture(surface, start, degrees)
+    assert d.press("mode") == "Drive mode"
+    assert d.r.tucked()
+
+
+def test_the_elbow_may_lag_behind_the_hand():
+    """After many turns by hand the arm's spare joint is 22 degrees from where the robot's own straight moves have it. They let it
+    catch up on the way (H38). Before, "look" was refused and the arm did not fold."""
+    where = ("kitchen_low_table", (6.714, 2.85, math.pi / 2), (-17.5, 59.7, 187.5, -99.9, -17.9, -21.6, 10.2))
+    d = in_posture(*where)
+    q = d.r.arm.descend(d.m.target, d.r.q)
+    assert np.abs(q - d.r.q).max() > motion.JOINT_JUMP
+    assert d.press("mode") == "Drive mode"
+    d = in_posture(*where)
+    d.hold(1.5, "up")
+    assert d.press("look") == "Looking from above"
+
+
+def test_no_move_by_hand_takes_the_hand_low_over_a_table():
+    """The way to the folded arm may pass 6 mm from everything, but by hand the grip point stays 5 cm up (H38)."""
+    d = Driver(surface=DROP)
+    pose, check = d.r.pose, d.kit.check
+    q = d.r.arm.solve(Hand(0.45, 0.0, d.kit.house.surfaces[DROP].height + 0.045, 0.0, 0.0), READY)
+    assert check.clash(pose, q) == DROP
+    check.hand_over = 0.0
+    assert check.clash(pose, q) is None
+    d.m._hand_back("handed back")
+    assert check.hand_over == 0.0
 
 
 def test_it_keeps_its_distance_when_it_slips_past_a_corner():
@@ -434,7 +490,7 @@ def test_blocks_must_be_where_typed_commands_look():
 
 
 @pytest.mark.timeout(120)
-@pytest.mark.parametrize("seed", [13500, 13501, 13503, 12005, 13055, 13058, 13046, 21455, 21501, 39147, 48410, 48413])
+@pytest.mark.parametrize("seed", [13500, 13501, 13503, 12005, 13055, 13058, 13046, 21455, 21501, 39147, 46321, 48410, 48413])
 def test_a_person_at_the_controls(seed):
     r = operators.session(seed, stages=(1,) if seed in (12005, 21455) else (1, 2))
     assert r.ok, r

@@ -24,7 +24,7 @@ from .executor import ROOM_NAMES, block_words
 from .failures import Stop
 from .gates import SLOT_M, Bench, Broken, Condition, Result, bench, guarded, in_use, judge_fetch
 from .house import DROP, FETCH_ROOMS, HALF_M, Surface, side_room, to_robot
-from .kit import FREE_SPEED, from_map
+from .kit import from_map
 from .manual import HELD, KEEP_M, PLACES, TOTAL_S, ManualControl
 from .nav import Map
 from .robot import wrap
@@ -556,7 +556,7 @@ def session(seed: int, stages: tuple[int, ...] = (1,), search: bool = False) -> 
         return Result(False, seed, "limit", f"{kind}: {e}")
     finally:
         b.kit.robot.watch = watch
-        b.kit.free_speed = FREE_SPEED
+        b.kit.by_hand(False)
     fault = end.reset
     if kind == "careful" and (fault or len(ex.slots) != 1):
         return Result(False, seed, "place", f"careful: after the hand-back: {fault or 'no block on a slot'}")

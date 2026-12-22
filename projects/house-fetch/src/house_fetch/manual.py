@@ -22,7 +22,7 @@ from .arm import READY, Hand
 from .executor import ROOM_NAMES, Executor, block_words
 from .failures import CannotMove, Lost, Stop, Touched, Trouble
 from .house import DROP, FETCH_ROOMS, FLOOR_PICK, HALF_M, Box, Surface
-from .kit import CLEARANCE_M, CLEARANCE_UNSURE_M, FREE_SPEED, from_map, to_map
+from .kit import CLEARANCE_M, CLEARANCE_UNSURE_M, from_map, to_map
 from .motion import fingers, hand_line, hand_now, held, joint_path, line, play, reach, tuck
 from .nav import Map
 from .perception import held_block
@@ -56,6 +56,10 @@ ROOMY_X = 0.55
 DRIFT_RAD = math.radians(10) * limits.TICK_S         # the arm's spare motion, by hand: at most 10 degrees a second
 ELBOW, BENT = 3, math.radians(8)         # a straight elbow cannot tell which way back is: by hand it stays bent this much
 UNDER_M = 0.09                          # the open gripper is this wide around the grip point
+# First steps before folding, one after the other until the arm can fold: hand no further ahead than, height above furniture
+# within. Clear of what is below; above everything beside it; then closer in, and higher (H38).
+FOLD_FROM = ((9.0, 0.16, UNDER_M), (9.0, 0.0, 0.0), (9.0, 0.16, 0.35), (0.50, 0.0, 0.0), (0.42, 0.0, 0.0), (0.42, 0.16, 0.35),
+             (0.34, 0.0, 0.0), (0.34, 0.16, 0.35), (0.34, 0.30, 0.35))
 TRAIL_M = 0.005                         # the real hand may be this far from where it was told to be
 ALONG, ALONG_LAST = 0.02, 0.001         # as near to something as allowed, the hand may still slide along it, getting nearer by at
                                         # most this share of its way; the second when half the clearance is used up
@@ -117,7 +121,7 @@ class ManualControl:
         self._unfold_q: np.ndarray | None = None            # the joints where Arm mode began: folding from there is safe
         self.hand_v = np.zeros(4)                           # the target's velocity: x, y, z, turn
         self._waiting: list[tuple[str, object]] = []        # buttons pressed while the hand still moves
-        self.kit.free_speed = limits.HAND_SPEED             # with a person near, the hand is never faster
+        self.kit.by_hand(True)
         # What the base keeps away from: walls, furniture and blocks on the floor, but not an empty pick-up area.
         self._walls = Map(self.kit.house)
         self._blocks: list[tuple[float, float, float, float]] = []
@@ -559,18 +563,19 @@ class ManualControl:
         return lambda: self._finish(Ended(False, "the arm is stuck", reset="the arm could not be folded safely"))
 
     def _folding(self) -> Skill:
-        """Lift clear of whatever is below, then fold; by way of where the arm was unfolded if need be. False: no safe way."""
+        """Fold the arm, directly or by way of where it was unfolded, after as many of the first steps as it takes. False: no
+        safe way."""
         r = self.robot
         if r.tucked():
             return True
-        for up in (0.16, 0.0, 0.30):
+        for ahead, up, around in FOLD_FROM:
             try:
-                if up and (now := hand_now(self.kit)):
-                    clear = min(max(now.z, self._top_under(now, UNDER_M) + up), BOX_Z)
-                    if clear > now.z + 0.005:
+                if now := hand_now(self.kit):
+                    clear = min(max(now.z, self._top_under(now, around) + up), BOX_Z) if up else now.z
+                    if clear > now.z + 0.005 or ahead < now.x - 0.005:
                         r.hand = now
-                        yield from line(self.kit, replace(now, z=clear), 0.15, check=False)
-            except CannotMove:                                     # at the edge of reach: fold from here
+                        yield from line(self.kit, replace(now, x=min(ahead, now.x), z=clear), 0.15, check=around != UNDER_M)
+            except CannotMove:                                     # out of reach or no room: the next step may work from here
                 pass
             for via in (None, self._unfold_q):
                 try:
@@ -591,7 +596,7 @@ class ManualControl:
         def go() -> Skill:
             if (yield from self._folding()):
                 return done
-            return lambda: self._at(hand_now(self.kit), "The arm cannot fold from here: move the hand up or to the middle", True)
+            return lambda: self._at(hand_now(self.kit), "The arm cannot fold from here: bring the hand closer first", True)
         self._start(go(), "folding the arm")
 
     def _looking(self) -> Skill:
@@ -746,7 +751,7 @@ class ManualControl:
         if ended.ok and (why := blocks_fault(self.executor)):      # typed commands need the blocks where they can be found
             ended = Ended(False, ended.reason, reset=why)
         self.ended = ended
-        self.kit.free_speed = FREE_SPEED
+        self.kit.by_hand(False)
 
     def _lower(self) -> Skill:
         """Put a held block down on the surface in front, straight below the hand if possible. False: not possible."""

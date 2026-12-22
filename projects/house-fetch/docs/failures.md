@@ -42,6 +42,8 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
 | H35 | takeover 48206 | grasp | by hand, a block on the floor 9 cm from the bed was out of reach: the bed beside it counted as the surface below | closed |
 | H36 | gripping blocks by hand all over the floor spot, 32711 | grasp | with the hand as near to the bed as allowed, even straight up was refused | closed |
 | H37 | manual sessions 48323, 48410, 48413 | limit | closing the fingers low in front of the counter, a fingertip touched it | closed |
+| H38 | manual session 46321, takeover 49811 | limit, grasp | folding the arm by itself: the hand passed 4.7 cm above a table, or found no way at all | closed |
+| H39 | found while checking the fix of H38 | carry | a held block had no safety distance of its own: by hand it could be pushed to 3 mm from the bed | closed |
 
 ## H1: "bedroom three"
 
@@ -391,3 +393,36 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
   table the hand stays as high as before H35.
 - **Test:** `test_manual.py::test_the_fingers_close_only_where_their_tips_have_room`, and the three sessions in
   `test_a_person_at_the_controls` and `test_a_person_at_the_controls_with_slipping_wheels`.
+
+## H38: folding the arm while a person drives
+
+- **What:** in one session the hand swung down to 4.7 cm above the kitchen table while the arm folded by itself; by hand it must stay 5 cm up.
+  After a takeover over the counter the arm did not fold at all: "move the hand up", said the page, but up was out of reach.
+- **Why:** four causes.
+  1. The 5 cm rule was checked for the person's own moves, not for the moves the robot makes for them.
+  2. The fold knew one way back over the body, and turned the hand on that way. With the hand tilted 45° and turned 42°, the arm would have
+     flipped over.
+  3. The arm has one joint more than it needs. While a person moves the hand, that joint may lag behind (H15). The robot's own straight
+     moves start from where it should be, so from a lagging arm each of them looked like a flip.
+  4. In Stage 3 the robot's own moves keep 15 mm from everything, because its place in the house is a little uncertain. That was asked of its
+     own body too (even 30 mm, because the margins of both parts add up), and a person may bring the hand to 6 mm from it.
+- **Found with:** a study without physics: the hand wanders over every surface, then the arm folds or the person presses "look". Before the
+  fix, 4 of 1,000 poses could not fold or came too low, and "look" was refused in 97 of 1,000, mostly for cause 3. In Stage 3, 8 of about
+  1,300 more could not fold for cause 4.
+- **Fix:** while a person drives, the 5 cm rule is part of the check of every arm move. The fold tries three ways back over the body; if none
+  works, it lifts the hand above everything near it, or brings it closer, step by step. On a straight move a lagging joint catches up on the
+  way. From its own body the arm keeps 6 mm in every stage. If the arm still cannot fold, the page says what helps: "bring the hand closer
+  first".
+- **Test:** in `test_manual.py`: `test_the_arm_folds_by_itself_from_low_beside_a_table`, `test_the_elbow_may_lag_behind_the_hand`,
+  `test_no_move_by_hand_takes_the_hand_low_over_a_table`, and session 46321; in `test_data.py` the takeover. The study again: RESULT
+
+## H39: a held block had no safety distance
+
+- **What:** nothing failed. While fixing H38 I measured what the collision check really keeps, and found that only the arm and the hand had the
+  6 mm. A held block counted as "touching" only once it would overlap something.
+- **Why it matters:** turned the right way, a block reaches 9 mm further than the fingers. By hand, a person could push it to 2.8 mm from the side
+  of the bed, which is within the arm's tracking error: a touch there is a safe stop.
+- **Fix:** a held block keeps the same distance as the hand, in every stage and for the robot's own moves too. Only straight down it may come
+  as near as it needs to, to be put on a surface.
+- **Test:** `test_manual.py::test_a_floor_block_beside_the_bed_can_be_gripped`, the case with the hand turned 90°. It fails on the code before.
+

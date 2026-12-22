@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 from itertools import pairwise
 
 import numpy as np
@@ -17,6 +18,7 @@ STEP_RAD = math.radians(1.5)            # joint paths are checked this finely
 STEP_M = 0.01                           # hand lines too
 RAMP_S = 0.2
 JOINT_JUMP = math.radians(15)           # more than this between two points 1 cm apart is a flip, not a line
+CATCH_UP = math.radians(8)              # per point of a hand line (H38)
 ARRIVED_RAD, ARRIVED_SPEED = math.radians(0.25), math.radians(1.0)
 ARRIVE_LIMIT_S = 2.0
 REST_TICKS, REST_M = 10, 0.0002           # fingers that move less than this in 0.2 s have stopped; on a block they tremble by 0.1 mm (H22)
@@ -70,10 +72,13 @@ def hand_line(kit: Kit, start: np.ndarray, a: Hand, b: Hand, base: np.ndarray | 
             math.ceil(abs(b.yaw - a.yaw) / math.radians(5)), math.ceil(abs(b.tilt - a.tilt) / math.radians(5)))
     path = [np.asarray(start, float)]
     for i in range(1, n + 1):
-        q = kit.robot.arm.descend(a.toward(b, i / n), path[-1])
+        there = a.toward(b, i / n)
+        q = kit.robot.arm.descend(there, path[-1])
         if q is None:
             raise CannotMove(f"out of the arm's reach at ({b.x:.2f}, {b.y:.2f}, {b.z:.2f})")
-        if np.abs(q - path[-1]).max() > JOINT_JUMP:
+        if np.abs(q - path[-1]).max() > JOINT_JUMP:                # moved by hand, the elbow may lag behind: it catches up slowly
+            q = kit.robot.arm.descend(there, path[-1], drift=CATCH_UP)
+        if q is None or np.abs(q - path[-1]).max() > JOINT_JUMP:
             raise CannotMove("the arm would have to flip over")
         path.append(q)
     out = np.array(path)
@@ -150,21 +155,31 @@ def tuck(kit: Kit) -> Skill:
     r = kit.robot
     if r.tucked():
         return
-    try:
-        path = joint_path(kit, r.q, TUCK)
-    except CannotMove:                                             # behind a high edge: first straight back over it
-        now = hand_now(kit)
-        if now is None:
-            raise
-        near = Hand(RETREAT_X, 0.0, now.z, 0.0, max(now.tilt, RETREAT_TILT))
-        back = hand_line(kit, r.q, now, near)
-        path = np.vstack([back, joint_path(kit, back[-1], TUCK)[1:]])
-    yield from play(kit, path, kit.free_speed)
+    yield from play(kit, _to_tuck(kit), kit.free_speed)
     r.arm_to(TUCK)
     r.hand = None
     yield
     if not r.tucked():
         raise CannotMove("the arm did not fold")
+
+
+def _to_tuck(kit: Kit) -> np.ndarray:
+    """A checked way to the folded arm. Behind a high edge: first straight back over it. Turning the hand on the way could flip
+    the arm over: then with another tilt, or without turning (H38)."""
+    try:
+        return joint_path(kit, kit.robot.q, TUCK)
+    except CannotMove as e:
+        now, why = hand_now(kit), e
+    if now is None:
+        raise why
+    near = Hand(RETREAT_X, 0.0, now.z, 0.0, max(now.tilt, RETREAT_TILT))
+    for there in (near, replace(near, tilt=RETREAT_TILT), replace(near, yaw=now.yaw)):
+        try:
+            back = hand_line(kit, kit.robot.q, now, there)
+            return np.vstack([back, joint_path(kit, back[-1], TUCK)[1:]])
+        except CannotMove as e:
+            why = e
+    raise why
 
 
 def fingers(kit: Kit, closed: bool) -> Skill:
