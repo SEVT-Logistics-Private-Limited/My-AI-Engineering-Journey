@@ -12,6 +12,9 @@ httpx==0.29.0
 fastapi==0.168.4
 uvicorn[standard]==0.58.0
 websockets==17.4
+# datasets
+pyarrow==27.0.0
+imageio-ffmpeg==0.8.2
 # tests
 pytest==9.2.0
 pytest-xdist==3.9.0

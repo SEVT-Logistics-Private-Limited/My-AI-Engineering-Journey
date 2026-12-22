@@ -14,6 +14,17 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
 | H7 | the same | grasp | the planned 3 mm clearance was not applied to every pair of shapes | closed |
 | H8 | manual session 13055 | grasp | a block pushed over the near edge of the bed fell on the robot | closed |
 | H9 | manual sessions 13058, 13046 | navigation, grasp | hand-back stopped with a label when a dropped block closed the way home, or the arm could not fold | closed |
+| H10 | browser check, "Go to bedroom 2" | navigation | "no progress" on 27 of 144 room-to-room drives: progress was measured in a straight line | closed |
+| H11 | first runs with slipping wheels, 8 of 121 | alignment | lining up waited for a turn the robot may not make with its arm out | closed |
+| H12 | manual sessions with slipping wheels | navigation | 32 mm off its place while claiming 13 mm at most | closed |
+| H13 | manual session 21032 | grasp | closing on the corner of a block shot it off the table | closed |
+| H14 | a test without markers | navigation | touched a door frame before the plan's 6 m stop | closed |
+| H15 | browser check | carry | an arm that stood still swung round and threw its block | closed |
+| H16 | reading the code | place | on the page, a block left on the floor did not reset the world | closed |
+| H17 | full test run, 7 tests | navigation | cleaning up an old robot blinded a new one in the same process | closed |
+| H18 | browser check on a phone | alignment | the hand turned too fast to line up with a thumb | closed |
+| H19 | manual session 21132, at the counter | grasp | the arm stretched out straight and could not be moved back | closed |
+| H20 | manual session 21147, in a doorway | navigation | "turn to a floor marker" did not say which way, and the person did nothing | closed |
 
 ## H1: "bedroom three"
 
@@ -153,3 +164,28 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
   whichever context was active, and that was the new robot's. The demo has one robot per process, so it could not happen there.
 - **Fix:** all cameras of a process share one graphics context (`camera.py`).
 - **Test:** `test_data.py::test_an_old_camera_never_blinds_another`.
+
+## H18: too fast to line up on a phone
+
+- **What:** in the browser check on a phone the hand swung 20° to each side of the block for a minute and never lined up.
+- **Why:** the hand turned at 45°/s at every speed setting, and that scripted thumb needs up to half a second to let go.
+- **Fix:** turning follows the chosen speed: 15, 30 or 45°/s. The scripted thumb also remembers where the buttons are.
+- **Test:** `test_manual.py::test_twist_speeds`, and the phone's trip in `scripts/browser_drive_check.cjs`.
+
+## H19: stuck with a straight arm
+
+- **What:** at the counter a person lifted the block straight up. At 1.00 m the hand stopped, and no key moved it up or back any more.
+- **Why:** the elbow was exactly straight. From there the solver sees no way to bend it: bringing the hand closer starts with a movement
+  of zero length.
+- **Fix:** by hand the elbow stays bent at least 8° (it costs up to 8 mm of reach), and the page says "bring the hand back first". Typed
+  commands work out the whole movement before it starts, so they cannot get stuck there.
+- **Test:** `test_manual.py::test_the_arm_never_gets_stuck_stretched_out`, and the session itself.
+
+## H20: which way is the marker?
+
+- **What:** a person drove a block by keys from the study table into the doorway of bedroom 2. Unsure of its place by 8 cm, the robot stopped
+  and said "turn to a floor marker". The scripted person kept pushing forward for two minutes.
+- **Why:** the marker lay 2° outside the picture, on the left. The message did not say so, and the scripted person ignored it.
+- **Fix:** the page says "turn left to the floor marker" (or right, or "drive to a floor marker" if none is near). The scripted person does
+  what the page says. If there is no room to turn, the page says "drive away a little first", as before.
+- **Test:** `test_manual.py::test_unsure_of_its_place_the_page_says_which_way_to_turn`, and the session itself.

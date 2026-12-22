@@ -123,13 +123,18 @@ class World:
         d.ctrl[self.finger_u] = 0
 
     def reset(self, seed: int, surfaces: dict[str, str] | None = None, arm: np.ndarray | None = None,
-              start: tuple[float, float, float] | None = None, empty: tuple[str, ...] = ()) -> list[Placement]:
+              start: tuple[float, float, float] | None = None, empty: tuple[str, ...] = (),
+              put: tuple[str, str] | None = None) -> list[Placement]:
         """A new world from the seed: robot at home (or ``start``), one block per fetch room except ``empty`` ones.
 
-        ``surfaces`` says which surface is in use in each room (default: the Stage 1 surfaces)."""
+        ``surfaces`` says which surface is in use in each room (default: the Stage 1 surfaces). ``put`` is a block and
+        the room it must be in: it changes places with the one the seed put there."""
         rng = np.random.default_rng(seed)
         surfaces = surfaces or {r: self.house.stage_surface(r, 1).name for r in FETCH_ROOMS}
         blocks = rng.permutation(self.house.block_types)
+        if put:
+            i, k = FETCH_ROOMS.index(put[1]), list(blocks).index(put[0])
+            blocks[[i, k]] = blocks[[k, i]]
         placements = []
         for room, block in zip(FETCH_ROOMS, blocks, strict=True):
             s = self.house.surfaces[surfaces[room]]

@@ -1,7 +1,8 @@
 // Gate M, real browser: the same trip by keyboard, by touch on a phone and by gamepad.
 //
 //   uvicorn --factory house_fetch.web.server:serve --port 8000 &
-//   node scripts/browser_drive_check.cjs [http://127.0.0.1:8000/] [folder for pictures] [runs]
+//   node scripts/browser_drive_check.cjs [http://127.0.0.1:8000/] [folder for pictures] [runs]      about 4 minutes for each device
+//   DEVICES=phone,gamepad picks some of the three
 //
 // The trip: take the controls, try every control, drive to all rooms, fetch the kitchen's block by hand, put it on a drop slot,
 // hand back, and let the robot fetch the next block from a typed command. What the robot did is read from the poses the
@@ -36,9 +37,10 @@ class Robot {
   constructor(page) {
     this.manual = { on: false };
     this.said = [];
+    this.held = [];                                                // what the page says is held
     this.view = 0;
     page.on("websocket", (ws) => {
-      ws.on("framesent", (f) => { const m = JSON.parse(f.payload); if (m.type === "controls") this.view = m.view; });
+      ws.on("framesent", (f) => { const m = JSON.parse(f.payload); if (m.type === "controls") { this.view = m.view; this.held = m.held; } });
       ws.on("framereceived", (f) => {
         const m = JSON.parse(f.payload);
         if (m.type === "scene") { this.scene = m; this.wrist = m.parts.indexOf(m.wrist.part); }
@@ -83,10 +85,14 @@ class Keyboard {
   }
 }
 class Touch {
-  constructor(page, cdp) { this.page = page; this.cdp = cdp; this.now = ""; this.down = []; }
+  constructor(page, cdp) { this.page = page; this.cdp = cdp; this.now = ""; this.down = []; this.places = {}; }
+  /** Where a button is. Looked up once per mode: a thumb knows where it is, and asking each time took this driver up to 0.5 s. */
   async centre(selector) {
-    const b = await this.page.locator(selector).boundingBox();
-    return { x: b.x + b.width / 2, y: b.y + b.height / 2, r: b.width / 2 };
+    if (!this.places[selector]) {
+      const b = await this.page.locator(selector).boundingBox();
+      this.places[selector] = { x: b.x + b.width / 2, y: b.y + b.height / 2, r: b.width / 2 };
+    }
+    return this.places[selector];
   }
   async hold(controls) {
     const text = [...controls].sort().join();
@@ -109,6 +115,7 @@ class Touch {
     this.down = points;
   }
   async press(name, value) {
+    if (name !== "speed") this.places = {};                         // the other mode has other buttons
     await this.page.tap(`#drive-on [data-event="${name}"]${value === undefined ? "" : `[data-value="${value}"]`}`);
   }
 }
@@ -171,12 +178,15 @@ class Driver {
     return this.r.said.at(-1) ?? "";
   }
   async speed(n) { if (this.r.manual.speed !== n) await this.press("speed", n); }
-  /** Hold one control for a while; returns what `measure` changed by. */
+  /** Hold one control for a while; returns what `measure` changed by. Timed from when the page hears it: three pages drawn
+   *  without a graphics card can be late, and how fast the first control works has its own check. */
   async nudge(control, ms, measure) {
     const before = measure();
     await this.in.hold(new Set([control]));
+    await until(() => this.r.held.includes(control), 2000);
     await sleep(ms);
     await this.in.hold(new Set());
+    await until(() => !this.r.held.length, 2000);
     await until(() => !this.r.manual.moving && this.r.speed < 1e-3, 2000);
     await sleep(120);
     return [before, measure()];
@@ -371,7 +381,7 @@ const DEVICES = {
   const only = process.env.DEVICES?.split(",") ?? Object.keys(DEVICES);
   for (let n = 1; n <= Number(RUNS); n += 1) {
     if (Number(RUNS) > 1) console.log(`-- run ${n} of ${RUNS}`);
-    await Promise.all(only.map((name) => run(name, browser, ...DEVICES[name])));
+    for (const name of only) await run(name, browser, ...DEVICES[name]);         // one at a time: a page drawn without a graphics card needs the whole machine
   }
   await browser.close();
   console.log(failed.length ? `\nFAILED ${failed.length} of ${total} checks:\n${failed.join("\n")}` : `\nall ${total} checks passed`);

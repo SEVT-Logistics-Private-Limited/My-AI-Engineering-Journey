@@ -12,10 +12,10 @@ import cv2
 import numpy as np
 
 from .camera import Picture
+from .house import BLOCK_M
 from .world import fold_quarter
 
 BLOCKS = ("RED_BLOCK", "BLUE_BLOCK", "GREEN_BLOCK")
-SIZE_M = 0.04
 # hue ranges in degrees; red wraps around 0
 HUES = {"RED_BLOCK": (345.0, 15.0), "GREEN_BLOCK": (95.0, 160.0), "BLUE_BLOCK": (205.0, 250.0)}
 MIN_SATURATION, MIN_VALUE = 0.55, 0.12
@@ -60,7 +60,7 @@ def detect(picture: Picture, surface_height: float) -> list[Seen]:
     """Every block that lies on a surface of this height, biggest first."""
     out = []
     h, w = picture.depth.shape
-    want = surface_height + SIZE_M
+    want = surface_height + BLOCK_M
     for block, mask in masks(picture.rgb).items():
         rows, cols = np.nonzero(mask)
         if len(rows) < MIN_PIXELS:
@@ -77,7 +77,7 @@ def detect(picture: Picture, surface_height: float) -> list[Seen]:
             out.append(Seen(block, float(c[0]), float(c[1]), float(p[:, 2].max()), 0.0, False, int(here.sum())))
             continue
         (cx, cy), (a, b), angle = cv2.minAreaRect(p[face, :2].astype(np.float32) * 1000)
-        whole = not cut and all(abs(s / 1000 - SIZE_M) < SIDE_TOL_M for s in (a, b))
+        whole = not cut and all(abs(s / 1000 - BLOCK_M) < SIDE_TOL_M for s in (a, b))
         out.append(Seen(block, cx / 1000, cy / 1000, float(np.median(p[face, 2])), fold_quarter(math.radians(angle)),
                         whole, int(face.sum())))
     return sorted(out, key=lambda s: -s.pixels)

@@ -48,5 +48,14 @@ jobs:
         run: ruff check .
       - name: Tests
         run: pytest -q -n auto --dist loadfile
-      - name: A small gate on tuning seeds (every kind of run)
-        run: python scripts/verify_house.py --stage 1 --runs 4 --long 12 --first 30000 --first-mixed 31000
+      - name: Small gates on tuning seeds, commands (every kind of run of all three stages)
+        run: |
+          python scripts/verify_house.py --stage 1 --runs 2 --long 6 --first 30000 --first-mixed 31000
+          python scripts/verify_house.py --stage 2 --runs 2 --long 6 --first 32000 --first-mixed 33000
+          python scripts/verify_house.py --stage 3 --runs 2 --long 6 --first 34000 --first-mixed 35000
+      - name: Small gate on tuning seeds, driving by hand
+        run: python scripts/manual_gate.py --stage 3 --runs 8 --first 36000
+      - name: Small gate on tuning seeds, recorder and takeover
+        run: python scripts/record_gate.py --runs 5 --first 37000
+      - name: Joint test, rehearsed with the reference planner
+        run: python scripts/planner_gate.py --rehearse --per-pair 1 --per-kind 1

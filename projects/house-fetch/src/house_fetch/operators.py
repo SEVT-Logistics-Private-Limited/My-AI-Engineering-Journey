@@ -23,7 +23,7 @@ from .arm import TUCK
 from .executor import ROOM_NAMES, block_words
 from .failures import Stop
 from .gates import SLOT_M, Bench, Broken, Condition, Result, bench, guarded, in_use, judge_fetch
-from .house import DROP, FETCH_ROOMS, Surface, side_room, to_robot
+from .house import DROP, FETCH_ROOMS, HALF_M, Surface, side_room, to_robot
 from .kit import FREE_SPEED, from_map
 from .manual import HELD, KEEP_M, PLACES, TOTAL_S, ManualControl
 from .nav import Map
@@ -79,7 +79,7 @@ class ManualReferee:
                 raise Broken(f"the grip point is {1000 * (z - over):.0f} mm above the surface")
         if self.finger > 0.95 and r.finger < self.finger and self.held:       # the fingers start to open on a held block
             at, turned = w.block_pose(self.held)
-            low = at[2] - 0.02 * np.abs(turned[2]).sum()
+            low = at[2] - HALF_M * np.abs(turned[2]).sum()
             top = max((f["h"] for f in self.b.kit.house.furniture.values()
                        if f["box"][0] <= at[0] <= f["box"][2] and f["box"][1] <= at[1] <= f["box"][3]), default=0.0)
             if low - top > 0.02 + TRACK_M:
@@ -197,9 +197,12 @@ class Session:
         r, m = self.r, self.m.map
         path = m.route(m.nearest_free(*map(float, self.at[:2])), (x, y), 0.5).xy
         self.speed(1)
-        i = 0
+        i = still = 0
         for _ in range(round(120 / limits.TICK_S)):
             at = self.at
+            still = 0 if r.moving() or "floor marker" not in self.last else still + 1
+            if still * limits.TICK_S > 2:                            # it wants to see a floor marker before it goes on
+                return False
             while i < len(path) - 1 and math.hypot(path[i][0] - at[0], path[i][1] - at[1]) < 0.08:
                 i += 1
             if i == len(path) - 1:
@@ -270,7 +273,7 @@ def bring(s: Session, block: str, by_keys: bool) -> str:
     return _line_up(s, h.surfaces[DROP], *h.drop_slots[slot]) or _put_down(s, block, h.drop_slots[slot])
 
 
-def _show_a_marker(s: Session) -> bool:
+def _show_a_marker(s: Session, sure: float = LOST_M) -> bool:
     """The robot lost its place: drive with the keys to the nearest spot from where its camera sees a floor marker."""
     w, near = s.r.where, s.m.near
     here = s.at[:2]
@@ -282,7 +285,7 @@ def _show_a_marker(s: Session) -> bool:
         if near.gaps(np.array([[x, y, a] for a in turns])).min() < s.m.keep or not all(s.m.map.is_free(*p) for p in way):
             continue
         s.drive_near(x, y, heading, 0.05, seconds=20)
-        if s.over or w.unsure() < LOST_M:
+        if s.over or w.unsure() < sure:
             return not s.over
     return False
 
@@ -294,8 +297,13 @@ def _travel(s: Session, surface: Surface, place: str, by_keys: bool) -> bool:
         s.view = float(s.rng.uniform(-math.pi, math.pi))
         x, y = s.m.map.park(surface)
         x, y = s.m.map.nearest_free(x - 0.06 * math.cos(surface.heading), y - 0.06 * math.sin(surface.heading))
+        for _ in range(4):
+            if there := s.drive_route(x, y):
+                break
+            if "floor marker" not in s.last or not _show_a_marker(s, 0.05):
+                return False
         # Turn there: closer in there is no room to.
-        return (s.drive_route(x, y) and s.drive_near(x, y, None, 0.02) and s.drive_near(x, y, surface.heading, 0.03)
+        return (there and s.drive_near(x, y, None, 0.02) and s.drive_near(x, y, surface.heading, 0.03)
                 and s.drive_near(*surface.approach, surface.heading))
     for _ in range(6):                                               # one press per surface of the room (stage 3)
         said = s.press("go", place)

@@ -8,7 +8,7 @@ from . import limits
 from .arm import Hand
 from .failures import Lost, Stop, Touched, Trouble
 from .find import confirm, grip_paths
-from .house import Surface
+from .house import HALF_M, Surface
 from .kit import Kit
 from .motion import fingers, hand_now, line, play
 from .perception import Seen, held_block
@@ -74,7 +74,7 @@ def _once(kit: Kit, surface: Surface, seen: Seen) -> Skill:
 
 def grip_in_hand(surface: Surface, seen: Seen, grip: Hand) -> tuple[np.ndarray, np.ndarray]:
     """The block relative to the grip point when it was gripped lying flat."""
-    down = np.array([0.0, 0.0, surface.height + 0.02 - grip.z])
+    down = np.array([0.0, 0.0, surface.height + HALF_M - grip.z])
     return grip.rot.T @ down, grip.rot.T @ Hand(0, 0, 0, grip.yaw).rot
 
 

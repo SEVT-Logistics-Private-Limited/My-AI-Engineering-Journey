@@ -1,0 +1,72 @@
+# The page
+
+Type a command, or drive the robot yourself. It runs on your own computer without Azure and without internet.
+
+```bash
+uvicorn --factory house_fetch.web.server:serve --port 8000
+```
+
+Then open `http://localhost:8000`.
+
+| Setting | Meaning | Default |
+|---|---|---|
+| `HOUSE_STAGE` | which surfaces blocks may be on: 1, 2 or 3 (with search and slipping wheels) | see `DEFAULT_STAGE` in `server.py` |
+| `PLANNER_URL` | a Plan Spec v3 planner | the robot's own rules |
+| `HOUSE_TOKEN` | pages from other computers must send it: `https://<address>/#token=<token>` | only this computer may connect |
+| `HOUSE_PUBLIC` | `1`: anyone who can reach the server may use it | off |
+| `HOUSE_MAX_ROBOTS`, `HOUSE_MAX_PAGES` | robots at once; pages at once, waiting line included | 4, 20 |
+| `HOUSE_IDLE_S` | a page that did nothing for this long is closed and offers Resume | 600 |
+
+## How it works
+
+- **One robot per page**, in its own process. When all are in use, a page waits in line and says its place.
+- **The server sends poses, not pictures.** The browser draws the house, the robot and the wrist view with three.js.
+- **Driving by hand is offered only when the picture runs smoothly**, so nobody drives blind.
+- **Dead-man:** the page sends the held keys every 100 ms. Nothing for 300 ms, or the page loses focus: the robot brakes.
+
+## Keys
+
+| | Drive | Arm |
+|---|---|---|
+| W A S D | forward, left, back, right on the screen | the same for the hand |
+| J L | turn | |
+| E Q | | up, down |
+| Z X | | twist |
+| Space | | grip, let go |
+| Tab | to Arm mode | fold and drive |
+| 1 2 3 | speed | speed |
+| Esc | done: hand back | done: hand back |
+
+A phone gets a touch stick and buttons, a gamepad the standard layout.
+
+## Checks
+
+```bash
+node scripts/browser_drive_check.cjs http://127.0.0.1:8000/ pictures/
+```
+
+It drives, grips and places a block with real key presses, touches and gamepad input in a real browser, then types a command. It needs Playwright.
+
+```bash
+python scripts/demo_gate.py --commands 300 --pages 10
+```
+
+It sends typed commands the way ten visitors would, and judges the result from what their pages receive.
+
+## Azure (prepared, not deployed)
+
+`deploy/` builds one image with the page, the robot and the rule planner, for its own Container App `house-fetch`. The script refuses any other app name, so it cannot touch the live demos. **It costs money while someone uses it, so it needs an OK first.** You run it after your own `az login`:
+
+```bash
+deploy/deploy_house.sh registry
+```
+
+```bash
+ACR_NAME=<registry> TAG=v1 deploy/deploy_house.sh deploy
+```
+
+```bash
+BUDGET_AMOUNT=10 BUDGET_EMAIL=<your address> deploy/deploy_house.sh budget
+```
+
+It scales to zero when nobody is there. `deploy/lock.sh` regenerates the hash-locked package list.

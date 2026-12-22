@@ -21,7 +21,7 @@ from .command import Commander
 from .executor import ROOM_NAMES, block_words
 from .failures import Stop
 from .find import find, stand
-from .house import DROP, FETCH_ROOMS, FLOOR_PICK, House
+from .house import DROP, FETCH_ROOMS, FLOOR_PICK, HALF_M, House
 from .kit import Kit
 from .motion import tuck
 from .nav import Map
@@ -114,8 +114,8 @@ class Bench:
     numbers: dict[str, float] = field(default_factory=dict)          # extra measurements of the test being run
 
     def reset(self, seed: int, use: dict[str, str] | None = None, start: tuple | None = None, believed: tuple | None = None,
-              empty: tuple[str, ...] = (), slip: bool = False) -> list[Placement]:
-        blocks = self.kit.world.reset(seed, use, arm=TUCK, start=start, empty=empty)
+              empty: tuple[str, ...] = (), slip: bool = False, put: tuple[str, str] | None = None) -> list[Placement]:
+        blocks = self.kit.world.reset(seed, use, arm=TUCK, start=start, empty=empty, put=put)
         self.commander.executor.new_world(seed if slip else None)
         if believed:
             self.kit.robot.reset(believed)
@@ -229,7 +229,7 @@ def grip(seed: int, surface: str) -> Result:
     p, r, w = hold(b, seed, surface), b.kit.robot, b.kit.world
     run(r, wait(1.0))
     b.referee.check()
-    up = w.block_pose(p.block)[0][2] - b.kit.house.surfaces[surface].height - 0.02
+    up = w.block_pose(p.block)[0][2] - b.kit.house.surfaces[surface].height - HALF_M
     ok = up >= 0.08 and w.block_touching(p.block) == {"hand"} and r.carrying == p.block
     return Result(ok, seed, "" if ok else "grasp", "" if ok else f"lifted {1000 * up:.0f} mm, touching {w.block_touching(p.block)}",
                   {"tries": 1 + len(b.commander.executor.retries), "lifted mm": 1000 * up})
@@ -280,7 +280,7 @@ def judge_slot(b: Bench, block: str, slot: int) -> tuple[str, float]:
     top = b.kit.house.surfaces[DROP].height
     if off > SLOT_M:
         return f"{1000 * off:.0f} mm from the slot", 1000 * off
-    if not w.block_upright(block) or abs(at[2] - top - 0.02) > 0.003:
+    if not w.block_upright(block) or abs(at[2] - top - HALF_M) > 0.003:
         return "not flat on the table", 1000 * off
     if not w.block_still(block):
         return "still moving", 1000 * off

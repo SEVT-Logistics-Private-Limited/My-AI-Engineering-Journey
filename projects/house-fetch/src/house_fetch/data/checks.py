@@ -20,7 +20,7 @@ import numpy as np
 
 from ..executor import ROOM_NAMES, Outcome, block_words
 from ..gates import Bench, Broken, Condition, Result, bench, guarded, judge_fetch
-from ..house import DROP, FETCH_ROOMS
+from ..house import DROP, FETCH_ROOMS, HALF_M
 from ..operators import Session, bring, pick_up
 from ..robot import Robot
 from . import schema
@@ -176,10 +176,10 @@ def finish_by_hand(s: Session, block: str) -> str:
     by_keys = s.rng.random() < 0.5
     if not s.r.carrying:
         x, y, z = w.block_pose(block)[0]
-        if any(math.hypot(x - a, y - b) < 0.045 and abs(z - h.surfaces[DROP].height - 0.02) < 0.005 for a, b in h.drop_slots):
+        if any(math.hypot(x - a, y - b) < 0.045 and abs(z - h.surfaces[DROP].height - HALF_M) < 0.005 for a, b in h.drop_slots):
             return ""                                                # it is where it belongs already
         on = next((f for f in h.surfaces.values() if f.box[0] <= x <= f.box[2] and f.box[1] <= y <= f.box[3]
-                   and abs(z - f.height - 0.02) < 0.01), None)
+                   and abs(z - f.height - HALF_M) < 0.01), None)
         if on is None:
             return f"the block lies at ({x:.2f}, {y:.2f}, {z:.2f})"
         if s.m.mode == "arm":

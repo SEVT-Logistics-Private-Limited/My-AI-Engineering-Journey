@@ -19,6 +19,9 @@ from . import limits
 PROJECT = Path(__file__).resolve().parents[2]
 CONFIG = PROJECT / "config" / "house_2bhk.yaml"
 
+BLOCK_M = float(yaml.safe_load(CONFIG.read_text())["blocks"]["size"])
+HALF_M = BLOCK_M / 2
+
 Box = tuple[float, float, float, float]          # x0, y0, x1, y1
 FETCH_ROOMS = ("KITCHEN", "BEDROOM_1", "BEDROOM_2")
 HOME_ROOM = "HALL"

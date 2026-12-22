@@ -166,6 +166,33 @@ def test_the_arm_starts_low_enough_to_reach_the_slots(holding):
     assert "lower the hand first" in d.said[-1]
 
 
+def test_the_arm_never_gets_stuck_stretched_out():
+    """Out and up as far as the arm goes, the page says to bring the hand back, and that works (H19)."""
+    d = Driver(surface="counter_south")
+    d.press("mode")
+    d.view = float(d.r.pose[2])
+    d.press("speed", 2)
+    d.hold(1.2, "forward")
+    d.hold(5.0, "up")
+    assert "bring the hand back first" in d.said[-1]
+    assert abs(d.r.q[manual.ELBOW]) >= manual.BENT
+    t = d.m.target
+    d.hold(1.0, "back")
+    assert d.m.target.x < t.x - 0.05
+    d.hold(1.0, "up")
+    assert d.m.target.z > t.z + 0.01
+
+
+@pytest.mark.parametrize("n,speed", list(enumerate(manual.TWIST_SPEEDS)))
+def test_twist_speeds(n, speed):
+    """Slow is slow for turning the hand too: lining up by eye needs it (H18)."""
+    d = Driver(surface="kitchen_low_table")
+    d.press("mode")
+    d.press("speed", n)
+    d.hold(0.6, "twist_left")
+    assert d.m.hand_v[3] == pytest.approx(speed)
+
+
 def test_the_hand_stays_in_its_box():
     d = Driver(surface="kitchen_low_table")
     d.press("mode")
@@ -287,7 +314,8 @@ def test_a_person_at_the_controls(seed):
     assert r.ok, r
 
 
-@pytest.mark.parametrize("seed", [21006, 21010, 21032])
+@pytest.mark.timeout(120)
+@pytest.mark.parametrize("seed", [21006, 21010, 21032, 21132, 21147])
 def test_a_person_at_the_controls_with_slipping_wheels(seed):
     r = operators.session(seed, stages=(1, 2), search=True)
     assert r.ok, r
@@ -302,7 +330,18 @@ def test_unsure_of_its_place_the_robot_keeps_away_and_says_why():
     assert "I know my place only to 10 cm" in d.press("mode")
     assert d.m.mode == "drive" and d.r.tucked()
     d.hold(8, "left")
-    assert "floor marker" in d.said[-1]
+    assert "Turn left to the floor marker" in d.said[-1]
+
+
+@pytest.mark.parametrize("off,word", [(40, "right"), (-40, "left")])
+def test_unsure_of_its_place_the_page_says_which_way_to_turn(off, word):
+    """In the door of bedroom 2 the next marker is just outside the camera's picture (H20)."""
+    d = Driver()
+    k = next(k for k in d.kit.house.markers if k.name == "bedroom_2" and k.heading > math.pi)
+    d.r.reset((k.x, k.y + 0.7, k.heading + math.radians(off)))
+    d.kit.lose_position(1)
+    d.r.where.p[0, 0] = d.r.where.p[1, 1] = 0.03 ** 2
+    assert f"Turn {word} to the floor marker" in d.m._wall()
 
 
 def test_every_room_can_be_fetched_from_by_hand():

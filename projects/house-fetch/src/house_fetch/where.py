@@ -131,6 +131,14 @@ class Where:
             a = k.heading + math.radians(turn)
             yield k.x - far * math.cos(a), k.y - far * math.sin(a), a
 
+    def nearest(self) -> float | None:
+        """The angle to the nearest marker the camera could read by turning on the spot; None if there is none."""
+        d = self.spots - self.x[:2]
+        far = np.hypot(*d.T)
+        far[(far < NEAR_M) | (far > FAR_M)] = np.inf
+        i = int(far.argmin())
+        return _wrap(math.atan2(d[i, 1], d[i, 0]) - self.x[2]) if np.isfinite(far[i]) else None
+
     def look(self) -> int:
         """Take a picture of the floor ahead and correct the estimate with every marker in it. Returns how many were read."""
         self.since, self.last_look = 0.0, self.x[:3].copy()

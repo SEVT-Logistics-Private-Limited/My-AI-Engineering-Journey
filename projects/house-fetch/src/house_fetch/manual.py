@@ -21,7 +21,7 @@ from . import base, limits
 from .arm import READY, Hand
 from .executor import ROOM_NAMES, Executor, block_words
 from .failures import CannotMove, Lost, Stop, Touched, Trouble
-from .house import DROP, FETCH_ROOMS, Surface
+from .house import DROP, FETCH_ROOMS, HALF_M, Surface
 from .kit import CLEARANCE_M, CLEARANCE_UNSURE_M, FREE_SPEED, from_map, to_map
 from .motion import fingers, hand_line, hand_now, held, joint_path, line, play, reach, tuck
 from .nav import Map
@@ -39,7 +39,8 @@ PLACES = (*FETCH_ROOMS, "HALL")
 
 DRIVE_SPEEDS = (0.15, 0.30, 0.50)
 ARM_SPEEDS = (0.06, 0.12, 0.24)
-TWIST_SPEED, TWIST_ACCEL = math.radians(45), math.radians(225)
+TWIST_SPEEDS = tuple(math.radians(a) for a in (15, 30, 45))      # with the hand's speed: slow is for lining up (H18)
+TWIST_ACCEL = math.radians(225)
 WRIST_MAX = math.radians(100)
 DEADMAN_S = 0.3
 IDLE_S = 60.0
@@ -53,6 +54,7 @@ BOX_X, BOX_Y, BOX_Z = (0.28, 0.70), (-0.32, 0.32), 1.12
 START_X, START_ABOVE = 0.42, (0.28, 0.24, 0.20, 0.16)    # the first of these heights with room to move ahead, up to ROOMY_X
 ROOMY_X = 0.55
 DRIFT_RAD = math.radians(10) * limits.TICK_S         # the arm's spare motion, by hand: at most 10 degrees a second
+ELBOW, BENT = 3, math.radians(8)         # a straight elbow cannot tell which way back is: by hand it stays bent this much
 UNDER_M = 0.09                          # the open gripper is this wide around the grip point
 BLOCK_M = 0.029                         # a block turned any way, from its centre
 LOW_X, LOW_Z = 0.42, 0.20               # near the floor the hand stays this far ahead: a pushed block must not meet the base
@@ -216,8 +218,12 @@ class ManualControl:
         r.drive(*go)
 
     def _wall(self) -> str:
-        u = self.robot.unsure()
-        return f"Wall near, and I know my place only to {_cm(u)}. Turn to a floor marker" if u > 0.05 else "Wall ahead"
+        r = self.robot
+        if r.unsure() <= 0.05:
+            return "Wall ahead"
+        side = r.where.nearest()
+        return f"Wall near, and I know my place only to {_cm(r.unsure())}. " + (
+            f"Turn {'left' if side > 0 else 'right'} to the floor marker" if side is not None else "Drive to a floor marker")
 
     def _guard(self, want: np.ndarray) -> np.ndarray:
         """The wanted velocity, or the nearest one after which the robot can still stop 2 cm from everything.
@@ -273,9 +279,9 @@ class ManualControl:
             self._say("Press Tab to drive", True)
         x, y = _direction(held)
         a = self.view - float(r.pose[2])
-        v = ARM_SPEEDS[self.speeds["arm"]]
+        v, spin = ARM_SPEEDS[self.speeds["arm"]], TWIST_SPEEDS[self.speeds["arm"]]
         want = np.array([v * (math.cos(a) * x - math.sin(a) * y), v * (math.sin(a) * x + math.cos(a) * y),
-                         v * sum(LIFTS[h] for h in held & set(LIFTS)), TWIST_SPEED * sum(TWISTS[h] for h in held & set(TWISTS))])
+                         v * sum(LIFTS[h] for h in held & set(LIFTS)), spin * sum(TWISTS[h] for h in held & set(TWISTS))])
         want[:3] *= min(1.0, v / max(float(np.linalg.norm(want[:3])), 1e-9))
         if not want.any() and not self.hand_v.any():
             return
@@ -307,12 +313,14 @@ class ManualControl:
             return why
         q = r.arm.descend(new, r.q, 12, DRIFT_RAD)                 # at most 5 mm away: more rounds would not help
         if q is None:
-            return self._no_reach(new)
+            return self._no_reach(new, go)
         if np.abs(q - r.q).max() > limits.JOINT_SPEED * dt:
             return SLOWER
         last = r.arm.descend(end, q, 20, DRIFT_RAD) if np.abs(end.pos - new.pos).max() > 1e-4 or spin else q
         if last is None:
-            return self._no_reach(end)
+            return self._no_reach(end, go)
+        if abs(last[ELBOW]) < min(BENT, abs(r.q[ELBOW])):
+            return self._no_reach(end, go)
         for joints in (q, last):
             if touch := self._touches(joints):
                 return f"That would touch the {_thing(touch)}"
@@ -320,10 +328,13 @@ class ManualControl:
         self.target = r.hand = new
         return ""
 
-    def _no_reach(self, hand: Hand) -> str:
-        """The wrist bends only so far, so high up the arm reaches less far ahead: say so if going lower would help."""
-        lower = replace(hand, z=hand.z - 0.08)
-        if lower.z > self._lowest(lower) and self.robot.arm.descend(lower, self.robot.q) is not None:
+    def _no_reach(self, hand: Hand, go: np.ndarray) -> str:
+        """The higher the hand, the less far ahead the arm reaches: say what helps, coming closer or going lower."""
+        def can(other: Hand) -> bool:
+            return other.z > self._lowest(other) and self.robot.arm.descend(other, self.robot.q) is not None
+        if go[2] > 0 and can(replace(hand, x=hand.x - 0.08)):
+            return "The arm reaches no higher this far out: bring the hand back first"
+        if can(replace(hand, z=hand.z - 0.08)):
             return "The arm reaches no further at this height: lower the hand first"
         return "The arm reaches no further here"
 
@@ -404,7 +415,7 @@ class ManualControl:
         r = self.robot
         tilt = Hand(0, 0, 0, 0.0, self.target.tilt if self.target else 0.0)
         pos, turned = tilt.rot @ r.grip[0], tilt.rot @ r.grip[1]
-        return float(-pos[2] + 0.02 * np.abs(turned[2]).sum())
+        return float(-pos[2] + HALF_M * np.abs(turned[2]).sum())
 
     def _top_under(self, hand: Hand, radius: float = 0.0) -> float:
         """Height of the highest furniture within ``radius`` of the point below the hand (0: floor)."""
@@ -572,7 +583,7 @@ class ManualControl:
         if r.gripping() and (block := held_block(self.kit.camera.take())):
             top = self._top_under(self.target)
             hand = Hand(0, 0, self.target.z, 0, self.target.tilt)
-            down = np.array([0.0, 0.0, top + 0.02 - self.target.z])
+            down = np.array([0.0, 0.0, top + HALF_M - self.target.z])
             r.grip = hand.rot.T @ down, hand.rot.T @ Hand(0, 0, 0, 0).rot
             r.grip_tilt, r.carrying = self.target.tilt, block
             return lambda: self._say(f"Holding the {block_words(block)}")
@@ -773,14 +784,14 @@ def blocks_fault(executor: Executor) -> str:
         if not w.block_upright(p.block) or not w.block_still(p.block):
             return f"the {name} does not lie flat"
         slot = next((i for i, s in enumerate(h.drop_slots) if math.hypot(x - s[0], y - s[1]) <= 0.05), None)
-        if slot is not None and abs(z - h.surfaces[DROP].height - 0.02) < 0.005:
+        if slot is not None and abs(z - h.surfaces[DROP].height - HALF_M) < 0.005:
             if slot in slots:
                 return "two blocks are on one drop slot"
             slots[slot] = p.block
             continue
         where = next((s for s in (s for r in FETCH_ROOMS for s in executor.surfaces[r])
                       if s.spawn[0] - 0.01 <= x <= s.spawn[2] + 0.01 and s.spawn[1] - 0.01 <= y <= s.spawn[3] + 0.01
-                      and abs(z - s.height - 0.02) < 0.005), None)
+                      and abs(z - s.height - HALF_M) < 0.005), None)
         if where is None:
             return f"the {name} is outside the marked areas"
         if where.room in rooms:

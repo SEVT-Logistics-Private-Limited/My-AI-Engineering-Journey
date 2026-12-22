@@ -16,10 +16,10 @@ import numpy as np
 from . import base, limits
 from .arm import Hand
 from .failures import CannotMove, Stop
-from .house import Surface, side_room, to_robot
+from .house import BLOCK_M, HALF_M, Surface, side_room, to_robot
 from .kit import Kit, from_map, to_map
 from .motion import free, hand_line, joint_path, line, reach
-from .perception import SIZE_M, Seen, agree, detect
+from .perception import Seen, agree, detect
 from .robot import Skill, labelled, wait
 from .world import fold_quarter
 
@@ -40,7 +40,7 @@ AIM_FLOOR_M = 0.60                      # nothing stands between robot and block
 @cache
 def footprint(surface: Surface) -> tuple[float, float, float]:
     """What a look sees at block-top height: nearest and furthest distance ahead of the hand, and half the width."""
-    hand = Hand(0.0, 0.0, surface.height + SIZE_M / 2 + surface.look_height, 0.0, surface.look_tilt)
+    hand = Hand(0.0, 0.0, surface.height + HALF_M + surface.look_height, 0.0, surface.look_tilt)
     rot, f = hand.rot, 120 / math.tan(HALF_FOV)
     eye = hand.pos + rot @ EYE
     # camera axes in the hand: right = -closing, up = second, backwards = -pointing
@@ -48,7 +48,7 @@ def footprint(surface: Surface) -> tuple[float, float, float]:
     ahead, width = [], []
     for row in ROWS:
         ray = axes @ np.array([COLS / f, -(row + 0.5 - 120) / f, -1.0])
-        t = (surface.height + SIZE_M - eye[2]) / ray[2]
+        t = (surface.height + BLOCK_M - eye[2]) / ray[2]
         ahead.append(float(eye[0] + t * ray[0]))
         width.append(float(abs(t * ray[1])))
     return ahead[1], ahead[0], min(width)
@@ -75,7 +75,7 @@ def look_hand(surface: Surface, near: float, far: float, left: float) -> Hand:
     """The look pose that sees everything from ``near`` to ``far`` ahead of the robot."""
     f0, f1, _ = footprint(surface)
     x = min(max(BEST_AHEAD_M, far + MARGIN_M - f1), near - MARGIN_M - f0)
-    return Hand(x, left, surface.height + SIZE_M / 2 + surface.look_height, 0.0, surface.look_tilt)
+    return Hand(x, left, surface.height + HALF_M + surface.look_height, 0.0, surface.look_tilt)
 
 
 def stand(surface: Surface, slide: float, ahead: float = 0.0) -> tuple[float, float, float]:
