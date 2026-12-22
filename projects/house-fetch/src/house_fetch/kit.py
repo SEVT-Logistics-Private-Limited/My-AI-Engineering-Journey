@@ -46,10 +46,11 @@ class Kit:
         return Camera(self.robot, "base")
 
     def by_hand(self, on: bool) -> None:
-        """A person is at the controls: the hand is never faster than 0.24 m/s nor lower than 5 cm above a surface, on the robot's
-        own moves too (H38)."""
+        """A person is at the controls: the hand is never faster than 0.24 m/s nor lower than 5 cm above a surface, and the arm
+        keeps clear of blocks, on the robot's own moves too (H38, H45)."""
         self.free_speed = limits.HAND_SPEED if on else FREE_SPEED
         self.check.hand_over = limits.HAND_OVER_M if on else 0.0
+        self.check.sees_blocks = on
 
     def lose_position(self, seed: int) -> None:
         """Stage 3: from now on the wheels are off, and the robot has to work out where it is (``where.py``)."""
@@ -59,13 +60,15 @@ class Kit:
 
 
 class Checker:
-    """Would the arm touch anything? Asked of the known house before moving; it never sees where blocks really are."""
+    """Would the arm touch anything? Asked of the known house before moving. Where blocks really are it takes into account only
+    while a person, who sees them, is in charge."""
 
     def __init__(self, world: World):
         self.world = world
         self.model = copy.copy(world.model)
         self.keep(CLEARANCE_M)
         self.hand_over = 0.0            # how high the grip point has to stay above furniture: a rule for driving by hand
+        self.sees_blocks = False        # the hand may touch them, the rest of the arm may not (H45)
         self.data = mujoco.MjData(self.model)
         self.finger_q = np.array([a for j, a in enumerate(world.model.jnt_qposadr)
                                   if world.is_robot[world.model.body_geomadr[world.model.jnt_bodyid[j]]]
@@ -134,6 +137,9 @@ class Checker:
         w, d, m = self.world, self.data, self.model
         d.qpos[:] = m.qpos0
         d.qpos[w.base_q], d.qpos[w.arm_q] = base, q
+        if self.sees_blocks:
+            for i in w.block_q.values():
+                d.qpos[i:i + 7] = w.data.qpos[i:i + 7]
         if fingers is not None:
             d.qpos[self.finger_q] = fingers
         elif holding or closed:
@@ -157,7 +163,8 @@ class Checker:
             # How far it is from itself and how high things are the robot always knows (H38); a held block may come down to a surface.
             certain = upright > 0.7 or all(w.is_robot[g] or g == held for g in (g1, g2))
             enough = 0.0 if held in (g1, g2) and upright > 0.7 else near if certain else math.inf
-            if far < min(gap, enough) and (not w.allowed[g1, g2] or (held in (g1, g2) and not (w.is_hand[g1] or w.is_hand[g2]))):
+            harmless = w.allowed[g1, g2] and (held not in (g1, g2) or any(w.is_hand[g] or (w.is_block[g] and g != held) for g in (g1, g2)))
+            if far < min(gap, enough) and not harmless:
                 gap, pair = float(far), (int(g1), int(g2))
         return gap, w.describe(pair) if pair else ""
 

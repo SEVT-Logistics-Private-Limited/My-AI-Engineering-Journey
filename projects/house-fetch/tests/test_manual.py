@@ -245,6 +245,25 @@ def test_beside_an_obstacle_the_hand_can_go_along_and_away_but_no_nearer(slip):
 
 
 @pytest.mark.parametrize("slip", [False, True])
+def test_the_arm_does_not_come_down_on_a_block(slip):
+    """The hand goes down beside the end of a table, and the upper arm follows it, to where a block stands (H45)."""
+    d = Driver(start=(6.822, 2.851, math.pi / 2))
+    if slip:
+        d.kit.lose_position(7)
+    block = next(p.block for p in d.blocks if p.surface == "kitchen_low_table")
+    put_block(d.b, block, 6.729, 3.297, 0.5, 0.0)
+    d.press("mode")
+    for seconds, key in ((2.1, "left"), (2.5, "down"), (3.0, "forward"), (4.0, "down")):
+        d.hold(seconds, key)
+    assert "touch the" in d.said[-1] and "block" in d.said[-1] and not d.m.ended
+    at = d.m.target
+    assert at.z < 0.3
+    d.hold(1.0, "up")
+    assert d.m.target.z > at.z + 0.05
+    assert "Drive mode" in d.press("mode") and d.r.tucked()
+
+
+@pytest.mark.parametrize("slip", [False, True])
 def test_the_fingers_close_only_where_their_tips_have_room(slip):
     """Closing, the fingertips reach 13 mm further. Low over the edge of the bed they would touch it (H37)."""
     d = Driver(start=(6.947, 6.547, math.pi / 2))
@@ -490,9 +509,9 @@ def test_blocks_must_be_where_typed_commands_look():
 
 
 @pytest.mark.timeout(120)
-@pytest.mark.parametrize("seed", [13500, 13501, 13503, 12005, 13055, 13058, 13046, 21455, 21501, 39147, 46321, 48410, 48413])
+@pytest.mark.parametrize("seed", [13500, 13501, 13503, 12005, 13055, 13058, 13046, 21455, 21501, 39147, 46321, 48410, 48413, 151040])
 def test_a_person_at_the_controls(seed):
-    r = operators.session(seed, stages=(1,) if seed in (12005, 21455) else (1, 2))
+    r = operators.session(seed, stages=(1,) if seed in (12005, 21455, 151040) else (1, 2))
     assert r.ok, r
 
 

@@ -49,6 +49,8 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
 | H42 | found while checking the fix of H40: session 36008 | navigation | a block lying on the edge of a floor marker turned the reading by up to 1.4° | closed |
 | H43 | takeover 40060 on GitHub (Stage 3) | limit | 19 mm from the bed instead of 20: it was still turning while it passed, on a route along the bed's edge | closed |
 | H44 | takeovers 43143, 43146 and manual session 45812 on GitHub (Stage 3) | grasp, limit | very unsure of its place in a door, or in a corner: neither the person nor "Go to" could move the robot | closed |
+| H45 | **gate M, Stage 1:** manual session 151040, 1 failure in 210 runs | grasp | the hand went down beside a table, and the upper arm came down on a block on it: the arm check knew the house, not the blocks | closed |
+| H46 | **gate S3:** command 211005, 1 failure in 687 runs | perception | the robot lined up beside the bed with its hand still far out: 14 mm from the bed, and there the arm refused to move | closed |
 
 ## H1: "bedroom three"
 
@@ -512,3 +514,26 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
   - Without room to turn, but more of it a little further on, it first drives there as it stands.
 - **Test:** `test_where.py::test_a_lens_that_is_clean_again_is_used_at_once`, `::test_lost_it_stays_where_it_can_turn_round`,
   `::test_out_of_a_corner_it_drives_before_it_turns`; takeover 43143 in `test_data.py`; session 45812 in `test_manual.py`.
+
+## H45: the upper arm on a block
+
+- **What:** gate M, Stage 1, seeds from 151000 on commit `1d12b65`: 210 sessions, 1 failure. A script that misuses the controls held "down"
+  with the empty hand beside the kitchen low table. The hand went down to 14 cm above the floor, and the upper arm came down on the blue
+  block near the end of the table. The run ended with a contact.
+- **Why:** before every move by hand, the arm is checked against the house. Blocks were left out: the robot can't know where they really are.
+  Only the hand had rules about them (H13). With the hand below the top of the table, the rest of the arm is low enough to reach them too.
+- **Fix:** as long as a person, who sees the blocks, is at the controls, the arm check counts them where they are. The hand may still touch
+  them; the arm may not. That holds for the robot's own moves too: folding, unfolding and "Look". The message is "That would touch the blue
+  block". On its own, the robot never lowers the hand beside a table.
+- **Test:** `test_manual.py::test_the_arm_does_not_come_down_on_a_block` and session 151040.
+
+## H46: lining up beside the bed with the hand far out
+
+- **What:** gate S3, seeds from 183000 and 211000 on commit `1d12b65`, share 2 of 4: 687 runs, 1 failure. The green block lay at the edge of
+  the floor spot, 9 cm from the bed. The robot lined up with it and then stopped safely: "the arm would touch bed_2".
+- **Why:** the first look at the floor is made with the hand 52 cm ahead. For a block at the far side the robot then rolls up to 10 cm closer,
+  with the hand still there. That brought the hand beside the bed, 14 mm from it. The arm may come no nearer than 15 mm in Stage 3, so it
+  refused the next move from there. Where the hand looks from next had been checked, but not where it was on the way.
+- **Fix:** if the hand, as it is, would come within 25 mm of something at the next stand (16 mm in Stages 1 and 2), it first goes to where it
+  will look from there.
+- **Test:** `test_fetch.py::test_lining_up_beside_the_bed_keeps_the_hand_away_from_it`.

@@ -2,6 +2,7 @@
 
 import math
 
+import mujoco
 import numpy as np
 import pytest
 
@@ -12,7 +13,7 @@ from house_fetch.data.checks import put_block
 from house_fetch.failures import Stop, Touched
 from house_fetch.kit import CLEARANCE_UNSURE_M, from_map
 from house_fetch.perception import Seen
-from house_fetch.robot import run
+from house_fetch.robot import Runner, run
 
 ONE = ("kitchen_low_table", "bedside_1", "study_table")
 
@@ -116,6 +117,20 @@ def test_where_to_stand_leaves_room_to_spare(kit, surface):
 def test_a_block_close_to_the_bed_is_fetched():
     r = gates.fetch(23714, surface="floor_pick", stage=3)
     assert r.ok, r
+
+
+def test_lining_up_beside_the_bed_keeps_the_hand_away_from_it(bench, kit):
+    """A block at the edge beside the bed: the robot rolls closer, and the hand was still far out from the first look (H46)."""
+    s = kit.house.surfaces["floor_pick"]
+    p = gates.at_surface(bench, 10362, "floor_pick")
+    put_block(bench, p.block, 6.95, 7.14, 0.0, math.radians(28))
+    r, w = Runner(kit.robot, find.find(kit, s)), kit.world
+    bed, near = w.model.geom("bed_2").id, 1.0
+    hand = [g for g in range(w.model.ngeom) if w.is_hand[g] and w.model.geom_contype[g]]
+    while not r.done:
+        r.step()
+        near = min(near, *(mujoco.mj_geomDistance(w.model, w.data, g, bed, 1.0, None) for g in hand))
+    assert r.result.block == p.block and near > 0.03
 
 
 def test_out_of_reach_it_lines_up_again(bench, kit, monkeypatch):

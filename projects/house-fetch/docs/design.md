@@ -21,7 +21,7 @@ flowchart LR
 - **One place moves the robot.** Skills and people only say what they want. `Robot.tick` clips every wish to the limits, steps the physics, and stops safely on a forbidden touch, a lost block, or an arm that is not where it should be.
 - **Skills are generators.** Each yields once per 20 ms step. The same code runs in tests at full speed, on the page in real time, and inside a recording.
 - **One word for every stop:** `plan · navigation · alignment · perception · grasp · carry · place · limit`.
-- **The robot never reads the simulator's truth.** Tests do, to judge it. The one exception is manual mode: its guards against rolling over, pushing or squeezing a block use where the blocks really are.
+- **The robot never reads the simulator's truth.** Tests do, to judge it. The one exception is manual mode: its guards against rolling over, pushing, squeezing or leaning on a block use where the blocks really are.
 
 ## Where things are
 

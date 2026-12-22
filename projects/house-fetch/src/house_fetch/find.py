@@ -129,6 +129,7 @@ def confirm(kit: Kit, surface: Surface, guess: Seen) -> Skill:
     """Line up with a block seen once and measure it: three looks that agree. Two tries."""
     for _ in range(2):
         place = stance(kit, surface, guess)
+        yield from labelled("perception", _draw_in(kit, surface, np.array(stand(surface, *place)), guess))
         yield from labelled("alignment", shift(kit, surface, *place))
         x, y = from_map(kit.robot.pose, guess.x, guess.y)
         got = []
@@ -142,6 +143,16 @@ def confirm(kit: Kit, surface: Surface, guess: Seen) -> Skill:
         kit.say("retry", "the looks do not agree, looking again")
         guess = whole[0] if whole else guess
     raise Stop("perception", "three looks at the block do not agree")
+
+
+def _draw_in(kit: Kit, surface: Surface, pose: np.ndarray, guess: Seen) -> Skill:
+    """The base moves with the arm out. If the hand, as it is now, would come close to something at the next base pose, it first
+    goes to where it will look from there: beside a bed it was still far out from the first look (H46)."""
+    with kit.check.keeping(kit.check.clearance + SPARE_M):
+        close = free(kit, kit.robot.q[None], pose)
+    if close:
+        x, y = from_map(pose, guess.x, guess.y)
+        yield from line(kit, look_hand(surface, x, x, y))
 
 
 # -- how to stand and grip ---------------------------------------------------------------------------------------------
