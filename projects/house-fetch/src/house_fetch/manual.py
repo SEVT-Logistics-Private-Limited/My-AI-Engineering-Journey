@@ -252,8 +252,9 @@ class ManualControl:
             return want
         poses = np.concatenate([self._braking(self.robot.limited(t)) for t in tries])
         gaps = self.near.gaps(np.vstack([self.robot.pose, poses]))
-        # Already closer than 2 cm (parked at furniture): any move that does not get closer is fine.
+
         def clear(poses: np.ndarray, gap: np.ndarray) -> np.ndarray:
+            """Already closer than 2 cm (parked at furniture), any move that does not get closer is fine. When unsure: may_go."""
             least, here, w = KEEP_M + SPARE_M, gaps[0] - 1e-6, self.robot.where
             return w.may_go(poses, gap, here, least) if w else gap >= min(least, here)
 

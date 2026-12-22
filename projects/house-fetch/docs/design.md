@@ -30,7 +30,7 @@ flowchart LR
 | House | `config/house_2bhk.yaml`, `house.py` | all house, surface and grasp numbers; checks the layout before anything starts |
 | World | `world.py` | builds the simulation from the house; one block per room, from a seed |
 | Limits | `limits.py`, `robot.py` | speeds, times, sizes; applied on every step |
-| Driving | `nav.py`, `base.py` | 1 cm map, A* route, smooth path; the last centimetres straight and square to the surface |
+| Driving | `nav.py`, `base.py` | 1 cm map, A* route, smooth path, in Stage 3 in the middle of passages; the last centimetres straight and square to the surface |
 | Position | `where.py` | Stage 3: wheels that are 2% off, corrected by floor markers (extended Kalman filter) |
 | Finding | `perception.py`, `find.py` | colour, position from depth, rotation from the top face; three looks that must agree |
 | Arm | `arm.py`, `motion.py`, `kit.py` | joints for a hand pose (mink); every movement is checked against the house before it starts |
@@ -77,4 +77,6 @@ These are ours, marked `ours` in the code. Changing one means running the gates 
 | 1 cm extra room when choosing where to stand, start 8 cm above the block where 12 is out of reach | `find.py` | the robot stands a few millimetres off (H27) |
 | at most 6 cm unsure before driving off alone, 10 cm after one more metre | `base.py` | further off it can't pass a door (H24, H41) |
 | near something, along it only while three quarters of its claim and 2 cm still fit | `where.py` | wheels that are 2% off in both ways are hardly ever further off than that (H41) |
+| Stage 3 routes: 48 cm from things where there is room | `nav.py` | the shortest way runs along the edge of the furniture (H43) |
+| Stage 3: 2 cm and its whole claim left when it turns beside something, otherwise it turns before | `base.py` | across its corners the robot is 20 cm wider (H43) |
 | wheel jitter 2 mm and 0.2° per metre | `where.py` | the plan says "plus random jitter" |

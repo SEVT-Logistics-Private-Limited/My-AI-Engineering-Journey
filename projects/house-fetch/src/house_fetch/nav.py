@@ -20,6 +20,8 @@ from .house import Box, House, Surface
 CELL = 0.01
 GROW = limits.BASE_RADIUS_M + limits.NAV_MARGIN_M
 STEP = 0.01                             # distance between path points
+ROOMY = GROW + 0.10                     # with wheels that slip, a route keeps this far away from things where there is room (H43)
+PUSH = 0.05                             # and this part of what is missing is made up for in each round of smoothing
 # The acceleration limit is shared between speeding up along the path and turning with it: 0.35**2 * 2 < 0.5**2.
 ACCEL_ALONG = ACCEL_ACROSS = 0.7 * limits.ACCEL
 
@@ -70,6 +72,7 @@ class Map:
         self.free = self.clear >= GROW - 1e-6
         self._free_bytes = self.free.tobytes()
         self._routes: dict[tuple[int, int], np.ndarray] = {}
+        self._away: tuple[np.ndarray, np.ndarray] | None = None
 
     def plus(self, boxes: list[Box]) -> Map:
         """This map with more things on the floor, such as blocks."""
@@ -179,15 +182,16 @@ class Map:
         """Where a route to a surface ends: the free point nearest to its stop point."""
         return self.nearest_free(*surface.approach)
 
-    def route(self, start: tuple[float, float], goal: tuple[float, float], top_speed: float) -> Path:
-        """The smoothed shortest path, both ends exact. Raises ``NoRoute``."""
+    def route(self, start: tuple[float, float], goal: tuple[float, float], top_speed: float, roomy: bool = False) -> Path:
+        """The smoothed shortest path, both ends exact. ``roomy``: rather in the middle of a passage than along its edge. Raises
+        ``NoRoute``."""
         for p in (start, goal):
             if not self.is_free(*p):
                 raise NoRoute(f"({p[0]:.2f}, {p[1]:.2f}) is too close to a wall or furniture")
         cells = self._astar(start, goal)
         pts = np.column_stack([cells % self.nx, cells // self.nx]) * CELL
         pts[0], pts[-1] = start, goal
-        return self._timed(self._smooth(self._shortcut(pts)), top_speed)
+        return self._timed(self._smooth(self._shortcut(pts), roomy), top_speed)
 
     # -- inside ------------------------------------------------------------------------------------------------------
 
@@ -247,17 +251,24 @@ class Map:
             i = hi
         return _resample(pts[keep])
 
-    def _smooth(self, pts: np.ndarray, rounds: int = 1500) -> np.ndarray:
-        """Round the corners without leaving the free floor: every point moves toward its neighbours' middle."""
+    def _smooth(self, pts: np.ndarray, roomy: bool = False, rounds: int = 1500) -> np.ndarray:
+        """Round the corners without leaving the free floor: every point moves toward its neighbours' middle, and when ``roomy``
+        also away from what is near."""
         p = pts.copy()
         if len(p) < 3:
             return p
+        if roomy and self._away is None:
+            self._away = tuple(np.gradient(self.clear, CELL))
         for k in range(rounds):
             reach = 8 if k < rounds // 2 else 2                   # far neighbours first: rounder corners, sooner
             if len(p) <= 2 * reach:
                 reach = 1
             q = p.copy()
             q[reach:-reach] = 0.5 * p[reach:-reach] + 0.25 * (p[:-2 * reach] + p[2 * reach:])
+            if roomy:
+                i, j = np.round(p[reach:-reach] / CELL).astype(int).T[::-1]
+                more = PUSH * np.maximum(ROOMY - self.clear[i, j], 0.0)
+                q[reach:-reach] += np.column_stack([more * self._away[1][i, j], more * self._away[0][i, j]])
             c = np.round(q / CELL).astype(int)
             ok = self.free[c[:, 1], c[:, 0]]
             p[ok] = q[ok]

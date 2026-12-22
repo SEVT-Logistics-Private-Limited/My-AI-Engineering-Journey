@@ -81,7 +81,7 @@ def test_no_driving_with_the_arm_out(kit):
 def test_a_blocked_robot_plans_again_once_and_then_stops(kit, monkeypatch):
     r, plans = kit.robot, []
     route = kit.map.route
-    monkeypatch.setattr(kit.map, "route", lambda *a: plans.append(1) or route(*a))
+    monkeypatch.setattr(kit.map, "route", lambda *a, **k: plans.append(1) or route(*a, **k))
     monkeypatch.setattr(type(r), "_limit_base", lambda self, dt: None)          # the wheels do not turn
     with pytest.raises(Stop, match="no progress") as e:
         run(r, base.go_to(r, kit.map, (3.0, 3.0), 0.0))

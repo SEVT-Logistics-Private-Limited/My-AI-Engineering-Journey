@@ -46,6 +46,8 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
 | H39 | found while checking the fix of H38 | carry | a held block had no safety distance of its own: by hand it could be pushed to 3 mm from the bed | closed |
 | H40 | manual session 11425 on GitHub (Stage 3) | limit | 19 mm from a wall instead of 20: a floor marker read up to 6° wrong, and the robot believed it | closed |
 | H41 | manual session 36028 (Stage 3), then a study along a wall | limit | after much turning its heading is badly known: it looked ahead, but not at how unsure it would be there | closed |
+| H42 | found while checking the fix of H40: session 36008 | navigation | a block lying on the edge of a floor marker turned the reading by up to 1.4° | closed |
+| H43 | takeover 40060 on GitHub (Stage 3) | limit | 19 mm from the bed instead of 20: it was still turning while it passed, on a route along the bed's edge | closed |
 
 ## H1: "bedroom three"
 
@@ -464,3 +466,29 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
   - It sets off alone only if it will still be sure to 10 cm one metre further on. If not, it reads a marker first.
 - **Test:** `test_manual.py::test_along_a_wall_it_moves_away_as_it_gets_less_sure`, session 36028,
   `test_where.py::test_it_knows_how_unsure_it_will_be_further_on` and `::test_after_much_turning_it_reads_a_marker_first`.
+
+## H42: a block on a floor marker
+
+- **What:** in 4 of 290 sessions some readings of a marker were 0.4 to 0.6 degrees off, several in a row and the same way. Nothing failed, but the
+  robot did not know it.
+- **Why:** a person had dropped a block on the white edge of the marker. All points of the pattern counted the same (H40), so the few under the
+  block pulled the whole marker round. Over 2,300 readings with blocks on and beside markers it was up to 1.4 degrees.
+- **Fix:** a point that is much too dark or too bright for the pattern counts for little. With blocks on them, markers are now read as well as
+  without: 0.16 degrees at worst. A marker whose code is covered is not recognised at all, as before.
+- **Test:** `test_where.py::test_a_block_on_a_marker_does_not_turn_it`.
+
+## H43: turning beside the bed
+
+- **What:** after pulling the block out of the hand (one of the takeover tests), the person drove away by hand and pressed "Go to" the bedside
+  table. The robot passed the bed at 19 mm; while a person is in charge it must keep 20.
+- **Why:** the robot is a square: 48 cm wide when straight, 68 cm across its corners. It turned to its final direction wherever it happened to
+  be, here beside the bed. And its route was the shortest one, so it ran along the bed at the smallest distance allowed although the passage is a
+  metre wide. That left 38 mm, and it was sure of its place to 33. For driving by itself its rule allows that (1 cm and two thirds of the
+  claim); for a person's session it is too little.
+- **Fix,** in Stage 3 only:
+  - A route keeps to the middle where there is room: 45 cm from everything instead of 38, at doors too. Routes are 3% longer and take 4% more time.
+  - Before a narrow place the robot slows down until it has finished turning.
+  - The same trip now keeps 39 mm. In ordinary commands the room above the robot's own stop rule grew from 5 to 15 mm at the tightest place,
+    and to more than 34 mm nearly everywhere else.
+- **Test:** `test_where.py::test_with_slipping_wheels_routes_keep_to_the_middle`, `::test_it_has_turned_before_it_stands_close_to_something`,
+  and takeover 40060 in `test_data.py`.

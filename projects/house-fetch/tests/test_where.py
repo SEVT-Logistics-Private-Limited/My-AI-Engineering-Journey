@@ -1,12 +1,15 @@
 """Stage 3: wheels that slip, markers on the floor, and what the robot makes of them."""
 
+import itertools
 import math
 
+import mujoco
 import numpy as np
 import pytest
 
 from house_fetch import base, gates, limits, where
 from house_fetch.failures import Stop
+from house_fetch.nav import GROW
 from house_fetch.robot import labelled, run, wrap
 from house_fetch.where import Slip, Where, read
 
@@ -47,6 +50,22 @@ def test_a_marker_far_away_does_not_mislead_the_robot(bench, kit, house, pose):
     assert w.look() == 1
     off = math.hypot(w.x[0] - pose[0], w.x[1] - pose[1]) + abs(wrap(w.x[2] - pose[2])) * limits.BASE_RADIUS_M
     assert off < 0.3 * w.unsure() and off < 0.01
+
+
+@pytest.mark.parametrize("name,pose,block,at", [
+    ("kitchen_low_table", (6.7, 2.22, 1.047), "GREEN_BLOCK", (6.908, 2.663, 0.35)),
+    ("floor_pick", (7.35, 6.45, 3.142), "RED_BLOCK", (6.829, 6.549, -2.09)),
+    ("bed_1", (1.1, 6.175, 0.524), "BLUE_BLOCK", (1.812, 6.649, 0.44))])
+def test_a_block_on_a_marker_does_not_turn_it(bench, kit, house, name, pose, block, at):
+    """H42: a block that covers a bit of its white edge pulled the reading round by half a degree, the same way every time."""
+    bench.reset(1, start=pose)
+    w, m = kit.world, next(m for m in house.markers if m.name == name)
+    i = w.block_q[block]
+    w.data.qpos[i:i + 7] = at[0], at[1], house.block_size / 2, math.cos(at[2] / 2), 0, 0, math.sin(at[2] / 2)
+    mujoco.mj_forward(w.model, w.data)
+    (ahead, left, turned), = [r[1:] for r in read(kit.floor_camera) if r[0] == m.id]
+    off, _ = Where._against(m, np.array([*pose, 0, 0]), ahead, left, turned)
+    assert np.abs(off[:2]).max() < 0.0005 and abs(off[2]) < math.radians(0.15)
 
 
 def test_a_marker_that_does_not_look_like_its_number_is_not_believed(bench, kit, house, monkeypatch):
@@ -190,6 +209,33 @@ def test_after_much_turning_it_reads_a_marker_first(bench, kit):
     assert w.unsure() < base.LOST_M and not base._sure_enough(w)
     assert run(kit.robot, base.find_place(kit.robot, kit.map)) == ""
     assert w.read > 0 and base._sure_enough(w)
+
+
+def test_with_slipping_wheels_routes_keep_to_the_middle(kit, house):
+    """H43: the shortest way touches the least distance allowed, all along a bed. Where there is room, it now keeps 7 cm more."""
+    ends = {**{n: kit.map.park(s) for n, s in house.surfaces.items()}, "home": house.home[:2]}
+    for a, b in itertools.permutations(ends, 2):
+        short, roomy = (kit.map.route(ends[a], ends[b], limits.SPEED_EMPTY, k) for k in (False, True))
+        assert np.allclose(roomy.xy[[0, -1]], [ends[a], ends[b]]) and roomy.length < 1.1 * short.length + 0.05, (a, b)
+        room = np.array([kit.map.clearance(*p) for p in roomy.xy])
+        assert room.min() > GROW - 0.01 and (len(room) < 60 or room[20:-20].min() > 0.44), (a, b)
+
+
+@pytest.mark.parametrize("start", [(7.0, 2.6, math.pi / 2), (6.3, 2.75, 0.3), (7.3, 2.7, math.pi)])
+def test_it_has_turned_before_it_stands_close_to_something(bench, kit, house, monkeypatch, start):
+    """H43: across its corners the robot is 20 cm wider than straight on. It passed a bed at 19 mm while it was still turning."""
+    bench.reset(15004, slip=True, start=start)
+    monkeypatch.setattr(where, "read", lambda camera: [])
+    r, s, spare = kit.robot, house.surfaces["counter_south"], []
+    r.where.p[:2, :2] = np.eye(2) * 0.01 ** 2                       # 3 cm unsure: with its corner to the counter it has 4
+    watch = [*r.watch]
+    r.watch.append(lambda r: spare.append(float(kit.map.gaps(r.pose[None])[0]) - r.where.unsure()))
+    try:
+        run(r, base.go_to(r, kit.map, kit.map.park(s), s.heading))
+    finally:
+        r.watch = watch
+    assert min(spare) > 0.02
+    assert abs(wrap(r.pose[2] - s.heading)) < 0.01
 
 
 def test_it_knows_how_unsure_it_will_be_further_on(house):

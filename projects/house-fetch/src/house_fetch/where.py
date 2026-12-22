@@ -30,15 +30,16 @@ JITTER_TURN = math.radians(0.2)         # after one metre, and after a quarter t
 STILL = 2e-5                            # less than this in one step (m, rad) is the arm shaking the base, not the wheels turning
 
 DICTIONARY = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)
-# One reading of a marker. The worst of 1,100 random views was 0.7 mm and 0.12 degrees off (H40). Taken as worse here: readings
-# that follow each other are not independent.
+# One reading of a marker. The worst of 1,423 random views was 0.3 mm and 0.13 degrees off; while driving, with the marker cut off
+# by the edge of the picture, 0.6 degrees (H40). Taken as worse here: readings that follow each other are not independent.
 READ_M, READ_TURN = 0.0015, math.radians(0.5)
 SHEET_M = 0.0005                        # a marker is a sheet this thick
 GRID = 4                                # points compared along each side of one of the marker's 8 x 8 modules
 SOFT = 0.15                             # picture and pattern are both blurred by this part of a module
 MATCH = 0.8                             # and must agree this well (correlation), or it is not believed to be this marker
+ODD = 0.2                               # a point this much too dark or too bright (part of the contrast) counts for a quarter
 IN_VIEW = 0.6                           # so much of the marker must be in the picture
-FIT_ROUNDS = 10
+FIT_ROUNDS = 20
 NEAR_M, FAR_M, BESIDE = 0.40, 1.20, 0.75       # where a marker can be read: ahead of the robot's middle, and left or right of that
 LOOK_S, IDLE_LOOK_S = 0.1, 0.5
 LOOK_AGAIN_M, LOOK_AGAIN_TURN = 0.02, math.radians(2)
@@ -288,15 +289,16 @@ def _fit(grey: np.ndarray, view: _View, marker: int, spot: np.ndarray, module: f
         x, y = px.astype(np.float32).T[:, None]
         return cv2.remap(image, x, y, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)[0].astype(float)
 
+    def visible(px: np.ndarray) -> np.ndarray:
+        return ((px > 1) & (px < [view.w - 2, view.h - 2])).all(1)
+
     want, side = _pattern(marker), len(_AT)
     px = lies(spot)
     a, b = px[-1] - px[0], px[side - 1] - px[-side]
     soft = cv2.GaussianBlur(grey.astype(np.float32), (0, 0), max(SOFT / 8 * math.sqrt(abs(a[0] * b[1] - a[1] * b[0]) / 2), 0.1),
                             borderType=cv2.BORDER_REPLICATE)
     across, down = (cv2.Sobel(soft, cv2.CV_32F, *d, ksize=3, scale=1 / 8) for d in ((1, 0), (0, 1)))
-    def visible(px: np.ndarray) -> np.ndarray:
-        return ((px > 1) & (px < [view.w - 2, view.h - 2])).all(1)
-
+    weight = np.ones(len(want))
     for _ in range(FIT_ROUNDS):
         ok = visible(px)
         if ok.mean() < IN_VIEW:
@@ -307,11 +309,13 @@ def _fit(grey: np.ndarray, view: _View, marker: int, spot: np.ndarray, module: f
             to = (lies(spot + step) - px) / 1e-3
             change.append(ax * to[:, 0] + ay * to[:, 1])
         # The picture's own brightness and contrast are open, too.
-        rows = np.column_stack([*change, -np.ones(len(want)), -want])[ok]
-        by = np.linalg.lstsq(rows, -shade(soft, px)[ok], rcond=None)[0][:3]
-        spot = spot + by
+        rows, now, count = np.column_stack([*change, -np.ones(len(want)), -want]), shade(soft, px), np.sqrt(weight) * ok
+        by = np.linalg.lstsq(rows * count[:, None], -now * count, rcond=None)[0]
+        # A block that lies on the marker must not pull it: what does not fit counts for little from now on (H41).
+        weight = (1 + ((now + rows @ by) / (ODD * max(abs(by[4]) * 255, 1))) ** 2) ** -2.0
+        spot = spot + by[:3]
         px = lies(spot)
-        if np.abs(by).max() < 1e-5:
+        if np.abs(by[:3]).max() < 1e-5:
             break
     ok = visible(px)
     seen = shade(soft, px)[ok]
