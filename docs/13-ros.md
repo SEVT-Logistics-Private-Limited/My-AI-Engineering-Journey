@@ -156,7 +156,7 @@ Real robot arm
 Why not ROS yet:
 - **No hardware yet.** In simulation, one program is simpler and faster. ROS earns its place when real cameras and motors need connecting.
 - **Exactly repeatable results.** One program steps the simulator in lockstep, so the same seed always gives the same result. Separate ROS nodes run on their own timing, which makes exact repeats harder.
-- **Simple setup and testing.** The project installs with `pip` and runs its 772 automated tests on every change, with no ROS installation.
+- **Simple setup and testing.** The project installs with `pip` and runs its 775 automated tests on every change, with no ROS installation.
 
 Already ROS-ready:
 - The computer vision needs only colour, depth, the camera's intrinsics (`K`), and where the camera is and which way it points (`T_world_cam`): exactly what a ROS camera driver provides (`Image`, `CameraInfo` and a `tf` transform).
