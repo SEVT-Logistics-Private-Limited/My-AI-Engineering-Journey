@@ -49,5 +49,6 @@ python scripts/planner_gate.py --rehearse --per-pair 2 --per-kind 2
 | Point | Now | Suggestion |
 |---|---|---|
 | "bedroom three" | the spec's table says `INVALID_LOCATION`, the reference planner answers `INVALID_REQUEST` ([H1](failures.md#h1-bedroom-three)) | remove the room's number before counting blocks, as for "bedroom two" |
+| "the red one" | "please fetch the red one from bedroom 1" is refused: `UNSUPPORTED_OBJECT`, "No supported object is named." People will type this | read "the red one" as the red block, in both planners |
 | Texts for people | the plan's examples are shorter than the planner's messages, for example "Which bedroom: 1 or 2?" | the page shows the planner's text; agree on one set |
 | Proposed decisions D1 to D6 | built as proposed | confirm |

@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 from house_fetch import limits, manual, operators
+from house_fetch.failures import Touched
 from house_fetch.gates import bench, in_use
 from house_fetch.house import DROP, FETCH_ROOMS
 from house_fetch.kit import from_map
@@ -46,6 +47,16 @@ class Driver:
         while (self.m.auto or self.m._waiting) and not self.m.ended:
             s = self.tick()
         return self.said[-1] if self.said else s.message
+
+
+def test_a_contact_in_an_automatic_move_is_a_safe_stop():
+    def bump():
+        yield
+        raise Touched("wall and gripper")
+    d = Driver()
+    d.m._start(bump(), "waiting")
+    d.tick()
+    assert (d.m.ended.ok, d.m.ended.label, d.m.ended.reason) == (False, "grasp", "contact: wall and gripper")
 
 
 def test_forward_moves_into_the_screen_from_any_angle():

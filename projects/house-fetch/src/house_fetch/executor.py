@@ -141,7 +141,7 @@ class Executor:
             yield from labelled("alignment", base.dock(r, s))
             self._at("GO_TO", "done", f"in {ROOM_NAMES[room]}")
             self._at("FIND", "running", f"looking for the {block_words(wanted)}")
-            seen = yield from find(kit, s)
+            seen = yield from labelled("perception", find(kit, s))
             if seen and wanted in ("ANY_BLOCK", seen.block):
                 found, surface = seen, s
                 break
@@ -152,7 +152,7 @@ class Executor:
             return (yield from self._empty_handed(room, wanted, others))
         self._at("FIND", "done", f"found the {block_words(found.block)}")
         self._at("PICK", "running", "gripping")
-        yield from pick(kit, surface, found)
+        yield from labelled("grasp", pick(kit, surface, found))
         self._at("PICK", "done", f"holding the {block_words(found.block)}")
         self._at("GO_TO", "running", "driving home")
         yield from labelled("carry", tuck(kit))
@@ -162,7 +162,7 @@ class Executor:
         self._at("GO_TO", "done", "at the drop table")
         slot = self.free_slots()[0]
         self._at("PLACE", "running", f"placing on slot {slot + 1}")
-        yield from place(kit, slot)
+        yield from labelled("place", place(kit, slot))
         self.slots[slot] = found.block
         self._at("PLACE", "done", f"on slot {slot + 1}")
         yield from self._go_home()

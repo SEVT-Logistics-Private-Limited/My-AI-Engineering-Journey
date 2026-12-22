@@ -122,7 +122,7 @@ class ManualControl:
         self._say("You are driving")
         r = self.robot
         if not r.tucked() or (r.finger > 0 and not r.carrying):     # taking over after a safe stop, wherever that was
-            self._start(self._labelled("grasp", self._from_here()), "getting the arm ready")
+            self._start(self._from_here(), "getting the arm ready")
 
     # -- one step --------------------------------------------------------------------------------------------------------
 
@@ -462,11 +462,11 @@ class ManualControl:
             return self._start(self._closing(), "closing the gripper")
         if name == "tuck":
             return self._to_drive()
-        self._start(self._labelled("grasp", self._looking()), "looking")
+        self._start(self._looking(), "looking")
 
-    def _start(self, skill: Skill, name: str, cancels: bool = False) -> None:
+    def _start(self, skill: Skill, name: str, label: str = "grasp", cancels: bool = False) -> None:
         self.auto_name, self.auto_cancels = name, cancels
-        self.auto = Runner(self.robot, skill)
+        self.auto = Runner(self.robot, self._labelled(label, skill))
         if self.auto.done:                                         # nothing to do
             after, self.auto, self.auto_name = self.auto.result, None, ""
             if callable(after):
@@ -499,7 +499,7 @@ class ManualControl:
                     continue
                 return lambda: self._unfolded(h)
             return lambda: self._say("No room for the arm here. Drive back a little", True)
-        self._start(self._labelled("grasp", go()), "unfolding the arm")
+        self._start(go(), "unfolding the arm")
 
     def _unfolded(self, hand: Hand) -> None:
         self.mode, self.target, self._unfold_q = "arm", hand, self.robot.q.copy()
@@ -557,7 +557,7 @@ class ManualControl:
             if (yield from self._folding()):
                 return done
             return lambda: self._at(hand_now(self.kit), "The arm cannot fold from here: move the hand up or to the middle", True)
-        self._start(self._labelled("grasp", go()), "folding the arm")
+        self._start(go(), "folding the arm")
 
     def _looking(self) -> Skill:
         """Back to a look pose above the surface in front, where the wrist camera sees most of it."""
@@ -675,7 +675,7 @@ class ManualControl:
                     raise
                 return lambda why=e.reason: self._say(f"Cannot go there: {why}", True)
             return lambda: self._say(f"In {ROOM_NAMES[place]}, at the {s.name.replace('_', ' ')}")
-        self._start(self._labelled("navigation", go()), f"driving to {ROOM_NAMES[place]}", cancels=True)
+        self._start(go(), f"driving to {ROOM_NAMES[place]}", "navigation", cancels=True)
 
     def _hand_back(self, reason: str, force: bool = False) -> None:
         r = self.robot

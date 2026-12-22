@@ -371,6 +371,14 @@ def test_another_sites_page_is_refused(fake):
         until(ws, "ready")
 
 
+def test_a_page_too_many_is_told_so(fake):
+    with serving(Settings(max_robots=1, max_pages=1)) as c:
+        until(join(c), "ready")
+        with pytest.raises(WebSocketDisconnect) as e:
+            join(c).receive_json()
+        assert (e.value.code, e.value.reason) == (server.CLOSE_FULL, "full")
+
+
 def test_settings_that_make_no_sense():
     for bad in ({"token": "short"}, {"stage": 4}, {"max_robots": 0}, {"max_robots": 30}, {"idle_s": 0}):
         with pytest.raises(ValueError):

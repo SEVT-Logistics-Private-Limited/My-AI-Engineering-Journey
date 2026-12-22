@@ -8,7 +8,7 @@ import pytest
 from house_fetch import find, gates, motion, place
 from house_fetch import pick as picking
 from house_fetch.command import AWAY, FULL
-from house_fetch.failures import Stop
+from house_fetch.failures import Stop, Touched
 from house_fetch.kit import CLEARANCE_UNSURE_M, from_map
 from house_fetch.perception import Seen
 from house_fetch.robot import run
@@ -52,6 +52,20 @@ def test_messages_when_nothing_can_start(bench, kit):
     ex.slots.clear()
     kit.robot.pose[0] -= 0.5
     assert c.say("bring the red block from the kitchen").message == AWAY
+
+
+def bump(seconds):
+    """Standing still for a moment, and something touches the robot."""
+    yield
+    raise Touched("wall and gripper")
+
+
+def test_a_contact_while_standing_still_is_a_safe_stop(bench, monkeypatch):
+    """Not only the movements: every moment of a command ends in a labelled stop, never in an error of the program."""
+    bench.reset(11112, gates.in_use(bench))
+    monkeypatch.setattr(find, "wait", bump)
+    out = bench.commander.fetch("ANY_BLOCK", "KITCHEN")
+    assert (out.kind, out.label, out.message) == ("stopped", "perception", "Stopped safely: contact: wall and gripper")
 
 
 def test_fingers_trembling_on_a_block_are_at_rest(bench, kit, monkeypatch):

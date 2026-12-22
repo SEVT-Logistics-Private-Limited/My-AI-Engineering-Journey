@@ -1,7 +1,10 @@
 """The planner link: a checked answer, one retry on a broken connection, five seconds, then the robot's own planner."""
 
+import contextlib
 import json
+import threading
 import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import httpx
 import pytest
@@ -75,6 +78,39 @@ def test_a_slow_planner_is_left_after_the_limit():
     t = time.perf_counter()
     a = client(lambda r: httpx.Response(200, stream=Drip()), timeout_s=0.4).ask(ASK)
     assert a.source == "fallback" and "0.4 s" in a.detail and time.perf_counter() - t < 1.0
+
+
+@pytest.fixture
+def thinker():
+    """A real planner on this computer that thinks for ``seconds`` before it answers."""
+    class Handler(BaseHTTPRequestHandler):
+        seconds = 0.0
+
+        def do_POST(self):
+            asked = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            time.sleep(self.seconds)
+            with contextlib.suppress(OSError):                  # the robot may have stopped waiting
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(json.dumps(reference.plan(asked)[1]).encode())
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield Handler, f"http://127.0.0.1:{server.server_port}"
+    server.shutdown()
+
+
+def test_the_whole_limit_is_the_planners_to_use(thinker):               # H32
+    handler, url = thinker
+    handler.seconds = 0.7                                       # more than a third of the limit, less than all of it
+    a = PlannerClient(url, timeout_s=1.0).ask(ASK)
+    assert a.source == "service" and a.plan["steps"] == GOOD["steps"] and 0.7 <= a.seconds < 1.0
+    handler.seconds = 2.0
+    a = PlannerClient(url, timeout_s=1.0).ask(ASK)
+    assert a.source == "fallback" and a.plan == GOOD and "1 s" in a.detail and 1.0 <= a.seconds < 1.3
 
 
 def test_health():

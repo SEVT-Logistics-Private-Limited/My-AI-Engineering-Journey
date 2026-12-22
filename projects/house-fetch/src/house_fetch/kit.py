@@ -40,7 +40,6 @@ class Kit:
         """Made on first use: driving alone needs no graphics."""
         return Camera(self.robot)
 
-
     @cached_property
     def floor_camera(self) -> Camera:
         return Camera(self.robot, "base")

@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import json
 import logging
+import queue
+import threading
 import time
 from dataclasses import dataclass
 from typing import Any, Literal
@@ -55,8 +57,7 @@ class PlannerClient:
     def __init__(self, url: str | None = None, timeout_s: float = TIMEOUT_S, http: httpx.Client | None = None):
         """``http`` replaces the network in tests (for example Starlette's ``TestClient``)."""
         self.url, self.timeout_s = url.rstrip("/") if url else None, timeout_s
-        # httpx limits each phase, not the sum; _read_json checks the total while the body arrives
-        self._http = http or (httpx.Client(timeout=timeout_s / 3, limits=httpx.Limits(keepalive_expiry=KEEPALIVE_S))
+        self._http = http or (httpx.Client(timeout=timeout_s, limits=httpx.Limits(keepalive_expiry=KEEPALIVE_S))
                               if self.url else None)
 
     def close(self) -> None:
@@ -67,24 +68,36 @@ class PlannerClient:
         t0 = time.perf_counter()
         if self._http is None:
             return Answer(reference.plan(request)[1], "rules", time.perf_counter() - t0)
-        deadline, retried = t0 + self.timeout_s, ""
+        # In a thread of its own: httpx limits each phase of a call, never the sum, and the limit here is for everything (H32).
+        # A call that is given up ends by itself soon after.
+        came: queue.SimpleQueue[tuple[dict | None, str]] = queue.SimpleQueue()
+        threading.Thread(target=lambda: came.put(self._call(request, t0 + self.timeout_s)), name="ask-planner", daemon=True).start()
         try:
-            try:
-                body = self._post(request, deadline)
-            except RETRY as e:
-                if time.perf_counter() >= deadline:
-                    raise
-                retried = f"asked again after {type(e).__name__}"
-                body = self._post(request, deadline)
-            return Answer(body, "service", time.perf_counter() - t0, retried)
-        except _Unusable as e:
-            detail = str(e)
-        except httpx.TimeoutException:
-            detail = f"no answer within {self.timeout_s:g} s"
-        except httpx.HTTPError as e:
-            detail = f"{type(e).__name__}: {str(e)[:200]}"
+            body, detail = came.get(timeout=self.timeout_s)
+        except queue.Empty:
+            body, detail = None, self._too_slow()
+        if body is not None:
+            return Answer(body, "service", time.perf_counter() - t0, detail)
         log.warning("planner answer not used (%s): the rule planner answers", detail)
         return Answer(reference.plan(request)[1], "fallback", time.perf_counter() - t0, detail)
+
+    def _too_slow(self) -> str:
+        return f"no answer within {self.timeout_s:g} s"
+
+    def _call(self, request: dict, deadline: float) -> tuple[dict | None, str]:
+        """The planner's answer and what is worth noting about it, or None and why there is none to use."""
+        retried = ""
+        while True:
+            try:
+                return self._post(request, deadline), retried
+            except httpx.TimeoutException:
+                return None, self._too_slow()
+            except httpx.HTTPError as e:
+                if retried or not isinstance(e, RETRY) or time.perf_counter() >= deadline:
+                    return None, f"{type(e).__name__}: {str(e)[:200]}"
+                retried = f"asked again after {type(e).__name__}"
+            except Exception as e:                              # noqa: BLE001 (whatever it is, the robot's own planner answers)
+                return None, str(e) if isinstance(e, _Unusable) else f"{type(e).__name__}: {str(e)[:200]}"
 
     def _post(self, request: dict, deadline: float) -> dict:
         with self._http.stream("POST", f"{self.url or ''}/plan", json=request) as res:

@@ -102,8 +102,9 @@ const on = {
     camera.show("follow");
   },
   plan(m) {
-    el.source.textContent = `${{ service: "planner", fallback: "own rules, planner silent", rules: "own rules" }[m.source]} · ${m.ms} ms`;
+    el.source.textContent = `${{ service: "planner", fallback: "own rules, planner not used", rules: "own rules" }[m.source]} · ${m.ms} ms`;
     el.source.dataset.tone = m.source === "fallback" ? "watch" : "";
+    el.source.title = m.detail;                                      // why the planner was not used
     if (!m.steps.length) return;
     steps(m.steps);
     map?.target(m.steps[0].location);

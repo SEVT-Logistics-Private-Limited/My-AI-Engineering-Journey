@@ -36,6 +36,8 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
 | H29 | takeover 40401 | grasp | the scripted person ignored "lower the hand first" (its mistake, not the robot's) | closed |
 | H30 | takeover 40453 | limit | stopped dead from 0.2 m/s at the 6 m rule, on a short straight move | closed |
 | H31 | takeovers 42003, 42010, 42017, 42045, manual session 40208 | limit, grasp | three mistakes of the test itself, none of the robot | closed |
+| H32 | code review before the gates | plan | a planner's answer that took longer than 1.7 s was thrown away; the limit is 5 s | closed |
+| H33 | code review before the gates | perception, grasp, carry | a contact while the robot stood still ended as "something went wrong in the robot's program" | closed |
 
 ## H1: "bedroom three"
 
@@ -320,3 +322,21 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
 - **"Put down the red block"** (40208): the person who presses everything closed the gripper "on nothing", and by luck the hand was right
   round the block. The robot gripped it, as it should. The script now puts it down and goes on.
 - **Test:** the sessions, in `test_data.py::test_takeovers_that_once_failed` and `test_manual.py`.
+
+## H32: the planner had 1.7 seconds, not 5
+
+- **What:** measured with a planner that thinks for 2, 3 and 4.5 s: each correct answer was dropped after 1.67 s with "no answer within
+  5 s". In the joint test (J2) a fallback counts as a failure, so the planner side would have failed for our mistake.
+- **Why:** the HTTP library limits each phase of a call, not the sum. A third of the limit for each of three phases kept the sum right, but
+  nearly all of the time is spent in one phase: waiting for the answer.
+- **Fix:** one limit of 5 s over the whole call, a second try included. Measured again: 4.5 s is used, 6 s falls back after 5.00 s.
+- **Test:** `test_client.py::test_the_whole_limit_is_the_planners_to_use`, with a real server.
+- **Elsewhere:** the client in `projects/pickplace-abcd` has the same line. Its planner answers in well under a second, so nothing shows.
+
+## H33: a contact with no name
+
+- **What:** movements turned a contact into a safe stop with a label, but the short waits between them did not. A contact there would have
+  shown as an error of the program and started a new world, without saying what was touched. It never happened in a run.
+- **Fix:** every step of a command and every automatic move by hand carries a label from its first to its last moment.
+- **Test:** `test_fetch.py::test_a_contact_while_standing_still_is_a_safe_stop`,
+  `test_manual.py::test_a_contact_in_an_automatic_move_is_a_safe_stop`.

@@ -382,9 +382,11 @@ def create_app(settings: Settings | None = None, make_worker: Callable[[str | No
     @app.websocket("/ws")
     async def socket(ws: WebSocket) -> None:
         address = ws.client.host if ws.client else "?"
-        if hub.full(address) or not _same_origin(ws):
+        if not _same_origin(ws):
+            return await _close(ws, 1008, "origin")
+        await ws.accept()                                   # also when full: only an accepted page can be told why
+        if hub.full(address):
             return await _close(ws, CLOSE_FULL, "full")
-        await ws.accept()
         try:
             hello = json.loads(await asyncio.wait_for(ws.receive_text(), timeout=10))
         except (TimeoutError, ValueError, WebSocketDisconnect):
