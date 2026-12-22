@@ -114,8 +114,7 @@ def go_to(robot: Robot, house_map: Map, goal: tuple[float, float], heading: floa
     for _ in range(2):
         here = (float(robot.pose[0]), float(robot.pose[1]))
         try:
-            if not house_map.is_free(*here):                       # standing at a surface: first straight back out
-                out = house_map.nearest_free(*here)
+            for out in house_map.way_out(robot.pose):              # standing at a surface: first straight back out
                 yield from straight(robot, *out, float(robot.pose[2]), "navigation")
                 here = out
             path = house_map.route(here, goal, top)

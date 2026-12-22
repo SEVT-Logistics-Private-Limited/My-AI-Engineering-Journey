@@ -6,8 +6,10 @@ route ends at ``park`` next to a surface, and ``base.py`` drives the last centim
 
 from __future__ import annotations
 
+import copy
 import heapq
 import math
+from collections import deque
 from dataclasses import dataclass
 
 import numpy as np
@@ -56,15 +58,29 @@ class Map:
         half = house.wall_thickness / 2
         closed = [(d.at - half, d.span[0], d.at + half, d.span[1]) if d.axis == "x" else
                   (d.span[0], d.at - half, d.span[1], d.at + half) for d in house.doors.values() if not d.robot]
-        self.boxes = np.array([*house.walls(), *closed, *[f["box"] for f in house.furniture.values()], *extra])
+        self.boxes = np.array([*house.walls(), *closed, *[f["box"] for f in house.furniture.values()], *extra], float)
         self.nx, self.ny = (round(v / CELL) + 1 for v in house.size)
         ys, xs = np.mgrid[0:self.ny, 0:self.nx] * CELL
         self.clear = np.full((self.ny, self.nx), np.inf, np.float32)
         for b in self.boxes:
             np.minimum(self.clear, _box_distance(xs, ys, b), out=self.clear)
+        self._open()
+
+    def _open(self) -> None:
         self.free = self.clear >= GROW - 1e-6
         self._free_bytes = self.free.tobytes()
         self._routes: dict[tuple[int, int], np.ndarray] = {}
+
+    def plus(self, boxes: list[Box]) -> Map:
+        """This map with more things on the floor, such as blocks."""
+        if not boxes:
+            return self
+        m = copy.copy(self)
+        m.boxes = np.vstack([self.boxes, boxes])
+        ys, xs = np.mgrid[0:self.ny, 0:self.nx] * CELL
+        m.clear = np.minimum(self.clear, np.min([_box_distance(xs, ys, b) for b in boxes], axis=0)).astype(np.float32)
+        m._open()
+        return m
 
     def clearance(self, x: float, y: float) -> float:
         """Exact distance from a point to the nearest wall or furniture (0 inside one)."""
@@ -82,6 +98,24 @@ class Map:
             best = min(best, _convex_gap(corners, np.array([[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]])))
         return best
 
+    def gaps(self, poses: np.ndarray, half: float = limits.BASE_HALF_M) -> np.ndarray:
+        """Distance from the robot's square outline to the nearest wall or furniture, for many poses (n, 3) at once.
+
+        The largest gap over the outline's and the boxes' own directions: exact side to side, a little too small
+        (never too large) corner to corner."""
+        c, s = np.cos(poses[:, 2]), np.sin(poses[:, 2])
+        b = self.boxes
+        dx = (b[:, 0] + b[:, 2]) / 2 - poses[:, None, 0]
+        dy = (b[:, 1] + b[:, 3]) / 2 - poses[:, None, 1]
+        hx, hy = (b[:, 2] - b[:, 0]) / 2, (b[:, 3] - b[:, 1]) / 2
+        wide = half * (np.abs(c) + np.abs(s))[:, None]
+        ca, sa = np.abs(c)[:, None], np.abs(s)[:, None]
+        c, s = c[:, None], s[:, None]
+        gap = np.max([np.abs(dx) - hx - wide, np.abs(dy) - hy - wide,
+                      np.abs(c * dx + s * dy) - half - (ca * hx + sa * hy),
+                      np.abs(-s * dx + c * dy) - half - (sa * hx + ca * hy)], axis=0)
+        return gap.min(axis=1)
+
     def is_free(self, x: float, y: float) -> bool:
         i, j = round(y / CELL), round(x / CELL)
         return 0 <= i < self.ny and 0 <= j < self.nx and bool(self.free[i, j])
@@ -97,6 +131,49 @@ class Map:
             raise NoRoute(f"no free floor near ({x:.2f}, {y:.2f})")
         k = int(np.argmin((ii + i1 - y / CELL) ** 2 + (jj + j1 - x / CELL) ** 2))
         return (jj[k] + j1) * CELL, (ii[k] + i1) * CELL
+
+    def way_out(self, pose: np.ndarray, reach: float = 0.8, step: float = 0.02) -> list[tuple[float, float]]:
+        """Points to pass, heading kept, from a tight spot next to furniture to the nearest free point of the map."""
+        here = np.array([pose[0], pose[1]], float)
+        if self.is_free(*here):
+            return []
+        need = min(limits.SLIDE_MARGIN_M, float(self.gaps(np.asarray(pose, float)[None])[0])) - 1e-3
+        try:
+            goal = np.array(self.nearest_free(*here))
+            if self._swept(here, goal, pose[2], need):
+                return [tuple(map(float, goal))]
+        except NoRoute:
+            pass
+        n = round(reach / step)
+        ii, jj = np.mgrid[-n:n + 1, -n:n + 1]
+        x, y = here[0] + step * jj, here[1] + step * ii
+        ok = self.gaps(np.column_stack([x.ravel(), y.ravel(), np.full(x.size, pose[2])])).reshape(x.shape) >= need
+        came, todo = {(n, n): (n, n)}, deque([(n, n)])
+        while todo:
+            c = todo.popleft()
+            if self.is_free(float(x[c]), float(y[c])):
+                break
+            for di, dj in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+                k = (c[0] + di, c[1] + dj)
+                if 0 <= k[0] <= 2 * n and 0 <= k[1] <= 2 * n and ok[k] and k not in came:
+                    came[k] = c
+                    todo.append(k)
+        else:
+            raise NoRoute("no way out from here")
+        pts = [c]
+        while pts[-1] != (n, n):
+            pts.append(came[pts[-1]])
+        pts = [np.array([x[p], y[p]]) for p in pts[::-1]]
+        out, i = [], 0
+        while i < len(pts) - 1:
+            i = next(j for j in range(len(pts) - 1, i, -1) if j == i + 1 or self._swept(pts[i], pts[j], pose[2], need))
+            out.append(tuple(map(float, pts[i])))
+        return out
+
+    def _swept(self, a: np.ndarray, b: np.ndarray, heading: float, need: float) -> bool:
+        """Can the robot slide straight from a to b with this much room?"""
+        n = max(2, math.ceil(float(np.linalg.norm(b - a)) / 0.01) + 1)
+        return bool(self.gaps(np.column_stack([np.linspace(a, b, n), np.full(n, heading)])).min() >= need)
 
     def park(self, surface: Surface) -> tuple[float, float]:
         """Where a route to a surface ends: the free point nearest to its stop point."""

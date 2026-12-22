@@ -108,3 +108,35 @@ def test_straight_moves_arrive_within_two_millimetres(kit):
     run(r, base.straight(r, x - 0.2, y + 0.1, th))
     p = kit.world.base_pose()
     assert math.hypot(p[0] - x + 0.2, p[1] - y - 0.1) < 0.003 and abs(wrap(p[2] - th)) < math.radians(0.3)
+
+
+def test_the_wheels_follow(kit):
+    """Failure H4: the wheels trailed their command by 20 mm."""
+    r, worst = kit.robot, [0.0]
+    r.watch.append(watch := lambda r: worst.append(math.dist(kit.world.base_pose()[:2], r.true_set[:2])))
+    try:
+        run(r, base.go_to(r, kit.map, (4.0, 4.3), 0.0))
+    finally:
+        r.watch.remove(watch)
+    assert max(worst) < 0.002
+
+
+def test_the_way_out_of_a_tight_spot(house_map):
+    """Next to furniture, turned any way: straight moves without turning that keep 2 cm away, to free floor."""
+    rng = np.random.default_rng(3)
+    tried = 0
+    while tried < 60:
+        pose = np.array([rng.uniform(0.2, 8.3), rng.uniform(0.2, 8.9), rng.uniform(-3.1, 3.1)])
+        if house_map.is_free(*pose[:2]) or house_map.gaps(pose[None])[0] < 0.02 or not house_map.clearance(*pose[:2]) > 0.24:
+            continue
+        try:
+            way = house_map.way_out(pose)
+        except NoRoute:
+            continue                                                # shut in, for example behind a bed: the robot never gets there
+        tried += 1
+        at = pose[:2]
+        for p in way:
+            line = np.linspace(at, p, 40)
+            assert house_map.gaps(np.column_stack([line, np.full(40, pose[2])])).min() > 0.015
+            at = np.array(p)
+        assert house_map.is_free(*at)

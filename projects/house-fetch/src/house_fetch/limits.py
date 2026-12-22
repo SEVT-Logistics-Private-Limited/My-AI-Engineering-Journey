@@ -28,7 +28,9 @@ STUCK_S = 3.0
 
 # the arm
 JOINT_SPEED = math.radians(60)
+JOINT_ACCEL = math.radians(200)         # ours: more than this and the real joints leave the path (docs/failures.md, H6)
 HAND_SPEED = 0.24
+HAND_ACCEL = 1.2                        # ours: by hand, full speed after 0.2 s
 ARM_SIDE_M = 0.12                       # sideways offset the arm takes after the base has lined up
 REACH_MIN_M = 0.36                      # block ahead of the robot's centre: checked by tests/test_arm.py at every surface
 REACH_MAX_M = 0.72

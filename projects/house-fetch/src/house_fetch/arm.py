@@ -112,11 +112,12 @@ class Arm:
                 return q
         return None
 
-    def descend(self, hand: Hand, start: np.ndarray) -> np.ndarray | None:
+    def descend(self, hand: Hand, start: np.ndarray, rounds: int = 120) -> np.ndarray | None:
+        """Joints for a hand pose, found by moving from ``start``; None if that does not arrive."""
         q = np.asarray(start, float).copy()
         self._aim(hand)
         best, stale = np.inf, 0
-        for _ in range(120):
+        for _ in range(rounds):
             self.config.update(q)
             v = mink.solve_ik(self.config, [self.hand, self.posture], 1.0, "daqp", 1e-6, limits=self.stay)
             move = np.clip(v, -0.3, 0.3)

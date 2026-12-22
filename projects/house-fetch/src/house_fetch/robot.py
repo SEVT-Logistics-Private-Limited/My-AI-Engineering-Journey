@@ -22,7 +22,6 @@ from .world import World
 TUCK_TOL = math.radians(2.0)
 OPEN, CLOSED = 0.0, 1.0
 FINGER_S = 0.3                          # time to run the fingers from open to closed
-PAD_FACE_M = 0.004 * 2                  # both pads' half thickness: from pad centres to the gap between them
 
 
 def wrap(a: float) -> float:
@@ -34,6 +33,11 @@ class Robot:
         self.world = world or World()
         self.arm = Arm()
         self.watch: list[Callable[[Robot], None]] = []     # called after every step: gate monitors, the recorder
+        # A motor's own damping makes it trail its command by damping / stiffness seconds (0.05 to 0.1 s, up to 2 cm at the
+        # hand). Asking for the place it should be at that much later takes the lag out (docs/failures.md, H4).
+        w, m = self.world, self.world.model
+        self._lead_arm = -m.actuator_biasprm[w.arm_u, 2] / m.actuator_gainprm[w.arm_u, 0]
+        self._lead_base = -m.actuator_biasprm[w.base_u, 2] / m.actuator_gainprm[w.base_u, 0]
         self.reset()
 
     def reset(self, pose: tuple[float, float, float] | None = None) -> None:
@@ -66,12 +70,15 @@ class Robot:
 
     def finger_gap(self) -> float:
         """Distance between the finger pads, from the finger joints."""
-        d, pads = self.world.data, self.world.pads
-        return float(np.linalg.norm(d.geom_xpos[pads["left"]].mean(0) - d.geom_xpos[pads["right"]].mean(0))) - PAD_FACE_M
+        return self.world.pad_gap()
 
     def gripping(self) -> bool:
         """Fingers told to close, and stopped by something as wide as a block."""
         return self.finger > 0.95 and limits.FINGER_GAP_MIN_M <= self.finger_gap() <= limits.FINGER_GAP_MAX_M
+
+    def unsure(self) -> float:
+        """How far off the robot's own position may be, in metres. Nothing in Stages 1 and 2 (decision D4)."""
+        return 0.0
 
     def moving(self) -> bool:
         return bool(np.abs(self.velocity).max() > 1e-6)
@@ -98,7 +105,8 @@ class Robot:
         """20 ms: apply the limits, move, look for contacts. Raises ``Touched`` after holding everything still."""
         w, dt = self.world, limits.TICK_S
         self._limit_base(dt)
-        self.q = self.q + np.clip(self.q_want - self.q, -limits.JOINT_SPEED * dt, limits.JOINT_SPEED * dt)
+        q0, dq = self.q, np.clip(self.q_want - self.q, -limits.JOINT_SPEED * dt, limits.JOINT_SPEED * dt)
+        self.q = q0 + dq
         self.finger += float(np.clip(self.finger_want - self.finger, -dt / FINGER_S, dt / FINGER_S))
         # The wheels do what they are told; what the robot believes about it is worked out below.
         off = self._last_true[2] - self.pose[2]
@@ -107,11 +115,12 @@ class Robot:
         start, move = self.true_set.copy(), np.array([c * vx - s * vy, s * vx + c * vy, turn]) * dt
         self.true_set = start + move
         d = w.data
-        d.ctrl[w.arm_u] = self.q
         d.ctrl[w.finger_u] = 255 * self.finger
         bad = None
         for i in range(limits.SUBSTEPS):
-            d.ctrl[w.base_u] = start + move * ((i + 1) / limits.SUBSTEPS)
+            part = (i + 1) / limits.SUBSTEPS
+            d.ctrl[w.base_u] = start + move * (part + self._lead_base / dt)
+            d.ctrl[w.arm_u] = q0 + dq * (part + self._lead_arm / dt)
             mujoco.mj_step(w.model, d)
             bad = bad or w.forbidden()
         self.time += dt
@@ -140,24 +149,28 @@ class Robot:
         self.q_want = self.q.copy()
         self.finger_want = self.finger
 
-    def _limit_base(self, dt: float) -> None:
-        want = self.want.copy()
+    def limited(self, want: np.ndarray, dt: float = limits.TICK_S) -> np.ndarray:
+        """The velocity the wheels get next when this one is asked for: within every speed and acceleration limit."""
         if not self.tucked():                               # never drive with the arm out, except to line up
             top, turn = limits.SPEED_FINAL, 0.0
         elif self.carrying:
             top, turn = limits.SPEED_CARRY, limits.TURN_CARRY
         else:
             top, turn = limits.SPEED_EMPTY, limits.TURN_EMPTY
+        want = np.array(want, float)
         speed = math.hypot(want[0], want[1])
         if speed > top:
             want[:2] *= top / speed
         want[2] = min(max(want[2], -turn), turn)
-        change = want[:2] - self.velocity[:2]
-        size = float(np.linalg.norm(change))
+        change = want - self.velocity
+        size = float(np.linalg.norm(change[:2]))
         if size > limits.ACCEL * dt:
-            change *= limits.ACCEL * dt / size
-        self.velocity[:2] += change
-        self.velocity[2] += float(np.clip(want[2] - self.velocity[2], -limits.TURN_ACCEL * dt, limits.TURN_ACCEL * dt))
+            change[:2] *= limits.ACCEL * dt / size
+        change[2] = min(max(change[2], -limits.TURN_ACCEL * dt), limits.TURN_ACCEL * dt)
+        return self.velocity + change
+
+    def _limit_base(self, dt: float) -> None:
+        self.velocity = self.limited(self.want, dt)
 
     def _odometry(self) -> None:
         """Update the robot's estimate from what the wheels did. Exact in Stages 1 and 2 (decision D4)."""
@@ -171,19 +184,46 @@ class Robot:
 Skill = Generator[None, None, Any]
 
 
+class Runner:
+    """Steps a skill one control step at a time. Trouble in a step is raised inside the skill, where it happened."""
+
+    def __init__(self, robot: Robot, skill: Skill):
+        self.robot, self.skill = robot, skill
+        self.done, self.result = False, None
+        self._advance(lambda: next(skill))
+
+    def step(self) -> bool:
+        """One 20 ms step. True when the skill has ended; ``result`` is what it returned."""
+        try:
+            self.robot.tick()
+        except (Trouble, Stop) as e:
+            trouble = e
+            return self._advance(lambda: self.skill.throw(trouble))
+        return self._advance(lambda: self.skill.send(None))
+
+    def cancel(self) -> None:
+        """Give up the skill and brake."""
+        self.skill.close()
+        self.done = True
+        self.robot.halt()
+
+    def _advance(self, go: Callable[[], None]) -> bool:
+        try:
+            go()
+        except StopIteration as e:
+            self.done, self.result = True, e.value
+        except BaseException:
+            self.done = True
+            raise
+        return self.done
+
+
 def run(robot: Robot, skill: Skill) -> Any:
-    """Run a skill to its end and return its result. A contact is raised inside the skill, where it happened."""
-    try:
-        next(skill)
-        while True:
-            try:
-                robot.tick()
-            except (Trouble, Stop) as e:
-                skill.throw(e)
-            else:
-                skill.send(None)
-    except StopIteration as e:
-        return e.value
+    """Run a skill to its end and return its result."""
+    r = Runner(robot, skill)
+    while not r.done:
+        r.step()
+    return r.result
 
 
 def labelled(label: str, skill: Skill) -> Skill:

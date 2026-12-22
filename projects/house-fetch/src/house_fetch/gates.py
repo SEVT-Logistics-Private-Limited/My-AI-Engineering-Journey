@@ -99,6 +99,7 @@ class Bench:
     kit: Kit
     commander: Commander
     referee: Referee
+    numbers: dict[str, float] = field(default_factory=dict)          # extra measurements of the test being run
 
     def reset(self, seed: int, use: dict[str, str] | None = None, start: tuple | None = None, believed: tuple | None = None,
               empty: tuple[str, ...] = ()) -> list[Placement]:
@@ -379,11 +380,13 @@ def refuse(seed: int) -> Result:
         s = sentences.refusals(str(seed), 1)[sentences.KINDS.index(kind)]
         text, code = s.instruction, s.code
     elif kind == "not or except":
-        text, code = str(rng.choice([f"don't {text}", f"never {text}", f"{text} but not now", f"{text} without the arm"])), "INVALID_REQUEST"
+        text = str(rng.choice([f"don't {text}", f"never {text}", f"{text} but not now", f"{text} without the arm"]))
+        code = "INVALID_REQUEST"
     elif kind == "no block named":
         text, code = str(rng.choice(["go to the kitchen", "dance", "come here", "clean bedroom 1"])), "UNSUPPORTED_OBJECT"
     elif kind == "from the hall":
-        text = str(rng.choice(["bring the red block from the hall", "get the cube from the living room", "take the block from the drop table"]))
+        text = str(rng.choice(["bring the red block from the hall", "get the cube from the living room",
+                               "take the block from the drop table"]))
     elif kind == "two colours":
         text, code = "bring the red block and the green cube from the kitchen", "INVALID_REQUEST"
     elif kind == "blank":

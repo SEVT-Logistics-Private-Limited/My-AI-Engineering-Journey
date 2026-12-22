@@ -10,6 +10,7 @@ from functools import cached_property
 import mujoco
 import numpy as np
 
+from . import limits
 from .camera import Camera
 from .house import House
 from .nav import Map
@@ -17,7 +18,7 @@ from .robot import Robot
 from .world import World
 
 Held = tuple[str, np.ndarray, np.ndarray]
-CLEARANCE_M = 0.003                     # planned arm movements keep at least this far from everything
+CLEARANCE_M = 0.006                     # planned arm movements keep this far from everything: twice the worst tracking error
 
 
 class Kit:
@@ -25,8 +26,9 @@ class Kit:
         self.house = house or House.load()
         self.world = World(self.house)
         self.robot = Robot(self.world)
-        self.map = Map(self.house)
+        self.map = Map(self.house, tuple(s.box for s in self.house.surfaces.values() if s.height == 0))  # blocks lie there
         self.check = Checker(self.world)
+        self.free_speed = 2 * limits.HAND_SPEED                            # hand speed on moves far from everything
         self.say: Callable[[str, str], None] = lambda kind, text: None     # progress and recoveries, for logs and the page
 
     @cached_property
@@ -42,15 +44,34 @@ class Checker:
         self.world = world
         self.model = copy.copy(world.model)
         self.model.geom_margin[world.is_robot] = CLEARANCE_M
+        self.model.body_margin[np.unique(world.model.geom_bodyid[world.is_robot])] = CLEARANCE_M   # the first filter's own
         self.data = mujoco.MjData(self.model)
+        self.finger_q = np.array([a for j, a in enumerate(world.model.jnt_qposadr)
+                                  if world.is_robot[world.model.body_geomadr[world.model.jnt_bodyid[j]]]
+                                  and a not in (*world.base_q, *world.arm_q)])
+        self.on_block = self._fingers_on_block()
 
-    def clash(self, base: np.ndarray, q: np.ndarray, holding: Held | None = None) -> str | None:
+    def _fingers_on_block(self) -> np.ndarray:
+        """The finger joints when closed on a block. The tips then reach lower than when they are open (H5)."""
+        w, d = self.world, mujoco.MjData(self.world.model)
+        lo, hi = 0.0, 1.0
+        for _ in range(9):
+            closed = (lo + hi) / 2
+            d.ctrl[w.finger_u] = 255 * closed
+            mujoco.mj_step(w.model, d, 150)
+            lo, hi = (closed, hi) if w.pad_gap(d) > w.house.block_size else (lo, closed)
+        return d.qpos[self.finger_q].copy()
+
+    def clash(self, base: np.ndarray, q: np.ndarray, holding: Held | None = None, closed: bool = False) -> str | None:
         """What would touch with the robot at ``base`` and the arm at ``q``, or None.
 
-        ``holding``: a block and its place in the hand (position and rotation relative to the grip point)."""
+        ``holding``: a block and its place in the hand (position and rotation relative to the grip point).
+        ``closed``: the fingers are closed as on a block, which they always are when holding one."""
         w, d, m = self.world, self.data, self.model
         d.qpos[:] = m.qpos0
         d.qpos[w.base_q], d.qpos[w.arm_q] = base, q
+        if holding or closed:
+            d.qpos[self.finger_q] = self.on_block
         mujoco.mj_kinematics(m, d)
         if holding:
             block, pos, turned = holding

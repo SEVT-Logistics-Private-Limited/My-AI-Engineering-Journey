@@ -1,0 +1,275 @@
+"""Manual control: one test per rule of the safety table in docs/PLAN.md, section 9."""
+
+import math
+
+import mujoco
+import numpy as np
+import pytest
+
+from house_fetch import limits, manual, operators
+from house_fetch.gates import bench, in_use
+from house_fetch.house import DROP, FETCH_ROOMS
+from house_fetch.manual import ManualControl, blocks_fault
+
+TICK = limits.TICK_S
+
+
+class Driver:
+    def __init__(self, surface=None, seed=4711, start=None, use=None):
+        self.b = bench()
+        s = self.b.kit.house.surfaces[surface] if surface else None
+        self.blocks = self.b.reset(seed, use or in_use(self.b, surface if surface != DROP else None),
+                                   start=start or ((*s.approach, s.heading) if s else None))
+        self.r, self.kit = self.b.kit.robot, self.b.kit
+        self.m = ManualControl(self.b.commander.executor)
+        self.view = float(self.r.pose[2])
+        self.referee = operators.ManualReferee(self.b, self.m)
+        self.said = []
+
+    def tick(self, *held, events=(), silent=False):
+        s = self.m.tick(None if silent else held, events, self.view)
+        self.referee.step()
+        if s.message:
+            self.said.append(s.message)
+        return s
+
+    def hold(self, seconds, *held, silent=False):
+        for _ in range(round(seconds / TICK)):
+            if self.m.ended:
+                return
+            self.tick(*held, silent=silent)
+
+    def press(self, name, value=None):
+        s = self.tick(events=[(name, value)])
+        while (self.m.auto or self.m._waiting) and not self.m.ended:
+            s = self.tick()
+        return self.said[-1] if self.said else s.message
+
+
+def test_forward_moves_into_the_screen_from_any_angle():
+    d = Driver(start=(2.5, 3.0, 0.7))
+    for view in (0.0, 1.0, math.pi / 2, -2.5):
+        d.view, before = view, d.r.pose[:2].copy()
+        d.hold(0.8, "forward")
+        d.hold(0.6)
+        moved = d.r.pose[:2] - before
+        assert np.linalg.norm(moved) > 0.1
+        assert abs(math.remainder(math.atan2(moved[1], moved[0]) - view, math.tau)) < math.radians(3)
+
+
+def test_dead_man_brakes_when_nothing_arrives():
+    d = Driver(start=(2.5, 3.0, 0.0))
+    d.m.speeds["drive"] = 2
+    d.hold(1.2, "forward")
+    assert d.r.velocity[0] == pytest.approx(0.5)
+    d.hold(0.28, silent=True)
+    assert d.r.velocity[0] == pytest.approx(0.5)
+    d.hold(1.2, silent=True)
+    assert not d.r.moving()
+
+
+@pytest.mark.parametrize("n,speed", list(enumerate(manual.DRIVE_SPEEDS)))
+def test_drive_speeds(n, speed):
+    d = Driver(start=(2.5, 3.0, 0.0))
+    d.press("speed", n)
+    d.hold(1.3, "forward")
+    assert d.r.velocity[0] == pytest.approx(speed)
+
+
+def test_a_block_in_the_hand_limits_speed_and_turning():
+    d = Driver(start=(2.5, 3.0, 0.0))
+    d.r.carrying = "RED_BLOCK"
+    d.r.gripping = lambda: True
+    try:
+        d.m.speeds["drive"] = 2
+        for _ in range(100):
+            d.m.tick(("forward", "turn_left"), (), 0.0)
+        assert math.hypot(*d.r.velocity[:2]) <= limits.SPEED_CARRY + 1e-9
+        assert d.r.velocity[2] == pytest.approx(limits.TURN_CARRY)
+    finally:
+        del d.r.gripping
+        d.r.carrying = None
+
+
+@pytest.mark.parametrize("start,view,turn", [
+    ((4.2, 0.7, 0.0), 0.0, ()), ((1.2, 3.4, 2.0), math.pi, ()), ((3.6, 4.3, 1.0), 1.0, ("turn_left",)),
+    ((5.0, 2.9, 0.3), 0.0, ("turn_right",)), ((7.0, 2.78, 1.0), 1.5, ("turn_left", "left"))])
+def test_the_base_stops_two_centimetres_from_everything(start, view, turn):
+    d = Driver(start=start)
+    d.view = view
+    d.m.speeds["drive"] = 2
+    d.hold(6.0, "forward", *turn)                                    # the referee checks the distance on every step
+    d.hold(1.0)
+    assert d.referee.closest >= manual.KEEP_M - 0.0005
+
+
+def test_no_room_to_turn_says_so():
+    d = Driver(surface="kitchen_low_table")
+    d.hold(4.0, "turn_left")
+    assert "No room to turn here: drive away a little first" in d.said
+
+
+def test_blocks_on_the_floor_are_obstacles():
+    d = Driver(start=(2.5, 3.0, 0.0))
+    w = d.kit.world
+    i = w.block_q["RED_BLOCK"]
+    w.data.qpos[i:i + 3] = 3.3, 3.0, 0.02
+    before = w.data.qpos[i:i + 2].copy()
+    d.hold(4.0, "forward")
+    assert "Wall ahead" in d.said or np.allclose(w.data.qpos[i:i + 2], before, atol=1e-3)
+    assert not d.m.ended
+    assert not d.m.map.is_free(3.3, 3.0) and d.kit.map.is_free(3.3, 3.0)
+
+
+def test_keys_of_the_other_mode_say_what_to_do():
+    d = Driver(surface="kitchen_low_table")
+    d.tick("up")
+    assert d.said[-1] == "Press Tab to move the arm"
+    assert d.press("gripper") == "Press Tab to use the gripper"
+    d.press("mode")
+    pose = d.r.pose.copy()
+    d.tick("turn_left")
+    assert d.said[-1] == "Press Tab to drive"
+    assert d.press("go", "HALL") == "Fold the arm to drive (Tab)"
+    d.hold(1.0, "forward")
+    assert np.allclose(d.r.pose, pose, atol=1e-3)                    # in Arm mode the base stands still
+
+
+@pytest.mark.parametrize("surface", ["kitchen_low_table", "study_table", "counter_south", "floor_pick"])
+def test_arm_mode_takes_the_tilt_of_the_surface_and_stays_above_it(surface):
+    d = Driver(surface=surface)
+    s = d.kit.house.surfaces[surface]
+    d.press("mode")
+    assert d.m.mode == "arm" and d.m.target.tilt == s.tilt
+    d.m.speeds["arm"] = 2
+    d.hold(4.0, "down")
+    assert d.m.target.z == pytest.approx(s.height + s.grip_height, abs=0.002)
+    d.hold(2.0, "back", "left")
+    d.press("mode")
+    assert d.r.tucked() and d.m.mode == "drive"
+
+
+def test_the_hand_stays_in_its_box():
+    d = Driver(surface="kitchen_low_table")
+    d.press("mode")
+    d.m.speeds["arm"] = 2
+    for keys in (("forward",), ("left",), ("up",), ("back", "right"), ("down", "right"), ("twist_left",), ("twist_right", "forward")):
+        d.hold(3.0, *keys)
+        t = d.m.target
+        assert manual.BOX_X[0] <= t.x <= manual.BOX_X[1] and manual.BOX_Y[0] <= t.y <= manual.BOX_Y[1] and t.z <= manual.BOX_Z
+        assert abs(t.yaw) <= manual.WRIST_MAX + 1e-9
+    assert not d.m.ended
+
+
+def careful(d, block, surface):
+    s = operators.Session.__new__(operators.Session)
+    s.b, s.rng, s.r, s.m, s.view, s.ref = d.b, np.random.default_rng(0), d.r, d.m, d.view, d.referee
+    s.silent = s.longest_silence = 0.0
+    s.said, s.refused, s.last = operators.Counter(), 0, ""
+    p = next(p for p in d.blocks if p.block == block)
+    assert not operators._line_up(s, surface, p.x, p.y)
+    assert not operators._grip(s, block, surface)
+    return s
+
+
+@pytest.fixture
+def holding():
+    d = Driver(surface="kitchen_low_table")
+    block = next(p.block for p in d.blocks if p.room == "KITCHEN")
+    d.s = careful(d, block, d.kit.house.surfaces["kitchen_low_table"])
+    d.block = block
+    return d
+
+
+def test_the_gripper_opens_only_just_above_a_surface(holding):
+    d = holding
+    assert d.press("gripper") == "Too high to let go: lower the block first"
+    assert d.r.carrying == d.block
+    d.hold(4.0, "down")
+    assert d.press("gripper").startswith("Put down the")
+    assert d.r.carrying is None and d.kit.world.block_upright(d.block)
+
+
+def test_done_is_refused_while_holding(holding):
+    d = holding
+    assert d.press("done") == "Put the block down first, then press Done"
+    assert not d.m.ended
+
+
+def test_after_a_minute_of_nothing_the_block_is_put_down_and_the_robot_goes_home(holding, monkeypatch):
+    d = holding
+    d.hold(0.3, silent=True)
+    monkeypatch.setattr(manual, "IDLE_S", 1.0)
+    d.hold(60.0, silent=True)
+    assert d.m.ended and d.m.ended.ok and "no input" in d.m.ended.reason
+    assert d.r.carrying is None and d.b.commander.executor.at_home()
+    assert abs(d.kit.world.block_pose(d.block)[0][2] - 0.52) < 0.003          # on the low table again
+
+
+def test_ten_minutes_are_the_most(monkeypatch):
+    d = Driver(start=(3.5, 2.0, 0.0))
+    monkeypatch.setattr(manual, "TOTAL_S", 1.0)
+    d.hold(40.0, "forward")
+    assert d.m.ended and d.m.ended.ok and d.m.ended.reason == "time is up"
+
+
+def test_go_to_drives_by_itself_and_any_movement_key_stops_it():
+    d = Driver()
+    d.tick(events=[("go", "KITCHEN")])
+    d.hold(3.0)
+    assert d.m.status().busy == "driving to the kitchen" and d.r.moving()
+    d.hold(0.1, "left")
+    assert d.m.auto is None and "Stopped. You are driving" in d.said
+    assert d.press("go", "HALL") == "In the hall, at the drop table"
+
+
+def test_contact_ends_manual_control_with_a_label():
+    d = Driver(start=(2.5, 3.0, 0.0))
+    w = d.kit.world
+    i = w.block_q["RED_BLOCK"]
+    w.data.qpos[i:i + 3] = 2.5, 3.0, 0.75                            # a block falls on the robot
+    d.hold(2.0)
+    assert d.m.ended and not d.m.ended.ok and d.m.ended.label == "navigation" and "contact" in d.m.ended.reason
+    assert not d.r.moving()
+
+
+def test_nonsense_is_ignored():
+    d = Driver(start=(2.5, 3.0, 0.0))
+    for e in operators.NONSENSE:
+        d.tick("fly", events=[e])
+    d.hold(0.5)
+    assert not d.m.ended and np.allclose(d.r.pose[:2], (2.5, 3.0), atol=1e-3)
+
+
+def test_blocks_must_be_where_typed_commands_look():
+    d = Driver()
+    ex, w = d.b.commander.executor, d.kit.world
+    assert blocks_fault(ex) == ""
+    p = d.blocks[0]
+    i, s = w.block_q[p.block], w.house.surfaces[p.surface]
+    home = w.data.qpos[i:i + 7].copy()
+
+    def at(x, y, z, tip=0.0):
+        w.data.qpos[i:i + 7] = x, y, z, math.cos(tip / 2), math.sin(tip / 2), 0, 0
+        mujoco.mj_forward(w.model, w.data)
+        return blocks_fault(ex)
+    slot = w.house.drop_slots[1]
+    assert at(slot[0], slot[1], 0.62) == "" and ex.slots == {1: p.block}
+    assert "outside the marked areas" in at(slot[0], slot[1] + 0.12, 0.62)
+    assert "does not lie flat" in at(p.x, p.y, s.height + 0.02, tip=0.5)
+    q = d.blocks[1]
+    other = w.house.surfaces[q.surface]
+    assert "two blocks are in" in at(min(q.x + 0.05, other.spawn[2]), other.spawn[1], other.height + 0.02)
+    w.data.qpos[i:i + 7] = home
+
+
+@pytest.mark.timeout(120)
+@pytest.mark.parametrize("seed", [13500, 13501, 13503, 12005, 13055, 13058, 13046])
+def test_a_person_at_the_controls(seed):
+    r = operators.session(seed, stages=(1, 2) if seed > 13000 else (1,))
+    assert r.ok, r
+
+
+def test_every_room_can_be_fetched_from_by_hand():
+    rooms = {FETCH_ROOMS[(seed // 3) % 3] for seed in range(110000, 110300) if seed % 3 == 0}
+    assert rooms == set(FETCH_ROOMS)

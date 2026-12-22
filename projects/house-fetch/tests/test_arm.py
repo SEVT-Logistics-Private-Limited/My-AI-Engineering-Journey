@@ -135,3 +135,43 @@ def test_a_lost_block_stops_the_robot_with_carry(kit):
     with pytest.raises(Stop, match="no longer between the fingers") as e:
         run(r, labelled("carry", wait(3)))
     assert e.value.label == "carry" and r.carrying is None and not r.moving()
+
+
+def test_the_arm_follows_its_command(kit):
+    """Failures H4 and H6: the hand trailed its command by up to 26 mm and cut corners."""
+    r, worst = kit.robot, [0.0]
+    r.watch.append(watch := lambda r: worst.append(float(np.linalg.norm(r.arm.fk(r.joints())[0] - r.arm.fk(r.q)[0]))))
+    try:
+        kit.robot.reset()
+        for hand in (Hand(0.42, 0.0, 1.05, 0.0, math.radians(45)), Hand(0.5, 0.2, 0.7, 0.5, 0.5), Hand(0.45, -0.2, 0.6)):
+            run(r, motion.reach(kit, hand))
+        run(r, motion.line(kit, Hand(0.45, 0.2, 0.75, 0.6)))
+        run(r, motion.tuck(kit))
+    finally:
+        r.watch.remove(watch)
+    assert max(worst) < 0.0035
+
+
+def test_checked_paths_keep_their_clearance(kit):
+    """Failure H7: MuJoCo's first filter has a margin of its own; without it the clearance was skipped for some pairs."""
+    from house_fetch.kit import CLEARANCE_M
+
+    s = kit.house.surfaces["counter_south"]
+    pose = np.array([*s.approach, s.heading])
+    q = kit.robot.arm.solve(find.look_hand(s, 0.5, 0.5, 0.0), TUCK)
+    path = motion.joint_path(kit, TUCK, q, pose)
+    m, d = kit.world.model, kit.check.data
+    robot = [g for g in np.nonzero(kit.world.is_hand)[0] if m.geom_contype[g] or m.geom_conaffinity[g]]
+    closest = 1.0
+    for joints in path:
+        assert kit.check.clash(pose, joints) is None
+        closest = min(closest, *(mujoco.mj_geomDistance(m, d, g, m.geom(s.name).id, 0.2, np.zeros(6)) for g in robot))
+    assert CLEARANCE_M - 5e-4 <= closest < 0.1
+
+
+def test_the_check_knows_closed_fingers(kit):
+    """Failure H5: closed on a block the fingertips reach 12 mm lower than open."""
+    q = kit.robot.arm.solve(Hand(0.45, 0.0, 0.045), READY)
+    pose = np.array([2.5, 3.0, 0.0])
+    assert kit.check.clash(pose, q) is None
+    assert "floor" in (kit.check.clash(pose, q, closed=True) or "")

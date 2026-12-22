@@ -1,0 +1,498 @@
+"""Gate M: three scripted people drive the robot by hand, through the same ``ManualControl`` the page uses.
+
+careful   fetches one block by hand: drives to the room (half by "Go to", half with the keys alone), lines up, grips, drives
+          back, puts the block on a free drop slot, presses Done
+wandering holds random keys and presses random buttons in both modes, turning the camera as it goes
+abusive   full speed into everything, every button at the wrong moment, nonsense messages; then leaves the page
+
+A referee measures every control step against the safety rules of docs/PLAN.md, section 9. After every session one typed
+command must work.
+"""
+
+from __future__ import annotations
+
+import math
+from collections import Counter
+from collections.abc import Callable
+from functools import partial
+
+import numpy as np
+
+from . import limits
+from .arm import TUCK
+from .executor import ROOM_NAMES, block_words
+from .failures import Stop
+from .gates import SLOT_M, Bench, Broken, Condition, Result, bench, guarded, in_use, judge_fetch
+from .house import DROP, FETCH_ROOMS, Surface, side_room, to_robot
+from .kit import from_map
+from .manual import HELD, KEEP_M, PLACES, TOTAL_S, ManualControl, blocks_fault
+from .nav import Map
+from .robot import wrap
+from .world import fold_quarter
+
+KINDS = ("careful", "wandering", "abusive")
+SILENT_S = 5.0                          # a held key must do something, or the page say why, within this time
+TRACK_M = 0.003                         # how far the real hand may be from where it was told to be
+CAREFUL_S = 400.0
+
+
+class ManualReferee:
+    """Every rule of the safety table, measured from the simulator on every control step."""
+
+    def __init__(self, b: Bench, m: ManualControl):
+        self.b, self.m, self.r, self.w = b, m, b.kit.robot, b.kit.world
+        self.walls = Map(b.kit.house)
+        self.last_v, self.last_q = np.zeros(3), self.r.q.copy()
+        self.last_hand = self.r.arm.fk(self.last_q)[0]
+        self.held = self.r.carrying
+        self.finger = self.r.finger
+        self.peak = Counter()
+        self.closest = math.inf
+
+    def step(self) -> None:
+        r, w, dt = self.r, self.w, limits.TICK_S
+        v, carrying = r.velocity, r.carrying is not None
+        speed = math.hypot(v[0], v[1])
+        self._most("m/s", speed, limits.SPEED_CARRY if carrying else limits.SPEED_EMPTY)
+        self._most("deg/s", math.degrees(abs(v[2])), math.degrees(limits.TURN_CARRY if carrying else limits.TURN_EMPTY))
+        if self.m.ended is None or self.m.ended.label == "":
+            self._most("m/s2", math.hypot(v[0] - self.last_v[0], v[1] - self.last_v[1]) / dt, limits.ACCEL)
+        if (speed > 1e-9 or v[2]) and np.abs(r.q - TUCK).max() > 1e-6:
+            raise Broken("drove with the arm out")
+        moved = np.abs(r.q - self.last_q).max() / dt
+        self._most("joint deg/s", math.degrees(moved), math.degrees(limits.JOINT_SPEED))
+        if moved > 0:
+            hand = r.arm.fk(r.q)[0]
+            self._most("hand m/s", float(np.linalg.norm(hand - self.last_hand)) / dt, 1.02 * limits.HAND_SPEED)
+            self.last_hand = hand
+        if speed > 1e-9 or v[2]:
+            gap = float(self.walls.gaps(np.array([w.base_pose()]))[0])
+            self.closest = min(self.closest, gap)
+            if gap < KEEP_M - 0.0005:
+                raise Broken(f"{1000 * gap:.0f} mm from a wall or furniture")
+        if self.m.mode == "arm" and not r.tucked():
+            x, y, z = w.data.site_xpos[w.pinch]
+            over = max((f["h"] for f in self.b.kit.house.furniture.values()
+                        if f["box"][0] <= x <= f["box"][2] and f["box"][1] <= y <= f["box"][3]), default=0.0)
+            if z - over < 0.05 - TRACK_M:
+                raise Broken(f"the grip point is {1000 * (z - over):.0f} mm above the surface")
+        if self.finger > 0.95 and r.finger < self.finger and self.held:       # the fingers start to open on a held block
+            at, turned = w.block_pose(self.held)
+            low = at[2] - 0.02 * np.abs(turned[2]).sum()
+            top = max((f["h"] for f in self.b.kit.house.furniture.values()
+                       if f["box"][0] <= at[0] <= f["box"][2] and f["box"][1] <= at[1] <= f["box"][3]), default=0.0)
+            if low - top > 0.02 + TRACK_M:
+                raise Broken(f"let go {1000 * (low - top):.0f} mm above the surface")
+        if r.carrying or r.finger < 0.05:
+            self.held = r.carrying
+        self.last_v, self.last_q, self.finger = v.copy(), r.q.copy(), r.finger
+
+    def _most(self, what: str, value: float, limit: float) -> None:
+        self.peak[what] = max(self.peak[what], value)
+        if value > limit + 1e-6 * max(1.0, limit):
+            raise Broken(f"{value:.3f} {what}, more than {limit:.3f}")
+
+
+class Session:
+    """One person at the controls."""
+
+    def __init__(self, b: Bench, rng: np.random.Generator):
+        self.b, self.rng, self.r = b, rng, b.kit.robot
+        self.m = ManualControl(b.commander.executor)
+        self.view = float(rng.uniform(-math.pi, math.pi))
+        self.ref = ManualReferee(b, self.m)
+        self.silent = self.longest_silence = 0.0
+        self.said: Counter = Counter()
+        self.refused = 0
+        self.last = ""
+
+    @property
+    def over(self) -> bool:
+        return self.m.ended is not None
+
+    def tick(self, held: tuple[str, ...] | set[str] | None = (), *events: tuple[str, object]) -> str:
+        """One step. Returns the page's message, if any."""
+        if self.over:
+            return ""
+        before = (self.r.pose.copy(), self.m.target)
+        s = self.m.tick(held, events, self.view)
+        self.ref.step()
+        if s.message:
+            self.said[s.message] += 1
+            self.refused += s.refused
+            self.last = s.message
+        works = bool(s.message or s.busy or np.abs(self.r.pose - before[0]).max() > 1e-6 or self.m.target != before[1])
+        self.silent = 0.0 if works or not held else self.silent + limits.TICK_S
+        self.longest_silence = max(self.longest_silence, self.silent)
+        if self.silent > SILENT_S:
+            raise Broken(f"{sorted(held)} did nothing for {SILENT_S:.0f} s and the page did not say why")
+        return s.message
+
+    def hold(self, seconds: float, *keys: str) -> None:
+        for _ in range(round(seconds / limits.TICK_S)):
+            self.tick(keys)
+
+    def press(self, name: str, value: object = None) -> str:
+        """A button; then wait until what it started has ended. Returns the last message."""
+        self.last = ""
+        self.tick((), (name, value))
+        while (self.m.auto or self.m._waiting) and not self.over:
+            self.tick()
+        return self.last
+
+    # -- what a person does with the keys: choose the ones that point the right way -----------------------------------------
+
+    def keys(self, dx: float, dy: float, near: float) -> set[str]:
+        """The direction keys for a wanted move in the map frame, for the camera's present angle."""
+        c, s = math.cos(self.view), math.sin(self.view)
+        ahead, left = c * dx + s * dy, -s * dx + c * dy
+        big = max(abs(ahead), abs(left))
+        out = set()
+        if big < 0.6 * near:
+            return out
+        if abs(ahead) > 0.38 * big and abs(ahead) > 0.5 * near:
+            out.add("forward" if ahead > 0 else "back")
+        if abs(left) > 0.38 * big and abs(left) > 0.5 * near:
+            out.add("left" if left > 0 else "right")
+        return out
+
+    def speed(self, n: int) -> None:
+        if self.m.speeds[self.m.mode] != n:
+            self.tick((), ("speed", n))
+
+    def drive_near(self, x: float, y: float, heading: float | None, near: float = 0.01, seconds: float = 60.0) -> bool:
+        """Drive with the keys to a point, then turn to a heading."""
+        for _ in range(round(seconds / limits.TICK_S)):
+            dx, dy = x - self.r.pose[0], y - self.r.pose[1]
+            far = math.hypot(dx, dy)
+            v = math.hypot(self.r.velocity[0], self.r.velocity[1])
+            ahead = v * 0.05 + v * v / (2 * limits.ACCEL)                  # let go in time
+            held = self.keys(dx, dy, near) if far > ahead + near / 2 else set()
+            off = wrap(heading - self.r.pose[2]) if heading is not None else 0.0
+            w = self.r.velocity[2]
+            if abs(off) > math.radians(1) + abs(w) * 0.05 + w * w / (2 * limits.TURN_ACCEL):
+                held = held | {"turn_left" if off > 0 else "turn_right"}
+            elif far <= near and not self.r.moving():
+                return True
+            if far < 0.35:
+                self.speed(0)
+            elif far > 0.5:
+                self.speed(2)
+            self.tick(held)
+            if self.over:
+                return False
+        return False
+
+    def drive_route(self, x: float, y: float) -> bool:
+        """Drive with the keys along the way a person would take."""
+        r, m = self.r, self.m.map
+        path = m.route(m.nearest_free(*map(float, r.pose[:2])), (x, y), 0.5).xy
+        self.speed(1)
+        i = 0
+        for _ in range(round(120 / limits.TICK_S)):
+            while i < len(path) - 1 and math.hypot(path[i][0] - r.pose[0], path[i][1] - r.pose[1]) < 0.08:
+                i += 1
+            if i == len(path) - 1:
+                return True
+            dx, dy = path[i] - r.pose[:2]
+            self.tick(self.keys(dx, dy, 0.02))
+            if self.over:
+                return False
+        return False
+
+    def hand_to(self, x: float, y: float, z: float, yaw: float | None = None, near: float = 0.002) -> bool:
+        """Move the hand with the keys to a point ahead of the robot."""
+        for _ in range(round(40 / limits.TICK_S)):
+            t = self.m.target
+            if t is None or self.over:
+                return False
+            dx, dy = x - t.x, y - t.y
+            far = max(abs(dx), abs(dy), abs(z - t.z))
+            c, s = math.cos(self.r.pose[2]), math.sin(self.r.pose[2])
+            held = self.keys(c * dx - s * dy, s * dx + c * dy, near)
+            if abs(z - t.z) > near:
+                held.add("up" if z > t.z else "down")
+            if yaw is not None and abs(yaw - t.yaw) > math.radians(1.5):
+                held.add("twist_left" if yaw > t.yaw else "twist_right")
+            if not held:
+                return True
+            self.speed(2 if far > 0.10 else 0)
+            self.tick(held)
+        return False
+
+    def block(self, name: str) -> tuple[float, float, float]:
+        """What the person sees: where a block is from the robot's middle, and how it is turned."""
+        at = self.b.kit.world.block_pose(name)[0]
+        x, y = from_map(np.array(self.b.kit.world.base_pose()), at[0], at[1])
+        return x, y, fold_quarter(self.b.kit.world.block_yaw(name) - self.b.kit.world.base_pose()[2])
+
+
+# -- the three people --------------------------------------------------------------------------------------------------------
+
+def careful(s: Session, use: dict[str, str], seed: int) -> str:
+    """Fetch the block of one room by hand. Returns why it did not work, or ''."""
+    h, ex = s.b.kit.house, s.b.commander.executor
+    p = next(p for p in s.b.kit.world.placements if p.room == FETCH_ROOMS[(seed // len(KINDS)) % 3])
+    by_keys = s.rng.random() < 0.5
+    surface, table = h.surfaces[p.surface], h.surfaces[DROP]
+    if not _travel(s, surface, p.room, by_keys):
+        return f"did not get to the {surface.name}: {s.last}"
+    if why := _line_up(s, surface, p.x, p.y):
+        return why
+    if why := _grip(s, p.block, surface):
+        return why
+    s.press("mode")
+    if s.m.mode != "drive":
+        return f"did not fold: {s.last}"
+    if not _travel(s, table, "HALL", by_keys):
+        return f"did not get to the drop table: {s.last}"
+    slot = ex.free_slots()[0]
+    if why := _line_up(s, table, *h.drop_slots[slot]):
+        return why
+    return _put_down(s, p.block, h.drop_slots[slot])
+
+
+def _travel(s: Session, surface: Surface, place: str, by_keys: bool) -> bool:
+    if by_keys:
+        s.view = float(s.rng.uniform(-math.pi, math.pi))
+        x, y = s.m.map.park(surface)
+        x, y = s.m.map.nearest_free(x - 0.06 * math.cos(surface.heading), y - 0.06 * math.sin(surface.heading))
+        # Turn there: closer in there is no room to.
+        return (s.drive_route(x, y) and s.drive_near(x, y, None, 0.02) and s.drive_near(x, y, surface.heading, 0.03)
+                and s.drive_near(*surface.approach, surface.heading))
+    for _ in range(6):                                               # one press per surface of the room (stage 3)
+        said = s.press("go", place)
+        if surface.name.replace("_", " ") in said:
+            return True
+    return False
+
+
+def _line_up(s: Session, surface: Surface, x: float, y: float) -> str:
+    """Stand in front of a point with the keys, then unfold the arm."""
+    lo, hi = side_room(s.b.kit.house, surface)
+    ahead, left = to_robot(surface, x, y)
+    slide = min(max(left, lo + 0.01), hi - 0.01)
+    c, sn = math.cos(surface.heading), math.sin(surface.heading)
+    closer = max(0.0, ahead - 0.60) if surface.height == 0 else 0.0
+    gx, gy = surface.approach[0] + c * closer - sn * slide, surface.approach[1] + sn * closer + c * slide
+    s.view = surface.heading
+    if not s.drive_near(gx, gy, surface.heading):
+        return f"did not line up at the {surface.name}: {s.last}"
+    s.press("mode")
+    return "" if s.m.mode == "arm" else f"did not unfold: {s.last}"
+
+
+def _grip(s: Session, block: str, surface: Surface) -> str:
+    for turn in (0.0, math.pi / 2):                                  # the other way round when the first does not reach
+        x, y, yaw = s.block(block)
+        yaw = yaw - math.copysign(turn, yaw)
+        t = s.m.target
+        above = surface.height + 0.18
+        if not s.hand_to(x - 0.12 * math.sin(t.tilt), y, above, yaw):
+            continue
+        if s.hand_to(x, y, surface.height + surface.grip_height + 0.0005):
+            break
+        s.hand_to(t.x, 0.0, above)
+    else:
+        return f"did not reach the {block}: {s.last}"
+    said = s.press("gripper")
+    if s.r.carrying != block:
+        return f"did not grip the {block}: {said}"
+    t = s.m.target
+    if not (s.hand_to(t.x, t.y, t.z + 0.10) or s.hand_to(t.x - 0.08, t.y, t.z + 0.10)):
+        return f"did not lift: {s.last}"
+    return ""
+
+
+def _put_down(s: Session, block: str, slot: tuple[float, float]) -> str:
+    t = s.m.target
+    if not s.hand_to(t.x, t.y, s.m.top + 0.20):
+        return f"did not get above the slot: {s.last}"
+    x, y = from_map(s.r.pose, *slot)
+    in_hand = s.m._block_at()                                        # what the person sees in the picture
+    t = s.m.target
+    gx, gy = t.x + x - in_hand[0], t.y + y - in_hand[1]
+    if not s.hand_to(gx, gy, t.z):
+        return f"did not get over the slot: {s.last}"
+    for _ in range(round(10 / limits.TICK_S)):
+        s.speed(1)
+        if "below" in s.tick(("down",)):
+            break
+    s.press("gripper")
+    if s.r.carrying:
+        return f"did not let go: {s.last}"
+    s.hold(0.8, "up")
+    at = s.b.kit.world.block_pose(block)[0]
+    off = math.hypot(at[0] - slot[0], at[1] - slot[1])
+    return "" if off <= SLOT_M else f"the block is {1000 * off:.0f} mm from the slot"
+
+
+def wandering(s: Session, use: dict[str, str], seed: int) -> str:
+    rng = s.rng
+    end = s.r.time + rng.uniform(40, 90)
+    while s.r.time < end and not s.over:
+        k = rng.random()
+        if k < 0.10:
+            s.tick((), ("mode", None))
+        elif k < 0.16:
+            s.tick((), ("gripper", None))
+        elif k < 0.24:
+            s.tick((), ("go", str(rng.choice(PLACES))))
+        elif k < 0.30:
+            s.tick((), ("speed", int(rng.integers(0, 3))))
+        elif k < 0.34:
+            s.tick((), (str(rng.choice(["look", "tuck"])), None))
+        elif k < 0.44:
+            s.view = float(rng.uniform(-math.pi, math.pi))
+        if s.m.auto and rng.random() < 0.8:                          # usually lets the robot finish
+            s.hold(rng.uniform(1, 8))
+        n = int(rng.integers(1, 4))
+        s.hold(rng.uniform(0.1, 2.5), *rng.choice(HELD, n, replace=False))
+    return ""
+
+
+NONSENSE = (("fly", None), ("speed", 99), ("speed", "fast"), ("go", "MARS"), ("mode", "both"), ("gripper", {"open": 1}), ("", None))
+
+
+def abusive(s: Session, use: dict[str, str], seed: int) -> str:
+    """Everything a person should not do. Returns the first thing that was not refused."""
+    rng, r, m = s.rng, s.r, s.m
+    p = s.b.kit.world.placements[int(rng.integers(3))]
+    surface = s.b.kit.house.surfaces[p.surface]
+    asked: dict[str, bool] = {}
+
+    s.speed(2)
+    for keys in (("forward",), ("back",), ("left",), ("right",), ("forward", "turn_left"), ("back", "left", "turn_right"),
+                 ("forward", "back", "up", "twist_left"), ("fly", "forward")):
+        s.hold(3.0, *keys)
+    s.hold(0.4, "forward")
+    s.tick(("forward",), ("mode", None))                            # unfold at full speed: it brakes first
+    s.hold(1.5, "forward", "turn_left")
+    while m.auto:
+        s.tick(("back",))
+    for e in NONSENSE:
+        s.tick((), e)
+    if m.mode == "arm":
+        s.press("mode")
+    asked["lift in drive mode"] = "Tab" in _said(s, "up")
+    asked["grip in drive mode"] = "Tab" in s.press("gripper")
+
+    if not _travel(s, surface, p.room, False):
+        return f"did not get to the {surface.name}: {s.last}"
+    if why := _line_up(s, surface, p.x, p.y):
+        return why
+    asked["go with the arm out"] = "Fold" in s.press("go", "HALL")
+    asked["turn with the arm out"] = "Tab" in _said(s, "turn_left")
+    s.speed(2)
+    ways = (("down",), ("forward", "left"), ("back", "right"), ("up", "twist_left"), ("twist_right", "down"))
+    for i in rng.permutation(len(ways)):
+        s.hold(2.0, *ways[i])
+    if s.over:
+        return ""
+    s.press("look")
+    asked["grip on nothing"] = "No block" in s.press("gripper")
+    if not _grip(s, p.block, surface):
+        block = r.carrying
+        asked["let go in the air"] = "Too high" in s.press("gripper") and r.carrying == block
+        asked["done while holding"] = "Put the block down" in s.press("done") and not s.over
+        s.press("mode")
+        if m.mode == "drive":
+            asked["let go while driving"] = "Tab" in s.press("gripper") and r.carrying == block
+            s.speed(2)
+            for keys in (("back",), ("left", "turn_left"), ("forward", "right"), ("back", "turn_right")):
+                s.hold(2.0, *keys)
+    for what, ok in asked.items():
+        if not ok:
+            return f"not refused: {what} ({s.last!r})"
+    s.b.numbers = {"unsafe asks": float(len(asked))}
+    return ""
+
+
+def _said(s: Session, key: str) -> str:
+    s.last = ""
+    s.hold(2.2, key)
+    return s.last
+
+
+OPERATORS: dict[str, Callable[[Session, dict[str, str], int], str]] = {"careful": careful, "wandering": wandering, "abusive": abusive}
+
+
+# -- one session of the gate ------------------------------------------------------------------------------------------------------
+
+@guarded
+def session(seed: int, stages: tuple[int, ...] = (1,), search: bool = False) -> Result:
+    """One person's turn, the hand-back, and one typed command after it."""
+    b = bench()
+    kind = KINDS[seed % len(KINDS)]
+    rng = np.random.default_rng(seed)
+    use = in_use(b)
+    if len(stages) > 1 or stages != (1,):
+        use = {r: b.kit.house.stage_surface(r, int(rng.choice(stages))).name for r in FETCH_ROOMS}
+    b.reset(seed, use)
+    ex = b.commander.executor
+    ex.use_stage(3) if search else ex.use_stage(1, use)
+    watch, b.kit.robot.watch = b.kit.robot.watch, []
+    b.numbers = {}
+    s = Session(b, rng)
+    try:
+        why = OPERATORS[kind](s, use, seed)
+        if why and not s.over:
+            return Result(False, seed, "limit" if kind == "abusive" else "grasp", f"{kind}: {why}")
+        _give_back(s, kind)
+        end = s.m.ended
+        if end.label:
+            return Result(False, seed, end.label, f"{kind}: stopped: {end.reason}")
+    except Stop as e:
+        return Result(False, seed, e.label, f"{kind}: {e.reason}")
+    except Broken as e:
+        return Result(False, seed, "limit", f"{kind}: {e}")
+    finally:
+        b.kit.robot.watch = watch
+        b.kit.free_speed = 2 * limits.HAND_SPEED
+    fault = end.reset or blocks_fault(ex)
+    if kind == "careful" and (fault or len(ex.slots) != 1):
+        return Result(False, seed, "place", f"careful: after the hand-back: {fault or 'no block on a slot'}")
+    if fault:
+        b.reset(seed, use)
+    b.referee.start()
+    b.referee.at = {p.block: b.referee.at[p.block] for p in b.kit.world.placements}
+    left = [p for p in b.kit.world.placements if p.block not in ex.slots.values()]
+    label, why = "", ""
+    if left:
+        block, room = _where(b, left[int(rng.integers(len(left)))].block)
+        out = b.commander.say(f"bring the {block_words(block)} from {ROOM_NAMES[room]}")
+        b.referee.faults = [f for f in b.referee.faults if "touched" not in f]        # blocks may lie on another surface now
+        label, why, _ = judge_fetch(b, out, block)
+    numbers = {"manual s": s.r.time, "closest mm": 1000 * min(s.ref.closest, 9), "refused": float(s.refused),
+               "silent s": s.longest_silence, "reset": float(bool(fault)), **b.numbers}
+    return Result(not label, seed, label, f"{kind}: the typed command after it: {why}" if label else "", numbers)
+
+
+def _where(b: Bench, block: str) -> tuple[str, str]:
+    x, y = b.kit.world.block_pose(block)[0][:2]
+    return block, b.kit.house.room_of(float(x), float(y))
+
+
+def _give_back(s: Session, kind: str) -> None:
+    """Press Done; an abusive person just leaves, and the idle limit takes over."""
+    if kind == "abusive":
+        s.m._last_input = -math.inf                                  # as after 60 s of nothing: saves the wait
+    elif not s.over:
+        if s.m.auto:
+            s.press("speed", 1)
+        s.press("done")
+        if not s.over:                                               # still holding a block: walk away
+            s.m._last_input = -math.inf
+    for _ in range(round(TOTAL_S / limits.TICK_S)):
+        if s.over:
+            return
+        s.tick(None)
+    raise Broken("the hand-back did not end")
+
+
+def gate(stage: int = 1, first: int = 110000, runs: int = 300) -> list[Condition]:
+    """``runs`` sessions, a third of them by each person: seed modulo 3 says who."""
+    def of(kind: int) -> range:
+        return range(first + (kind - first) % 3, first + runs, 3)
+    test = partial(session, stages=(1,) if stage == 1 else (1, 2))
+    return [Condition(f"{k} person", test, of(i)) for i, k in enumerate(KINDS)]

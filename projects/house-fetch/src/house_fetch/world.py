@@ -20,6 +20,7 @@ BASE_JOINTS = ("joint_x", "joint_y", "joint_th")
 ARM_JOINTS = tuple(f"joint_{i}" for i in range(1, 8))
 PARK = (-3.0, -3.0)                     # blocks that are not in play wait outside the house
 SETTLE_S = 0.4
+PAD_FACE_M = 0.004 * 2                  # both pads' half thickness: from pad centres to the gap between them
 BLOCK_MASS = 0.05                       # 50 g, as in the plan's gripping trial
 UPRIGHT_COS = math.cos(math.radians(5))
 
@@ -169,6 +170,11 @@ class World:
                 if gb[a] == bid:
                     out.add("hand" if self.is_hand[b] else self.model.geom(b).name or self.model.body(gb[b]).name)
         return out
+
+    def pad_gap(self, d: mujoco.MjData | None = None) -> float:
+        """Distance between the finger pads' faces."""
+        x = (d or self.data).geom_xpos
+        return float(np.linalg.norm(x[self.pads["left"]].mean(0) - x[self.pads["right"]].mean(0))) - PAD_FACE_M
 
     def forbidden(self) -> tuple[int, int] | None:
         """The first pair of shapes touching that must not, or None."""

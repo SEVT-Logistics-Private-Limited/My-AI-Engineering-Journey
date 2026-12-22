@@ -176,7 +176,7 @@ def grip_paths(kit: Kit, surface: Surface, pose: np.ndarray, seen: Seen, q: np.n
             continue
         for lift in lifts(grip):
             try:
-                return grip, there, into, lift, hand_line(kit, into[-1], grip, lift, pose, check=check)
+                return grip, there, into, lift, hand_line(kit, into[-1], grip, lift, pose, check, closed=True)
             except CannotMove:
                 continue
     return None

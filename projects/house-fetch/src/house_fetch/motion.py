@@ -44,10 +44,10 @@ def joint_line(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     return a + (b - a) * np.linspace(0, 1, n + 1)[:, None]
 
 
-def free(kit: Kit, path: np.ndarray, base: np.ndarray | None = None) -> str | None:
-    """The first thing a joint path would touch, or None."""
+def free(kit: Kit, path: np.ndarray, base: np.ndarray | None = None, closed: bool = False) -> str | None:
+    """The first thing a joint path would touch, or None. ``closed``: the fingers will be closed on a block by then."""
     base, block = kit.robot.pose if base is None else base, held(kit)
-    return next((c for q in path if (c := kit.check.clash(base, q, block))), None)
+    return next((c for q in path if (c := kit.check.clash(base, q, block, closed))), None)
 
 
 def joint_path(kit: Kit, start: np.ndarray, goal: np.ndarray, base: np.ndarray | None = None) -> np.ndarray:
@@ -63,7 +63,7 @@ def joint_path(kit: Kit, start: np.ndarray, goal: np.ndarray, base: np.ndarray |
 
 
 def hand_line(kit: Kit, start: np.ndarray, a: Hand, b: Hand, base: np.ndarray | None = None,
-              check: bool = True) -> np.ndarray:
+              check: bool = True, closed: bool = False) -> np.ndarray:
     """Joints along a straight line of the hand, from joints ``start`` at pose ``a``. Raises ``CannotMove``."""
     n = max(2, math.ceil(float(np.linalg.norm(b.pos - a.pos)) / STEP_M),
             math.ceil(abs(b.yaw - a.yaw) / math.radians(5)), math.ceil(abs(b.tilt - a.tilt) / math.radians(5)))
@@ -76,29 +76,43 @@ def hand_line(kit: Kit, start: np.ndarray, a: Hand, b: Hand, base: np.ndarray | 
             raise CannotMove("the arm would have to flip over")
         path.append(q)
     out = np.array(path)
-    if check and (touch := free(kit, out[1:], base)):
+    if check and (touch := free(kit, out[1:], base, closed)):
         raise CannotMove(f"the arm would touch {touch}")
     return out
 
 
+def timed(kit: Kit, path: np.ndarray, speed: float) -> tuple[np.ndarray, np.ndarray]:
+    """(time at top speed, allowed share of top speed) at every point of a joint path: slower where it bends."""
+    hands = np.array([kit.robot.arm.fk(q)[0] for q in path])
+    need = np.array([max(float(np.linalg.norm(p1 - p0)) / speed, float(np.abs(q1 - q0).max()) / limits.JOINT_SPEED, 1e-6)
+                     for (p0, p1), (q0, q1) in zip(pairwise(hands), pairwise(path), strict=True)]) * 1.01
+    when = np.r_[0.0, np.cumsum(need)]
+    bend = np.abs(np.diff(np.diff(path, axis=0) / need[:, None], axis=0)).max(axis=1)
+    rate = np.ones(len(path))
+    rate[1:-1] = np.minimum(1.0, np.sqrt(limits.JOINT_ACCEL * (need[1:] + need[:-1]) / 2 / np.maximum(bend, 1e-9)))
+    rate[0] = rate[-1] = 0.0
+    for i in range(1, len(rate)):
+        rate[i] = min(rate[i], math.sqrt(rate[i - 1] ** 2 + 2 * need[i - 1] / RAMP_S))
+    for i in range(len(rate) - 2, -1, -1):
+        rate[i] = min(rate[i], math.sqrt(rate[i + 1] ** 2 + 2 * need[i] / RAMP_S))
+    return when, rate
+
+
 def play(kit: Kit, path: np.ndarray, speed: float = limits.HAND_SPEED) -> Skill:
-    """Move along a joint path: hand at most ``speed``, joints within their limit, soft at both ends."""
+    """Move along a joint path: hand at most ``speed``, joints within their speed and acceleration limits."""
     r = kit.robot
     r.halt()
     while r.moving():                                             # ends: the brakes always win
         yield
     if len(path) > 1:
-        hands = np.array([r.arm.fk(q)[0] for q in path])
-        need = [max(float(np.linalg.norm(p1 - p0)) / speed, float(np.abs(q1 - q0).max()) / limits.JOINT_SPEED)
-                for (p0, p1), (q0, q1) in zip(pairwise(hands), pairwise(path), strict=True)]
-        when = np.r_[0.0, np.cumsum(need)] * 1.01
-        total, t, rate = when[-1], 0.0, 0.0
+        when, rate = timed(kit, path, speed)
+        total, t = when[-1], 0.0
         while t < total:
-            rate = min(1.0, rate + limits.TICK_S / RAMP_S, max(0.1, math.sqrt(2 * (total - t) / RAMP_S)))
-            t = min(total, t + rate * limits.TICK_S)
             i = min(int(np.searchsorted(when, t, side="right")) - 1, len(path) - 2)
-            span = when[i + 1] - when[i]
-            u = (t - when[i]) / span if span > 1e-9 else 1.0
+            u = (t - when[i]) / (when[i + 1] - when[i])
+            t = min(total, t + max(0.05, math.sqrt((1 - u) * rate[i] ** 2 + u * rate[i + 1] ** 2)) * limits.TICK_S)
+            i = min(int(np.searchsorted(when, t, side="right")) - 1, len(path) - 2)
+            u = (t - when[i]) / (when[i + 1] - when[i])
             r.arm_to(path[i] + min(u, 1.0) * (path[i + 1] - path[i]))
             yield
     r.arm_to(path[-1])
@@ -110,13 +124,13 @@ def play(kit: Kit, path: np.ndarray, speed: float = limits.HAND_SPEED) -> Skill:
     raise CannotMove("the arm did not arrive")
 
 
-def reach(kit: Kit, hand: Hand, speed: float = 2 * limits.HAND_SPEED) -> Skill:
+def reach(kit: Kit, hand: Hand) -> Skill:
     """Go to a hand pose by the shortest joint path that touches nothing."""
     r = kit.robot
     q = r.arm.solve(hand, r.q)
     if q is None:
         raise CannotMove(f"out of the arm's reach at ({hand.x:.2f}, {hand.y:.2f}, {hand.z:.2f})")
-    yield from play(kit, joint_path(kit, r.q, q), speed)
+    yield from play(kit, joint_path(kit, r.q, q), kit.free_speed)
     r.hand = hand
 
 
@@ -144,7 +158,7 @@ def tuck(kit: Kit) -> Skill:
         near = Hand(RETREAT_X, 0.0, now.z, 0.0, max(now.tilt, RETREAT_TILT))
         back = hand_line(kit, r.q, now, near)
         path = np.vstack([back, joint_path(kit, back[-1], TUCK)[1:]])
-    yield from play(kit, path, 2 * limits.HAND_SPEED)
+    yield from play(kit, path, kit.free_speed)
     r.arm_to(TUCK)
     r.hand = None
     yield
