@@ -4,7 +4,7 @@ The full plan, with every task and number, is [docs/PLAN.md](docs/PLAN.md). This
 
 **Rule:** zero failures. One failure stops a gate until it has a cause, a fix and a test ([failures](docs/failures.md)); then the gate starts again from 0 on new seeds.
 
-<!-- status -->
+<!-- status -->**Status, 22 December 2026:** every task of the robot side is built. The release gates are still to be passed.
 
 ## Waiting for others
 

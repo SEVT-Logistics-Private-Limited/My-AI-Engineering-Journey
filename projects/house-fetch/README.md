@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/workflows/house-fetch.yml/badge.svg?branch=main)](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/workflows/house-fetch.yml)
 
-<!-- demo -->
+<img src="assets/house-fetch-demo.gif" width="800" alt="The House Fetch page, playing in a loop: a white robot with one arm stands in the hall of a house. Bring the blue block from the kitchen is typed; the robot drives through the door, picks the blue block up from a table, drives back and puts it on the table in the hall while six steps are ticked off. Make me a cup of tea is refused and nothing moves. Then it fetches the green block from the bed in bedroom 1">
 
 It runs in a physics simulator (MuJoCo) on a normal computer, without a graphics card. It has not run on a real robot.
 
@@ -18,7 +18,7 @@ It runs in a physics simulator (MuJoCo) on a normal computer, without a graphics
 
 ## Results
 
-<!-- results -->
+<!-- results -->The release tests are still running, and none has passed yet: [where they stand](docs/results.md).
 
 ## Try it
 
