@@ -3,7 +3,9 @@
 Skipped where Node, Playwright or Chromium are not installed (the Python CI job): the player needs
 ``npm install playwright`` and a Chromium. It starts the real server (real simulation process, the built-in rule
 planner) on a free port and checks, in the page itself: typing sends no control, the plan appears and says whose it
-is, each step ticks running -> done, and the block ends inside the zone the instruction named.
+is, each step ticks running -> done, and the block ends inside the zone the instruction named. It also plays a whole
+pick-and-place with held keys (the player's own task, no instruction), which run alongside the rest of the suite is
+the loaded machine on which the player used to steer on stale states (docs/engineering-challenges.md #15).
 """
 
 import os
@@ -74,3 +76,11 @@ def test_a_typed_instruction_runs_to_success_on_a_phone_with_the_box_above_the_c
     out = play(server, "touch", "put the cube on the blue pad", "--portrait")
     assert out.returncode == 0, out.stdout + out.stderr
     assert "ALL CHECKS PASSED" in out.stdout and "above the controls" in out.stdout and "inside BLUE_ZONE" in out.stdout
+
+
+def test_the_player_finishes_pick_and_place_with_held_keys(server):
+    time.sleep(7)                       # the previous page's seat is held for 5 s after it closes
+    out = subprocess.run(["node", str(PLAYER), server, "keyboard"], capture_output=True, text=True, timeout=240,
+                         cwd=PROJECT)
+    assert out.returncode == 0, out.stdout + out.stderr
+    assert "keyboard: SUCCESS" in out.stdout

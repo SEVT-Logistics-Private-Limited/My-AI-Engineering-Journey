@@ -57,6 +57,7 @@ const YAW = Math.atan2(0.0 - 0.25, 0.48 - 1.25);
 const KEYS = { forward: "KeyW", back: "KeyS", left: "KeyA", right: "KeyD", up: "KeyE", down: "KeyQ" };
 const XY = ["forward", "back", "left", "right"];
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const STALE_MS = 250;                                   // no state for this long: the view is stale (24 a second when live)
 const flat = (e) => Math.hypot(e[0], e[1]);
 
 function toView([ex, ey, ez]) {                         // robot frame -> as the camera shows it
@@ -87,6 +88,7 @@ function controlsFor(err, thr = 0.005) {               // controls follow the ca
   const page = await ctx.newPage();
   const videoStart = Date.now();
   let state = null, ended = null, scene = null, plan = null, planEnd = null;
+  let stateAt = 0, asked = { level: 0, at: 0 };        // when the newest state arrived; the last speed key pressed
   const aiEnds = [];                                    // the AI's own episode ends (ai mode)
   const log = [];
   const messages = [];                                  // every JSON message the page received (--instruct)
@@ -103,7 +105,7 @@ function controlsFor(err, thr = 0.005) {               // controls follow the ca
       if (m.type === "plan") plan = m;
       if (m.type === "plan_done" || m.type === "plan_error") planEnd = m;
       if (m.type !== "state") messages.push(m);
-      if (m.type === "state") state = m;
+      if (m.type === "state") { state = m; stateAt = Date.now(); }
       if (m.type === "episode_end" && m.driver !== "ai") ended = m;   // the AI's own episodes are not ours
       if (m.type === "episode_end" && m.driver === "ai") aiEnds.push(m);
       if (LOG) log.push({ t: Date.now() - videoStart, in: m });
@@ -272,9 +274,21 @@ function controlsFor(err, thr = 0.005) {               // controls follow the ca
       const before = state.speed;
       await page.locator("#speed-btn").tap();          // cycles 1 -> 2 -> 3 -> 1
       for (let i = 0; i < 20 && state.speed === before; i++) await sleep(25);
-    } else {
+    } else if (asked.level !== level || Date.now() - asked.at > 600) {   // once, then give the state time to show it
+      asked = { level, at: Date.now() };
       await page.keyboard.press(`Digit${level}`);
     }
+  }
+  async function stillAndLow() {                       // before letting go: hands off, and see the hand stop where it is
+    await hold([]);                                     // (a busy browser can act on a released key for a while)
+    let last = null;
+    for (const t0 = Date.now(); Date.now() - t0 < 2000; await sleep(120)) {
+      if (Date.now() - stateAt > STALE_MS) continue;
+      const ee = state.ee;
+      if (last && Math.hypot(ee[0] - last[0], ee[1] - last[1], ee[2] - last[2]) < 0.001) return state.release_ok && state.height < 0.012;
+      last = ee;
+    }
+    return false;
   }
   async function newEpisode() {
     const episode = state.episode;
@@ -309,7 +323,14 @@ function controlsFor(err, thr = 0.005) {               // controls follow the ca
       await sleep(3500);                                // the next episode starts by itself
       continue;
     }
-    const s = state, ee = s.ee, cube = s.cube, goal = s.goal;
+    // Like a person when the picture freezes: let go and wait for a fresh state instead of steering on an old one
+    // (pressing on regardless floods the headless browser with key events, which then stops sending acks).
+    if (Date.now() - stateAt > STALE_MS) {
+      await hold([]);
+      await sleep(40);
+      continue;
+    }
+    const s = state, ee = s.ee, cube = s.cube, goal = s.goal, was = phase;
     let err = [0, 0, 0], thr = 0.005;
     if (phase === "approach") {                         // above the cube, hand open
       await gripper("open");
@@ -328,6 +349,8 @@ function controlsFor(err, thr = 0.005) {               // controls follow the ca
       if (!s.held && ee[2] - cube[2] > 0.03) {          // missed the grasp: open up and try again
         await gripper("open"); phase = "approach";
       } else if (cube[2] > 0.10) phase = "carry";
+    } else if ((phase === "carry" || phase === "lower") && !s.held && cube[2] < 0.03) {
+      await gripper("open"); phase = "approach";        // dropped on the way: pick it up again
     } else if (phase === "carry") {                     // over the goal
       err = [goal[0] - cube[0], goal[1] - cube[1], 0.12 - cube[2]];
       if (SHOT && !shot && flat(err) < 0.03) { shot = true; await page.screenshot({ path: SHOT }); }
@@ -337,11 +360,15 @@ function controlsFor(err, thr = 0.005) {               // controls follow the ca
       err = [goal[0] - cube[0], goal[1] - cube[1], goal[2] - cube[2]];
       thr = 0.004;
       await speed(cube[2] - goal[2] > 0.04 ? 2 : 1);
-      if (s.release_ok && s.height < 0.012) { await hold([]); await sleep(350); await gripper("open"); phase = "retreat"; until = Date.now() + 700; }
+      if (flat(err) > 0.02) phase = "carry";            // drifted off the goal (a late picture): back up and line up again
+      else if (flat(err) < 0.012 && s.release_ok && s.height < 0.012 && await stillAndLow()) {
+        await gripper("open"); phase = "retreat"; until = Date.now() + 700;
+      }
     } else if (phase === "retreat") {
       err = Date.now() < until ? [0, 0, 0.05] : [0, 0, 0];
+      if (Date.now() > until + 2500) phase = "approach";  // no result: the cube rests off the goal, so pick it again
     }
-    await hold(controlsFor(err, thr));
+    await hold(phase === was ? controlsFor(err, thr) : []);   // a new phase steers from the next state
     await sleep(MODE === "touch" ? 50 : 40);
   }
   await hold([]);
