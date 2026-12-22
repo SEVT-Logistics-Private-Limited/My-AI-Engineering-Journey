@@ -12,7 +12,7 @@ from pickplace.planning.client import PlannerClient
 from pickplace.remote.protocol import InstructMsg, parse_client_message
 from pickplace.remote.worker import WorkerHandle
 from test_server import (  # noqa: F401  (the fixture is used by name)
-    FakeWorker, hello, next_frame, next_json, remote, send, serve, sync, wait_until, workers,
+    PATIENT, FakeWorker, hello, next_frame, next_json, remote, send, serve, sync, wait_until, workers,
 )
 
 GREEN = {"action": "PLACE", "location": "GREEN_ZONE"}
@@ -41,9 +41,19 @@ def plans_sent(worker):
 def open_session(client):
     ws = client.websocket_connect("/ws")
     ws.__enter__()
+    client.opened.append(ws)                    # closed by serve() if the test fails first
     hello(ws)
     assert next_json(ws, "role")["role"] == "controller"
     return ws
+
+
+@pytest.mark.timeout(30)
+def test_a_test_that_fails_with_a_page_connected_reports_its_failure_instead_of_hanging(cfg, workers):
+    """TestClient waits for every open WebSocket when it closes, so a failed test that never got to close its own
+    hung until CI's job limit, with the failure that caused it lost."""
+    with pytest.raises(AssertionError, match="the real failure"), serve(quick(cfg), workers) as client:
+        open_session(client)
+        raise AssertionError("the real failure")
 
 
 # ----------------------------------------------------------------- the protocol
@@ -296,10 +306,7 @@ def test_a_second_instruction_while_the_planner_is_thinking_is_refused(cfg, work
 
 
 def test_the_lift_task_takes_no_instructions(cfg, workers):
-    from fastapi.testclient import TestClient
-
-    from pickplace.remote.server import create_app
-    with TestClient(create_app(quick(cfg), task="lift", worker_factory=workers, housekeeping_s=0.02)) as client:
+    with serve(quick(cfg), workers, task="lift") as client:
         ws = open_session(client)
         instruct(ws, "place the block in the green zone")
         assert "does not take instructions" in next_json(ws, "plan_error")["message"]
@@ -311,20 +318,23 @@ def test_end_to_end_an_instruction_moves_the_real_arm_and_the_block_lands_in_the
     """instruct -> planner (fallback rules) -> validated plan -> the real worker process runs the learned skills."""
     c = quick(cfg)
     c = dataclasses.replace(c, remote=dataclasses.replace(c.remote, frame_size=[96, 72]))
-    with serve(c, WorkerHandle) as client:
+    with serve(c, WorkerHandle, **PATIENT) as client:
         ws = open_session(client)
         next_frame(ws, timeout=60)                               # the simulation is up
         instruct(ws, "put the red cube on the purple pad")
         plan = next_json(ws, "plan", timeout=30)
         assert [s["action"] for s in plan["steps"]] == ["FIND", "PICK", "PLACE", "END"] and plan["zone"] == "PURPLE_ZONE"
-        seen = []
-        while True:                                              # step events arrive in order, then the end
-            msg = next_json(ws, "step", timeout=60) if len(seen) < 8 else None
-            if msg is None:
-                break
-            seen.append((msg["index"], msg["status"]))
+        seen, retries = [], []                                   # step events arrive in order, then the end
+        while not seen or seen[-1] != (3, "done"):
+            msg = next_json(ws, "step", timeout=60)
+            if msg["status"] == "running" and seen and seen[-1] == (msg["index"], "running"):
+                retries.append(msg["detail"])                    # the scene is random: some need a second look
+            else:
+                seen.append((msg["index"], msg["status"]))
+            assert msg["status"] != "failed", msg
         assert seen == [(0, "running"), (0, "done"), (1, "running"), (1, "done"), (2, "running"), (2, "done"),
                         (3, "running"), (3, "done")]
+        assert set(retries) <= {"missed: looking again", "trying again"}   # never a silent one
         done = next_json(ws, "plan_done", timeout=60)
         assert done["success"] is True and 0 < done["seconds"] < 60
         end = next_json(ws, "episode_end", timeout=30)
@@ -335,7 +345,7 @@ def test_end_to_end_an_instruction_moves_the_real_arm_and_the_block_lands_in_the
 def test_end_to_end_a_key_press_cancels_the_plan_on_the_real_simulation(cfg):
     c = quick(cfg)
     c = dataclasses.replace(c, remote=dataclasses.replace(c.remote, frame_size=[96, 72]))
-    with serve(c, WorkerHandle) as client:
+    with serve(c, WorkerHandle, **PATIENT) as client:
         ws = open_session(client)
         next_frame(ws, timeout=60)
         instruct(ws, "place the block in the green zone")
@@ -398,6 +408,7 @@ def test_opening_the_page_wakes_the_planner_once_per_keep_warm_period(cfg, worke
         wait_until(lambda: hits == ["/healthz"])
         second = client.websocket_connect("/ws")          # a second page within the period: no second wake-up
         second.__enter__()
+        client.opened.append(second)
         hello(second)
         time.sleep(0.2)                                    # several housekeeping sweeps
         assert hits == ["/healthz"]
