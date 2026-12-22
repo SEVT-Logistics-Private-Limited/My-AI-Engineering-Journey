@@ -10,3 +10,17 @@ Every project here aims for 100%, with no failure left unexplained or unfixed. T
 - Give every failure a stage label (robot: `plan` / `perception` / `grasp` / `place`) and report results broken down by label.
 - On hardware, safety limits (collision, drop, workspace, speed, emergency stop) are enforced in code, never left to a success rate.
 - Report results as measured. Never round 199/200 up to 100%.
+
+## New projects: one plan, one folder
+
+When the user gives an implementation plan for something new, it becomes its own project in `projects/<short-name>/`, set up like `projects/pickplace-abcd/`. Don't add it to an existing project.
+
+- **Before coding:** check the plan against the repository and the lead's direction, and tell the user about gaps. Then build it phase by phase; each phase passes its gate before the next one starts.
+- **Same layout:** `README.md` (short write-up), `ROADMAP.md` (phases and gates), `CLAUDE.md` (project rules), `docs/` (design, results, failures), `src/`, `tests/`, `scripts/`, `config/`. Add `web/`, `deploy/` and `assets/` only when they are needed.
+- **Own CI workflow:** `.github/workflows/<short-name>.yml`, run only when that project changes.
+- **Leave the live projects alone:** import their code, never edit or copy it. One project per PR.
+- **List it once it exists:** a row and a short section in the main README, a row in the root ROADMAP and a line in the repository map.
+
+## Main README: short and simple
+
+It is an overview for someone new. Each project gets one sentence on what it does, a demo, one small table of test results, a few key points and links. Release notes, version history, failure counts and detailed test results go in the project's own README and docs.
