@@ -49,6 +49,9 @@ class ManualReferee:
         self.finger = self.r.finger
         self.peak = Counter()
         self.closest = math.inf
+        # After a takeover the robot may stand 2 cm from a bed as it had parked itself, give or take its position error: then the
+        # person may not bring it closer (H31).
+        self.need = min(KEEP_M, float(self.walls.gaps(np.array([self.w.base_pose()]))[0]))
 
     def step(self) -> None:
         r, w, dt = self.r, self.w, limits.TICK_S
@@ -69,7 +72,8 @@ class ManualReferee:
         if speed > 1e-9 or v[2]:
             gap = float(self.walls.gaps(np.array([w.base_pose()]))[0])
             self.closest = min(self.closest, gap)
-            if gap < KEEP_M - 0.0005:
+            self.need = min(KEEP_M, max(self.need, gap))
+            if gap < self.need - 0.0005:
                 raise Broken(f"{1000 * gap:.0f} mm from a wall or furniture")
         if self.m.mode == "arm" and not r.tucked():
             x, y, z = w.data.site_xpos[w.pinch]
@@ -198,8 +202,15 @@ class Session:
         path = m.route(m.nearest_free(*map(float, self.at[:2])), (x, y), 0.5).xy
         self.speed(1)
         i = still = 0
+        tight = None                                                 # where there was no room to turn: straight on for a while
         for _ in range(round(120 / limits.TICK_S)):
             at = self.at
+            if not r.moving() and "No room to turn" in self.last and tight is None:
+                tight = at[:2].copy()
+                _turn(self, *tight, math.pi / 2 * round(at[2] / (math.pi / 2)))      # square again, and the page says how (H31)
+                continue
+            if tight is not None and np.linalg.norm(at[:2] - tight) > 0.8:
+                tight = None
             still = 0 if r.moving() or "floor marker" not in self.last else still + 1
             if still * limits.TICK_S > 2:                            # it wants to see a floor marker before it goes on
                 return False
@@ -209,7 +220,8 @@ class Session:
                 return True
             dx, dy = path[i] - at[:2]
             held = self.keys(dx, dy, 0.02)
-            if r.where and abs(off := wrap(math.atan2(dy, dx) - at[2])) > math.radians(15):       # its camera looks ahead
+            off = wrap(math.atan2(dy, dx) - at[2])
+            if r.where and tight is None and abs(off) > math.radians(15):       # its camera looks ahead
                 held.add("turn_left" if off > 0 else "turn_right")
             self.tick(held)
             if self.over:
@@ -290,6 +302,23 @@ def _show_a_marker(s: Session, sure: float = LOST_M) -> bool:
     return False
 
 
+def _turn(s: Session, x: float, y: float, heading: float) -> bool:
+    """Turn on the spot. Without the room for it, do what the page says: drive away a little and turn there (H23)."""
+    if s.drive_near(x, y, heading, 0.03, seconds=15):
+        return True
+    turns = np.linspace(0, math.pi / 2, 6)
+    here = s.at[:2]
+    for far in (0.10, 0.20, 0.30, 0.45, 0.60):
+        for a in np.linspace(-math.pi, math.pi, 12, endpoint=False):
+            if s.over or "No room to turn" not in s.last:
+                return False
+            px, py = here[0] + far * math.cos(a), here[1] + far * math.sin(a)
+            if s.m.map.is_free(px, py) and s.m.near.gaps(np.array([[px, py, t] for t in turns])).min() > s.m.keep + 0.01:
+                return (s.drive_near(px, py, None, 0.03, seconds=20) and s.drive_near(px, py, heading, 0.05, seconds=20)
+                        and s.drive_near(x, y, heading, 0.03, seconds=20))
+    return False
+
+
 def _travel(s: Session, surface: Surface, place: str, by_keys: bool) -> bool:
     if s.r.unsure() >= LOST_M and not _show_a_marker(s):
         return False
@@ -303,7 +332,7 @@ def _travel(s: Session, surface: Surface, place: str, by_keys: bool) -> bool:
             if "floor marker" not in s.last or not _show_a_marker(s, 0.05):
                 return False
         # Turn there: closer in there is no room to.
-        return (there and s.drive_near(x, y, None, 0.02) and s.drive_near(x, y, surface.heading, 0.03)
+        return (there and s.drive_near(x, y, None, 0.02) and _turn(s, x, y, surface.heading)
                 and s.drive_near(*surface.approach, surface.heading))
     for _ in range(6):                                               # one press per surface of the room (stage 3)
         said = s.press("go", place)
@@ -333,11 +362,13 @@ def _line_up(s: Session, surface: Surface, x: float, y: float) -> str:
 
 
 def _grip(s: Session, block: str, surface: Surface) -> str:
-    for turn in (0.0, math.pi / 2):                                  # the other way round when the first does not reach
+    ways = [(turn, above) for turn in (0.0, math.pi / 2) for above in (0.18, 0.12)]
+    for turn, above in ways:                                         # the other way round when the first does not reach
+        if above < 0.18 and "lower the hand" not in s.last:          # far away the arm reaches only low: the page says so (H29)
+            continue
         x, y, yaw = s.block(block)
         yaw = yaw - math.copysign(turn, yaw)
-        t = s.m.target
-        above = surface.height + 0.18
+        t, above = s.m.target, surface.height + above
         if not s.hand_to(x - 0.12 * math.sin(t.tilt), y, above, yaw):
             continue
         if s.hand_to(x, y, surface.height + surface.grip_height + 0.0005):
@@ -442,7 +473,11 @@ def abusive(s: Session, use: dict[str, str], seed: int) -> str:
     if s.over:
         return ""
     s.press("look")
-    asked["grip on nothing"] = "No block" in s.press("gripper")
+    said = s.press("gripper")
+    if r.carrying:                                                   # by luck the hand was right round the block
+        s.press("gripper")
+    else:
+        asked["grip on nothing"] = "No block" in said or "At the edge" in said
     if not _grip(s, p.block, surface):
         block = r.carrying
         asked["let go in the air"] = "Too high" in s.press("gripper") and r.carrying == block

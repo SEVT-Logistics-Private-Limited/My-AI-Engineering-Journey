@@ -20,8 +20,12 @@ TURN_IN_M = 0.8                         # start turning to the final heading thi
 ARRIVED_M, ARRIVED_TURN = 0.002, math.radians(0.2)
 SETTLE_LIMIT_S = 12.0
 LOOK_AHEAD_M = 0.25
-SURE = 2 / 3                            # of three standard deviations: with every marker in place the gap is always larger
-LOST_M, LOST_ROOM_M = 0.15, 0.30        # Stage 3: less sure than this it does not set off; more room than this is enough to turn
+# How near something may be: this share of three standard deviations and 1 cm. With every marker in place there is always 9 mm more.
+SURE, SPARE_M = 2 / 3, 0.01
+# Stage 3. Less sure of its place than this the robot does not set off; more room than this is enough to turn; how much less sure
+# it can get while it looks for a marker; and how far it goes for one.
+LOST_M, LOST_ROOM_M, UNSURE_GROWS_M, FAR_SPOT_M = 0.06, 0.30, 0.03, 2.5
+NO_MARKER = "I lost my place and see no floor marker from here"
 LOOK_AROUND = math.radians(40)          # per second
 
 
@@ -42,23 +46,32 @@ def need_tucked(robot: Robot) -> None:
         raise Stop("navigation", "the arm is not tucked")
 
 
-def sure_enough(robot: Robot, house_map: Map) -> None:
-    """Stage 3: never drive on where the robot may be further from its place than the nearest thing is from the robot."""
-    if robot.where and (off := SURE * robot.where.unsure()) > float(house_map.gaps(robot.pose[None])[0]):
-        robot.freeze()
-        raise Stop("navigation", f"sure of its place only to {100 * off:.0f} cm here: no floor marker seen for {robot.where.blind:.0f} m")
+def must_stop(robot: Robot, house_map: Map, path: Path, s: float, v: float, face: float) -> str:
+    """Stage 3: why the robot has to brake now, or ''. It never drives on to where it may be further from its place than the
+    nearest thing is from the robot. Braking takes a while, so it looks that far ahead (H24)."""
+    w = robot.where
+    if w is None:
+        return ""
+    brake, turn = v * v / (2 * ACCEL_ALONG), robot.velocity[2]
+    x, y, a = robot.pose
+    poses = [(x, y, a), (x, y, a + turn * abs(turn) / (2 * limits.TURN_ACCEL))]
+    if brake > 0.01:
+        poses += [(*path.at(s + far)[0], face) for far in (brake / 2, brake)]
+    off = SURE * w.unsure() + SPARE_M
+    return f"sure of its place only to {100 * off:.0f} cm here: no floor marker seen for {w.blind:.0f} m" \
+        if off > float(house_map.gaps(np.array(poses)).min()) else ""
 
 
 def follow(robot: Robot, path: Path, heading: float, house_map: Map | None = None) -> Skill:
     """Drive along a path, facing the way it goes, and end at ``heading``. False if it made no progress for 3 s."""
     need_tucked(robot)
     s, best, still, face = 0.0, math.inf, 0.0, robot.pose[2]
-    settle, v, dv, ending = 0.0, 0.0, ACCEL_ALONG * limits.TICK_S, False
+    settle, v, dv, ending, why = 0.0, 0.0, ACCEL_ALONG * limits.TICK_S, False, ""
     while True:
         p, _, allowed = path.at(s)
         behind = math.hypot(p[0] - robot.pose[0], p[1] - robot.pose[1])
         if s < path.length:                                        # the target keeps to the acceleration limit too
-            v = max(v - dv, 0.0) if behind > OFF_PATH_M else min(max(allowed, 0.02), v + dv)
+            v = max(v - dv, 0.0) if behind > OFF_PATH_M or why else min(max(allowed, 0.02), v + dv)
             s = min(path.length, s + v * limits.TICK_S)
         else:
             v = 0.0
@@ -69,8 +82,13 @@ def follow(robot: Robot, path: Path, heading: float, house_map: Map | None = Non
             face = math.atan2(ahead[1], ahead[0])
         steer(robot, p[0], p[1], face, v * along[0], v * along[1])
         yield
-        if house_map:
-            sure_enough(robot, house_map)
+        if house_map and not why:
+            why = must_stop(robot, house_map, path, s, v, face)
+        if why and v == 0.0:
+            robot.halt()
+            while robot.moving():
+                yield
+            raise Stop("navigation", why)
         # Progress is measured along the route: on a good way out of a room the goal itself gets further away for a while.
         # The target waits for a robot that falls behind, so a blocked robot makes no progress here either.
         left = path.length - s
@@ -147,27 +165,60 @@ def go_to(robot: Robot, house_map: Map, goal: tuple[float, float], heading: floa
     raise Stop("navigation", "no progress, also after planning again")
 
 
-def look_around(robot: Robot, house_map: Map) -> Skill:
-    """Stage 3, after a person has driven: too unsure of its place to drive alone, so turn on the spot until a floor marker
-    is read. False: none in sight, or no room to turn."""
+def find_place(robot: Robot, house_map: Map) -> Skill:
+    """Stage 3, after a person has driven: too unsure of its place to set off alone. First it reads a floor marker: it turns on
+    the spot until it sees one, or goes to where one is in sight (H24). Returns "" when sure, else why not."""
     w = robot.where
     if w is None or w.unsure() < LOST_M:
-        return True
+        return ""
     need_tucked(robot)
-    x, y, start = map(float, robot.pose)
-    room = house_map.gaps(np.array([[x, y, start + a] for a in np.linspace(0, math.pi / 2, 12)])).min()
-    if room < min(w.unsure(), LOST_ROOM_M):
+    if (yield from _look_around(robot, house_map)):
+        return ""
+    for x, y in _in_sight_of_markers(robot, house_map):            # sideways or back, without turning: there may be no room to
+        yield from straight(robot, x, y, float(robot.pose[2]), "navigation", limits.SPEED_BLIND)
+        if (yield from _look_around(robot, house_map)):
+            return ""
+    return NO_MARKER
+
+
+def _room_to_turn(house_map: Map, x: float, y: float) -> float:
+    return float(house_map.gaps(np.array([[x, y, a] for a in np.linspace(0, math.pi / 2, 12)])).min())
+
+
+def _look_around(robot: Robot, house_map: Map) -> Skill:
+    """Turn on the spot, toward the nearest marker, until one is read. False: none in sight, or no room to turn."""
+    w = robot.where
+    x, y, _ = map(float, robot.pose)
+    if (way := w.nearest()) is None or _room_to_turn(house_map, x, y) < min(w.unsure() + UNSURE_GROWS_M, LOST_ROOM_M):
         return False
     turned = 0.0
     while w.unsure() >= LOST_M and turned < 2 * math.pi:
         before = float(robot.pose[2])
-        robot.drive(0.0, 0.0, LOOK_AROUND)
+        robot.drive(0.0, 0.0, math.copysign(LOOK_AROUND, way))
         yield
         turned += abs(wrap(float(robot.pose[2]) - before))
     robot.halt()
     while robot.moving():
         yield
     return w.unsure() < LOST_M
+
+
+def _in_sight_of_markers(robot: Robot, house_map: Map) -> list[tuple[float, float]]:
+    """The nearest spots, straight from here and clear of everything, from where a marker can be read. At most three, one for
+    each marker."""
+    w, (x0, y0, a) = robot.where, map(float, robot.pose)
+    clear, out = w.unsure() + UNSURE_GROWS_M, []
+    here = float(house_map.gaps(robot.pose[None])[0])              # it may stand closer to something than that already
+    for name in sorted({k.name for k in w.markers.values()}):
+        spots = {(x, y) for x, y, _ in w.reading_poses(name)}
+        for x, y in sorted(spots, key=lambda p: math.hypot(p[0] - x0, p[1] - y0)):
+            if (far := math.hypot(x - x0, y - y0)) > FAR_SPOT_M:
+                break
+            way = [(x0 + k * (x - x0), y0 + k * (y - y0), a) for k in np.linspace(0, 1, 2 + int(far / 0.05))[1:]]
+            if _room_to_turn(house_map, x, y) >= clear and float(house_map.gaps(np.array(way)).min()) >= min(clear, here):
+                out.append((far, x, y))
+                break
+    return [(x, y) for _, x, y in sorted(out)[:3]]
 
 
 def dock(robot: Robot, surface: Surface) -> Skill:

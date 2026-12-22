@@ -42,7 +42,7 @@ def _once(kit: Kit, surface: Surface, seen: Seen) -> Skill:
     r = kit.robot
     plan = grip_paths(kit, surface, r.pose.copy(), seen, r.q)
     if plan is None:
-        raise Stop("grasp", "the arm cannot reach the block safely")
+        return "the arm cannot reach the block safely from here"      # the next look lines up again first
     grip, there, into, lift, up = plan
     look = r.hand
     yield from fingers(kit, closed=False)

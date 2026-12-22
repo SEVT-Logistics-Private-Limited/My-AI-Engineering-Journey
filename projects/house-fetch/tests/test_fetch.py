@@ -1,12 +1,16 @@
 """R4 to R7: picking, placing, repairs, and whole commands with the messages the plan promises."""
 
+import math
+
 import numpy as np
 import pytest
 
-from house_fetch import gates, motion, place
+from house_fetch import find, gates, motion, place
 from house_fetch import pick as picking
 from house_fetch.command import AWAY, FULL
 from house_fetch.failures import Stop
+from house_fetch.kit import CLEARANCE_UNSURE_M, from_map
+from house_fetch.perception import Seen
 from house_fetch.robot import run
 
 ONE = ("kitchen_low_table", "bedside_1", "study_table")
@@ -72,9 +76,38 @@ def test_a_missed_grip_looks_again_and_is_reported(bench, kit, monkeypatch):
             yield from real(k, False)
     monkeypatch.setattr(picking, "fingers", slippery)
     s = kit.house.surfaces["kitchen_low_table"]
-    from house_fetch.find import find
-    seen = run(kit.robot, find(kit, s))
+    seen = run(kit.robot, find.find(kit, s))
     run(kit.robot, picking.pick(kit, s, seen))
+    assert kit.robot.carrying == p.block and len(bench.commander.executor.retries) == 1
+
+
+@pytest.mark.parametrize("surface", ["floor_pick", "bedside_1", "study_table"])
+def test_where_to_stand_leaves_room_to_spare(kit, surface):
+    """Blocks on the border of the area, the robot a few millimetres off its place: the pick still works (H27)."""
+    s, rng = kit.house.surfaces[surface], np.random.default_rng(27)
+    x0, y0, x1, y1 = s.spawn
+    with kit.check.keeping(CLEARANCE_UNSURE_M):
+        for x, y in ((x0, y0), (x0, y1), (x1, y0), (x1, y1), (x1, (y0 + y1) / 2), (x0, (y0 + y1) / 2)):
+            for yaw in rng.uniform(-math.pi / 4, math.pi / 4, 3):
+                seen = Seen("RED_BLOCK", x, y, s.height + 0.04, yaw, True, 999)
+                at = np.array(find.stand(s, *find.stance(kit, s, seen)))
+                for dx, dy in ((0.004, 0), (-0.004, 0), (0, 0.004), (0, -0.004)):
+                    pose = at + (dx, dy, math.radians(rng.uniform(-0.3, 0.3)))
+                    ahead, left = from_map(pose, x, y)
+                    q = kit.robot.arm.solve(find.look_hand(s, ahead, ahead, left))
+                    assert find.grip_paths(kit, s, pose, seen, q), (x, y, yaw, dx, dy)
+
+
+def test_a_block_close_to_the_bed_is_fetched():
+    r = gates.fetch(23714, surface="floor_pick", stage=3)
+    assert r.ok, r
+
+
+def test_out_of_reach_it_lines_up_again(bench, kit, monkeypatch):
+    p = gates.at_surface(bench, 10360, "kitchen_low_table")
+    s, real, tries = kit.house.surfaces["kitchen_low_table"], picking.grip_paths, []
+    monkeypatch.setattr(picking, "grip_paths", lambda *a: tries.append(1) or (real(*a) if len(tries) > 1 else None))
+    run(kit.robot, picking.pick(kit, s, run(kit.robot, find.find(kit, s))))
     assert kit.robot.carrying == p.block and len(bench.commander.executor.retries) == 1
 
 
@@ -83,8 +116,7 @@ def test_three_missed_grips_stop_with_grasp(bench, kit, monkeypatch):
     real = picking.fingers
     monkeypatch.setattr(picking, "fingers", lambda k, closed: real(k, False))
     s = kit.house.surfaces["bedside_1"]
-    from house_fetch.find import find
-    seen = run(kit.robot, find(kit, s))
+    seen = run(kit.robot, find.find(kit, s))
     with pytest.raises(Stop, match="3 tries failed") as e:
         run(kit.robot, picking.pick(kit, s, seen))
     assert e.value.label == "grasp" and kit.robot.carrying is None
@@ -92,10 +124,9 @@ def test_three_missed_grips_stop_with_grasp(bench, kit, monkeypatch):
 
 def test_a_block_beside_its_slot_is_placed_again(bench, kit, monkeypatch):
     p = gates.hold(bench, 10362, "kitchen_low_table")
-    from house_fetch.find import stand
     from house_fetch.motion import tuck
     run(kit.robot, tuck(kit))
-    gates.teleport(bench, stand(kit.house.surfaces["drop_table"], 0.0), p.block)
+    gates.teleport(bench, find.stand(kit.house.surfaces["drop_table"], 0.0), p.block)
     real, n = place.release_hand, [0]
 
     def off(k, slot):

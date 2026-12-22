@@ -30,6 +30,14 @@ def test_a_person_takes_over_after_a_safe_stop(fault):
     assert r.ok, r
 
 
+@pytest.mark.timeout(180)
+@pytest.mark.parametrize("seed,fault", [(40401, "slips away"), (40453, "covered lens"), (42003, "slips away"),
+                                        (42045, "pulled out")])                      # H29, H30, H31, H31
+def test_takeovers_that_once_failed(seed, fault):
+    r = checks.takeover(seed, fault=fault)
+    assert r.ok, r
+
+
 @pytest.fixture
 def short(kit):
     """Two seconds: drive a little, turn, close the fingers."""

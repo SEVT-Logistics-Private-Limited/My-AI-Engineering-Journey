@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import copy
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from functools import cached_property
 
 import mujoco
@@ -65,9 +66,22 @@ class Checker:
         self.on_block = self._fingers_on_block()
 
     def keep(self, clearance: float) -> None:
-        w = self.world
-        self.model.geom_margin[w.is_robot] = clearance
-        self.model.body_margin[np.unique(w.model.geom_bodyid[w.is_robot])] = clearance     # the first filter has its own
+        """The arm and what it holds stay this far from everything. Not the body: arm moves can't bring it nearer to anything,
+        and it may stand 2 cm from a bed or a wall (H27)."""
+        w, self.clearance = self.world, clearance
+        arm = w.is_robot & (w.model.geom_bodyid != w.model.body("base_link").id)
+        self.model.geom_margin[arm] = clearance
+        self.model.body_margin[np.unique(w.model.geom_bodyid[arm])] = clearance            # the first filter has its own
+
+    @contextmanager
+    def keeping(self, clearance: float) -> Iterator[None]:
+        """Another clearance for a while."""
+        usual = self.clearance
+        self.keep(clearance)
+        try:
+            yield
+        finally:
+            self.keep(usual)
 
     def _fingers_on_block(self) -> np.ndarray:
         """The finger joints when closed on a block. The tips then reach lower than when they are open (H5)."""

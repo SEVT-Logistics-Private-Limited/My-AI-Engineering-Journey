@@ -27,6 +27,15 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
 | H20 | manual session 21147, in a doorway | navigation | "turn to a floor marker" did not say which way, and the person did nothing | closed |
 | H21 | manual session 21455, beside a bedside table | limit | the hand slid over the table 1 cm lower than allowed | closed |
 | H22 | manual session 21501, counter | grasp | a block held firmly counted as "the fingers did not come to rest" | closed |
+| H23 | **gate M, stage 3**, session 135114, at the drop table | navigation | "drive away a little first", said the page; the scripted person kept turning | closed |
+| H24 | **the same gate run**, sessions 135019, 135112, 135154, 135160 | limit, navigation | the robot set off alone up to 15 cm unsure of its place, then stopped dead on the way | closed |
+| H25 | manual session 38184 | limit | "25 mm off its estimate, but sure to 23 mm": the test took a likely range for a hard limit | closed |
+| H26 | manual session 38174 | limit | back + up + turn held at a block on the edge: the hand crept sideways instead of going up | closed |
+| H27 | Stage 3 floor pick 23714 | grasp | "the arm cannot reach the block safely": a block 9 cm from the bed, and no room to spare in the plan | closed |
+| H28 | manual session 39147 (Stage 2) | limit | 19 mm from a wall's corner instead of 20: the closest point fell between two checked points | closed |
+| H29 | takeover 40401 | grasp | the scripted person ignored "lower the hand first" (its mistake, not the robot's) | closed |
+| H30 | takeover 40453 | limit | stopped dead from 0.2 m/s at the 6 m rule, on a short straight move | closed |
+| H31 | takeovers 42003, 42010, 42017, 42045, manual session 40208 | limit, grasp | three mistakes of the test itself, none of the robot | closed |
 
 ## H1: "bedroom three"
 
@@ -210,3 +219,104 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
   steps in a row with less than 0.02 mm of movement. Typed commands use the same check, so it could have stopped one of them too.
 - **Fix:** at rest means less than 0.2 mm of movement in 0.2 s.
 - **Test:** `test_fetch.py::test_fingers_trembling_on_a_block_are_at_rest`, and the session itself.
+
+## H23: no room to turn
+
+- **What:** the first run of gate M in Stage 3 (commit b15f77c, seeds 135000 on) stopped here. A person drove a block by keys to the drop
+  table and wanted to turn toward it. Unsure of its place by 2.5 cm, the robot had no room to turn there and said "No room to turn here:
+  drive away a little first". The scripted person kept the turn key down for a minute.
+- **Why:** the robot was right and said what to do. As in H20, the scripted person did not do what the page says.
+- **Fix:** it now drives to a spot with room, turns there and comes back.
+- **Test:** the session itself, in `test_manual.py::test_a_person_at_the_controls_with_slipping_wheels`. The gate starts again on new seeds.
+
+## H24: setting off without knowing where it is
+
+- **What:** four wandering sessions of the same gate run. The person had driven round near home, mostly turning, without passing a floor
+  marker. Then "Go to the hall" stopped dead from 0.26 m/s (three times, against the limit of 0.5 m/s² for braking), and a typed command
+  stopped on its way: "sure of its place only to 14 cm here".
+- **Why:** two causes.
+  - The robot set off alone whenever it was less than 15 cm unsure. The rule of H14 then stopped it at the first narrow place.
+  - That rule looked only at where the robot was, not where it would be after braking. So it had to freeze. With the braking fixed, one
+    session still came to 19 mm from a table (20 mm is the least).
+- **Fix:**
+  - Less sure than 6 cm, it reads a marker before it sets off: it turns toward the nearest one, or moves to where one is in sight. At
+    home there is none in sight, because the drop table's marker is under the robot.
+  - The rule looks as far ahead along the route as braking takes, and keeps 1 cm more. It brakes along the route, then stops. On 100
+    normal commands there was always at least 9 mm to spare.
+- **Test:** `test_where.py::test_unsure_of_its_place_it_reads_a_marker_before_it_sets_off`, `::test_without_markers_it_slows_down_and_stops`
+  (now also checks the braking), and the sessions themselves.
+
+## H25: three standard deviations are not a limit
+
+- **What:** on a typed command after a manual session the robot was 25 mm from where it thought it was, and claimed at most 23 mm. It
+  touched nothing and kept its distance; only the referee's own check of the estimate failed.
+- **Why:** the claim is three standard deviations, and the simulated wheels have random jitter. In 3,000 simulated stretches without
+  markers one went past the claim, by 4%. A full Stage 3 gate has tens of thousands of stretches, so a hard limit there fails a perfect
+  robot. The plan has no such rule; it was ours, to catch an estimate that is wrong (H12: 32 mm off, 13 claimed).
+- **Fix:** the referee now fails a run at five standard deviations, and every run reports the largest share of the claim it reached
+  ("of its claim" in the results). H12 would still fail.
+- **Test:** `test_where.py::test_the_claim_is_honest`: over 300 stretches the error stays within the claim but for chance, and is not
+  far below it either.
+
+## H26: creeping instead of going up
+
+- **What:** the person who presses everything held "back", "up" and "turn the hand" with the fingers round a block at the table's edge.
+  Back and turn were refused, rightly. But the hand did not go up either. It crept sideways at 0.2 mm/s for over a minute.
+- **Why:** when the wanted movement is refused, the hand tries one direction at a time and takes the first that works. The camera stood
+  1° off the hand's axis, so "back" had a tiny sideways share. That share was tried before "up", and it worked.
+- **Fix:** up or down is tried first, then the larger sideways direction. A share below a tenth is skipped. The script also expected
+  "No block between the fingers", but here "At the edge: put the hand square over the block first" is the right answer; it takes both now.
+- **Test:** `test_manual.py::test_up_works_when_the_other_keys_held_with_it_do_not`, and session 38174.
+
+## H27: no room to spare beside the bed
+
+- **What:** a block at the edge of the floor area, 9 cm from bed 2. The robot found it, lined up, measured it, and then stopped safely:
+  "the arm cannot reach the block safely".
+- **Why:** where to stand was planned with the hand passing the bed at the smallest allowed distance, to the millimetre. The robot then
+  stood 1 mm differently, and its last look ended 2 cm nearer to the bed than the plan assumed. A check without physics, 100 blocks on
+  each surface with the robot standing a few millimetres off, showed the same weakness at the bedside table (24 of 100) and the study
+  table (5 of 100). There the check counted the robot's body, which stands 2 cm from the bed or the wall on purpose.
+- **Fix:**
+  - Where to stand is chosen with 1 cm more room than needed. Only if that is impossible, with the usual room.
+  - A cube can be held four ways, not two. Half a turn puts the wrist camera on the free side.
+  - The last look is right above the block, where the pick starts.
+  - Where the arm can't reach 12 cm above the grip, it moves in from 8 cm.
+  - The arm's distance rule no longer counts the body, which does not move while the arm works.
+  - If the arm still cannot reach, the robot lines up again and looks again, at most three times, and says so.
+- **After it:** the same check, now with 300 blocks on each surface and half of them on the border: 0 of 1,800 failed.
+- **Test:** `test_fetch.py::test_where_to_stand_leaves_room_to_spare`, `::test_out_of_reach_it_lines_up_again`, and the run itself.
+
+## H28: too close to a corner
+
+- **What:** a person slid past the corner of a wall, and the robot came 19 mm from it. 20 mm is the least.
+- **Why:** before every step the guard checks the way the robot would brake, at 9 points. Past a corner the closest point is in the middle
+  of that way, and it fell between two of the points. The guard saw 1 to 3 mm more room than there was.
+- **Fix:** the movement it chooses is checked again at 64 points.
+- **Test:** `test_manual.py::test_it_keeps_its_distance_when_it_slips_past_a_corner`, and the session itself.
+
+## H29: too high for a far block
+
+- **What:** the block slipped away to the far side of the table and a person took over. "The arm reaches no further at this height: lower
+  the hand first", said the page. The scripted person went on 18 cm above the table and gave up.
+- **Why:** the higher the hand, the less far it reaches. The hint was right; the script knew nothing of it.
+- **Fix:** the scripted person now does what the page says and comes in 12 cm above the table.
+- **Test:** `test_data.py::test_takeovers_that_once_failed`.
+
+## H30: the 6 m stop on a short move
+
+- **What:** the camera's lens was covered, and the robot had driven almost 6 m without a marker. A person took over and pressed "Go to".
+  The robot first moved straight, to a place with a marker, passed the 6 m on the way and stopped dead from 0.2 m/s.
+- **Why:** the braking before the 6 m rule (H24) was only in the code that follows a route, not in the short straight moves.
+- **Fix:** the rule is now in the wheels: the nearer to 6 m, the slower, for every movement. It stops from less than 1 cm/s.
+- **Test:** `test_where.py::test_without_markers_it_slows_down_and_stops`, `test_data.py::test_takeovers_that_once_failed`.
+
+## H31: three mistakes of the test itself
+
+- **"17 mm from a wall or furniture"** (42003, 42010, 42017): the robot had parked itself 2 cm from the bed, as planned, give or take 4 mm
+  of position error. Then a person took over and drove away, and the referee blamed them for the distance at the start. Now the person may
+  not bring it closer than it stood; from 2 cm on, the usual rule holds.
+- **"No room to turn here"** (42045): the scripted person kept turning in the gap between bed and wall until the robot stood crosswise and
+  fitted no way. Now they do what the page says: drive away a little, turn square there, and go straight through.
+- **"Put down the red block"** (40208): the person who presses everything closed the gripper "on nothing", and by luck the hand was right
+  round the block. The robot gripped it, as it should. The script now puts it down and goes on.
+- **Test:** the sessions, in `test_data.py::test_takeovers_that_once_failed` and `test_manual.py`.

@@ -201,6 +201,28 @@ def test_the_arm_never_gets_stuck_stretched_out():
     assert d.m.target.z > t.z + 0.01
 
 
+def test_it_keeps_its_distance_when_it_slips_past_a_corner():
+    """The closest point then lies in the middle of the braking path, not at its end (H28)."""
+    for k in range(8):
+        d = Driver(start=(4.35, 4.10 + 0.012 * k, 1.554))
+        d.press("speed", 1 + k % 2)
+        d.hold(2.0, "back", "left")
+        assert manual.KEEP_M + 0.0025 < d.referee.closest < 0.03
+
+
+def test_up_works_when_the_other_keys_held_with_it_do_not(monkeypatch):
+    """Round a block at the edge, back and turning are refused; held together with up, the hand goes up (H26)."""
+    d = Driver(surface="kitchen_low_table")
+    d.press("mode")
+    d.view = float(d.r.pose[2]) + math.radians(1)
+    d.hold(1.0, "down")
+    d.hold(0.5)
+    real, t = d.m._try, d.m.target
+    monkeypatch.setattr(d.m, "_try", lambda go: "That would push the block off the table" if go[0] < -1e-6 or go[3] else real(go))
+    d.hold(1.0, "back", "twist_left", "up")
+    assert d.m.target.z > t.z + 0.04 and "push the block" in d.said[-1]
+
+
 @pytest.mark.parametrize("n,speed", list(enumerate(manual.TWIST_SPEEDS)))
 def test_twist_speeds(n, speed):
     """Slow is slow for turning the hand too: lining up by eye needs it (H18)."""
@@ -326,14 +348,14 @@ def test_blocks_must_be_where_typed_commands_look():
 
 
 @pytest.mark.timeout(120)
-@pytest.mark.parametrize("seed", [13500, 13501, 13503, 12005, 13055, 13058, 13046, 21455, 21501])
+@pytest.mark.parametrize("seed", [13500, 13501, 13503, 12005, 13055, 13058, 13046, 21455, 21501, 39147])
 def test_a_person_at_the_controls(seed):
     r = operators.session(seed, stages=(1,) if seed in (12005, 21455) else (1, 2))
     assert r.ok, r
 
 
 @pytest.mark.timeout(120)
-@pytest.mark.parametrize("seed", [21006, 21010, 21032, 21132, 21147])
+@pytest.mark.parametrize("seed", [21006, 21010, 21032, 21132, 21147, 135114, 135019, 135112, 135154, 38174, 40208])
 def test_a_person_at_the_controls_with_slipping_wheels(seed):
     r = operators.session(seed, stages=(1, 2), search=True)
     assert r.ok, r

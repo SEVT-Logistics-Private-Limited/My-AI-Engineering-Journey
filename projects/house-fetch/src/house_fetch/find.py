@@ -10,6 +10,7 @@ import math
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from functools import cache
+from itertools import product
 
 import numpy as np
 
@@ -32,8 +33,8 @@ COLS = 150                              # columns used on each side of the middl
 SETTLE_S = 0.2
 BEST_AHEAD_M = 0.38                     # where the hand likes to be when looking
 LIFT_M = 0.10
-BACK_M = 0.12                           # stand back this far before moving in
-STAND_OFF_M = 0.10
+BACK_M = 0.12, 0.08                     # stand back this far before moving in; less where the arm reaches no higher
+SPARE_M = 0.01                          # extra clearance when choosing where to stand
 AIM_FLOOR_M = 0.60                      # nothing stands between robot and block on the floor: roll closer than the stop point
 
 
@@ -131,7 +132,7 @@ def confirm(kit: Kit, surface: Surface, guess: Seen) -> Skill:
         yield from labelled("alignment", shift(kit, surface, *place))
         x, y = from_map(kit.robot.pose, guess.x, guess.y)
         got = []
-        for d in (0.0, 0.02, -0.02):
+        for d in (0.02, -0.02, 0.0):                               # the last one right above it: the pick starts there
             yield from labelled("perception", line(kit, look_hand(surface, x, x, y + d)))
             same = [s for s in (yield from take(kit, surface)) if s.block == guess.block]
             got += same[:1]
@@ -146,13 +147,13 @@ def confirm(kit: Kit, surface: Surface, guess: Seen) -> Skill:
 # -- how to stand and grip ---------------------------------------------------------------------------------------------
 
 def grips(surface: Surface, pose: np.ndarray, seen: Seen) -> Iterator[Hand]:
-    """Hand poses that would grip the block from a base pose, the least turned one first."""
+    """Hand poses that would grip the block from a base pose, the least turned one first. A cube can be held four ways: the
+    camera on the wrist then points another way, which matters beside a bed (H27)."""
     x, y = from_map(pose, seen.x, seen.y)
     yaw = fold_quarter(seen.yaw - pose[2])
     straight = Hand(x, y, surface.height + surface.grip_height, yaw, surface.tilt)
-    yield straight
-    if abs(yaw) > math.radians(35):                               # the other way round is as good
-        yield replace(straight, yaw=yaw - math.copysign(math.pi / 2, yaw))
+    for turns in (0, -1, 1, 2):
+        yield replace(straight, yaw=yaw + turns * math.copysign(math.pi / 2, yaw))
 
 
 def lifts(grip: Hand) -> Iterator[Hand]:
@@ -164,8 +165,8 @@ def lifts(grip: Hand) -> Iterator[Hand]:
 def grip_paths(kit: Kit, surface: Surface, pose: np.ndarray, seen: Seen, q: np.ndarray,
                check: bool = True) -> tuple[Hand, np.ndarray, np.ndarray, Hand, np.ndarray] | None:
     """A complete way to pick from this base pose: (grip, joints to stand back, joints in, lift, joints up), or None."""
-    for grip in grips(surface, pose, seen):
-        back = grip.back(BACK_M)
+    for grip, far in product(grips(surface, pose, seen), BACK_M):
+        back = grip.back(far)
         q0 = kit.robot.arm.solve(back, q)
         if q0 is None:
             continue
@@ -186,19 +187,21 @@ def stance(kit: Kit, surface: Surface, seen: Seen) -> tuple[float, float]:
     """Where to stand for picking a block: (slide, ahead) of the stop point.
 
     Square in front of it if the arm can do it from there; up to 12 cm beside it when it lies turned at the edge of the
-    arm's reach."""
+    arm's reach. The pick must work with room to spare: the robot will stand a little differently (H27)."""
     f, left = to_robot(surface, seen.x, seen.y)
     ahead = max(0.0, f - AIM_FLOOR_M) if surface.height == 0 else 0.0
     room = side_room(kit.house, surface)
     yaw = fold_quarter(seen.yaw - surface.heading)
     side = math.copysign(1.0, yaw) if yaw else 1.0
-    for offset in (0.0, 0.05 * side, 0.10 * side, -0.05 * side, -0.10 * side):
-        slide = min(max(left - offset, room[0]), room[1])
-        if abs(left - slide) > limits.ARM_SIDE_M + 1e-6:
-            continue
-        pose = np.array(stand(surface, slide, ahead))
-        x, y = from_map(pose, seen.x, seen.y)
-        q = kit.robot.arm.solve(look_hand(surface, x, x, y))
-        if q is not None and free(kit, q[None], pose) is None and grip_paths(kit, surface, pose, seen, q):
-            return slide, ahead
+    for spare in (SPARE_M, 0.0):
+        with kit.check.keeping(kit.check.clearance + spare):
+            for offset in (0.0, 0.05 * side, 0.10 * side, -0.05 * side, -0.10 * side):
+                slide = min(max(left - offset, room[0]), room[1])
+                if abs(left - slide) > limits.ARM_SIDE_M + 1e-6:
+                    continue
+                pose = np.array(stand(surface, slide, ahead))
+                x, y = from_map(pose, seen.x, seen.y)
+                q = kit.robot.arm.solve(look_hand(surface, x, x, y))
+                if q is not None and free(kit, q[None], pose) is None and grip_paths(kit, surface, pose, seen, q):
+                    return slide, ahead
     raise Stop("alignment", f"no place to stand from which the block at ({seen.x:.2f}, {seen.y:.2f}) can be picked")

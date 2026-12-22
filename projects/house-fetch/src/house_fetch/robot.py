@@ -21,6 +21,7 @@ from .world import World
 
 TUCK_TOL = math.radians(2.0)
 OPEN, CLOSED = 0.0, 1.0
+CREEP = 0.008                           # m/s from which the wheels may stop at once
 FINGER_S = 0.3                          # time to run the fingers from open to closed
 
 
@@ -156,6 +157,8 @@ class Robot:
             top, turn = limits.SPEED_EMPTY, limits.TURN_EMPTY
         if self.where and self.where.blind > limits.BLIND_SLOW_M:
             top = min(top, limits.SPEED_BLIND)
+        if self.where:                                      # so slow at the end that it stops gently (H24, H30)
+            top = min(top, max(CREEP, math.sqrt(0.8 * max(limits.BLIND_STOP_M - 0.01 - self.where.alone, 0.0))))
         want = np.array(want, float)
         speed = math.hypot(want[0], want[1])
         if speed > top:

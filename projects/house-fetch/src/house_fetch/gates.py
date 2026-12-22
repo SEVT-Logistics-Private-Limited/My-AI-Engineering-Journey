@@ -34,6 +34,9 @@ from .world import Placement, fold_quarter
 ARRIVE_M, ARRIVE_RAD = 0.01, math.radians(1)
 SLOT_M = 0.05
 SLIP_M = 0.01
+# Stage 3: the robot claims to be within three standard deviations of its estimate. One stretch without markers in 3,000 goes past
+# that by chance (docs/failures.md, H25); five mean the estimate is wrong.
+CLAIM_MOST = 5 / 3
 BLOCKS = ("RED_BLOCK", "BLUE_BLOCK", "GREEN_BLOCK")
 
 
@@ -57,13 +60,13 @@ class Referee:
         self.r, self.w = robot, robot.world
         self.last = np.zeros(3)
         self.faults: list[str] = []
-        self.off_m = self.off_turn = self.blind = 0.0                # Stage 3: the estimate against the truth, worst of the run
+        self.off_m = self.off_turn = self.blind = self.share = 0.0   # Stage 3: the estimate against the truth, worst of the run
         robot.watch.append(self)
 
     def start(self) -> None:
         self.last = np.zeros(3)
         self.faults = []
-        self.off_m = self.off_turn = self.blind = 0.0
+        self.off_m = self.off_turn = self.blind = self.share = 0.0
         # blocks in play and the surface each may touch besides the hand and the drop table
         self.at = {p.block: "floor" if p.surface == FLOOR_PICK else p.surface for p in self.w.placements}
 
@@ -85,7 +88,8 @@ class Referee:
             off, turn = gap(r.pose, w.base_pose())
             self.off_m, self.off_turn = max(self.off_m, off), max(self.off_turn, turn)
             self.blind = max(self.blind, r.where.blind)
-            if off > r.where.unsure() + 0.002:
+            self.share = max(self.share, off / (r.where.unsure() + 0.002))
+            if self.share > CLAIM_MOST:
                 self.faults.append(f"{1000 * off:.0f} mm off its estimate, but sure to {1000 * r.where.unsure():.0f} mm")
         for g1, g2 in w.data.contact.geom[:w.data.ncon]:
             for a, b in ((g1, g2), (g2, g1)):
@@ -101,7 +105,8 @@ class Referee:
 
     def estimate(self) -> dict[str, float]:
         """How well the robot knew where it was (Stage 3), for the log of every run."""
-        return {"estimate off mm": 1000 * self.off_m, "off deg": math.degrees(self.off_turn), "blind m": self.blind} if self.r.where else {}
+        return {"estimate off mm": 1000 * self.off_m, "off deg": math.degrees(self.off_turn), "blind m": self.blind,
+                "of its claim": self.share} if self.r.where else {}
 
 
 @dataclass

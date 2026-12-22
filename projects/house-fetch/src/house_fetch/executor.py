@@ -131,6 +131,9 @@ class Executor:
         kit, r = self.kit, self.kit.robot
         room, wanted = steps[0]["location"], steps[1]["object"]
         found, surface, others = None, None, []
+        yield from self._leave()
+        if why := (yield from labelled("navigation", base.find_place(r, kit.map))):
+            raise Stop("navigation", why)
         for s in self.route_order(room):
             self._at("GO_TO", "running", f"driving to {ROOM_NAMES[room]}")
             yield from self._leave()

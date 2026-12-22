@@ -63,7 +63,6 @@ NEAR_HAND_M = 0.09                      # closer than this to the grip point the
 SQUARE_M, SQUARE_TURN = 0.015, math.radians(20)     # there the fingers close only on a block they hold by two faces
 SAY_AGAIN_S = 2.0
 ARM_SURE_M = 0.02                       # Stage 3: the arm unfolds only when the robot knows its place this well
-NO_MARKER = "I lost my place and see no floor marker from here"
 SLOWER = "slower"
 
 
@@ -250,7 +249,8 @@ class ManualControl:
         need = min(self.keep, gaps[0] - 1e-6)
         worst = gaps[1:].reshape(len(tries), -1).min(axis=1)
         for t, w in zip(tries, worst, strict=True):
-            if w >= need and np.any(t):
+            # Slipping past a corner, the closest point can lie between two of the points above: look again, finely (H28).
+            if w >= need and np.any(t) and self.near.gaps(self._braking(self.robot.limited(t), 64)).min() >= need:
                 return t
         return np.zeros(3)
 
@@ -345,12 +345,9 @@ class ManualControl:
         if not r.where:
             return check.clash(r.pose, q, held(self.kit), r.finger > 0.5)
         far = CLEARANCE_UNSURE_M - CLEARANCE_M
-        check.keep(CLEARANCE_M)
-        try:
+        with check.keeping(CLEARANCE_M):
             return next((t for x, y in ((0, 0), (far, 0), (-far, 0), (0, far), (0, -far))
                          if (t := check.clash(r.pose + (x, y, 0), q, held(self.kit), r.finger > 0.5))), None)
-        finally:
-            check.keep(CLEARANCE_UNSURE_M)
 
     def _not_there(self, t: Hand, new: Hand, go: np.ndarray) -> str:
         """Why the hand may not go from ``t`` to ``new``, or ''."""
@@ -670,8 +667,8 @@ class ManualControl:
             while r.moving():
                 yield
             try:
-                if not (yield from base.look_around(r, self.near)):
-                    return lambda: self._say(f"Cannot go there: {NO_MARKER}", True)
+                if why := (yield from base.find_place(r, self.near)):
+                    return lambda: self._say(f"Cannot go there: {why}", True)
                 yield from base.go_to_surface(r, self.map, s)
             except Stop as e:
                 if r.touched:
@@ -702,9 +699,9 @@ class ManualControl:
                 r.freeze()
                 return lambda: self._finish(Ended(False, reason, reset="the arm could not be folded safely"))
             home = self.kit.house.home
-            if not (yield from labelled("navigation", base.look_around(r, self.near))):
-                return lambda: self._finish(Ended(False, reason, reset=f"no way home: {NO_MARKER}"))
             try:
+                if why := (yield from labelled("navigation", base.find_place(r, self.near))):
+                    return lambda: self._finish(Ended(False, reason, reset=f"no way home: {why}"))
                 yield from labelled("navigation", base.go_to(r, self.map, home[:2], home[2]))
             except Stop as e:
                 if r.touched:
@@ -812,11 +809,14 @@ FULL_SHARES = 4                         # the first so many ways of ``_shares`` 
 
 
 def _shares(want: np.ndarray) -> list[np.ndarray]:
-    """The wanted hand velocity, then slower ones, then one direction at a time; at the end none."""
+    """The wanted hand velocity, then slower ones, then one direction at a time (up or down first); at the end none."""
     out = [k * want for k in (1.0, 0.5, 0.2, 0.05)]
-    for i in range(4):
+    sideways = np.abs(want[:2])
+    for i in (2, *np.argsort(-sideways), 3):
         one = np.zeros(4)
         one[i] = want[i]
+        if i < 2 and sideways[i] < 0.1 * sideways.max():           # only the camera's angle: nobody asked for that direction
+            continue
         if want[i] and np.count_nonzero(want) > 1:
             out += [one, 0.3 * one]
     return [*out, np.zeros(4)]

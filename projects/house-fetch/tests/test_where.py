@@ -5,7 +5,7 @@ import math
 import numpy as np
 import pytest
 
-from house_fetch import base, gates, where
+from house_fetch import base, gates, limits, where
 from house_fetch.failures import Stop
 from house_fetch.robot import labelled, run, wrap
 from house_fetch.where import Slip, Where, read
@@ -95,8 +95,13 @@ def test_a_step_with_the_arm_out_never_waits_for_a_turn(bench, kit, house):
 def test_without_markers_it_slows_down_and_stops(bench, kit, house, monkeypatch):
     bench.reset(15002, slip=True)
     monkeypatch.setattr(where, "read", lambda camera: [])
-    r, fast = kit.robot, []
-    r.watch.append(lambda r: fast.append((r.where.blind, math.hypot(*r.velocity[:2]))))
+    r, fast, changes, last = kit.robot, [], [], np.zeros(3)
+
+    def watch(r):
+        fast.append((r.where.blind, math.hypot(*r.velocity[:2])))
+        changes.append(math.hypot(*(r.velocity - last)[:2]) / limits.TICK_S)
+        last[:] = r.velocity
+    r.watch.append(watch)
     try:
         with pytest.raises(Stop, match="sure of its place only to .* cm here: no floor marker seen for") as at_the_door:
             run(r, labelled("navigation", base.go_to_surface(r, kit.map, house.surfaces["bedside_1"])))
@@ -106,9 +111,16 @@ def test_without_markers_it_slows_down_and_stops(bench, kit, house, monkeypatch)
             for _ in range(4):
                 run(r, labelled("navigation", base.go_to(r, kit.map, b, 0.0)))
                 run(r, labelled("navigation", base.go_to(r, kit.map, a, 0.0)))
+        assert np.abs(last).max() < 0.01                             # it brakes in time instead of stopping dead (H24)
+        bench.reset(15002, slip=True, start=(*a, 0.0))
+        r.where.blind = r.where.alone = 5.8
+        with pytest.raises(Stop, match="no floor marker seen for 6 m"):
+            run(r, base.straight(r, *b, 0.0))
+        assert np.abs(last).max() < 0.01                             # on every kind of movement (H30)
     finally:
         r.watch.pop()
     assert at_the_door.value.label == in_the_open.value.label == "navigation"
+    assert max(changes) <= limits.ACCEL + 1e-6
     assert max(v for b, v in fast if b > 3.3) <= 0.2 + 1e-9 and max(v for b, v in fast if b < 3) > 0.4
 
 
@@ -129,3 +141,36 @@ def test_an_empty_room_and_another_colour(seed, house):
     names = tuple(s.name for r in gates.FETCH_ROOMS for s in house.fetch_surfaces(r))
     r = gates.missing(seed, surfaces=names, stage=3)
     assert r.ok, r
+
+
+@pytest.mark.parametrize("start", [None, (4.47, 0.48, 4.71), (3.90, 0.69, 4.11)])
+def test_unsure_of_its_place_it_reads_a_marker_before_it_sets_off(bench, kit, house, monkeypatch, start):
+    """After a person has turned it round and round at home, no marker is in sight: it goes to one first (H24)."""
+    def lose(pose):
+        bench.reset(15003, slip=True, start=pose)
+        w = kit.robot.where
+        w.p[:3, :3] += np.diag([0.02 ** 2, 0.02 ** 2, math.radians(4) ** 2])
+        w.x[:3] += 0.03, -0.02, math.radians(5)
+        kit.robot.pose = w.x[:3].copy()
+        assert kit.robot.unsure() > 0.10
+    lose(start)
+    assert run(kit.robot, base.find_place(kit.robot, kit.map)) == ""
+    far, turned = off(kit)
+    assert kit.robot.unsure() < base.LOST_M and far < 0.02 and turned < math.radians(1.5)
+    monkeypatch.setattr(where, "read", lambda camera: [])
+    lose(start)
+    assert run(kit.robot, base.find_place(kit.robot, kit.map)) == base.NO_MARKER
+
+
+def test_the_claim_is_honest(house):
+    """Long ways on the wheels alone: the error stays within what the robot claims, and the claim is no wild guess (H25)."""
+    rng, shares = np.random.default_rng(5), []
+    for seed in range(300):
+        w = Where(house, (4.4, 0.7, 0.0), lambda: None, seed)
+        true, turn, steps = np.array([4.4, 0.7, 0.0]), rng.uniform(-math.pi, math.pi), int(rng.uniform(60, 400))
+        for _ in range(steps):
+            t = turn / steps
+            true += 0.01 * math.cos(true[2] + t / 2), 0.01 * math.sin(true[2] + t / 2), t
+            w._wheels(*w.slip(0.01, 0.0, t))
+        shares.append(math.hypot(*(true[:2] - w.x[:2])) / w.unsure())
+    assert max(shares) < gates.CLAIM_MOST and np.mean(np.array(shares) > 1) < 0.01 and np.median(shares) > 0.2

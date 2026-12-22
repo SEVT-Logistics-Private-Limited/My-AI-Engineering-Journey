@@ -45,8 +45,8 @@ flowchart LR
 
 1. **Plan.** The sentence goes to the planner (`PLANNER_URL`). No answer in 5 s, or an answer outside the contract: the robot's own rule planner reads it, and the page says so. A refusal moves nothing.
 2. **GO_TO room.** Drive to the first surface to look at. In Stage 3 the order of surfaces is the shortest way round.
-3. **FIND.** Look along the surface: 1 to 4 looks, depending on its width. Then line up with the block and look three times. The looks must agree within a few millimetres.
-4. **PICK.** Fingers 12 cm back, in, close, lift. The grip is checked by finger gap, touch and camera.
+3. **FIND.** Look along the surface: 1 to 4 looks, depending on its width. Then line up with the block and look three times. The looks must agree within a few millimetres. The robot stands where the whole pick works with 1 cm more room than needed (H27).
+4. **PICK.** Fingers 12 cm back, in, close, lift. A cube can be held four ways; the least turned one that has room is used. The grip is checked by finger gap, touch and camera.
 5. **GO_TO hall, PLACE.** Fold the arm, drive at 0.3 m/s, line up with the next free slot, lower to 2 cm, open, look at the result. At most two repairs.
 6. **END.** Drive home. Empty room or another colour: say so, pick nothing, drive home.
 
@@ -54,7 +54,7 @@ flowchart LR
 
 - **The arm sags and lags in the vendored model.** Gravity is compensated, the known delay of the motors is fed forward, and the motors have the inertia of their gears (H4, H6, H15 in [failures.md](failures.md)).
 - **Spare motion.** Seven joints for six directions leave one motion free. By hand it is limited to 10°/s, and the elbow always stays bent 8° (H15, H19).
-- **Unsure of its place.** In Stage 3 the robot carries a number for how far off it may be, at three standard deviations. It keeps that much more distance, slows after 3 m without a marker, and stops after 6 m or as soon as something is nearer than that number (H14).
+- **Unsure of its place.** In Stage 3 the robot carries a number for how far off it may be, at three standard deviations. It keeps that much more distance, slows after 3 m without a marker, and stops after 6 m or before something comes nearer than two thirds of that number and 1 cm (H14). After a person has driven, it first goes and reads a marker if it is more than 6 cm unsure (H24).
 - **Where a marker is.** One 45 cm before every surface and on both sides of every robot door. The camera sees the floor from 0.37 to 1.2 m ahead, so each is read on the way in.
 - **Speed.** One fetch is 45 to 110 s of robot time and takes 5 to 20 s to simulate on one core. Most of that is drawing camera pictures.
 
@@ -69,5 +69,8 @@ These are ours, marked `ours` in the code. Changing one means running the gates 
 | arm more than 3° off: safe stop | `limits.py` | never happens in normal use (at most 0.5°) |
 | motor inertia 0.1 kg m² | `world.py` | the vendored model has none (H15) |
 | wrist turning 15, 30, 45°/s | `manual.py` | follows the chosen speed (H18) |
+| fingers at rest: less than 0.2 mm in 0.2 s | `motion.py` | on a block they tremble by 0.1 mm (H22) |
 | 0.2 m/s after 3 m without a marker | `limits.py` | the plan says "slow down" |
+| 1 cm extra room when choosing where to stand, start 8 cm above the block where 12 is out of reach | `find.py` | the robot stands a few millimetres off (H27) |
+| at most 6 cm unsure before driving off alone | `base.py` | further off it can't pass a door (H24) |
 | wheel jitter 2 mm and 0.2° per metre | `where.py` | the plan says "plus random jitter" |
