@@ -1,0 +1,110 @@
+"""R2: routes keep their distance, the robot follows them within its limits and stops where it should."""
+
+import math
+
+import numpy as np
+import pytest
+
+from house_fetch import base, gates, limits
+from house_fetch.failures import Stop
+from house_fetch.house import House
+from house_fetch.nav import GROW, Map, NoRoute
+from house_fetch.robot import run, wrap
+
+
+@pytest.fixture(scope="module", params=[None, 0.80], ids=["90cm doors", "80cm doors"])
+def house_map(request):
+    return Map(House.load(robot_door_width=request.param))
+
+
+def test_every_surface_has_a_smooth_safe_route(house_map):
+    h = house_map.house
+    for s in list(h.surfaces.values())[1:]:
+        p = house_map.route(h.home[:2], house_map.park(s), limits.SPEED_EMPTY)
+        assert min(house_map.clearance(x, y) for x, y in p.xy) > GROW - 0.01                       # one map cell
+        assert p.speed.max() <= limits.SPEED_EMPTY and p.speed[0] == p.speed[-1] == 0
+        assert np.allclose(p.xy[0], h.home[:2]) and np.allclose(p.xy[-1], house_map.park(s))
+        assert house_map.square_clearance(*s.approach, s.heading) > 0.06
+
+
+def test_route_lengths_are_those_of_the_plan(house):
+    m = Map(house)
+    for name, plan in dict(kitchen_low_table=4.3, bedside_1=8.1, study_table=9.2, counter_south=4.5, bed_1=7.0, floor_pick=7.8).items():
+        s = house.surfaces[name]
+        gap = math.hypot(m.park(s)[0] - s.approach[0], m.park(s)[1] - s.approach[1])
+        assert m.route(house.home[:2], m.park(s), 0.5).length + gap == pytest.approx(plan, abs=0.45), name
+
+
+def test_a_blocked_door_means_no_route(house):
+    m = Map(house, extra=((5.2, 2.4, 5.6, 3.4),))
+    with pytest.raises(NoRoute):
+        m.route(house.home[:2], m.park(house.surfaces["kitchen_low_table"]), 0.5)
+    with pytest.raises(NoRoute, match="too close"):
+        m.route(house.home[:2], (5.4, 1.0), 0.5)
+
+
+@pytest.mark.parametrize("room", ["KITCHEN", "BEDROOM_1", "BEDROOM_2"])
+def test_drive_there_and_back(room):
+    for seed in (10100, 10101):
+        r = gates.drive(seed, room=room)                            # the referee checks every limit on every step
+        assert r.ok, r
+
+
+def test_80_cm_doors():
+    r = gates.drive_narrow(10102)
+    assert r.ok, r
+
+
+def test_no_driving_with_the_arm_out(kit):
+    r = kit.robot
+    r.arm_to(r.q + 0.2)
+    for _ in range(30):
+        r.tick()
+    with pytest.raises(Stop, match="not tucked") as e:
+        run(r, base.go_to(r, kit.map, (3.0, 3.0), 0.0))
+    assert e.value.label == "navigation"
+    r.drive(1.0, 0.0, 1.0)                                          # even when something asks for it directly
+    for _ in range(50):
+        r.tick()
+        assert math.hypot(*r.velocity[:2]) <= limits.SPEED_FINAL + 1e-9 and r.velocity[2] == 0
+
+
+def test_a_blocked_robot_plans_again_once_and_then_stops(kit, monkeypatch):
+    r, plans = kit.robot, []
+    route = kit.map.route
+    monkeypatch.setattr(kit.map, "route", lambda *a: plans.append(1) or route(*a))
+    monkeypatch.setattr(type(r), "_limit_base", lambda self, dt: None)          # the wheels do not turn
+    with pytest.raises(Stop, match="no progress") as e:
+        run(r, base.go_to(r, kit.map, (3.0, 3.0), 0.0))
+    assert e.value.label == "navigation" and len(plans) == 2 and r.time < 3 * 2 * limits.STUCK_S
+
+
+def test_a_contact_stops_the_robot_at_once(kit):
+    from house_fetch.robot import labelled
+    r = kit.robot
+
+    def into_the_wall():
+        while True:
+            r.drive(0.0, -0.5, 0.0)
+            yield
+    with pytest.raises(Stop, match="contact") as e:
+        run(r, labelled("navigation", into_the_wall()))
+    assert e.value.label == "navigation" and "wall" in e.value.reason
+    assert not r.moving() and r.touched
+
+
+def test_a_command_may_not_take_longer_than_its_limit(kit):
+    from house_fetch.robot import wait
+    r = kit.robot
+    r.deadline = r.time + 0.1
+    with pytest.raises(Stop) as e:
+        run(r, wait(5))
+    assert e.value.label == "limit" and r.time < 0.2
+
+
+def test_straight_moves_arrive_within_two_millimetres(kit):
+    r = kit.robot
+    x, y, th = kit.house.home
+    run(r, base.straight(r, x - 0.2, y + 0.1, th))
+    p = kit.world.base_pose()
+    assert math.hypot(p[0] - x + 0.2, p[1] - y - 0.1) < 0.003 and abs(wrap(p[2] - th)) < math.radians(0.3)

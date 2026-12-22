@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "house-fetch"
+version = "0.1.0"
+description = "A wheeled robot (TidyBot, MuJoCo) that fetches blocks from the rooms of a 2BHK house, by typed command or by hand."
+requires-python = ">=3.12"          # MuJoCo 4.2.0 has no wheels for 3.10
+dependencies = ["mujoco==4.2.0", "mink==1.5.0", "daqp", "numpy", "scipy", "opencv-python-headless", "PyYAML", "jsonschema", "httpx"]
+
+[project.optional-dependencies]
+web = ["fastapi", "uvicorn[standard]", "websockets"]
+dev = ["pytest", "pytest-xdist", "pytest-timeout", "ruff"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"house_fetch.planning" = ["spec_v3/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+timeout = 300
+timeout_method = "thread"
+faulthandler_timeout = 240
+
+[tool.ruff]
+line-length = 140
+extend-exclude = ["src/house_fetch/planning/spec_v3"]   # a copy: never edited here
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/house_fetch/planning/sentences.py" = ["E501"]      # word lists and sentence patterns, one per line
