@@ -46,7 +46,7 @@ from .worker import Worker
 log = logging.getLogger("house_fetch.web")
 
 WEB = PROJECT / "web"
-DEFAULT_STAGE = 1
+DEFAULT_STAGE = 3
 COMMAND_GAP_S = 2.0                     # between typed commands or resets of one page
 CONTROL_RATE = 50.0                     # control messages a second from one page; it sends about 10, more when keys change
 SILENT_S = 60.0                         # a page pings every 20 s

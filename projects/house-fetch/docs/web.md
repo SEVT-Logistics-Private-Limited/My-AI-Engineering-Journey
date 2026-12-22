@@ -10,7 +10,7 @@ Then open `http://localhost:8000`.
 
 | Setting | Meaning | Default |
 |---|---|---|
-| `HOUSE_STAGE` | which surfaces blocks may be on: 1, 2 or 3 (with search and slipping wheels) | see `DEFAULT_STAGE` in `server.py` |
+| `HOUSE_STAGE` | which surfaces blocks may be on: 1, 2 or 3 (with search and slipping wheels) | 3 |
 | `PLANNER_URL` | a Plan Spec v3 planner | the robot's own rules |
 | `HOUSE_TOKEN` | pages from other computers must send it: `https://<address>/#token=<token>` | only this computer may connect |
 | `HOUSE_PUBLIC` | `1`: anyone who can reach the server may use it | off |
@@ -40,6 +40,10 @@ Then open `http://localhost:8000`.
 A phone gets a touch stick and buttons, a gamepad the standard layout.
 
 ## Checks
+
+```bash
+HOUSE_STAGE=1 uvicorn --factory house_fetch.web.server:serve --port 8000
+```
 
 ```bash
 node scripts/browser_drive_check.cjs http://127.0.0.1:8000/ pictures/

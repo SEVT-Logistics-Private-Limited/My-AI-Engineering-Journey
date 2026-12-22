@@ -1,6 +1,6 @@
 // Gate M, real browser: the same trip by keyboard, by touch on a phone and by gamepad.
 //
-//   uvicorn --factory house_fetch.web.server:serve --port 8000 &
+//   HOUSE_STAGE=1 uvicorn --factory house_fetch.web.server:serve --port 8000 &        the trip knows the Stage 1 surfaces
 //   node scripts/browser_drive_check.cjs [http://127.0.0.1:8000/] [folder for pictures] [runs]      about 4 minutes for each device
 //   DEVICES=phone,gamepad picks some of the three
 //

@@ -19,7 +19,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: projects/house-fetch
@@ -59,3 +59,5 @@ jobs:
         run: python scripts/record_gate.py --runs 5 --first 37000
       - name: Joint test, rehearsed with the reference planner
         run: python scripts/planner_gate.py --rehearse --per-pair 1 --per-kind 1
+      - name: Known vulnerabilities in the web demo's packages
+        run: pip install -q pip-audit==2.10.1 && pip-audit -r deploy/requirements.txt --require-hashes --disable-pip --progress-spinner off

@@ -309,7 +309,7 @@ class ManualControl:
         spin = go[3] * abs(go[3]) / (2 * TWIST_ACCEL)
         new = replace(t, x=t.x + go[0] * dt, y=t.y + go[1] * dt, z=t.z + go[2] * dt, yaw=t.yaw + go[3] * dt)
         end = replace(new, x=new.x + stop[0], y=new.y + stop[1], z=new.z + stop[2], yaw=new.yaw + spin)
-        if why := self._not_there(t, end, go):
+        if why := self._not_there(t, new, go) or self._not_there(t, end, go):       # a corner can lie between the two
             return why
         q = r.arm.descend(new, r.q, 12, DRIFT_RAD)                 # at most 5 mm away: more rounds would not help
         if q is None:
@@ -360,7 +360,8 @@ class ManualControl:
             return "That would push the block off the table"
         if not (BOX_X[0] <= new.x <= BOX_X[1] and BOX_Y[0] <= new.y <= BOX_Y[1] and new.z <= BOX_Z) and not self._back_in(t, new):
             return "The arm reaches no further here"
-        if new.z < self._lowest(new) - 1e-9 and new.z < t.z + 1e-9 and (go[2] < 0 or t.z >= self._lowest(t) - 1e-9):
+        short = self._lowest(new) - new.z                          # how far below its lowest point here the hand would be
+        if short > 1e-9 and short > self._lowest(t) - t.z - 1e-9:  # never deeper; already below, along or up is fine (H21)
             return "The table is right below" if self.top > 0 else "The floor is right below"
         if abs(new.yaw) > WRIST_MAX and abs(new.yaw) > abs(t.yaw):
             return "The wrist turns no further"

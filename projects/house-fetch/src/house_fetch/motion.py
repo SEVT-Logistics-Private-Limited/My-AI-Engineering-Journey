@@ -19,6 +19,7 @@ RAMP_S = 0.2
 JOINT_JUMP = math.radians(15)           # more than this between two points 1 cm apart is a flip, not a line
 ARRIVED_RAD, ARRIVED_SPEED = math.radians(0.25), math.radians(1.0)
 ARRIVE_LIMIT_S = 2.0
+REST_TICKS, REST_M = 10, 0.0002           # fingers that move less than this in 0.2 s have stopped; on a block they tremble by 0.1 mm (H22)
 # Ways round when the straight joint path would touch something, tried in this order.
 VIA = (READY, READY + [0, -0.45, 0, -0.35, 0, 0.0, 0], READY + [0, -0.8, 0, -0.9, 0, 0.3, 0])
 
@@ -170,12 +171,11 @@ def fingers(kit: Kit, closed: bool) -> Skill:
     """Open or close, and wait until the fingers have stopped."""
     r = kit.robot
     r.fingers(1.0 if closed else 0.0)
-    last, still = None, 0
+    gaps: list[float] = []
     for _ in range(100):
         yield
-        gap = r.finger_gap()
-        still = still + 1 if last is not None and abs(gap - last) < 2e-5 and abs(r.finger - r.finger_want) < 1e-9 else 0
-        last = gap
-        if still >= 5:
+        gaps.append(r.finger_gap())
+        last = gaps[-REST_TICKS:]
+        if abs(r.finger - r.finger_want) < 1e-9 and len(last) == REST_TICKS and max(last) - min(last) < REST_M:
             return
     raise CannotMove("the fingers did not come to rest")

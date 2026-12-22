@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from house_fetch import gates, place
+from house_fetch import gates, motion, place
 from house_fetch import pick as picking
 from house_fetch.command import AWAY, FULL
 from house_fetch.failures import Stop
@@ -48,6 +48,17 @@ def test_messages_when_nothing_can_start(bench, kit):
     ex.slots.clear()
     kit.robot.pose[0] -= 0.5
     assert c.say("bring the red block from the kitchen").message == AWAY
+
+
+def test_fingers_trembling_on_a_block_are_at_rest(bench, kit, monkeypatch):
+    """In the simulator the gap trembles by up to 0.1 mm when the fingers hold a block: they are at rest all the same (H22)."""
+    bench.reset(11111, gates.in_use(bench))
+    gap, n = kit.robot.finger_gap, iter(range(10_000))
+    monkeypatch.setattr(kit.robot, "finger_gap", lambda: gap() + (6e-5 if next(n) % 2 else -6e-5))
+    run(kit.robot, motion.fingers(kit, closed=True))
+    monkeypatch.setattr(kit.robot, "finger_gap", lambda: 0.04 + 0.0001 * (next(n) % 20))                      # moving 5 mm/s
+    with pytest.raises(motion.CannotMove, match="did not come to rest"):
+        run(kit.robot, motion.fingers(kit, closed=False))
 
 
 def test_a_missed_grip_looks_again_and_is_reported(bench, kit, monkeypatch):

@@ -1,6 +1,7 @@
 """Manual control: one test per rule of the safety table in docs/PLAN.md, section 9."""
 
 import math
+from dataclasses import replace
 
 import mujoco
 import numpy as np
@@ -148,6 +149,23 @@ def test_arm_mode_takes_the_tilt_of_the_surface_and_stays_above_it(surface):
     d.hold(2.0, "back", "left")
     d.press("mode")
     assert d.r.tucked() and d.m.mode == "drive"
+
+
+@pytest.mark.parametrize("drift", [0.0, 1e-5])
+def test_the_hand_never_slides_over_furniture_it_is_too_low_for(drift):
+    """Beside the bedside table and lower than its top allows, the hand can't go over it, not even with a trace of an upward
+    speed left from the key before (H21)."""
+    d = Driver(surface="bedside_1")
+    d.press("mode")
+    m, table = d.m, d.kit.house.surfaces["bedside_1"]
+    side = from_map(d.r.pose, d.kit.house.furniture["bedside_1"]["box"][2], table.approach[1])[1] - manual.UNDER_M - 0.002
+    beside = replace(m.target, x=0.42, y=side, z=table.height + 0.04)
+    assert m._top_under(beside, manual.UNDER_M) == 0.0
+    over = replace(beside, y=side + 0.05, z=beside.z + drift)
+    assert "right below" in m._not_there(beside, over, np.array([0.0, 0.2, drift, 0.0]))
+    assert m._not_there(beside, replace(over, z=table.height + 0.06), np.array([0.0, 0.2, 0.2, 0.0])) == ""
+    assert m._not_there(over, replace(over, z=over.z + 0.004), np.array([0.0, 0.0, 0.2, 0.0])) == ""          # up is the way out
+    assert "right below" in m._not_there(over, replace(over, z=over.z - 0.001), np.array([0.0, 0.0, -0.2, 0.0]))
 
 
 def test_the_arm_starts_low_enough_to_reach_the_slots(holding):
@@ -308,9 +326,9 @@ def test_blocks_must_be_where_typed_commands_look():
 
 
 @pytest.mark.timeout(120)
-@pytest.mark.parametrize("seed", [13500, 13501, 13503, 12005, 13055, 13058, 13046])
+@pytest.mark.parametrize("seed", [13500, 13501, 13503, 12005, 13055, 13058, 13046, 21455, 21501])
 def test_a_person_at_the_controls(seed):
-    r = operators.session(seed, stages=(1, 2) if seed > 13000 else (1,))
+    r = operators.session(seed, stages=(1,) if seed in (12005, 21455) else (1, 2))
     assert r.ok, r
 
 

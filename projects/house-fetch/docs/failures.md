@@ -25,6 +25,8 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
 | H18 | browser check on a phone | alignment | the hand turned too fast to line up with a thumb | closed |
 | H19 | manual session 21132, at the counter | grasp | the arm stretched out straight and could not be moved back | closed |
 | H20 | manual session 21147, in a doorway | navigation | "turn to a floor marker" did not say which way, and the person did nothing | closed |
+| H21 | manual session 21455, beside a bedside table | limit | the hand slid over the table 1 cm lower than allowed | closed |
+| H22 | manual session 21501, counter | grasp | a block held firmly counted as "the fingers did not come to rest" | closed |
 
 ## H1: "bedroom three"
 
@@ -189,3 +191,22 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
 - **Fix:** the page says "turn left to the floor marker" (or right, or "drive to a floor marker" if none is near). The scripted person does
   what the page says. If there is no room to turn, the page says "drive away a little first", as before.
 - **Test:** `test_manual.py::test_unsure_of_its_place_the_page_says_which_way_to_turn`, and the session itself.
+
+## H21: a trace of "up" opened the way over the table
+
+- **What:** next to bedside table 1 the hand was 4 cm above the table's height, which is fine beside it. Moving sideways it went on over
+  the table, where 5 cm is the least. It touched nothing.
+- **Why:** the check let a rising hand through, so that "up" always works. A leftover upward speed of 0.013 mm/s from the key before
+  counted as rising.
+- **Fix:** the hand may never get deeper below the lowest point allowed where it is; already below it, only along and up are free. The
+  check now covers the next step as well as the point where the hand would stop, because a corner can lie between the two.
+- **Test:** `test_manual.py::test_the_hand_never_slides_over_furniture_it_is_too_low_for`, and the session itself.
+
+## H22: fingers that hold a block tremble
+
+- **What:** a person gripped the block on the counter. The fingers held it, but after 2 s the robot stopped: "the fingers did not come to
+  rest".
+- **Why:** held between the fingers of a tilted hand, the simulated contact makes the gap tremble by up to 0.1 mm. The check wanted five
+  steps in a row with less than 0.02 mm of movement. Typed commands use the same check, so it could have stopped one of them too.
+- **Fix:** at rest means less than 0.2 mm of movement in 0.2 s.
+- **Test:** `test_fetch.py::test_fingers_trembling_on_a_block_are_at_rest`, and the session itself.
