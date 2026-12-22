@@ -1,0 +1,131 @@
+"""Stage 3: wheels that slip, markers on the floor, and what the robot makes of them."""
+
+import math
+
+import numpy as np
+import pytest
+
+from house_fetch import base, gates, where
+from house_fetch.failures import Stop
+from house_fetch.robot import labelled, run, wrap
+from house_fetch.where import Slip, Where, read
+
+
+def off(kit):
+    now, pose = kit.world.base_pose(), kit.robot.pose
+    return math.hypot(pose[0] - now[0], pose[1] - now[1]), abs(wrap(pose[2] - now[2]))
+
+
+def test_every_surface_and_door_has_a_marker(house):
+    names = [m.name for m in house.markers]
+    assert set(house.surfaces) <= set(names)
+    assert all(names.count(d) >= 2 for d in names if d not in house.surfaces)       # one on each side
+    assert len({m.id for m in house.markers}) == len(house.markers)
+
+
+def test_one_picture_gives_the_place_of_a_marker(bench, kit, house):
+    bench.reset(1, slip=True)
+    poses = [(m, p) for m in house.markers if m.name in house.surfaces
+             for p in list(kit.robot.where.reading_poses(m.name))[:20] if kit.map.is_free(*p[:2])]
+    assert {m.name for m, _ in poses} == set(house.surfaces)
+    for m, (x, y, a) in poses[::4]:
+        a += 0.1
+        bench.reset(1, start=(x, y, a))
+        c, s, dx, dy = math.cos(a), math.sin(a), m.x - x, m.y - y
+        found = {k: (ahead, left, turned) for k, ahead, left, turned in read(kit.floor_camera)}
+        ahead, left, turned = found[m.id]
+        assert math.hypot(ahead - (c * dx + s * dy), left - (-s * dx + c * dy)) < 0.002
+        assert abs(wrap(turned - (m.heading - a))) < math.radians(1.5)
+
+
+def test_the_wheels_are_two_percent_off_each_way():
+    seen = {tuple(round(k, 3) for k in (s.distance, s.turning)) for s in map(Slip, range(40))}
+    assert seen == {(a, b) for a in (0.98, 1.02) for b in (0.98, 1.02)}
+    s, n = Slip(7), 400
+    way = np.array([s(0.01, 0.0, 0.002) for _ in range(n)]).sum(0)
+    assert way[0] == pytest.approx(0.01 * n * s.distance, abs=0.02)
+    assert way[2] == pytest.approx(0.002 * n * s.turning, abs=0.04)
+
+
+def test_the_robot_plans_with_its_own_estimate_and_corrects_it(bench, kit, house):
+    bench.reset(15001, slip=True)
+    s = house.surfaces["study_table"]
+    run(kit.robot, labelled("navigation", base.go_to_surface(kit.robot, kit.map, s)))
+    bench.referee.check()                                    # never further off than it claims, on any step
+    assert bench.referee.off_m > 0.02                        # it was off on the way ...
+    far, turn = off(kit)
+    assert far < 0.01 and turn < math.radians(2)             # ... and is not at the table
+    assert kit.robot.where.names[-1] == "study_table"
+
+
+def test_every_arrival_is_within_a_centimetre():
+    r = gates.arrive(15300)
+    assert r.ok, r
+
+
+def test_one_marker_is_enough_after_a_long_way(house):
+    """H12: 6 degrees off, one reading from the side: the estimate must land where the robot is."""
+    m = house.markers[0]
+    truth = np.array([m.x - 0.9 * math.cos(m.heading + 0.4), m.y - 0.9 * math.sin(m.heading + 0.4), m.heading + 0.2])
+    w = Where(house, (truth[0] + 0.15, truth[1] - 0.10, truth[2] + math.radians(6)), lambda: None, 1)
+    w.p[:3, :3] = np.diag([0.1 ** 2, 0.1 ** 2, math.radians(4) ** 2])
+    c, s, d = math.cos(truth[2]), math.sin(truth[2]), np.array([m.x, m.y]) - truth[:2]
+    assert w._correct(m.id, c * d[0] + s * d[1], -s * d[0] + c * d[1], wrap(m.heading - truth[2]))
+    assert np.linalg.norm(w.x[:2] - truth[:2]) < 0.005
+    assert np.linalg.norm(w.x[:2] - truth[:2]) < w.unsure() < 0.05
+
+
+def test_a_reading_that_cannot_be_right_is_not_believed(house):
+    m = house.markers[0]
+    w = Where(house, (m.x - 0.8, m.y, m.heading), lambda: None, 1)
+    before = w.x.copy()
+    assert not w._correct(m.id, 0.8, 1.5, 0.0)
+    assert np.array_equal(w.x, before)
+    for _ in range(where.CONVINCED + 1):                     # but the same news again and again is
+        done = w._correct(m.id, 0.8, 0.5, 0.0)
+    assert done
+
+
+def test_a_step_with_the_arm_out_never_waits_for_a_turn(bench, kit, house):
+    """H11: a marker read during the step changes the heading it believes; with the arm out it may not turn."""
+    r = gates.fetch(20019, surface="bedside_1", stage=3)
+    assert r.ok, r
+
+
+def test_without_markers_it_slows_down_and_stops(bench, kit, house, monkeypatch):
+    bench.reset(15002, slip=True)
+    monkeypatch.setattr(where, "read", lambda camera: [])
+    r, fast = kit.robot, []
+    r.watch.append(lambda r: fast.append((r.where.blind, math.hypot(*r.velocity[:2]))))
+    try:
+        with pytest.raises(Stop, match="sure of its place only to .* cm here: no floor marker seen for") as at_the_door:
+            run(r, labelled("navigation", base.go_to_surface(r, kit.map, house.surfaces["bedside_1"])))
+        a, b = kit.map.nearest_free(2.2, 2.6), kit.map.nearest_free(3.4, 2.6)
+        bench.reset(15002, slip=True, start=(*a, 0.0))
+        with pytest.raises(Stop, match="no floor marker seen for 6 m") as in_the_open:
+            for _ in range(4):
+                run(r, labelled("navigation", base.go_to(r, kit.map, b, 0.0)))
+                run(r, labelled("navigation", base.go_to(r, kit.map, a, 0.0)))
+    finally:
+        r.watch.pop()
+    assert at_the_door.value.label == in_the_open.value.label == "navigation"
+    assert max(v for b, v in fast if b > 3.3) <= 0.2 + 1e-9 and max(v for b, v in fast if b < 3) > 0.4
+
+
+def test_a_surface_is_entered_only_right_after_its_marker(bench, kit, house, monkeypatch):
+    s = house.surfaces["kitchen_low_table"]
+    bench.reset(15003, slip=True, start=(*kit.map.park(s), s.heading + math.pi))
+    kit.robot.where.blind = 2.0
+    run(kit.robot, base.go_near(kit.robot, kit.map, s))
+    assert kit.robot.where.blind <= where.FRESH_M
+    monkeypatch.setattr(where, "read", lambda camera: [])
+    kit.robot.where.blind = 2.0
+    with pytest.raises(Stop, match="the floor marker of the kitchen low table was not seen"):
+        run(kit.robot, base.go_near(kit.robot, kit.map, s))
+
+
+@pytest.mark.parametrize("seed", [20055, 20061])
+def test_an_empty_room_and_another_colour(seed, house):
+    names = tuple(s.name for r in gates.FETCH_ROOMS for s in house.fetch_surfaces(r))
+    r = gates.missing(seed, surfaces=names, stage=3)
+    assert r.ok, r

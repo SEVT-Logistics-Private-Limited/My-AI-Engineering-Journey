@@ -11,7 +11,7 @@ import sys
 
 from house_fetch import gates, runner
 
-STAGES = {1: gates.stage1, 2: gates.stage2}
+STAGES = {1: gates.stage1, 2: gates.stage2, 3: gates.stage3}
 
 
 def main() -> int:

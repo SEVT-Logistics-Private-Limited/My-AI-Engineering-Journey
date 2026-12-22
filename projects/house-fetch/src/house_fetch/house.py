@@ -6,6 +6,7 @@ Every house, surface and grasp number comes from that file. Units are metres and
 
 from __future__ import annotations
 
+import itertools
 import math
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -67,6 +68,17 @@ class Door:
 
 
 @dataclass(frozen=True)
+class Marker:
+    """A picture on the floor whose place the robot knows (Stage 3)."""
+
+    id: int
+    name: str
+    x: float
+    y: float
+    heading: float                              # of a robot that drives over it to what it is named after
+
+
+@dataclass(frozen=True)
 class House:
     size: tuple[float, float]
     wall_thickness: float
@@ -78,6 +90,8 @@ class House:
     home: tuple[float, float, float]            # x, y, heading: facing the drop table
     block_size: float
     block_types: tuple[str, ...]
+    markers: tuple[Marker, ...] = ()
+    marker_size: float = 0.0
     source: dict[str, Any] = field(repr=False, compare=False, default_factory=dict)
 
     @classmethod
@@ -115,7 +129,8 @@ class House:
                 float(d["grip_height"]["tilted" if tilt else "straight"]), math.radians(look_tilt), float(look_height))
         home = (*map(float, d["home"]), surfaces[DROP].heading)
         house = cls(tuple(map(float, d["size"])), float(d["wall_thickness"]), rooms, doors, furniture, surfaces, slots,
-                    home, float(d["blocks"]["size"]), tuple(d["blocks"]["types"]), d)
+                    home, float(d["blocks"]["size"]), tuple(d["blocks"]["types"]),
+                    _markers(surfaces, doors, float(d["markers"]["before"])), float(d["markers"]["size"]), d)
         problems = validate(house)
         if problems:
             raise BadHouse(problems)
@@ -153,6 +168,24 @@ class House:
                     start = g1
                 out.append(_wall(axis, at, start, b + half, half))
         return [w for w in out if w[2] - w[0] > 1e-6 and w[3] - w[1] > 1e-6]
+
+
+def _markers(surfaces: dict[str, Surface], doors: dict[str, Door], before: float) -> tuple[Marker, ...]:
+    """One before each surface, one on each side of every door the robot uses. The base camera sees about a metre across, so a
+    wide opening gets one per metre: the robot may pass anywhere in it."""
+    out: list[Marker] = []
+    for s in surfaces.values():
+        c, sn = math.cos(s.heading), math.sin(s.heading)
+        edge = min(c * (x - s.approach[0]) + sn * (y - s.approach[1]) for x in s.box[::2] for y in s.box[1::2])
+        out.append(Marker(len(out), s.name, s.approach[0] + c * (edge - before), s.approach[1] + sn * (edge - before), s.heading))
+    for d in doors.values():
+        lanes = round(d.span[1] - d.span[0]) if d.robot else 0
+        for side, lane in itertools.product((-1, 1), range(lanes)):
+            across, along = d.at + side * before, d.span[0] + (d.span[1] - d.span[0]) * (lane + 0.5) / lanes
+            x, y = (across, along) if d.axis == "x" else (along, across)
+            facing = (0.0 if d.axis == "x" else math.pi / 2) + (math.pi if side > 0 else 0.0)
+            out.append(Marker(len(out), d.name, x, y, facing))
+    return tuple(out)
 
 
 def room_at(rooms: dict[str, Box], x: float, y: float) -> str | None:
@@ -220,6 +253,12 @@ def validate(house: House) -> list[str]:
     for d in house.doors.values():
         if d.robot and d.span[1] - d.span[0] < need - 1e-9:
             bad.append(f"door too narrow: {d.name} is {d.span[1] - d.span[0]:.2f} m, the robot needs {need:.2f} m")
+    half = house.marker_size * 2 / 3                                # with its white rim
+    spots = [(f"marker {k.id} ({k.name})", (k.x - half, k.y - half, k.x + half, k.y + half)) for k in house.markers]
+    for i, (n, b) in enumerate(spots):
+        for m, other in [*spots[i + 1:], *((n, f["box"]) for n, f in items)]:
+            if overlap(b, other):
+                bad.append(f"a floor marker is covered: {n} and {m}")
     if len(house.drop_slots) != len(house.block_types):
         bad.append("one drop slot per block is needed")
     for s in house.surfaces.values():

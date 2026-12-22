@@ -50,6 +50,15 @@ def test_drive_there_and_back(room):
         assert r.ok, r
 
 
+def test_from_every_room_to_every_room():
+    b = gates.bench()
+    b.reset(10103)
+    stops = {"K": "kitchen_low_table", "1": "bedside_1", "2": "study_table", "H": "drop_table"}
+    for stop in "K1K2KH121H2HK":                                    # one round over all twelve ways between two rooms
+        run(b.kit.robot, base.go_to_surface(b.kit.robot, b.kit.map, b.kit.house.surfaces[stops[stop]]))
+        b.referee.check()
+
+
 def test_80_cm_doors():
     r = gates.drive_narrow(10102)
     assert r.ok, r

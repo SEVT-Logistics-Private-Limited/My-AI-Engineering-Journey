@@ -2,6 +2,7 @@
 
     python scripts/manual_gate.py                       gate M on the Stage 1 surfaces
     python scripts/manual_gate.py --stage 2 --first N   again on all six surfaces (gate S2)
+    python scripts/manual_gate.py --stage 3 --first N   again with wheels that slip (gate S3)
 
 What each session checks is in ``src/house_fetch/operators.py``.
 """
@@ -16,7 +17,7 @@ from house_fetch import operators, runner
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--stage", type=int, choices=(1, 2), default=1)
+    ap.add_argument("--stage", type=int, choices=(1, 2, 3), default=1)
     ap.add_argument("--runs", type=int, default=300)
     ap.add_argument("--first", type=int, default=110000)
     runner.options(ap)

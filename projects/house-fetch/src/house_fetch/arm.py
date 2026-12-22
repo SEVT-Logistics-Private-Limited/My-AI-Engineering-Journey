@@ -13,7 +13,6 @@ import mink
 import mujoco
 import numpy as np
 
-from . import limits
 from .world import ARM_JOINTS, BASE_JOINTS, ROBOT_XML
 
 # The arm folded over the base, hand down (the model's own "retract" pose). A held block stays within 20 cm of the
@@ -23,6 +22,7 @@ TUCK = np.array([0.0, -0.34906585, 3.14159265, -2.54818071, 0.0, -0.87266463, 1.
 READY = np.array([0.0, 0.25, 3.14159265, -1.15, 0.0, -1.4, 1.57079633])
 POS_TOL_M = 0.0005
 ROT_TOL = math.radians(0.3)
+STOP_MARGIN = math.radians(1)           # no joint is ever told to go onto its hard stop
 SETTLED_RAD = math.radians(0.3)         # the seventh joint is free: a solution counts once it has settled too (H2)
 
 
@@ -76,12 +76,12 @@ class Arm:
         self.model = spec.compile()
         assert self.model.nq == 7, "only the arm joints may be left"
         assert not any(j in ARM_JOINTS for j in BASE_JOINTS)
+        self.model.jnt_range[self.model.jnt_limited > 0] += (STOP_MARGIN, -STOP_MARGIN)
         self.config = mink.Configuration(self.model)
         self.hand = mink.FrameTask("pinch_site", "site", position_cost=10.0, orientation_cost=3.0, lm_damping=1e-4)
         self.posture = mink.PostureTask(self.model, cost=1e-3)
         self.posture.set_target(READY)
         self.stay = [mink.ConfigurationLimit(self.model)]
-        self.slow = [*self.stay, mink.VelocityLimit(self.model, dict.fromkeys(ARM_JOINTS, limits.JOINT_SPEED))]
 
     def fk(self, q: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         self.config.update(np.asarray(q, float))
@@ -97,13 +97,6 @@ class Arm:
         c = (np.trace(r.T @ hand.rot) - 1) / 2
         return float(np.linalg.norm(p - hand.pos)), math.acos(min(1.0, max(-1.0, c)))
 
-    def step(self, q: np.ndarray, hand: Hand) -> np.ndarray:
-        """Joints one control step later on the way to a hand pose, within the joint limits and speeds."""
-        self.config.update(np.asarray(q, float))
-        self._aim(hand)
-        v = mink.solve_ik(self.config, [self.hand, self.posture], limits.TICK_S, "daqp", 1e-6, limits=self.slow)
-        return np.asarray(self.config.integrate(v, limits.TICK_S))
-
     def solve(self, hand: Hand, q0: np.ndarray | None = None) -> np.ndarray | None:
         """Joints for a hand pose, near ``q0`` if possible; None if the arm cannot reach it."""
         starts = [READY, TUCK, READY + [0, 0.5, 0, 0.5, 0, -0.3, 0], READY - [0, 0.5, 0, 0.7, 0, -0.5, 0]]
@@ -112,10 +105,15 @@ class Arm:
                 return q
         return None
 
-    def descend(self, hand: Hand, start: np.ndarray, rounds: int = 120) -> np.ndarray | None:
-        """Joints for a hand pose, found by moving from ``start``; None if that does not arrive."""
+    def descend(self, hand: Hand, start: np.ndarray, rounds: int = 120, drift: float | None = None) -> np.ndarray | None:
+        """Joints for a hand pose, found by moving from ``start``; None if that does not arrive.
+
+        Seven joints for six directions: one motion is left over that does not move the hand. It goes toward READY, at most
+        ``drift`` in one call if that is given. A person's hand moves need that: at the wrist's limit the joints would
+        otherwise jump through that motion at full speed (docs/failures.md, H15)."""
         q = np.asarray(start, float).copy()
         self._aim(hand)
+        self.posture.set_target(READY if drift is None else q + np.clip(READY - q, -drift, drift))
         best, stale = np.inf, 0
         for _ in range(rounds):
             self.config.update(q)

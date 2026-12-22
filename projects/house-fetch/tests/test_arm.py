@@ -93,7 +93,7 @@ def test_the_collision_check_knows_furniture_and_the_held_block(kit):
     down = ("RED_BLOCK", np.array([0.0, 0.0, 0.03]), np.eye(3))
     up = kit.robot.arm.solve(Hand(0.5, 0.0, table.height + 0.10))
     assert kit.check.clash(pose, up, down) is None
-    assert "RED_BLOCK" in kit.check.clash(pose, kit.robot.arm.solve(Hand(0.5, 0.0, table.height + 0.045)), down)
+    assert "RED_BLOCK" in kit.check.clash(pose, kit.robot.arm.solve(Hand(0.5, 0.0, table.height + table.grip_height - 0.002)), down)
 
 
 def test_the_arm_never_moves_faster_than_its_limits(kit):
@@ -175,3 +175,54 @@ def test_the_check_knows_closed_fingers(kit):
     pose = np.array([2.5, 3.0, 0.0])
     assert kit.check.clash(pose, q) is None
     assert "floor" in (kit.check.clash(pose, q, closed=True) or "")
+
+
+def test_a_jolt_does_not_make_the_arm_swing(kit):
+    """H15: one step of full speed in joint 3 with the wrist at its limit made the motors overshoot, and the block flew."""
+    w = kit.world
+    q = np.radians([0, 21.4, 180.6, -38.9, -0.3, -119.7, 90.3])
+    w.data.qpos[w.arm_q] = q
+    mujoco.mj_forward(w.model, w.data)
+    base, off = np.array(w.base_pose()), 0.0
+    jolt = np.radians([27, 3, -57, 4, 24, -1, -14]) * limits.TICK_S
+    for i in range(100):
+        dq = jolt if i % 10 == 0 else -jolt if i % 10 == 1 else np.zeros(7)
+        w.advance(np.r_[base, np.zeros(3), q, dq, 1.0])
+        q = q + dq
+        off = max(off, float(np.abs(w.data.qpos[w.arm_q] - q).max()))
+    assert math.degrees(off) < 1.0
+    assert np.abs(w.data.qvel[w.arm_v]).max() < math.radians(5)
+
+
+def test_no_joint_is_told_to_go_onto_its_hard_stop(arm, kit):
+    m = kit.world.model
+    for name, q in {"tuck": TUCK, "ready": READY, "wrist": arm.descend(Hand(0.42, 0.0, 0.87, 0.0, 0.0), READY)}.items():
+        for j, a in zip(arm_joints(m), q, strict=True):
+            if m.jnt_limited[j]:
+                assert m.jnt_range[j][0] + math.radians(0.9) < a < m.jnt_range[j][1] - math.radians(0.9), name
+
+
+def arm_joints(m):
+    return [m.joint(f"joint_{i}").id for i in range(1, 8)]
+
+
+def test_by_hand_the_spare_motion_is_slow(arm):
+    """At the wrist's limit the joints may not jump through the one motion that leaves the hand where it is (H15)."""
+    q = arm.descend(Hand(0.42, 0.0, 0.86, 0.0, 0.0), READY)
+    q = q + np.radians([3, 0, -6, 0, 3, 0, 0])                         # away from where the solver likes to be
+    q = arm.descend(Hand(*arm.fk(q)[0], 0.0, 0.0), q, drift=0.0)
+    drift = math.radians(10) * limits.TICK_S
+    for i in range(1, 6):
+        new = arm.descend(Hand(0.42 + 0.001 * i, 0.0, 0.86, 0.0, 0.0), q, 12, drift)
+        if new is None:
+            return
+        assert np.abs(new - q)[[0, 2, 4]].max() < 3 * drift
+        q = new
+
+
+def test_an_arm_that_is_not_where_it_was_told_to_be_stops_the_robot(kit):
+    r = kit.robot
+    r.tick()
+    kit.world.data.qpos[kit.world.arm_q[3]] += math.radians(5)
+    with pytest.raises(Stop, match="degrees from where it was told to be"):
+        r.tick()

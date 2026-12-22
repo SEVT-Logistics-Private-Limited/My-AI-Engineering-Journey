@@ -25,10 +25,14 @@ TURN_EMPTY = math.radians(60)
 TURN_CARRY = math.radians(30)
 TURN_ACCEL = math.radians(120)          # ours: the plan gives no value
 STUCK_S = 3.0
+BLIND_SLOW_M = 3.0                      # Stage 3: no floor marker for this far, drive slowly
+BLIND_STOP_M = 6.0                      # and for this far, stop
+SPEED_BLIND = 0.2                       # ours
 
 # the arm
 JOINT_SPEED = math.radians(60)
 JOINT_ACCEL = math.radians(200)         # ours: more than this and the real joints leave the path (docs/failures.md, H6)
+ARM_OFF_MAX = math.radians(3)           # ours: the real joints further than this from where they were told to be: safe stop
 HAND_SPEED = 0.24
 HAND_ACCEL = 1.2                        # ours: by hand, full speed after 0.2 s
 ARM_SIDE_M = 0.12                       # sideways offset the arm takes after the base has lined up

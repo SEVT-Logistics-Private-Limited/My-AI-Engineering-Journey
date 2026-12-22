@@ -5,6 +5,7 @@ One draw gives both pictures. Rendering is slow on a CPU (about 70 ms), so skill
 
 from __future__ import annotations
 
+import functools
 import math
 from dataclasses import dataclass
 
@@ -33,6 +34,13 @@ class Picture:
         return self.eye + local @ self.axes.T
 
 
+@functools.cache
+def _graphics() -> mujoco.GLContext:
+    """One for the whole process. MuJoCo frees an old camera's pictures in whichever context is active, so with one context
+    per camera an old robot that Python cleans up could blind a new one (docs/failures.md, H17)."""
+    return mujoco.GLContext(WIDTH, HEIGHT)
+
+
 class Camera:
     """Takes pictures with one of the robot's cameras. Needs MUJOCO_GL=egl or osmesa when there is no screen."""
 
@@ -40,12 +48,10 @@ class Camera:
         self.robot, self.size = robot, size
         m = robot.world.model
         self.id = m.camera(name).id
-        self.gl = mujoco.GLContext(*size)
-        self.gl.make_current()
+        _graphics().make_current()
         self.scene = mujoco.MjvScene(m, maxgeom=300)
         self.option = mujoco.MjvOption()
         self.context = mujoco.MjrContext(m, mujoco.mjtFontScale.mjFONTSCALE_100)
-        mujoco.mjr_setBuffer(mujoco.mjtFramebuffer.mjFB_OFFSCREEN, self.context)
         self.view = mujoco.MjvCamera()
         self.view.type, self.view.fixedcamid = mujoco.mjtCamera.mjCAMERA_FIXED, self.id
         self.rect = mujoco.MjrRect(0, 0, *size)
@@ -55,7 +61,8 @@ class Camera:
 
     def take(self) -> Picture:
         world, (w, h) = self.robot.world, self.size
-        self.gl.make_current()
+        _graphics().make_current()
+        mujoco.mjr_setBuffer(mujoco.mjtFramebuffer.mjFB_OFFSCREEN, self.context)
         mujoco.mjv_updateScene(world.model, world.data, self.option, None, self.view,
                                mujoco.mjtCatBit.mjCAT_ALL, self.scene)
         self.scene.flags[mujoco.mjtRndFlag.mjRND_SHADOW] = 0
@@ -77,6 +84,13 @@ class Camera:
         eye = r @ (d.cam_xpos[self.id] - [base[0], base[1], 0]) + [self.robot.pose[0], self.robot.pose[1], 0]
         return eye, r @ d.cam_xmat[self.id].reshape(3, 3)
 
+    def mount(self) -> tuple[np.ndarray, np.ndarray]:
+        """Where the camera sits on the robot: position and axes (columns: right, up, backwards), seen from its middle."""
+        d, (x, y, th) = self.robot.world.data, self.robot.world.base_pose()
+        c, s = math.cos(th), math.sin(th)
+        r = np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]])
+        return r @ (d.cam_xpos[self.id] - [x, y, 0]), r @ d.cam_xmat[self.id].reshape(3, 3)
+
     def close(self) -> None:
+        _graphics().make_current()
         self.context.free()
-        self.gl.free()

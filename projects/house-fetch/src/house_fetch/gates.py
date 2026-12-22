@@ -57,11 +57,13 @@ class Referee:
         self.r, self.w = robot, robot.world
         self.last = np.zeros(3)
         self.faults: list[str] = []
+        self.off_m = self.off_turn = self.blind = 0.0                # Stage 3: the estimate against the truth, worst of the run
         robot.watch.append(self)
 
     def start(self) -> None:
         self.last = np.zeros(3)
         self.faults = []
+        self.off_m = self.off_turn = self.blind = 0.0
         # blocks in play and the surface each may touch besides the hand and the drop table
         self.at = {p.block: "floor" if p.surface == FLOOR_PICK else p.surface for p in self.w.placements}
 
@@ -79,6 +81,12 @@ class Referee:
             self.faults.append("drove with the arm out")
         self.last = v.copy()
         w = self.w
+        if r.where:
+            off, turn = gap(r.pose, w.base_pose())
+            self.off_m, self.off_turn = max(self.off_m, off), max(self.off_turn, turn)
+            self.blind = max(self.blind, r.where.blind)
+            if off > r.where.unsure() + 0.002:
+                self.faults.append(f"{1000 * off:.0f} mm off its estimate, but sure to {1000 * r.where.unsure():.0f} mm")
         for g1, g2 in w.data.contact.geom[:w.data.ncon]:
             for a, b in ((g1, g2), (g2, g1)):
                 if w.is_block[a] and not w.is_hand[b]:
@@ -91,6 +99,10 @@ class Referee:
         if self.faults:
             raise Broken(self.faults[0])
 
+    def estimate(self) -> dict[str, float]:
+        """How well the robot knew where it was (Stage 3), for the log of every run."""
+        return {"estimate off mm": 1000 * self.off_m, "off deg": math.degrees(self.off_turn), "blind m": self.blind} if self.r.where else {}
+
 
 @dataclass
 class Bench:
@@ -102,9 +114,9 @@ class Bench:
     numbers: dict[str, float] = field(default_factory=dict)          # extra measurements of the test being run
 
     def reset(self, seed: int, use: dict[str, str] | None = None, start: tuple | None = None, believed: tuple | None = None,
-              empty: tuple[str, ...] = ()) -> list[Placement]:
+              empty: tuple[str, ...] = (), slip: bool = False) -> list[Placement]:
         blocks = self.kit.world.reset(seed, use, arm=TUCK, start=start, empty=empty)
-        self.commander.executor.new_world()
+        self.commander.executor.new_world(seed if slip else None)
         if believed:
             self.kit.robot.reset(believed)
         self.referee.start()
@@ -325,14 +337,15 @@ def fetch(seed: int, surface: str, stage: int = 1) -> Result:
     b = bench()
     ex = b.commander.executor
     use = in_use(b, surface)
-    blocks = b.reset(seed, use)
+    blocks = b.reset(seed, use, slip=stage == 3)
     ex.use_stage(3) if stage == 3 else ex.use_stage(stage, use)
     p = next(x for x in blocks if x.surface == surface)
     rng = np.random.default_rng(seed)
     name = block_words(p.block if rng.random() < 0.75 else "ANY_BLOCK")
     out = b.commander.say(f"bring the {name} from {ROOM_NAMES[p.room]}")
     label, why, off = judge_fetch(b, out, p.block)
-    return Result(not label, seed, label, why, {"slot mm": off, "s": out.seconds, "recovered": float(out.kind == "recovered")})
+    return Result(not label, seed, label, why, {"slot mm": off, "s": out.seconds, "recovered": float(out.kind == "recovered"),
+                                                **b.referee.estimate()})
 
 
 @guarded
@@ -344,7 +357,7 @@ def missing(seed: int, surfaces: tuple[str, ...], stage: int = 1, kind: str = "b
     surface = surfaces[seed % len(surfaces)]
     room, use = b.kit.house.surfaces[surface].room, in_use(b, surface)
     empty = kind == "empty" or (kind == "both" and rng.random() < 0.5)
-    blocks = b.reset(seed, use, empty=(room,) if empty else ())
+    blocks = b.reset(seed, use, empty=(room,) if empty else (), slip=stage == 3)
     ex.use_stage(3) if stage == 3 else ex.use_stage(stage, use)
     there = next((p for p in blocks if p.room == room), None)
     asked = str(rng.choice([x for x in BLOCKS if there is None or x != there.block]))
@@ -358,7 +371,7 @@ def missing(seed: int, surfaces: tuple[str, ...], stage: int = 1, kind: str = "b
     if moved := [n for n, x in before.items() if np.linalg.norm(w.block_pose(n)[0] - x) > 0.001]:
         return Result(False, seed, "grasp", f"moved {moved}")
     why = judge_home(b)
-    return Result(not why, seed, "navigation" if why else "", why, {"s": out.seconds})
+    return Result(not why, seed, "navigation" if why else "", why, {"s": out.seconds, **b.referee.estimate()})
 
 
 REFUSALS = (*sentences.KINDS, "not or except", "no block named", "from the hall", "two colours", "blank", "too long",
@@ -426,7 +439,7 @@ def mixed(seed: int, stages: tuple[int, ...] = (1,), search: bool = False) -> Re
     rng = np.random.default_rng(seed)
     h, w, ex = b.kit.house, b.kit.world, b.commander.executor
     use = {r: h.stage_surface(r, int(rng.choice(stages))).name for r in FETCH_ROOMS}
-    room_of = {p.room: p.block for p in b.reset(seed, use)}
+    room_of = {p.room: p.block for p in b.reset(seed, use, slip=search)}
     ex.use_stage(3) if search else ex.use_stage(1, use)
     numbers = {"fetched": 0.0, "refused": 0.0, "nothing": 0.0, "recovered": 0.0, "slot mm": 0.0, "s": 0.0}
     for n in range(EPISODE):
@@ -514,3 +527,43 @@ def stage2(first: int = 120000, first_mixed: int = 193000, runs: int = 300, long
     return [*[Condition(f"full command, {s}", partial(fetch, surface=s), range(first + i * runs, first + (i + 1) * runs))
               for i, s in enumerate(names)],
             Condition("mixed over six surfaces", partial(mixed, stages=(1, 2)), range(first_mixed, first_mixed + n), EPISODE)]
+
+
+# -- Stage 3 -----------------------------------------------------------------------------------------------------------------
+
+NEAR_M, NEAR_RAD = 0.01, math.radians(2)
+TOUR = 3                                # surfaces per run
+
+
+@guarded
+def arrive(seed: int) -> Result:
+    """With wheels that slip: drive to surface after surface. How far is the robot from where it thinks it is at each?"""
+    b = bench()
+    kit, r, rng = b.kit, b.kit.robot, np.random.default_rng(seed)
+    b.reset(seed, slip=True)
+    off = turn = 0.0
+    for name in rng.permutation(list(kit.house.surfaces))[:TOUR]:
+        s = kit.house.surfaces[str(name)]
+        run(r, labelled("navigation", base.go_to_surface(r, kit.map, s)))
+        d, a = gap(kit.world.base_pose(), (*s.approach, s.heading))
+        off, turn = max(off, d), max(turn, a)
+    b.referee.check()
+    ok = off <= NEAR_M and turn <= NEAR_RAD
+    return Result(ok, seed, "" if ok else "navigation", "" if ok else f"{1000 * off:.1f} mm and {math.degrees(turn):.1f} deg off",
+                  {"stop mm": 1000 * off, "stop deg": math.degrees(turn), "s": r.time, **b.referee.estimate()})
+
+
+def stage3(first: int = 130000, first_mixed: int = 196000, runs: int = 300, long: int = 3000) -> list[Condition]:
+    h = House.load()
+    names = tuple(s.name for r in FETCH_ROOMS for s in h.fetch_surfaces(r))
+    todo: list[tuple[str, Callable[..., Result], int]] = [
+        ("position at every surface", arrive, math.ceil(runs / TOUR)),
+        *[(f"search, block on {s}", partial(fetch, surface=s, stage=3), runs) for s in names],
+        ("room with no block", partial(missing, surfaces=names, stage=3, kind="empty"), runs),
+        ("room with another colour", partial(missing, surfaces=names, stage=3, kind="colour"), runs)]
+    out, at = [], first
+    for name, test, n in todo:
+        out.append(Condition(name, test, range(at, at + n), TOUR if test is arrive else 1))
+        at += n
+    n = math.ceil(long / EPISODE)
+    return [*out, Condition("mixed: everything", partial(mixed, stages=(1, 2), search=True), range(first_mixed, first_mixed + n), EPISODE)]

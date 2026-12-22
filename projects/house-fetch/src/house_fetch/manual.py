@@ -18,15 +18,16 @@ from dataclasses import asdict, dataclass, replace
 import numpy as np
 
 from . import base, limits
-from .arm import Hand
+from .arm import READY, Hand
 from .executor import ROOM_NAMES, Executor, block_words
 from .failures import CannotMove, Lost, Stop, Touched, Trouble
 from .house import DROP, FETCH_ROOMS, Surface
-from .kit import from_map, to_map
+from .kit import CLEARANCE_M, CLEARANCE_UNSURE_M, FREE_SPEED, from_map, to_map
 from .motion import fingers, hand_line, hand_now, held, joint_path, line, play, reach, tuck
 from .nav import Map
 from .perception import held_block
 from .robot import Runner, Skill, labelled, wait
+from .world import fold_quarter
 
 MOVES = {"forward": (1, 0), "back": (-1, 0), "left": (0, 1), "right": (0, -1)}
 TURNS = {"turn_left": 1, "turn_right": -1}
@@ -49,13 +50,18 @@ LAG_S = 0.02                            # the wheels react this much later (meas
 RELEASE_M = 0.02                        # the gripper opens only this close above a surface
 # The box in front of the robot in which the hand may move, and where it goes when Arm mode starts.
 BOX_X, BOX_Y, BOX_Z = (0.28, 0.70), (-0.32, 0.32), 1.12
-START_X, START_ABOVE = 0.42, 0.28
+START_X, START_ABOVE = 0.42, (0.28, 0.24, 0.20, 0.16)    # the first of these heights with room to move ahead, up to ROOMY_X
+ROOMY_X = 0.55
+DRIFT_RAD = math.radians(10) * limits.TICK_S         # the arm's spare motion, by hand: at most 10 degrees a second
 UNDER_M = 0.09                          # the open gripper is this wide around the grip point
 BLOCK_M = 0.029                         # a block turned any way, from its centre
 LOW_X, LOW_Z = 0.42, 0.20               # near the floor the hand stays this far ahead: a pushed block must not meet the base
 PUSH_M = 0.04                           # nor may one be pushed over the near edge of a table
 NEAR_HAND_M = 0.09                      # closer than this to the grip point the hand may be pushing it
+SQUARE_M, SQUARE_TURN = 0.015, math.radians(20)     # there the fingers close only on a block they hold by two faces
 SAY_AGAIN_S = 2.0
+ARM_SURE_M = 0.02                       # Stage 3: the arm unfolds only when the robot knows its place this well
+NO_MARKER = "I lost my place and see no floor marker from here"
 SLOWER = "slower"
 
 
@@ -113,6 +119,9 @@ class ManualControl:
         self._blocks: list[tuple[float, float, float, float]] = []
         self.near, self.map = self._walls, self.kit.map
         self._say("You are driving")
+        r = self.robot
+        if not r.tucked() or (r.finger > 0 and not r.carrying):     # taking over after a safe stop, wherever that was
+            self._start(self._labelled("grasp", self._from_here()), "getting the arm ready")
 
     # -- one step --------------------------------------------------------------------------------------------------------
 
@@ -161,6 +170,8 @@ class ManualControl:
                     after()
             return
         label = "carry" if r.carrying else "navigation" if self.mode == "drive" else "grasp"
+        if r.where:                                                # a person sees the room: no safe stop for want of markers
+            r.where.alone = 0.0
         try:
             self._drive() if self.mode == "drive" else self._arm()
             r.tick()
@@ -201,8 +212,12 @@ class ManualControl:
         if want[2] and not go[2]:
             self._say("No room to turn here: drive away a little first", True)
         elif np.linalg.norm(go[:2]) < 0.5 * np.linalg.norm(want[:2]):
-            self._say("Wall ahead", True)
+            self._say(self._wall(), True)
         r.drive(*go)
+
+    def _wall(self) -> str:
+        u = self.robot.unsure()
+        return f"Wall near, and I know my place only to {_cm(u)}. Turn to a floor marker" if u > 0.05 else "Wall ahead"
 
     def _guard(self, want: np.ndarray) -> np.ndarray:
         """The wanted velocity, or the nearest one after which the robot can still stop 2 cm from everything.
@@ -290,20 +305,41 @@ class ManualControl:
         end = replace(new, x=new.x + stop[0], y=new.y + stop[1], z=new.z + stop[2], yaw=new.yaw + spin)
         if why := self._not_there(t, end, go):
             return why
-        q = r.arm.descend(new, r.q, rounds=12)                     # at most 5 mm away: more rounds would not help
+        q = r.arm.descend(new, r.q, 12, DRIFT_RAD)                 # at most 5 mm away: more rounds would not help
         if q is None:
-            return "The arm reaches no further here"
+            return self._no_reach(new)
         if np.abs(q - r.q).max() > limits.JOINT_SPEED * dt:
             return SLOWER
-        last = r.arm.descend(end, q, rounds=20) if np.abs(end.pos - new.pos).max() > 1e-4 or spin else q
+        last = r.arm.descend(end, q, 20, DRIFT_RAD) if np.abs(end.pos - new.pos).max() > 1e-4 or spin else q
         if last is None:
-            return "The arm reaches no further here"
+            return self._no_reach(end)
         for joints in (q, last):
-            if touch := self.kit.check.clash(r.pose, joints, held(self.kit), r.finger > 0.5):
+            if touch := self._touches(joints):
                 return f"That would touch the {_thing(touch)}"
         r.arm_to(q)
         self.target = r.hand = new
         return ""
+
+    def _no_reach(self, hand: Hand) -> str:
+        """The wrist bends only so far, so high up the arm reaches less far ahead: say so if going lower would help."""
+        lower = replace(hand, z=hand.z - 0.08)
+        if lower.z > self._lowest(lower) and self.robot.arm.descend(lower, self.robot.q) is not None:
+            return "The arm reaches no further at this height: lower the hand first"
+        return "The arm reaches no further here"
+
+    def _touches(self, q: np.ndarray) -> str | None:
+        """What the arm would touch. In Stage 3 also with the robot standing a little off to any side; how high things are it
+        knows for certain, so it may still work close above a table."""
+        r, check = self.robot, self.kit.check
+        if not r.where:
+            return check.clash(r.pose, q, held(self.kit), r.finger > 0.5)
+        far = CLEARANCE_UNSURE_M - CLEARANCE_M
+        check.keep(CLEARANCE_M)
+        try:
+            return next((t for x, y in ((0, 0), (far, 0), (-far, 0), (0, far), (0, -far))
+                         if (t := check.clash(r.pose + (x, y, 0), q, held(self.kit), r.finger > 0.5))), None)
+        finally:
+            check.keep(CLEARANCE_UNSURE_M)
 
     def _not_there(self, t: Hand, new: Hand, go: np.ndarray) -> str:
         """Why the hand may not go from ``t`` to ``new``, or ''."""
@@ -321,9 +357,20 @@ class ManualControl:
 
     def _would_push_off(self, go: np.ndarray) -> bool:
         """Is the hand next to a block at the near edge, and moving toward the robot?"""
-        w, pose = self.kit.world, self.robot.pose
-        if self.top == 0 or self.target.z - self.top > 0.10 or not (go[0] < 0 or go[3]):
-            return False
+        return bool(go[0] < 0 or go[3]) and bool(self._at_near_edge())
+
+    def _would_squeeze_off(self) -> bool:
+        """Would closing now catch a block at the near edge by its corner? It jumps out sideways, onto the robot (H13)."""
+        t = self.target
+        c, s = math.cos(t.yaw), math.sin(t.yaw)
+        return any(abs(fold_quarter(yaw - t.yaw)) > SQUARE_TURN or abs(c * (ahead - t.x) + s * (left - t.y)) > SQUARE_M
+                   for ahead, left, yaw in self._at_near_edge())
+
+    def _at_near_edge(self) -> list[tuple[float, float, float]]:
+        """Blocks close to the hand and to the near edge of the surface: ahead, left and yaw as the robot sees them."""
+        w, pose, out = self.kit.world, self.robot.pose, []
+        if self.top == 0 or self.target.z - self.top > 0.10:
+            return out
         for p in w.placements:
             x, y, z = w.data.xpos[w.block_ids[p.block]]
             if p.block == self.robot.carrying or abs(z - self.top) > 0.06:
@@ -333,8 +380,8 @@ class ManualControl:
                 continue
             x, y = to_map(pose, ahead - PUSH_M, left)
             if self._top_at(x, y) < self.top:
-                return True
-        return False
+                out.append((ahead, left, w.block_yaw(p.block) - float(pose[2])))
+        return out
 
     @staticmethod
     def _back_in(old: Hand, new: Hand) -> bool:
@@ -387,8 +434,8 @@ class ManualControl:
             v = (DRIVE_SPEEDS if self.mode == "drive" else ARM_SPEEDS)[n]
             return self._say(f"Speed {v:.2f} m/s")
         if name == "mode":
-            to = value if value in ("drive", "arm") else "arm" if self.mode == "drive" else "drive"
-            if to == self.mode:
+            to = value if value is not None else "arm" if self.mode == "drive" else "drive"
+            if to == self.mode or to not in ("drive", "arm"):
                 return
             return self._to_arm() if to == "arm" else self._to_drive()
         if name == "done":
@@ -399,7 +446,11 @@ class ManualControl:
             return self._say({"gripper": "Press Tab to use the gripper", "look": "Press Tab to use the arm",
                               "tuck": "The arm is folded"}[name], True)
         if name == "gripper":
-            return self._open() if self.robot.finger > 0.5 else self._start(self._closing(), "closing the gripper")
+            if self.robot.finger > 0.5:
+                return self._open()
+            if self._would_squeeze_off():
+                return self._say("At the edge: put the hand square over the block first", True)
+            return self._start(self._closing(), "closing the gripper")
         if name == "tuck":
             return self._to_drive()
         self._start(self._labelled("grasp", self._looking()), "looking")
@@ -418,9 +469,13 @@ class ManualControl:
     def _to_arm(self) -> None:
         """Unfold in front of the robot. Refused, with nothing moved, where there is no room for the arm."""
         r = self.robot
+        if r.unsure() > ARM_SURE_M:
+            return self._say(f"I know my place only to {_cm(r.unsure())}. Turn to a floor marker first", True)
         self.surface, self.top = self._in_front()
         self.tilt = r.grip_tilt if r.carrying else self._tilt_for(self.top)
-        start = Hand(START_X, 0.0, min(self.top + START_ABOVE, 1.05), 0.0, self.tilt)
+        heights = [min(self.top + above, 1.05) for above in START_ABOVE]
+        z = next((z for z in heights if r.arm.descend(Hand(ROOMY_X, 0.0, z, 0.0, self.tilt), READY) is not None), heights[-1])
+        start = Hand(START_X, 0.0, z, 0.0, self.tilt)
 
         def go() -> Skill:
             r.halt()
@@ -441,6 +496,23 @@ class ManualControl:
         self.mode, self.target, self._unfold_q = "arm", hand, self.robot.q.copy()
         where = f" over the {self.surface.name.replace('_', ' ')}" if self.surface else ""
         self._say(f"Arm mode{where}")
+
+    def _from_here(self) -> Skill:
+        """The arm is out: give the hand to the person where it is, or fold it if it stopped halfway round a turn. Fingers
+        that closed on nothing are opened."""
+        r = self.robot
+        if r.finger > 0 and not r.carrying:
+            yield from fingers(self.kit, closed=False)
+        now = None if r.tucked() else hand_now(self.kit)
+        if now is not None:
+            def take() -> None:
+                self.surface, self.top = self._in_front()
+                self.tilt = now.tilt
+                self._unfolded(now)
+            return take
+        if (yield from self._folding()):
+            return lambda: self._say("You are driving")
+        return lambda: self._finish(Ended(False, "the arm is stuck", reset="the arm could not be folded safely"))
 
     def _folding(self) -> Skill:
         """Lift clear of whatever is below, then fold; by way of where the arm was unfolded if need be. False: no safe way."""
@@ -586,6 +658,8 @@ class ManualControl:
             while r.moving():
                 yield
             try:
+                if not (yield from base.look_around(r, self.near)):
+                    return lambda: self._say(f"Cannot go there: {NO_MARKER}", True)
                 yield from base.go_to_surface(r, self.map, s)
             except Stop as e:
                 if r.touched:
@@ -616,6 +690,8 @@ class ManualControl:
                 r.freeze()
                 return lambda: self._finish(Ended(False, reason, reset="the arm could not be folded safely"))
             home = self.kit.house.home
+            if not (yield from labelled("navigation", base.look_around(r, self.near))):
+                return lambda: self._finish(Ended(False, reason, reset=f"no way home: {NO_MARKER}"))
             try:
                 yield from labelled("navigation", base.go_to(r, self.map, home[:2], home[2]))
             except Stop as e:
@@ -626,8 +702,10 @@ class ManualControl:
         self._start(go(), "handing back")
 
     def _finish(self, ended: Ended) -> None:
+        if ended.ok and (why := blocks_fault(self.executor)):      # typed commands need the blocks where they can be found
+            ended = Ended(False, ended.reason, reset=why)
         self.ended = ended
-        self.kit.free_speed = 2 * limits.HAND_SPEED
+        self.kit.free_speed = FREE_SPEED
 
     def _lower(self) -> Skill:
         """Put a held block down on the surface in front, straight below the hand if possible. False: not possible."""
@@ -742,6 +820,10 @@ def _slewed(now: np.ndarray, want: np.ndarray) -> np.ndarray:
     out = now + change
     out[np.abs(out) < 1e-9] = 0.0
     return out
+
+
+def _cm(far: float) -> str:
+    return f"{math.ceil(100 * far)} cm"
 
 
 def _thing(touch: str) -> str:

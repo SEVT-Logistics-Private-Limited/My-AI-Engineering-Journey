@@ -3,6 +3,7 @@
 import copy
 import math
 
+import mujoco
 import numpy as np
 import pytest
 
@@ -75,6 +76,17 @@ def test_same_seed_same_state_and_other_seed_other_state(house):
     assert np.array_equal(a.data.qpos, b.data.qpos) and np.array_equal(a.data.qvel, b.data.qvel)
     b.reset(10008, arm=TUCK)
     assert not np.array_equal(a.data.qpos, b.data.qpos)
+
+
+def test_a_rolled_block_has_an_angle(house):
+    w = World(house)
+    p, q = w.reset(5, arm=TUCK)[0], np.zeros(4)
+    for roll in (0, 90, 180, 270):
+        for axes in ("zxy", "zyx"):
+            mujoco.mju_euler2Quat(q, np.radians([20, roll, 0]), axes)
+            w.data.qpos[w.block_q[p.block] + 3:w.block_q[p.block] + 7] = q
+            mujoco.mj_forward(w.model, w.data)
+            assert math.degrees(w.block_yaw(p.block)) == pytest.approx(20, abs=0.01)
 
 
 def test_a_thousand_resets_settle_upright_inside_their_area(house):

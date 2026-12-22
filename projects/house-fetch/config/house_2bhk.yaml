@@ -62,3 +62,6 @@ grip_height: {straight: 0.050, tilted: 0.055}
 # Starting values for the look pose: gripper tilt (deg) and height of the grip point above the block centre (m).
 look: {kitchen_low_table: [15, 0.35], bedside_1: [30, 0.30], study_table: [30, 0.20], counter_south: [45, 0.15], bed_1: [30, 0.35], floor_pick: [0, 0.35], drop_table: [30, 0.35]}
 blocks: {size: 0.04, types: [RED_BLOCK, BLUE_BLOCK, GREEN_BLOCK]}
+# Stage 3. Floor markers (ArUco 4x4): side of the black square, and how far its centre lies before each surface and before each
+# robot door, on both sides of it.
+markers: {size: 0.15, before: 0.45}

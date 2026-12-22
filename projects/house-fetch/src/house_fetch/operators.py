@@ -24,8 +24,8 @@ from .executor import ROOM_NAMES, block_words
 from .failures import Stop
 from .gates import SLOT_M, Bench, Broken, Condition, Result, bench, guarded, in_use, judge_fetch
 from .house import DROP, FETCH_ROOMS, Surface, side_room, to_robot
-from .kit import from_map
-from .manual import HELD, KEEP_M, PLACES, TOTAL_S, ManualControl, blocks_fault
+from .kit import FREE_SPEED, from_map
+from .manual import HELD, KEEP_M, PLACES, TOTAL_S, ManualControl
 from .nav import Map
 from .robot import wrap
 from .world import fold_quarter
@@ -33,7 +33,8 @@ from .world import fold_quarter
 KINDS = ("careful", "wandering", "abusive")
 SILENT_S = 5.0                          # a held key must do something, or the page say why, within this time
 TRACK_M = 0.003                         # how far the real hand may be from where it was told to be
-CAREFUL_S = 400.0
+CLOSE_M = 0.05                          # Stage 3: the robot keeps further from things when it is unsure of its place
+LOST_M = 0.10                           # Stage 3: this unsure, and the person first shows the robot a floor marker
 
 
 class ManualReferee:
@@ -121,6 +122,8 @@ class Session:
             self.said[s.message] += 1
             self.refused += s.refused
             self.last = s.message
+            if "no progress" in s.message or "did not reach" in s.message:
+                raise Broken(f"the robot got stuck by itself: {s.message}")
         works = bool(s.message or s.busy or np.abs(self.r.pose - before[0]).max() > 1e-6 or self.m.target != before[1])
         self.silent = 0.0 if works or not held else self.silent + limits.TICK_S
         self.longest_silence = max(self.longest_silence, self.silent)
@@ -142,6 +145,11 @@ class Session:
 
     # -- what a person does with the keys: choose the ones that point the right way -----------------------------------------
 
+    @property
+    def at(self) -> np.ndarray:
+        """Where the person sees the robot. In Stage 3 the robot itself may be a little wrong about it."""
+        return np.array(self.b.kit.world.base_pose())
+
     def keys(self, dx: float, dy: float, near: float) -> set[str]:
         """The direction keys for a wanted move in the map frame, for the camera's present angle."""
         c, s = math.cos(self.view), math.sin(self.view)
@@ -161,18 +169,19 @@ class Session:
             self.tick((), ("speed", n))
 
     def drive_near(self, x: float, y: float, heading: float | None, near: float = 0.01, seconds: float = 60.0) -> bool:
-        """Drive with the keys to a point, then turn to a heading."""
+        """Drive with the keys to a point, then turn to a heading. With the wall as near as the robot allows, that is it."""
         for _ in range(round(seconds / limits.TICK_S)):
-            dx, dy = x - self.r.pose[0], y - self.r.pose[1]
+            at = self.at
+            dx, dy = x - at[0], y - at[1]
             far = math.hypot(dx, dy)
             v = math.hypot(self.r.velocity[0], self.r.velocity[1])
             ahead = v * 0.05 + v * v / (2 * limits.ACCEL)                  # let go in time
             held = self.keys(dx, dy, near) if far > ahead + near / 2 else set()
-            off = wrap(heading - self.r.pose[2]) if heading is not None else 0.0
+            off = wrap(heading - at[2]) if heading is not None else 0.0
             w = self.r.velocity[2]
             if abs(off) > math.radians(1) + abs(w) * 0.05 + w * w / (2 * limits.TURN_ACCEL):
                 held = held | {"turn_left" if off > 0 else "turn_right"}
-            elif far <= near and not self.r.moving():
+            elif (far <= near or (self.r.where and far <= CLOSE_M and "Wall" in self.last)) and not self.r.moving():
                 return True
             if far < 0.35:
                 self.speed(0)
@@ -186,16 +195,20 @@ class Session:
     def drive_route(self, x: float, y: float) -> bool:
         """Drive with the keys along the way a person would take."""
         r, m = self.r, self.m.map
-        path = m.route(m.nearest_free(*map(float, r.pose[:2])), (x, y), 0.5).xy
+        path = m.route(m.nearest_free(*map(float, self.at[:2])), (x, y), 0.5).xy
         self.speed(1)
         i = 0
         for _ in range(round(120 / limits.TICK_S)):
-            while i < len(path) - 1 and math.hypot(path[i][0] - r.pose[0], path[i][1] - r.pose[1]) < 0.08:
+            at = self.at
+            while i < len(path) - 1 and math.hypot(path[i][0] - at[0], path[i][1] - at[1]) < 0.08:
                 i += 1
             if i == len(path) - 1:
                 return True
-            dx, dy = path[i] - r.pose[:2]
-            self.tick(self.keys(dx, dy, 0.02))
+            dx, dy = path[i] - at[:2]
+            held = self.keys(dx, dy, 0.02)
+            if r.where and abs(off := wrap(math.atan2(dy, dx) - at[2])) > math.radians(15):       # its camera looks ahead
+                held.add("turn_left" if off > 0 else "turn_right")
+            self.tick(held)
             if self.over:
                 return False
         return False
@@ -208,7 +221,7 @@ class Session:
                 return False
             dx, dy = x - t.x, y - t.y
             far = max(abs(dx), abs(dy), abs(z - t.z))
-            c, s = math.cos(self.r.pose[2]), math.sin(self.r.pose[2])
+            c, s = math.cos(self.at[2]), math.sin(self.at[2])
             held = self.keys(c * dx - s * dy, s * dx + c * dy, near)
             if abs(z - t.z) > near:
                 held.add("up" if z > t.z else "down")
@@ -231,28 +244,52 @@ class Session:
 
 def careful(s: Session, use: dict[str, str], seed: int) -> str:
     """Fetch the block of one room by hand. Returns why it did not work, or ''."""
-    h, ex = s.b.kit.house, s.b.commander.executor
     p = next(p for p in s.b.kit.world.placements if p.room == FETCH_ROOMS[(seed // len(KINDS)) % 3])
     by_keys = s.rng.random() < 0.5
-    surface, table = h.surfaces[p.surface], h.surfaces[DROP]
-    if not _travel(s, surface, p.room, by_keys):
+    return pick_up(s, p.block, s.b.kit.house.surfaces[p.surface], p.room, by_keys) or bring(s, p.block, by_keys)
+
+
+def pick_up(s: Session, block: str, surface: Surface, place: str, by_keys: bool) -> str:
+    """Drive to a surface, line up with the block on it and grip it. Returns why it did not work, or ''."""
+    if not _travel(s, surface, place, by_keys):
         return f"did not get to the {surface.name}: {s.last}"
-    if why := _line_up(s, surface, p.x, p.y):
-        return why
-    if why := _grip(s, p.block, surface):
-        return why
-    s.press("mode")
+    x, y = s.b.kit.world.block_pose(block)[0][:2]
+    return _line_up(s, surface, float(x), float(y)) or _grip(s, block, surface)
+
+
+def bring(s: Session, block: str, by_keys: bool) -> str:
+    """Take the held block to the drop table and put it on a free slot. Returns why it did not work, or ''."""
+    h = s.b.kit.house
+    if s.m.mode == "arm":
+        s.press("mode")
     if s.m.mode != "drive":
         return f"did not fold: {s.last}"
-    if not _travel(s, table, "HALL", by_keys):
+    if not _travel(s, h.surfaces[DROP], "HALL", by_keys):
         return f"did not get to the drop table: {s.last}"
-    slot = ex.free_slots()[0]
-    if why := _line_up(s, table, *h.drop_slots[slot]):
-        return why
-    return _put_down(s, p.block, h.drop_slots[slot])
+    slot = s.b.commander.executor.free_slots()[0]
+    return _line_up(s, h.surfaces[DROP], *h.drop_slots[slot]) or _put_down(s, block, h.drop_slots[slot])
+
+
+def _show_a_marker(s: Session) -> bool:
+    """The robot lost its place: drive with the keys to the nearest spot from where its camera sees a floor marker."""
+    w, near = s.r.where, s.m.near
+    here = s.at[:2]
+    turns = np.linspace(0, math.pi / 2, 6)
+    spots = sorted({p for name in {k.name for k in w.markers.values()} for p in w.reading_poses(name)},
+                   key=lambda p: math.hypot(p[0] - here[0], p[1] - here[1]))
+    for x, y, heading in spots[:200]:
+        way = np.linspace(here, (x, y), 8)[2:]
+        if near.gaps(np.array([[x, y, a] for a in turns])).min() < s.m.keep or not all(s.m.map.is_free(*p) for p in way):
+            continue
+        s.drive_near(x, y, heading, 0.05, seconds=20)
+        if s.over or w.unsure() < LOST_M:
+            return not s.over
+    return False
 
 
 def _travel(s: Session, surface: Surface, place: str, by_keys: bool) -> bool:
+    if s.r.unsure() >= LOST_M and not _show_a_marker(s):
+        return False
     if by_keys:
         s.view = float(s.rng.uniform(-math.pi, math.pi))
         x, y = s.m.map.park(surface)
@@ -276,9 +313,14 @@ def _line_up(s: Session, surface: Surface, x: float, y: float) -> str:
     closer = max(0.0, ahead - 0.60) if surface.height == 0 else 0.0
     gx, gy = surface.approach[0] + c * closer - sn * slide, surface.approach[1] + sn * closer + c * slide
     s.view = surface.heading
-    if not s.drive_near(gx, gy, surface.heading):
-        return f"did not line up at the {surface.name}: {s.last}"
-    s.press("mode")
+    for _ in range(3):
+        if not s.drive_near(gx, gy, surface.heading):
+            return f"did not line up at the {surface.name}: {s.last}"
+        if "floor marker" not in s.press("mode"):
+            break
+        near = (p for p in s.r.where.reading_poses(surface.name) if s.m.map.is_free(*p[:2]))     # as the page says
+        if not s.drive_near(*next(near)):
+            return f"did not get to the marker of the {surface.name}: {s.last}"
     return "" if s.m.mode == "arm" else f"did not unfold: {s.last}"
 
 
@@ -308,7 +350,7 @@ def _put_down(s: Session, block: str, slot: tuple[float, float]) -> str:
     t = s.m.target
     if not s.hand_to(t.x, t.y, s.m.top + 0.20):
         return f"did not get above the slot: {s.last}"
-    x, y = from_map(s.r.pose, *slot)
+    x, y = from_map(s.at, *slot)
     in_hand = s.m._block_at()                                        # what the person sees in the picture
     t = s.m.target
     gx, gy = t.x + x - in_hand[0], t.y + y - in_hand[1]
@@ -372,6 +414,8 @@ def abusive(s: Session, use: dict[str, str], seed: int) -> str:
         s.tick(("back",))
     for e in NONSENSE:
         s.tick((), e)
+    while m.auto:
+        s.tick()
     if m.mode == "arm":
         s.press("mode")
     asked["lift in drive mode"] = "Tab" in _said(s, "up")
@@ -428,7 +472,7 @@ def session(seed: int, stages: tuple[int, ...] = (1,), search: bool = False) -> 
     use = in_use(b)
     if len(stages) > 1 or stages != (1,):
         use = {r: b.kit.house.stage_surface(r, int(rng.choice(stages))).name for r in FETCH_ROOMS}
-    b.reset(seed, use)
+    b.reset(seed, use, slip=search)
     ex = b.commander.executor
     ex.use_stage(3) if search else ex.use_stage(1, use)
     watch, b.kit.robot.watch = b.kit.robot.watch, []
@@ -448,12 +492,12 @@ def session(seed: int, stages: tuple[int, ...] = (1,), search: bool = False) -> 
         return Result(False, seed, "limit", f"{kind}: {e}")
     finally:
         b.kit.robot.watch = watch
-        b.kit.free_speed = 2 * limits.HAND_SPEED
-    fault = end.reset or blocks_fault(ex)
+        b.kit.free_speed = FREE_SPEED
+    fault = end.reset
     if kind == "careful" and (fault or len(ex.slots) != 1):
         return Result(False, seed, "place", f"careful: after the hand-back: {fault or 'no block on a slot'}")
     if fault:
-        b.reset(seed, use)
+        b.reset(seed, use, slip=search)
     b.referee.start()
     b.referee.at = {p.block: b.referee.at[p.block] for p in b.kit.world.placements}
     left = [p for p in b.kit.world.placements if p.block not in ex.slots.values()]
@@ -494,5 +538,5 @@ def gate(stage: int = 1, first: int = 110000, runs: int = 300) -> list[Condition
     """``runs`` sessions, a third of them by each person: seed modulo 3 says who."""
     def of(kind: int) -> range:
         return range(first + (kind - first) % 3, first + runs, 3)
-    test = partial(session, stages=(1,) if stage == 1 else (1, 2))
+    test = partial(session, stages=(1,) if stage == 1 else (1, 2), search=stage == 3)
     return [Condition(f"{k} person", test, of(i)) for i, k in enumerate(KINDS)]

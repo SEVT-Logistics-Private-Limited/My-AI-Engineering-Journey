@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0d1014">
+  <meta name="description" content="A robot in a simulated house: tell it which block to fetch, or drive it yourself.">
+  <title>House Fetch</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/style.css">
+  <script type="module" src="/static/app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand"><img src="/static/favicon.svg" alt="" width="24" height="24">House Fetch</div>
+    <div class="head-right">
+      <button type="button" class="chip" id="resume" hidden>Resume</button>
+      <span class="pill" id="status" data-tone="wait" role="status"><i></i><span id="status-text">Connecting…</span></span>
+    </div>
+  </header>
+
+  <main>
+    <section class="stage" aria-label="The house and the robot">
+      <div id="view" tabindex="-1"></div>
+      <div class="views glass" id="views" role="toolbar" aria-label="Camera">
+        <button type="button" data-view="follow" title="Behind the robot (F)">Follow</button>
+        <button type="button" data-view="top" title="The whole house from above (M)">Top</button>
+        <button type="button" data-view="HALL">Hall</button>
+        <button type="button" data-view="KITCHEN">Kitchen</button>
+        <button type="button" data-view="BEDROOM_1"><span class="long">Bedroom</span><span class="short">Bed</span> 1</button>
+        <button type="button" data-view="BEDROOM_2"><span class="long">Bedroom</span><span class="short">Bed</span> 2</button>
+      </div>
+      <div class="corner">
+        <div class="map glass" id="map"></div>
+        <span class="speedo glass" id="speedo">0.00 m/s</span>
+      </div>
+      <figure class="wrist" id="wrist" hidden><figcaption>Wrist camera</figcaption></figure>
+      <p class="hint glass" id="hint">Drag to look around · scroll to zoom · double-click to follow</p>
+      <p class="toast glass" id="toast" role="status" aria-live="polite"></p>
+      <div class="loading" id="loading"><div><span id="loading-text">Connecting to your robot…</span><div class="bar"><i id="loading-bar"></i></div></div></div>
+    </section>
+
+    <aside>
+      <form id="form" class="ask" autocomplete="off">
+        <label for="text">What should the robot fetch?</label>
+        <div class="row">
+          <input id="text" maxlength="200" placeholder="red block from the kitchen" enterkeyhint="send" disabled>
+          <button type="submit" class="primary" id="send" disabled>Send</button>
+        </div>
+        <p class="why" id="why"></p>
+        <div class="chips" id="examples">
+          <button type="button" class="chip" data-say="bring the block from the kitchen" disabled>From the kitchen</button>
+          <button type="button" class="chip" data-say="bring the block from bedroom 1" disabled>From bedroom 1</button>
+          <button type="button" class="chip" data-say="bring the block from bedroom 2" disabled>From bedroom 2</button>
+        </div>
+      </form>
+
+      <section class="card" id="drive" aria-labelledby="drive-title">
+        <h2 id="drive-title">Drive by hand</h2>
+        <div id="drive-idle">
+          <p class="quiet" id="drive-note">Your robot is starting.</p>
+          <button type="button" class="primary wide" id="take" disabled>Take the controls</button>
+        </div>
+        <div id="drive-on" hidden>
+          <div class="pills" id="drive-pills"></div>
+
+          <div class="keys" id="keymap" aria-label="Keyboard">
+            <div class="cluster">
+              <kbd data-code="KeyQ" data-for="arm">Q<small>down</small></kbd><kbd data-code="KeyW">W<small>forward</small></kbd><kbd data-code="KeyE" data-for="arm">E<small>up</small></kbd>
+              <kbd data-code="KeyA">A<small>left</small></kbd><kbd data-code="KeyS">S<small>back</small></kbd><kbd data-code="KeyD">D<small>right</small></kbd>
+            </div>
+            <div class="cluster two">
+              <kbd data-code="KeyJ" data-for="drive">J<small>turn left</small></kbd><kbd data-code="KeyL" data-for="drive">L<small>turn right</small></kbd>
+              <kbd data-code="KeyZ" data-for="arm">Z<small>twist left</small></kbd><kbd data-code="KeyX" data-for="arm">X<small>twist right</small></kbd>
+            </div>
+            <div class="line">
+              <kbd data-code="Tab">Tab<small>drive / arm</small></kbd><kbd data-code="Space" data-for="arm" class="space">Space<small>grip / let go</small></kbd>
+              <kbd data-code="Digit1">1</kbd><kbd data-code="Digit2">2</kbd><kbd data-code="Digit3">3</kbd><kbd data-code="Escape">Esc<small>done</small></kbd>
+            </div>
+          </div>
+
+          <div class="pad" id="pad">
+            <div class="stick" id="stick" role="application" aria-label="Drag to move"><div id="knob"></div></div>
+            <div class="holds">
+              <button type="button" data-hold="turn_left" data-for="drive">↶ Turn</button><button type="button" data-hold="turn_right" data-for="drive">Turn ↷</button>
+              <button type="button" data-hold="up" data-for="arm">Up</button><button type="button" data-hold="twist_left" data-for="arm">⟲ Twist</button>
+              <button type="button" data-hold="down" data-for="arm">Down</button><button type="button" data-hold="twist_right" data-for="arm">Twist ⟳</button>
+            </div>
+          </div>
+
+          <div class="row">
+            <button type="button" class="second" id="mode" data-event="mode">Use the arm</button>
+            <button type="button" class="second" id="grip" data-event="gripper" data-for="arm">Grip</button>
+          </div>
+          <div class="speeds" id="speed" role="radiogroup" aria-label="Speed, metres per second">
+            <button type="button" role="radio" data-event="speed" data-value="0">Slow<small></small></button>
+            <button type="button" role="radio" data-event="speed" data-value="1">Medium<small></small></button>
+            <button type="button" role="radio" data-event="speed" data-value="2">Fast<small></small></button>
+          </div>
+          <div class="chips" data-for="drive" aria-label="Go to">
+            <button type="button" class="chip" data-event="go" data-value="KITCHEN">Go to the kitchen</button>
+            <button type="button" class="chip" data-event="go" data-value="BEDROOM_1">Bedroom 1</button>
+            <button type="button" class="chip" data-event="go" data-value="BEDROOM_2">Bedroom 2</button>
+            <button type="button" class="chip" data-event="go" data-value="HALL">Hall</button>
+          </div>
+          <div class="chips" data-for="arm">
+            <button type="button" class="chip" data-event="look">Look from above</button>
+            <button type="button" class="chip" data-event="tuck">Fold the arm</button>
+          </div>
+          <div class="foot">
+            <label class="switch"><input type="checkbox" id="pad-toggle"><span></span>On-screen controls</label>
+            <button type="button" class="primary" id="done" data-event="done">Done</button>
+          </div>
+          <p class="quiet tiny gamepad">Gamepad: stick moves · LB RB turn · RT LT up, down · right stick twists · A grip · Y drive or arm · X speed · D-pad rooms · Start done</p>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="plan-title">
+        <div class="card-head"><h2 id="plan-title">Plan</h2><span class="tag" id="source"></span></div>
+        <ol class="steps" id="steps">
+          <li><b>Go to the room</b><small></small></li><li><b>Find the block</b><small></small></li><li><b>Pick it up</b><small></small></li>
+          <li><b>Carry it home</b><small></small></li><li><b>Place it</b><small></small></li><li><b>Done</b><small></small></li>
+        </ol>
+        <p class="result" id="result" hidden></p>
+      </section>
+
+      <section class="card" aria-labelledby="table-title">
+        <div class="card-head"><h2 id="table-title">Drop table</h2><span class="slots" id="slots"></span></div>
+        <button type="button" class="second wide" id="reset" disabled>Reset: new blocks in new places</button>
+      </section>
+
+      <section class="card" aria-labelledby="history-title">
+        <div class="card-head"><h2 id="history-title">This session</h2><span class="tag" id="tally">0 done · 0 refused · 0 stopped</span></div>
+        <ul class="history" id="history"><li class="empty">No commands yet</li></ul>
+      </section>
+
+      <p class="quiet tiny">A simulation (MuJoCo) of the TidyBot in a two-bedroom house. The robot finds blocks with the camera on its wrist and keeps its
+        speed, distance and reach limits whatever anyone asks. <span id="reader"></span></p>
+    </aside>
+  </main>
+</body>
+</html>

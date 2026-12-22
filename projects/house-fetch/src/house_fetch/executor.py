@@ -14,7 +14,7 @@ from . import base, limits
 from .failures import Stop
 from .find import find
 from .house import DROP, FETCH_ROOMS, Surface
-from .kit import Kit
+from .kit import CLEARANCE_M, FREE_SPEED, Kit
 from .motion import tuck
 from .nav import NoRoute
 from .pick import pick
@@ -70,9 +70,13 @@ class Executor:
         else:
             self.surfaces = {r: h.fetch_surfaces(r) for r in FETCH_ROOMS}
 
-    def new_world(self) -> None:
-        """Forget everything about blocks: call after the world was reset."""
+    def new_world(self, slip: int | None = None) -> None:
+        """Forget everything about blocks: call after the world was reset. ``slip``: the seed of the wheels' flaws (Stage 3)."""
         self.kit.robot.reset()
+        self.kit.check.keep(CLEARANCE_M)
+        if slip is not None:
+            self.kit.lose_position(slip)
+        self.kit.free_speed = FREE_SPEED
         self.slots.clear()
         self.retries.clear()
 
@@ -130,7 +134,7 @@ class Executor:
         for s in self.route_order(room):
             self._at("GO_TO", "running", f"driving to {ROOM_NAMES[room]}")
             yield from self._leave()
-            yield from labelled("navigation", base.go_to(r, kit.map, kit.map.park(s), s.heading))
+            yield from labelled("navigation", base.go_near(r, kit.map, s))
             yield from labelled("alignment", base.dock(r, s))
             self._at("GO_TO", "done", f"in {ROOM_NAMES[room]}")
             self._at("FIND", "running", f"looking for the {block_words(wanted)}")
@@ -150,7 +154,7 @@ class Executor:
         self._at("GO_TO", "running", "driving home")
         yield from labelled("carry", tuck(kit))
         table = kit.house.surfaces[DROP]
-        yield from self._carry(base.go_to(r, kit.map, kit.map.park(table), table.heading))
+        yield from self._carry(base.go_near(r, kit.map, table))
         yield from self._carry(base.dock(r, table))
         self._at("GO_TO", "done", "at the drop table")
         slot = self.free_slots()[0]

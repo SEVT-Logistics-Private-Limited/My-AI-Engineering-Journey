@@ -15,10 +15,13 @@ from .camera import Camera
 from .house import House
 from .nav import Map
 from .robot import Robot
+from .where import Where
 from .world import World
 
 Held = tuple[str, np.ndarray, np.ndarray]
+FREE_SPEED = 2 * limits.HAND_SPEED      # hand speed on moves far from everything, unless a person is at the controls
 CLEARANCE_M = 0.006                     # planned arm movements keep this far from everything: twice the worst tracking error
+CLEARANCE_UNSURE_M = 0.015              # and this far when the robot's own position may be a little off (Stage 3)
 
 
 class Kit:
@@ -28,7 +31,7 @@ class Kit:
         self.robot = Robot(self.world)
         self.map = Map(self.house, tuple(s.box for s in self.house.surfaces.values() if s.height == 0))  # blocks lie there
         self.check = Checker(self.world)
-        self.free_speed = 2 * limits.HAND_SPEED                            # hand speed on moves far from everything
+        self.free_speed = FREE_SPEED
         self.say: Callable[[str, str], None] = lambda kind, text: None     # progress and recoveries, for logs and the page
 
     @cached_property
@@ -37,19 +40,34 @@ class Kit:
         return Camera(self.robot)
 
 
+    @cached_property
+    def floor_camera(self) -> Camera:
+        return Camera(self.robot, "base")
+
+    def lose_position(self, seed: int) -> None:
+        """Stage 3: from now on the wheels are off, and the robot has to work out where it is (``where.py``)."""
+        r = self.robot
+        r.where = Where(self.house, tuple(r.pose), lambda: self.floor_camera, seed)
+        self.check.keep(CLEARANCE_UNSURE_M)
+
+
 class Checker:
     """Would the arm touch anything? Asked of the known house before moving; it never sees where blocks really are."""
 
     def __init__(self, world: World):
         self.world = world
         self.model = copy.copy(world.model)
-        self.model.geom_margin[world.is_robot] = CLEARANCE_M
-        self.model.body_margin[np.unique(world.model.geom_bodyid[world.is_robot])] = CLEARANCE_M   # the first filter's own
+        self.keep(CLEARANCE_M)
         self.data = mujoco.MjData(self.model)
         self.finger_q = np.array([a for j, a in enumerate(world.model.jnt_qposadr)
                                   if world.is_robot[world.model.body_geomadr[world.model.jnt_bodyid[j]]]
                                   and a not in (*world.base_q, *world.arm_q)])
         self.on_block = self._fingers_on_block()
+
+    def keep(self, clearance: float) -> None:
+        w = self.world
+        self.model.geom_margin[w.is_robot] = clearance
+        self.model.body_margin[np.unique(w.model.geom_bodyid[w.is_robot])] = clearance     # the first filter has its own
 
     def _fingers_on_block(self) -> np.ndarray:
         """The finger joints when closed on a block. The tips then reach lower than when they are open (H5)."""

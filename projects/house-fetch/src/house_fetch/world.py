@@ -8,12 +8,13 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from typing import Any
 
 import mujoco
 import numpy as np
 
 from . import limits
-from .house import BLOCK_RGB, FETCH_ROOMS, PROJECT, WALL_HEIGHT, House, Surface
+from .house import BLOCK_RGB, FETCH_ROOMS, PROJECT, WALL_HEIGHT, House, Marker, Surface
 
 ROBOT_XML = PROJECT / "assets" / "stanford_tidybot" / "tidybot.xml"
 BASE_JOINTS = ("joint_x", "joint_y", "joint_th")
@@ -21,6 +22,7 @@ ARM_JOINTS = tuple(f"joint_{i}" for i in range(1, 8))
 PARK = (-3.0, -3.0)                     # blocks that are not in play wait outside the house
 SETTLE_S = 0.4
 PAD_FACE_M = 0.004 * 2                  # both pads' half thickness: from pad centres to the gap between them
+MOTOR_INERTIA = 0.1                     # kg m2, ours
 BLOCK_MASS = 0.05                       # 50 g, as in the plan's gripping trial
 UPRIGHT_COS = math.cos(math.radians(5))
 
@@ -54,6 +56,10 @@ class World:
         self.base_u = np.array([m.actuator(n).id for n in BASE_JOINTS])
         self.arm_u = np.array([m.actuator(n).id for n in ARM_JOINTS])
         self.finger_u = m.actuator("fingers_actuator").id
+        # A motor's own damping makes it trail its command by damping / stiffness seconds (0.05 to 0.1 s, up to 2 cm at the
+        # hand). Asking for the place it should be at that much later takes the lag out (docs/failures.md, H4).
+        self._lead_arm = -m.actuator_biasprm[self.arm_u, 2] / m.actuator_gainprm[self.arm_u, 0]
+        self._lead_base = -m.actuator_biasprm[self.base_u, 2] / m.actuator_gainprm[self.base_u, 0]
         self.driver_q = np.array([m.joint(n).qposadr[0] for n in ("left_driver_joint", "right_driver_joint")])
         self.block_ids = {b: m.body(b).id for b in self.house.block_types}
         self.block_q = {b: m.joint(f"{b}_free").qposadr[0] for b in self.house.block_types}
@@ -63,6 +69,7 @@ class World:
         self.pads = {side: np.array([m.geom(f"{side}_pad{i}").id for i in (1, 2)]) for side in ("left", "right")}
         self._classify()
         self.placements: list[Placement] = []
+        self.tap: Any = None                                # the recorder, told before and after every control step
 
     def _classify(self) -> None:
         """Which pairs of shapes may touch. Everything else the robot touches is a contact."""
@@ -137,6 +144,25 @@ class World:
         self.data.time = 0.0
         return placements
 
+    def advance(self, sent: np.ndarray) -> tuple[int, int] | None:
+        """One control step of physics: wheels, arm and fingers move evenly to where they are told to be. Everything that
+        moves the simulation is in ``sent`` (base start 3, base move 3, joint start 7, joint move 7, fingers 1), so a list of
+        them and the start state replay a run exactly. Returns a forbidden contact, if there was one."""
+        if self.tap:
+            self.tap.before(sent)
+        d, bad = self.data, None
+        start, move, q0, dq = sent[:3], sent[3:6], sent[6:13], sent[13:20]
+        d.ctrl[self.finger_u] = 255 * sent[20]
+        for i in range(limits.SUBSTEPS):
+            part = (i + 1) / limits.SUBSTEPS
+            d.ctrl[self.base_u] = start + move * (part + self._lead_base / limits.TICK_S)
+            d.ctrl[self.arm_u] = q0 + dq * (part + self._lead_arm / limits.TICK_S)
+            mujoco.mj_step(self.model, d)
+            bad = bad or self.forbidden()
+        if self.tap:
+            self.tap.after()
+        return bad
+
     # -- truth, for checks and gates; the robot's own decisions never use it ------------------------------------------
 
     def base_pose(self) -> tuple[float, float, float]:
@@ -148,9 +174,11 @@ class World:
         return self.data.xpos[i].copy(), self.data.xmat[i].reshape(3, 3).copy()
 
     def block_yaw(self, block: str) -> float:
-        """Rotation about the vertical, folded to -45..45 degrees (a cube looks the same every quarter turn)."""
+        """Rotation about the vertical, folded to -45..45 degrees (a cube looks the same every quarter turn). It may have
+        rolled onto another face, so the edge that lies flattest counts."""
         r = self.block_pose(block)[1]
-        return fold_quarter(math.atan2(r[1, 0], r[0, 0]))
+        i = int(np.abs(r[2]).argmin())
+        return fold_quarter(math.atan2(r[1, i], r[0, i]))
 
     def block_upright(self, block: str) -> bool:
         """One face is flat (any face: a cube has no top)."""
@@ -211,6 +239,11 @@ def build_spec(house: House) -> mujoco.MjSpec:
     for body in spec.bodies:
         if body.name not in ("world", "base_link"):
             body.gravcomp = 1.0
+    # A motor behind a 100:1 gear feels like this much inertia at the joint. The vendored model leaves it out; without it a jolt
+    # makes the motors overshoot on every physics step and the arm throws what it holds (docs/failures.md, H15).
+    for j in spec.joints:
+        if j.name in ARM_JOINTS:
+            j.armature = MOTOR_INERTIA
     while spec.keys:
         spec.delete(spec.keys[0])                       # keyframes no longer fit once blocks are added
     cx, cy = house.size[0] / 2, house.size[1] / 2
@@ -228,6 +261,8 @@ def build_spec(house: House) -> mujoco.MjSpec:
         _box(w, f"wall_{i}", box, WALL_HEIGHT, WALL_RGB)
     for name, f in house.furniture.items():
         _box(w, name, f["box"], f["h"], f["colour"])
+    for k in house.markers:
+        _marker(spec, k, house.marker_size)
     h = house.block_size / 2
     for i, b in enumerate(house.block_types):
         body = w.add_body(name=b, pos=[PARK[0] - 0.2 * i, PARK[1], h])
@@ -235,6 +270,20 @@ def build_spec(house: House) -> mujoco.MjSpec:
         body.add_geom(name=f"{b}_box", type=mujoco.mjtGeom.mjGEOM_BOX, size=[h, h, h], mass=BLOCK_MASS,
                       rgba=[*BLOCK_RGB[b], 1])
     return spec
+
+
+def _marker(spec: mujoco.MjSpec, k: Marker, size: float) -> None:
+    """A picture lying on the floor: nothing can touch it."""
+    from .where import picture
+
+    name, image = f"marker_{k.id}", picture(k.id)
+    t = spec.add_texture(name=name, type=mujoco.mjtTexture.mjTEXTURE_2D, width=image.shape[1], height=image.shape[0], nchannel=3)
+    t.data = np.repeat(image[:, :, None], 3, 2).tobytes()
+    paint = spec.add_material(name=name, reflectance=0, specular=0, shininess=0)
+    paint.textures[mujoco.mjtTextureRole.mjTEXROLE_RGB] = name
+    half = size * 2 / 3                                             # 6 modules and a white rim of one
+    spec.worldbody.add_geom(name=name, type=mujoco.mjtGeom.mjGEOM_PLANE, size=[half, half, 0.01], pos=[k.x, k.y, 0.0005],
+                            quat=[math.cos(k.heading / 2), 0, 0, math.sin(k.heading / 2)], contype=0, conaffinity=0, material=name)
 
 
 def _box(parent, name: str, box, height: float, rgb) -> None:

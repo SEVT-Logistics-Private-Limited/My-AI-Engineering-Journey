@@ -11,12 +11,12 @@ import math
 from collections.abc import Callable, Generator
 from typing import Any
 
-import mujoco
 import numpy as np
 
 from . import limits
 from .arm import TUCK, Arm, Hand
 from .failures import Lost, Stop, Touched, Trouble
+from .where import Where
 from .world import World
 
 TUCK_TOL = math.radians(2.0)
@@ -33,21 +33,18 @@ class Robot:
         self.world = world or World()
         self.arm = Arm()
         self.watch: list[Callable[[Robot], None]] = []     # called after every step: gate monitors, the recorder
-        # A motor's own damping makes it trail its command by damping / stiffness seconds (0.05 to 0.1 s, up to 2 cm at the
-        # hand). Asking for the place it should be at that much later takes the lag out (docs/failures.md, H4).
-        w, m = self.world, self.world.model
-        self._lead_arm = -m.actuator_biasprm[w.arm_u, 2] / m.actuator_gainprm[w.arm_u, 0]
-        self._lead_base = -m.actuator_biasprm[w.base_u, 2] / m.actuator_gainprm[w.base_u, 0]
         self.reset()
 
     def reset(self, pose: tuple[float, float, float] | None = None) -> None:
         """Forget everything; call after ``world.reset``. ``pose``: where the robot believes it starts."""
         w = self.world
         self.pose = np.array(pose or w.base_pose(), float)  # the robot's own estimate
+        self.where: Where | None = None                     # Stage 3: the estimate has to be worked out
         self.true_set = np.array(w.base_pose(), float)      # where the wheels are told to be (simulator frame)
         self._last_true = self.true_set.copy()
         self.want = np.zeros(3)                             # requested velocity, map frame: x, y, turn
         self.velocity = np.zeros(3)                         # after the limits
+        self.sent: np.ndarray | None = None                 # what the motors were told in the last step (``World.advance``)
         self.q = w.data.qpos[w.arm_q].copy()                # commanded joints
         self.q_want = self.q.copy()
         self.finger = float(w.data.ctrl[w.finger_u]) / 255
@@ -78,7 +75,7 @@ class Robot:
 
     def unsure(self) -> float:
         """How far off the robot's own position may be, in metres. Nothing in Stages 1 and 2 (decision D4)."""
-        return 0.0
+        return self.where.unsure() if self.where else 0.0
 
     def moving(self) -> bool:
         return bool(np.abs(self.velocity).max() > 1e-6)
@@ -114,15 +111,8 @@ class Robot:
         vx, vy, turn = self.velocity
         start, move = self.true_set.copy(), np.array([c * vx - s * vy, s * vx + c * vy, turn]) * dt
         self.true_set = start + move
-        d = w.data
-        d.ctrl[w.finger_u] = 255 * self.finger
-        bad = None
-        for i in range(limits.SUBSTEPS):
-            part = (i + 1) / limits.SUBSTEPS
-            d.ctrl[w.base_u] = start + move * (part + self._lead_base / dt)
-            d.ctrl[w.arm_u] = q0 + dq * (part + self._lead_arm / dt)
-            mujoco.mj_step(w.model, d)
-            bad = bad or w.forbidden()
+        self.sent = np.concatenate([start, move, q0, dq, [self.finger]])
+        bad = w.advance(self.sent)
         self.time += dt
         self._odometry()
         if bad:
@@ -133,6 +123,13 @@ class Robot:
             raise Touched(self.touched)
         for f in self.watch:
             f(self)
+        if (off := float(np.abs(self.joints() - self.q).max())) > limits.ARM_OFF_MAX:
+            self.freeze()
+            raise Stop("limit", f"the arm is {math.degrees(off):.0f} degrees from where it was told to be")
+        if self.where and self.where.alone > limits.BLIND_STOP_M:
+            self.where.alone = 0.0
+            self.freeze()
+            raise Stop("navigation", f"no floor marker seen for {limits.BLIND_STOP_M:.0f} m")
         if self.time > self.deadline:
             self.freeze()
             self.deadline = math.inf
@@ -157,6 +154,8 @@ class Robot:
             top, turn = limits.SPEED_CARRY, limits.TURN_CARRY
         else:
             top, turn = limits.SPEED_EMPTY, limits.TURN_EMPTY
+        if self.where and self.where.blind > limits.BLIND_SLOW_M:
+            top = min(top, limits.SPEED_BLIND)
         want = np.array(want, float)
         speed = math.hypot(want[0], want[1])
         if speed > top:
@@ -176,6 +175,11 @@ class Robot:
         """Update the robot's estimate from what the wheels did. Exact in Stages 1 and 2 (decision D4)."""
         now = np.array(self.world.base_pose())
         d = now - self._last_true
+        if self.where:
+            c, s = math.cos(self._last_true[2] + d[2] / 2), math.sin(self._last_true[2] + d[2] / 2)
+            self.pose = self.where.step(c * d[0] + s * d[1], -s * d[0] + c * d[1], d[2])
+            self._last_true = now
+            return
         c, s = math.cos(self.pose[2] - self._last_true[2]), math.sin(self.pose[2] - self._last_true[2])
         self.pose += [c * d[0] - s * d[1], s * d[0] + c * d[1], d[2]]
         self._last_true = now

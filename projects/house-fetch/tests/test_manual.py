@@ -9,6 +9,7 @@ import pytest
 from house_fetch import limits, manual, operators
 from house_fetch.gates import bench, in_use
 from house_fetch.house import DROP, FETCH_ROOMS
+from house_fetch.kit import from_map
 from house_fetch.manual import ManualControl, blocks_fault
 
 TICK = limits.TICK_S
@@ -149,6 +150,22 @@ def test_arm_mode_takes_the_tilt_of_the_surface_and_stays_above_it(surface):
     assert d.r.tucked() and d.m.mode == "drive"
 
 
+def test_the_arm_starts_low_enough_to_reach_the_slots(holding):
+    """Over the drop table the hand can go straight ahead to every slot, and too high up the page says what to do (H15)."""
+    d = holding
+    d.press("mode")
+    d.press("go", "HALL")
+    assert "Arm mode" in d.press("mode")
+    x, _ = from_map(d.r.pose, *d.kit.house.drop_slots[1])
+    d.view = float(d.r.pose[2])
+    d.hold(2.0, "forward")
+    assert d.m.target.x > x
+    d.press("look")
+    d.hold(1.5, "up")
+    d.hold(4.0, "forward")
+    assert "lower the hand first" in d.said[-1]
+
+
 def test_the_hand_stays_in_its_box():
     d = Driver(surface="kitchen_low_table")
     d.press("mode")
@@ -268,6 +285,24 @@ def test_blocks_must_be_where_typed_commands_look():
 def test_a_person_at_the_controls(seed):
     r = operators.session(seed, stages=(1, 2) if seed > 13000 else (1,))
     assert r.ok, r
+
+
+@pytest.mark.parametrize("seed", [21006, 21010, 21032])
+def test_a_person_at_the_controls_with_slipping_wheels(seed):
+    r = operators.session(seed, stages=(1, 2), search=True)
+    assert r.ok, r
+
+
+def test_unsure_of_its_place_the_robot_keeps_away_and_says_why():
+    d = Driver(start=(2.5, 3.0, 0.0))
+    d.kit.lose_position(1)
+    assert d.m.keep == pytest.approx(manual.KEEP_M + manual.SPARE_M, abs=0.005)
+    d.r.where.p[0, 0] = d.r.where.p[1, 1] = 0.03 ** 2
+    assert d.m.keep > 0.10
+    assert "I know my place only to 10 cm" in d.press("mode")
+    assert d.m.mode == "drive" and d.r.tucked()
+    d.hold(8, "left")
+    assert "floor marker" in d.said[-1]
 
 
 def test_every_room_can_be_fetched_from_by_hand():
