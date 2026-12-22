@@ -95,11 +95,23 @@ def remote(cfg, **changes):
     return dataclasses.replace(cfg, remote=dataclasses.replace(cfg.remote, **changes))
 
 
+# For tests on the real simulation, which can take over 15 s on a slow machine: they don't ping every 2 s as the page
+# does, so the server would close them as a dead connection (that rule has its own test, with the fake worker).
+PATIENT = {"silence_s": 300.0}
+
+
 @contextlib.contextmanager
 def serve(cfg, worker_factory, **kwargs):
     kwargs.setdefault("housekeeping_s", 0.02)
     with TestClient(create_app(cfg, worker_factory=worker_factory, **kwargs)) as client:
-        yield client
+        client.opened = []                      # WebSockets a test opened without "with" and closes itself
+        try:
+            yield client
+        except BaseException:                   # it failed before that: TestClient would wait for them forever
+            for ws in reversed(client.opened):
+                with contextlib.suppress(Exception):
+                    ws.__exit__(None, None, None)
+            raise
 
 
 # ------------------------------------------------------------------ helpers
@@ -623,7 +635,8 @@ def test_end_to_end_with_the_real_simulation(cfg):
     """The plan's done-when, with the real worker process: role, frames, state, controls take effect.
 
     A new simulation starts with the AI driving ("Watch the AI"): the first move takes over."""
-    with serve(remote(cfg, frame_size=[96, 72]), WorkerHandle) as client, client.websocket_connect("/ws") as ws:
+    with serve(remote(cfg, frame_size=[96, 72]), WorkerHandle, **PATIENT) as client, \
+            client.websocket_connect("/ws") as ws:
         hello(ws)
         assert next_json(ws, "role")["role"] == "controller"
         _, _, jpeg = next_frame(ws, timeout=60)                   # the first frame waits for the process to start
