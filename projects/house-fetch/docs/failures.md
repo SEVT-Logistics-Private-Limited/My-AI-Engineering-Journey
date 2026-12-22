@@ -387,6 +387,7 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
   inward and up to 13 mm further down, and only the open hand had been checked. A test beside the bed then showed that the closed hand is not
   enough either: there the fingertips touch halfway.
 - **Fix:** before the fingers close or let go, every position on the way is checked, 18 steps from open to closed. No room: "The fingers would
-  touch the counter south here: move the hand away first". And beside a table the hand stays as high as before H35.
+  touch the counter south here: move the hand away first". The arm stands still meanwhile, so 3 mm are enough instead of 6. And beside a
+  table the hand stays as high as before H35.
 - **Test:** `test_manual.py::test_the_fingers_close_only_where_their_tips_have_room`, and the three sessions in
   `test_a_person_at_the_controls` and `test_a_person_at_the_controls_with_slipping_wheels`.

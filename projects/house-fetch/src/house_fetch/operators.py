@@ -392,11 +392,12 @@ def _grip(s: Session, block: str, surface: Surface) -> str:
         if not s.hand_to(x - 0.12 * math.sin(t.tilt), y, above, yaw):
             continue
         if s.hand_to(x, y, surface.height + surface.grip_height + 0.0005):
-            break
+            said = s.press("gripper")
+            if "fingers would touch" not in said:
+                break
         s.hand_to(t.x, 0.0, above)
     else:
         return f"did not reach the {block}: {s.last}"
-    said = s.press("gripper")
     if s.r.carrying != block:
         return f"did not grip the {block}: {said}"
     t = s.m.target

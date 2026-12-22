@@ -366,10 +366,10 @@ class ManualControl:
 
     def _fingers_meet(self, q: np.ndarray, letting_go: bool = False) -> str:
         """Why the fingers can't close with the arm at ``q``, or let go of a block there, or ''. On the way their tips swing
-        inward and down, by up to 13 mm (H37)."""
+        inward and down, by up to 13 mm (H37). The arm stands still meanwhile, so half the clearance is enough."""
         check = self.kit.check
         ways = [joints for gap, joints in check.closing if not letting_go or gap > self.kit.house.block_size]
-        with check.keeping(CLEARANCE_M):
+        with check.keeping(CLEARANCE_M / 2):
             what = next((t for at in self._stands(q) for way in ways if (t := check.nearest(at, q, fingers=way)[1])), "")
         return f"The fingers would touch the {_thing(what)} here: move the hand away first" if what else ""
 
