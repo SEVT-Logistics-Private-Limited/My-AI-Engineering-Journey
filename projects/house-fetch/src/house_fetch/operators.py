@@ -74,7 +74,7 @@ class ManualReferee:
             self.closest = min(self.closest, gap)
             self.need = min(KEEP_M, max(self.need, gap))
             if gap < self.need - 0.0005:
-                raise Broken(f"{1000 * gap:.0f} mm from a wall or furniture")
+                raise Broken(f"{1000 * gap:.0f} mm from a wall or furniture{self._where()}")
         if self.m.mode == "arm" and not r.tucked():
             x, y, z = w.data.site_xpos[w.pinch]
             over = max((f["h"] for f in self.b.kit.house.furniture.values()
@@ -91,6 +91,12 @@ class ManualReferee:
         if r.carrying or r.finger < 0.05:
             self.held = r.carrying
         self.last_v, self.last_q, self.finger = v.copy(), r.q.copy(), r.finger
+
+    def _where(self) -> str:
+        """For the report: pictures differ a little between machines, so not every failure can be run again elsewhere (H40)."""
+        r, spot = self.r, ", ".join
+        true, own = (spot(f"{v:.3f}" for v in p) for p in (self.w.base_pose(), r.pose))
+        return f" at {r.time:.1f} s: it stands at {true}, believes {own}, sure to {1000 * r.unsure():.0f} mm"
 
     def _most(self, what: str, value: float, limit: float) -> None:
         self.peak[what] = max(self.peak[what], value)

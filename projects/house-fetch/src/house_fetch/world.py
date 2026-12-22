@@ -279,7 +279,7 @@ def build_spec(house: House) -> mujoco.MjSpec:
 
 def _marker(spec: mujoco.MjSpec, k: Marker, size: float) -> None:
     """A picture lying on the floor: nothing can touch it."""
-    from .where import picture
+    from .where import SHEET_M, picture
 
     name, image = f"marker_{k.id}", picture(k.id)
     t = spec.add_texture(name=name, type=mujoco.mjtTexture.mjTEXTURE_2D, width=image.shape[1], height=image.shape[0], nchannel=3)
@@ -287,7 +287,7 @@ def _marker(spec: mujoco.MjSpec, k: Marker, size: float) -> None:
     paint = spec.add_material(name=name, reflectance=0, specular=0, shininess=0)
     paint.textures[mujoco.mjtTextureRole.mjTEXROLE_RGB] = name
     half = size * 2 / 3                                             # 6 modules and a white rim of one
-    spec.worldbody.add_geom(name=name, type=mujoco.mjtGeom.mjGEOM_PLANE, size=[half, half, 0.01], pos=[k.x, k.y, 0.0005],
+    spec.worldbody.add_geom(name=name, type=mujoco.mjtGeom.mjGEOM_PLANE, size=[half, half, 0.01], pos=[k.x, k.y, SHEET_M],
                             quat=[math.cos(k.heading / 2), 0, 0, math.sin(k.heading / 2)], contype=0, conaffinity=0, material=name)
 
 

@@ -20,7 +20,7 @@ from . import limits
 from .house import House, Marker
 
 if TYPE_CHECKING:
-    from .camera import Camera
+    from .camera import Camera, Picture
 
 # Wheels. The 2% are the plan's; which way they are off is drawn per run. The jitter is ours: it grows with the way driven.
 SCALE = 0.02
@@ -30,9 +30,15 @@ JITTER_TURN = math.radians(0.2)         # after one metre, and after a quarter t
 STILL = 2e-5                            # less than this in one step (m, rad) is the arm shaking the base, not the wheels turning
 
 DICTIONARY = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)
-# One reading of a marker, measured over 125 random views: 0.3 mm, 0.2 mm and 0.29 degrees. Taken as worse here: readings that
-# follow each other are not independent.
+# One reading of a marker. The worst of 1,100 random views was 0.7 mm and 0.12 degrees off (H40). Taken as worse here: readings
+# that follow each other are not independent.
 READ_M, READ_TURN = 0.0015, math.radians(0.5)
+SHEET_M = 0.0005                        # a marker is a sheet this thick
+GRID = 4                                # points compared along each side of one of the marker's 8 x 8 modules
+SOFT = 0.15                             # picture and pattern are both blurred by this part of a module
+MATCH = 0.8                             # and must agree this well (correlation), or it is not believed to be this marker
+IN_VIEW = 0.6                           # so much of the marker must be in the picture
+FIT_ROUNDS = 10
 NEAR_M, FAR_M, BESIDE = 0.40, 1.20, 0.75       # where a marker can be read: ahead of the robot's middle, and left or right of that
 LOOK_S, IDLE_LOOK_S = 0.1, 0.5
 LOOK_AGAIN_M, LOOK_AGAIN_TURN = 0.02, math.radians(2)
@@ -74,7 +80,6 @@ class Where:
         self.eye, self.slip = eye, Slip(seed)
         self.markers = {k.id: k for k in house.markers}
         self.spots = np.array([[k.x, k.y] for k in house.markers])
-        self.half = house.marker_size / 2
         self.x = np.array([*pose, 0.0, 0.0])
         self.p = np.diag([1e-6, 1e-6, 1e-6, SCALE_SIGMA ** 2, SCALE_SIGMA ** 2])
         self.blind = 0.0                    # metres since a marker was last read
@@ -201,20 +206,95 @@ def _detector() -> cv2.aruco.ArucoDetector:
 def read(camera: Camera) -> list[tuple[int, float, float, float]]:
     """The markers on the floor in front of the robot: id, metres ahead and left of its middle, and how they are turned."""
     shot = camera.take()
-    corners, ids, _ = _detector().detectMarkers(cv2.cvtColor(shot.rgb, cv2.COLOR_RGB2GRAY))
+    grey = cv2.cvtColor(shot.rgb, cv2.COLOR_RGB2GRAY)
+    corners, ids, _ = _detector().detectMarkers(grey)
     if ids is None or not len(corners):
         return []
-    eye, axes = camera.mount()
-    h, w = shot.depth.shape
-    f = h / 2 / math.tan(shot.fovy / 2)
+    view, module = _View(shot, *camera.mount()), camera.robot.world.house.marker_size / 6
     out = []
     for found, quad in zip(np.ravel(ids), corners, strict=True):
-        px = np.asarray(quad, float).reshape(4, 2)
-        ray = np.column_stack([(px[:, 0] + 0.5 - w / 2) / f, -(px[:, 1] + 0.5 - h / 2) / f, -np.ones(4)]) @ axes.T
-        on_floor = (eye - ray * (eye[2] / ray[:, 2])[:, None])[:, :2]
+        on_floor = view.floor(np.asarray(quad, float).reshape(4, 2))
         middle, along = on_floor.mean(0), on_floor[1] - on_floor[0] + on_floor[2] - on_floor[3]
-        out.append((int(found), float(middle[0]), float(middle[1]), math.atan2(along[1], along[0])))
+        spot = _fit(grey, view, int(found), np.array([*middle, math.atan2(along[1], along[0])]), module)
+        if spot is not None:
+            out.append((int(found), *spot))
     return out
+
+
+class _View:
+    """The camera above the sheets on the floor: from the picture to metres ahead and left of the robot, and back."""
+
+    def __init__(self, shot: Picture, eye: np.ndarray, axes: np.ndarray):
+        self.eye, self.axes = eye - [0, 0, SHEET_M], axes
+        self.h, self.w = shot.depth.shape
+        self.f = self.h / 2 / math.tan(shot.fovy / 2)
+
+    def floor(self, px: np.ndarray) -> np.ndarray:
+        ray = np.column_stack([(px[:, 0] + 0.5 - self.w / 2) / self.f, -(px[:, 1] + 0.5 - self.h / 2) / self.f,
+                               -np.ones(len(px))]) @ self.axes.T
+        return (self.eye - ray * (self.eye[2] / ray[:, 2])[:, None])[:, :2]
+
+    def picture(self, floor: np.ndarray) -> np.ndarray:
+        v = (np.column_stack([floor, np.zeros(len(floor))]) - self.eye) @ self.axes
+        return np.column_stack([self.w / 2 - self.f * v[:, 0] / v[:, 2], self.h / 2 + self.f * v[:, 1] / v[:, 2]]) - 0.5
+
+
+# The points of a marker that are compared: ahead and left of its middle, in modules, row by row from its upper left corner.
+_AT = (np.arange(8 * GRID) + 0.5) / GRID - 4
+_POINTS = np.column_stack([np.tile(_AT, len(_AT)), np.repeat(-_AT, len(_AT))])
+
+
+@cache
+def _pattern(marker: int) -> np.ndarray:
+    """How bright each of these points should be."""
+    p = cv2.GaussianBlur(picture(marker, GRID).astype(np.float32), (0, 0), SOFT * GRID, borderType=cv2.BORDER_REPLICATE)
+    return p.ravel().astype(float)
+
+
+def _fit(grey: np.ndarray, view: _View, marker: int, spot: np.ndarray, module: float) -> tuple[float, float, float] | None:
+    """Moves and turns the known pattern until it lies on the one in the picture. None: it does not look like this marker.
+
+    The four corners alone are not enough: far away one of them is easily a pixel off, which turns the marker by up to six
+    degrees, and at the edge of the picture one may be missing (H40). Here a thousand points decide, and only three numbers
+    are open."""
+    def lies(s: np.ndarray) -> np.ndarray:
+        c, d = module * math.cos(s[2]), module * math.sin(s[2])
+        return view.picture(s[:2] + _POINTS @ [[c, d], [-d, c]])
+
+    def shade(image: np.ndarray, px: np.ndarray) -> np.ndarray:
+        x, y = px.astype(np.float32).T[:, None]
+        return cv2.remap(image, x, y, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)[0].astype(float)
+
+    want, side = _pattern(marker), len(_AT)
+    px = lies(spot)
+    a, b = px[-1] - px[0], px[side - 1] - px[-side]
+    soft = cv2.GaussianBlur(grey.astype(np.float32), (0, 0), max(SOFT / 8 * math.sqrt(abs(a[0] * b[1] - a[1] * b[0]) / 2), 0.1),
+                            borderType=cv2.BORDER_REPLICATE)
+    across, down = (cv2.Sobel(soft, cv2.CV_32F, *d, ksize=3, scale=1 / 8) for d in ((1, 0), (0, 1)))
+    def visible(px: np.ndarray) -> np.ndarray:
+        return ((px > 1) & (px < [view.w - 2, view.h - 2])).all(1)
+
+    for _ in range(FIT_ROUNDS):
+        ok = visible(px)
+        if ok.mean() < IN_VIEW:
+            return None
+        ax, ay = shade(across, px), shade(down, px)
+        change = []
+        for step in 1e-3 * np.eye(3):
+            to = (lies(spot + step) - px) / 1e-3
+            change.append(ax * to[:, 0] + ay * to[:, 1])
+        # The picture's own brightness and contrast are open, too.
+        rows = np.column_stack([*change, -np.ones(len(want)), -want])[ok]
+        by = np.linalg.lstsq(rows, -shade(soft, px)[ok], rcond=None)[0][:3]
+        spot = spot + by
+        px = lies(spot)
+        if np.abs(by).max() < 1e-5:
+            break
+    ok = visible(px)
+    seen = shade(soft, px)[ok]
+    if ok.mean() < IN_VIEW or seen.std() < 1 or np.corrcoef(seen, want[ok])[0, 1] < MATCH:
+        return None
+    return float(spot[0]), float(spot[1]), _wrap(float(spot[2]))
 
 
 def _wrap(a: float) -> float:

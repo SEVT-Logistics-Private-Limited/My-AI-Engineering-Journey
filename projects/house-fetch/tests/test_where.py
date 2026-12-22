@@ -34,8 +34,28 @@ def test_one_picture_gives_the_place_of_a_marker(bench, kit, house):
         c, s, dx, dy = math.cos(a), math.sin(a), m.x - x, m.y - y
         found = {k: (ahead, left, turned) for k, ahead, left, turned in read(kit.floor_camera)}
         ahead, left, turned = found[m.id]
-        assert math.hypot(ahead - (c * dx + s * dy), left - (-s * dx + c * dy)) < 0.002
-        assert abs(wrap(turned - (m.heading - a))) < math.radians(1.5)
+        assert math.hypot(ahead - (c * dx + s * dy), left - (-s * dx + c * dy)) < 0.001
+        assert abs(wrap(turned - (m.heading - a))) < math.radians(0.3)
+
+
+@pytest.mark.parametrize("pose", [(6.5933, 7.03, 2.3474), (3.0145, 7.6797, 1.3387), (2.2952, 4.1788, -0.7931), (2.1484, 5.3001, -0.4808)])
+def test_a_marker_far_away_does_not_mislead_the_robot(bench, kit, house, pose):
+    """H40: one corner found a pixel off turned a marker by 5 degrees. After a long way without any, the robot believed it."""
+    bench.reset(1, start=pose)
+    w = Where(house, (pose[0] + 0.1, pose[1] - 0.05, pose[2] + math.radians(4)), lambda: kit.floor_camera, 1)
+    w.p[:3, :3] = np.diag([0.1 ** 2, 0.1 ** 2, math.radians(4) ** 2])
+    assert w.look() == 1
+    off = math.hypot(w.x[0] - pose[0], w.x[1] - pose[1]) + abs(wrap(w.x[2] - pose[2])) * limits.BASE_RADIUS_M
+    assert off < 0.3 * w.unsure() and off < 0.01
+
+
+def test_a_marker_that_does_not_look_like_its_number_is_not_believed(bench, kit, house, monkeypatch):
+    m = next(m for m in house.markers if m.name == "study_table")
+    bench.reset(1, start=(m.x - 0.7 * math.cos(m.heading), m.y - 0.7 * math.sin(m.heading), m.heading))
+    assert [r[0] for r in read(kit.floor_camera)] == [m.id]
+    right = where._pattern
+    monkeypatch.setattr(where, "_pattern", lambda marker: right(marker + 1))
+    assert read(kit.floor_camera) == []
 
 
 def test_the_wheels_are_two_percent_off_each_way():

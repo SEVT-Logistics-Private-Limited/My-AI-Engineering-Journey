@@ -55,7 +55,7 @@ flowchart LR
 - **The arm sags and lags in the vendored model.** Gravity is compensated, the known delay of the motors is fed forward, and the motors have the inertia of their gears (H4, H6, H15 in [failures.md](failures.md)).
 - **Spare motion.** Seven joints for six directions leave one motion free. By hand it is limited to 10°/s, and the elbow always stays bent 8° (H15, H19).
 - **Unsure of its place.** In Stage 3 the robot carries a number for how far off it may be, at three standard deviations. It keeps that much more distance, slows after 3 m without a marker, and stops after 6 m or before something comes nearer than two thirds of that number and 1 cm (H14). After a person has driven, it first goes and reads a marker if it is more than 6 cm unsure (H24).
-- **Where a marker is.** One 45 cm before every surface and on both sides of every robot door. The camera sees the floor from 0.37 to 1.2 m ahead, so each is read on the way in.
+- **Where a marker is.** One 45 cm before every surface and on both sides of every robot door. The camera sees the floor from 0.37 to 1.2 m ahead, so each is read on the way in. The whole pattern is laid over the picture, not just its corners: a corner is easily a pixel off, and far away that turns the marker by degrees (H40).
 - **Speed.** One fetch is 45 to 110 s of robot time and takes 5 to 20 s to simulate on one core. Most of that is drawing camera pictures.
 
 ## Values the plan leaves open

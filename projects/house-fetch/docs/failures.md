@@ -44,6 +44,7 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
 | H37 | manual sessions 48323, 48410, 48413 | limit | closing the fingers low in front of the counter, a fingertip touched it | closed |
 | H38 | manual session 46321, takeover 49811 | limit, grasp | folding the arm by itself: the hand passed 4.7 cm above a table, or found no way at all | closed |
 | H39 | found while checking the fix of H38 | carry | a held block had no safety distance of its own: by hand it could be pushed to 3 mm from the bed | closed |
+| H40 | manual session 11425 on GitHub (Stage 3) | limit | 19 mm from a wall instead of 20: a floor marker read up to 6° wrong, and the robot believed it | closed |
 
 ## H1: "bedroom three"
 
@@ -415,7 +416,8 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
   way. From its own body and above a surface the arm keeps 6 mm in every stage. If the arm still cannot fold, the page says what helps:
   "bring the hand closer first".
 - **Test:** in `test_manual.py`: `test_the_arm_folds_by_itself_from_low_beside_a_table`, `test_the_elbow_may_lag_behind_the_hand`,
-  `test_no_move_by_hand_takes_the_hand_low_over_a_table`, and session 46321; in `test_data.py` the takeover. The study again: RESULT
+  `test_no_move_by_hand_takes_the_hand_low_over_a_table`, and session 46321; in `test_data.py` the takeover. The study again, after
+  the fix: 4,000 poses in Stage 3, all fold.
 
 ## H39: a held block had no safety distance
 
@@ -427,3 +429,19 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
   as near as it needs to, to be put on a surface.
 - **Test:** `test_manual.py::test_a_floor_block_beside_the_bed_can_be_gripped`, the case with the hand turned 90°. It fails on the code before.
 
+## H40: one corner of a floor marker
+
+- **What:** in a practice run on GitHub the wandering person drove to 19 mm from a wall, with wheels that slip. The robot keeps 2 cm plus all it is
+  unsure of, so it was further off than it claimed.
+- **Why:** a marker's place came from its four corners alone. From 0.8 m on, OpenCV sometimes gives up on one corner and leaves it up to a pixel
+  off. At the edge of the picture it may also guess a corner that is not in it. A pixel is worth 2 to 6 degrees there; the robot counted on 1.5
+  at most. After a long way without markers it believes such a reading completely. In 20 of 3,594 simulated cases it was then further off than it
+  claimed, once by 13 cm with 4 cm claimed.
+- **Not to be replayed by its seed:** the same session passes on our own machine. GitHub's graphics library draws the pictures a little
+  differently. The cause was found by reading markers from 6,000 random places. The referee now reports where the robot stood and where it
+  thought it was.
+- **Fix:** the whole marker counts. Its known pattern is moved and turned until it lies on the one in the picture: about a thousand points decide, and
+  only three numbers are open. The worst of 1,423 readings is 0.3 mm and 0.13 degrees off (before: 7 mm and 5.9 degrees). A picture that does not
+  look like the marker's pattern is not believed. The same 3,594 cases again: never further off than a fifth of the claim.
+- **Test:** `test_where.py::test_a_marker_far_away_does_not_mislead_the_robot`: four places where the old reader was 2.7 to 5.3 degrees off.
+  `test_a_marker_that_does_not_look_like_its_number_is_not_believed`.
