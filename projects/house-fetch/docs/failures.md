@@ -48,6 +48,7 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
 | H41 | manual session 36028 (Stage 3), then a study along a wall | limit | after much turning its heading is badly known: it looked ahead, but not at how unsure it would be there | closed |
 | H42 | found while checking the fix of H40: session 36008 | navigation | a block lying on the edge of a floor marker turned the reading by up to 1.4° | closed |
 | H43 | takeover 40060 on GitHub (Stage 3) | limit | 19 mm from the bed instead of 20: it was still turning while it passed, on a route along the bed's edge | closed |
+| H44 | takeovers 43143, 43146 and manual session 45812 on GitHub (Stage 3) | grasp, limit | very unsure of its place in a door, or in a corner: neither the person nor "Go to" could move the robot | closed |
 
 ## H1: "bedroom three"
 
@@ -472,9 +473,9 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
 - **What:** in 4 of 290 sessions some readings of a marker were 0.4 to 0.6 degrees off, several in a row and the same way. Nothing failed, but the
   robot did not know it.
 - **Why:** a person had dropped a block on the white edge of the marker. All points of the pattern counted the same (H40), so the few under the
-  block pulled the whole marker round. Over 2,300 readings with blocks on and beside markers it was up to 1.4 degrees.
-- **Fix:** a point that is much too dark or too bright for the pattern counts for little. With blocks on them, markers are now read as well as
-  without: 0.16 degrees at worst. A marker whose code is covered is not recognised at all, as before.
+  block pulled the whole marker round. In 1,901 readings with blocks on and beside markers it was up to 1.4 degrees.
+- **Fix:** a point that is much too dark or too bright for the pattern counts for little. With blocks on them, markers are now read nearly as
+  well as without: 0.19 degrees at worst. A marker whose code is covered is not recognised at all, as before.
 - **Test:** `test_where.py::test_a_block_on_a_marker_does_not_turn_it`.
 
 ## H43: turning beside the bed
@@ -492,3 +493,22 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
     and to more than 34 mm nearly everywhere else.
 - **Test:** `test_where.py::test_with_slipping_wheels_routes_keep_to_the_middle`, `::test_it_has_turned_before_it_stands_close_to_something`,
   and takeover 40060 in `test_data.py`.
+
+## H44: too unsure of its place to move on
+
+- **What:** three runs of the practice on GitHub. Twice a person took over after something had covered the camera for the floor markers, and could
+  not get the robot out of the door of bedroom 2: "No room to turn here: drive away a little first", but there was no room for driving either.
+  Once "Go to", pressed in the corner beside the drop table, only turned the robot a little each time and stopped.
+- **Why:**
+  - Without markers the robot stops after 6 m, wherever that is. Here it was the door, sure of its place to 26 cm with 18 cm beside it. In a
+    person's hands it keeps as far from things as it is unsure of its place, more strictly since H41: in the door nothing was allowed.
+  - The camera was clean again by then, with a marker right in front of it. But the robot looked for markers only after it had moved.
+  - In the corner it was sure to 5 cm and had 6 cm of room: enough to drive away, not to turn first.
+- **Fix,** in Stage 3 only:
+  - More than 5 cm unsure, it also looks for markers while it stands still, once a second.
+  - More than 15 cm unsure, it goes only where there is room to turn round. So it stops before a door or the hall, not in it.
+  - By hand, the robot keeps clear by three quarters of what it is unsure of and 3 cm; up to 12 cm that is all of it, as before. In 3,000
+    long ways without markers it was never further off, along either axis of the map.
+  - Without room to turn, but more of it a little further on, it first drives there as it stands.
+- **Test:** `test_where.py::test_a_lens_that_is_clean_again_is_used_at_once`, `::test_lost_it_stays_where_it_can_turn_round`,
+  `::test_out_of_a_corner_it_drives_before_it_turns`; takeover 43143 in `test_data.py`; session 45812 in `test_manual.py`.

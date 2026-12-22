@@ -497,7 +497,7 @@ def test_a_person_at_the_controls(seed):
 
 
 @pytest.mark.timeout(120)
-@pytest.mark.parametrize("seed", [21006, 21010, 21032, 21132, 21147, 135114, 135019, 135112, 135154, 38174, 40208, 48323, 36028])
+@pytest.mark.parametrize("seed", [21006, 21010, 21032, 21132, 21147, 135114, 135019, 135112, 135154, 38174, 40208, 48323, 36028, 45812])
 def test_a_person_at_the_controls_with_slipping_wheels(seed):
     r = operators.session(seed, stages=(1, 2), search=True)
     assert r.ok, r

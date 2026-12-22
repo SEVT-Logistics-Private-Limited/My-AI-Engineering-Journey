@@ -268,7 +268,8 @@ class ManualControl:
     @property
     def keep(self) -> float:
         """How far the base keeps from things: more when the robot is unsure where it is (Stage 3)."""
-        return KEEP_M + SPARE_M + self.robot.unsure()
+        r = self.robot
+        return KEEP_M + SPARE_M + (float(r.where.room(r.unsure())) if r.where else 0.0)
 
     def _braking(self, v: np.ndarray, n: int = 8) -> np.ndarray:
         """Where the robot passes when it moves one more step at ``v`` and then brakes. Turning ends later than driving."""

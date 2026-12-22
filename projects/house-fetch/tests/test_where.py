@@ -238,6 +238,53 @@ def test_it_has_turned_before_it_stands_close_to_something(bench, kit, house, mo
     assert abs(wrap(r.pose[2] - s.heading)) < 0.01
 
 
+def test_a_lens_that_is_clean_again_is_used_at_once(bench, kit, house, monkeypatch):
+    """H44: standing still it did not look again, although the marker was right in front of it."""
+    r, k = kit.robot, house.markers[0]
+    bench.reset(15006, slip=True, start=(k.x - 0.6 * math.cos(k.heading), k.y - 0.6 * math.sin(k.heading), k.heading))
+    r.where.p[:2, :2] += np.eye(2) * 0.09 ** 2
+    with monkeypatch.context() as covered:
+        covered.setattr(where, "read", lambda camera: [])
+        for _ in range(100):
+            r.tick()
+        assert r.unsure() > 0.25
+    for _ in range(60):
+        r.tick()
+    assert r.unsure() < 0.02 and off(kit)[0] < 0.005
+
+
+@pytest.mark.parametrize("start,sigma,through", [((4.0, 4.3, 0.0), 0.03, True), ((3.3, 2.6, math.pi / 2), 0.06, False)])
+def test_lost_it_stays_where_it_can_turn_round(bench, kit, house, monkeypatch, start, sigma, through):
+    """H44: with its lens covered it stopped in a door, sure of its place to 27 cm: there a person could not move it on."""
+    bench.reset(15007, slip=True, start=start)
+    monkeypatch.setattr(where, "read", lambda camera: [])
+    r = kit.robot
+    r.where.p[:2, :2] = np.eye(2) * sigma ** 2
+    drive = labelled("navigation", base.go_to(r, kit.map, (6.15, 5.9), math.pi / 2))
+    if through:
+        run(r, drive)
+        assert r.pose[1] > 5.5 and r.unsure() > base.LOST_M
+        return
+    with pytest.raises(Stop, match="sure of its place only to"):
+        run(r, drive)
+    assert r.pose[1] > 3.0 and base._room_to_turn(kit.map, *r.pose[:2]) > r.where.room(r.unsure()) + 0.02
+
+
+def test_out_of_a_corner_it_drives_before_it_turns(bench, kit, house):
+    """H44: 5 cm unsure in the corner beside the drop table there is no room to turn, but there is to drive away."""
+    bench.reset(15008, slip=True, start=(3.88, 0.45, -1.05))
+    r, s, spare = kit.robot, house.surfaces["kitchen_low_table"], []
+    r.where.p[:3, :3] = np.diag([0.011 ** 2, 0.011 ** 2, math.radians(0.95) ** 2])
+    assert 0.045 < r.unsure() < base.LOST_M
+    watch = [*r.watch]
+    r.watch.append(lambda r: spare.append(float(kit.map.gaps(r.pose[None])[0]) - base.SURE * r.where.unsure()))
+    try:
+        run(r, base.go_to(r, kit.map, kit.map.park(s), s.heading))
+    finally:
+        r.watch = watch
+    assert min(spare) > base.SPARE_M
+
+
 def test_it_knows_how_unsure_it_will_be_further_on(house):
     """H41: the forecast is what the robot really claims once it is there."""
     now, later = (Where(house, (4.4, 0.7, 0.0), lambda: None, 1) for _ in range(2))

@@ -30,8 +30,8 @@ JITTER_TURN = math.radians(0.2)         # after one metre, and after a quarter t
 STILL = 2e-5                            # less than this in one step (m, rad) is the arm shaking the base, not the wheels turning
 
 DICTIONARY = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)
-# One reading of a marker. The worst of 1,423 random views was 0.3 mm and 0.13 degrees off; while driving, with the marker cut off
-# by the edge of the picture, 0.6 degrees (H40). Taken as worse here: readings that follow each other are not independent.
+# One reading of a marker. The worst of 1,423 random views was 0.3 mm and 0.13 degrees off; with blocks lying on it 0.19 degrees
+# (H42). Taken as worse here: readings that follow each other are not independent.
 READ_M, READ_TURN = 0.0015, math.radians(0.5)
 SHEET_M = 0.0005                        # a marker is a sheet this thick
 GRID = 4                                # points compared along each side of one of the marker's 8 x 8 modules
@@ -43,12 +43,14 @@ FIT_ROUNDS = 20
 NEAR_M, FAR_M, BESIDE = 0.40, 1.20, 0.75       # where a marker can be read: ahead of the robot's middle, and left or right of that
 LOOK_S, IDLE_LOOK_S = 0.1, 0.5
 LOOK_AGAIN_M, LOOK_AGAIN_TURN = 0.02, math.radians(2)
+STILL_LOOK_M, STILL_LOOK_S = 0.05, 1.0  # this unsure, it also looks while it stands still: the lens may have been covered (H44)
 DISAGREE = 30.0                         # squared Mahalanobis distance: such a reading is not believed ...
 CONVINCED = 3                           # ... unless this many follow each other
 ROUNDS = 5
 FRESH_M = 0.9                           # a surface is entered only this soon after reading a marker
 # Wheels 2% off in distance and in turning, both the same way, are 2.3 standard deviations: hardly more than this part of the claim.
 SURELY = 0.75
+BY_CHANCE_M = 0.03                      # the rest of a large claim is chance, and adds up to no more than this
 SURE_M = 0.03                           # sure to this: it may slide along a table as near as it stands
 
 
@@ -109,13 +111,18 @@ class Where:
             p[:, i, i] += grown
         return _claim(p)
 
+    @staticmethod
+    def room(claim: np.ndarray) -> np.ndarray:
+        """The room to leave for being this unsure. All of it, unless it is very much: then nobody could get out of a hall (H44)."""
+        return SURELY * claim + np.minimum((1 - SURELY) * claim, BY_CHANCE_M)
+
     def may_go(self, poses: np.ndarray, gaps: np.ndarray, here: float, least: float) -> np.ndarray:
         """Is there room at these poses, ``gaps`` from the nearest thing, to stay ``least`` from it wherever the robot really is?
         Standing nearer than that already (``here``), it may still move away, and also along things for as long as it surely keeps
         ``least``: not for metres with a heading it hardly knows (H41)."""
         then = self.unsure_then(poses)
         along = (gaps >= here) & ((gaps >= least + SURELY * then) | (then <= SURE_M))
-        return (gaps >= least + then) | along | (gaps - then >= here - self.unsure())
+        return (gaps >= least + self.room(then)) | along | (gaps - then >= here - self.unsure())
 
     def unsure_at(self, x: float, y: float) -> tuple[float, float]:
         """The same for one point of the robot, along the map's x and y. ``x``, ``y``: from its middle, in the map's directions."""
@@ -131,7 +138,8 @@ class Where:
         self.alone += far
         self.since += limits.TICK_S
         moved = self.x[:3] - self.last_look
-        if math.hypot(moved[0], moved[1]) > LOOK_AGAIN_M or abs(moved[2]) > LOOK_AGAIN_TURN:
+        if math.hypot(moved[0], moved[1]) > LOOK_AGAIN_M or abs(moved[2]) > LOOK_AGAIN_TURN or (
+                self.since > STILL_LOOK_S and self.unsure() > STILL_LOOK_M):
             if self.since > IDLE_LOOK_S or (self.since > LOOK_S and self._expected()):
                 self.look()
         return self.x[:3].copy()
