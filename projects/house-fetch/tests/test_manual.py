@@ -8,10 +8,11 @@ import numpy as np
 import pytest
 
 from house_fetch import limits, manual, operators
+from house_fetch.data.checks import put_block
 from house_fetch.failures import Touched
 from house_fetch.gates import bench, in_use
-from house_fetch.house import DROP, FETCH_ROOMS
-from house_fetch.kit import from_map
+from house_fetch.house import DROP, FETCH_ROOMS, FLOOR_PICK
+from house_fetch.kit import CLEARANCE_M, from_map
 from house_fetch.manual import ManualControl, blocks_fault
 
 TICK = limits.TICK_S
@@ -171,12 +172,86 @@ def test_the_hand_never_slides_over_furniture_it_is_too_low_for(drift):
     m, table = d.m, d.kit.house.surfaces["bedside_1"]
     side = from_map(d.r.pose, d.kit.house.furniture["bedside_1"]["box"][2], table.approach[1])[1] - manual.UNDER_M - 0.002
     beside = replace(m.target, x=0.42, y=side, z=table.height + 0.04)
-    assert m._top_under(beside, manual.UNDER_M) == 0.0
+    assert m._below(beside) == 0.0
     over = replace(beside, y=side + 0.05, z=beside.z + drift)
     assert "right below" in m._not_there(beside, over, np.array([0.0, 0.2, drift, 0.0]))
     assert m._not_there(beside, replace(over, z=table.height + 0.06), np.array([0.0, 0.2, 0.2, 0.0])) == ""
     assert m._not_there(over, replace(over, z=over.z + 0.004), np.array([0.0, 0.0, 0.2, 0.0])) == ""          # up is the way out
     assert "right below" in m._not_there(over, replace(over, z=over.z - 0.001), np.array([0.0, 0.0, -0.2, 0.0]))
+
+
+def test_the_surface_in_front():
+    """Where the robot stops at a surface, and 12 cm to either side, that is the surface arm mode works on."""
+    d = Driver()
+    h = d.kit.house
+    for name in [DROP] + [s.name for r in FETCH_ROOMS for s in h.fetch_surfaces(r)]:
+        s = h.surfaces[name]
+        for slide in (-0.12, 0.0, 0.12):
+            x, y = s.approach[0] - slide * math.sin(s.heading), s.approach[1] + slide * math.cos(s.heading)
+            d.r.pose[:] = x, y, s.heading
+            assert d.m._in_front() == (s, s.height), (name, slide)
+
+
+@pytest.mark.parametrize("y,turn,slip", [(7.15, 20, False), (7.15, 4, True), (7.009, -118, True), (6.95, 131, True)])
+def test_a_floor_block_beside_the_bed_can_be_gripped(y, turn, slip, monkeypatch):
+    """The edge of the floor spot is 9 cm from the bed. What is beside the hand is not below it (H35)."""
+    x = 6.95
+    b = bench()
+    floor = b.kit.house.surfaces[FLOOR_PICK]
+    blocks = b.reset(4711, in_use(b, FLOOR_PICK), start=(*floor.approach, floor.heading), slip=slip)
+    if slip:                                                         # as unsure of its place as it usually is there
+        b.kit.robot.where.p[:3, :3] = np.diag([0.0035, 0.003, math.radians(0.27)]) ** 2
+    block = next(p.block for p in blocks if p.surface == FLOOR_PICK)
+    put_block(b, block, x, y, 0.0, math.radians(turn))
+    monkeypatch.setattr(b.kit.robot, "watch", [])                    # the referee did not see the block being moved
+    s = operators.Session(b, np.random.default_rng(1))
+    assert (operators._line_up(s, floor, x, y) or operators._grip(s, block, floor)) == ""
+    assert b.kit.robot.carrying == block and not s.over
+
+
+@pytest.mark.parametrize("slip", [False, True])
+def test_beside_an_obstacle_the_hand_can_go_along_and_away_but_no_nearer(slip):
+    """Pushed against the side of the bed for a long time, the hand slides along it and comes no nearer. Up works too (H35)."""
+    d = Driver(start=(6.947, 6.547, math.pi / 2))
+    if slip:
+        d.kit.lose_position(7)
+
+    def gap():
+        with d.kit.check.keeping(0.05):
+            return d.kit.check.nearest(d.r.pose, d.r.q)[0]
+    d.press("mode")
+    d.hold(2.5, "down")
+    d.hold(1.6, "forward")
+    d.hold(3.0, "right")
+    assert "touch the bed 2" in d.said[-1]
+    d.hold(5.0, "right", "turn_left")
+    at = d.m.target
+    d.hold(5.0, "right", "forward")
+    assert d.m.target.x > at.x + 0.05
+    assert gap() > 0.9 * CLEARANCE_M
+    at = d.m.target
+    d.hold(0.5, "back")
+    assert d.m.target.x < at.x - 0.02
+    d.hold(1.0, "right", "up")
+    assert d.m.target.z > at.z + 0.07
+    assert gap() > 0.9 * CLEARANCE_M
+
+
+@pytest.mark.parametrize("slip", [False, True])
+def test_the_fingers_close_only_where_their_tips_have_room(slip):
+    """Closing, the fingertips reach 13 mm further. Low over the edge of the bed they would touch it (H37)."""
+    d = Driver(start=(6.947, 6.547, math.pi / 2))
+    if slip:
+        d.kit.lose_position(7)
+    d.press("mode")
+    d.hold(2.0, "up")
+    d.hold(1.6, "forward")
+    d.hold(0.6, "right")
+    d.hold(3.0, "down")
+    assert "touch the bed 2" in d.said[-1] and d.m.target.z > 0.4
+    assert "fingers would touch the bed 2" in d.press("gripper")
+    d.hold(0.5, "up")
+    assert "No block" in d.press("gripper") and not d.m.ended
 
 
 def test_the_arm_starts_low_enough_to_reach_the_slots(holding):
@@ -359,14 +434,14 @@ def test_blocks_must_be_where_typed_commands_look():
 
 
 @pytest.mark.timeout(120)
-@pytest.mark.parametrize("seed", [13500, 13501, 13503, 12005, 13055, 13058, 13046, 21455, 21501, 39147])
+@pytest.mark.parametrize("seed", [13500, 13501, 13503, 12005, 13055, 13058, 13046, 21455, 21501, 39147, 48410, 48413])
 def test_a_person_at_the_controls(seed):
     r = operators.session(seed, stages=(1,) if seed in (12005, 21455) else (1, 2))
     assert r.ok, r
 
 
 @pytest.mark.timeout(120)
-@pytest.mark.parametrize("seed", [21006, 21010, 21032, 21132, 21147, 135114, 135019, 135112, 135154, 38174, 40208])
+@pytest.mark.parametrize("seed", [21006, 21010, 21032, 21132, 21147, 135114, 135019, 135112, 135154, 38174, 40208, 48323])
 def test_a_person_at_the_controls_with_slipping_wheels(seed):
     r = operators.session(seed, stages=(1, 2), search=True)
     assert r.ok, r

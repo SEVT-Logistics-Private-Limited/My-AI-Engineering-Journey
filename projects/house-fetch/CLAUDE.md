@@ -8,6 +8,7 @@ Goal: a wheeled robot (TidyBot, MuJoCo) in a 2BHK house. A typed command ("bring
 - **`src/house_fetch/planning/spec_v3/` is a copy.** Never edit it here. Changes are made in Rekha's repository, approved by both people, then copied. `sha256sum -c SHA256SUMS` must pass.
 - **Python 3.12.** MuJoCo 4.2.0 does not install on 3.10. Rebuild the model after changing any size; a compiled model keeps old collision data.
 - **Zero failures.** A gate stops at the first failure: label, reproduce by seed, root cause in `docs/failures.md`, fix, regression test, rerun from 0 on fresh seeds. Never hide a failure with more retries. Never tune on gate seeds (100000 and up).
+- **Where gates run:** each is one command (listed in `docs/results.md`). They can also run side by side on GitHub: Actions, `house-fetch`, "Run workflow", with a list of gates. That costs nothing while the repository is public.
 - **Report as measured:** command, commit, seeds, counts. Never round up or claim a gate that was not run.
 - **If a number or step in the plan is wrong, stop and tell Rishi.** Do not change it silently.
 - No tokens in code, commits or pull requests. Nothing that costs money, and no deployment, without Rishi's OK.

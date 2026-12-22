@@ -63,12 +63,14 @@ class Referee:
         self.off_m = self.off_turn = self.blind = self.share = 0.0   # Stage 3: the estimate against the truth, worst of the run
         robot.watch.append(self)
 
-    def start(self) -> None:
+    def start(self, moved: bool = False) -> None:
+        """A new run. ``moved``: a person has moved blocks, so they lie right where they are now."""
         self.last = np.zeros(3)
         self.faults = []
         self.off_m = self.off_turn = self.blind = self.share = 0.0
-        # blocks in play and the surface each may touch besides the hand and the drop table
-        self.at = {p.block: "floor" if p.surface == FLOOR_PICK else p.surface for p in self.w.placements}
+        # blocks in play and what each may touch besides the hand
+        self.at = {p.block: {DROP, *(self.w.block_touching(p.block) if moved else ["floor" if p.surface == FLOOR_PICK else p.surface])}
+                   for p in self.w.placements}
 
     def __call__(self, r: Robot) -> None:
         v, dt = r.velocity, limits.TICK_S
@@ -96,7 +98,7 @@ class Referee:
                 if w.is_block[a] and not w.is_hand[b]:
                     name = w.block_of_geom[int(a)]
                     other = w.model.geom(b).name
-                    if name in self.at and other not in (self.at[name], DROP):
+                    if name in self.at and other not in self.at[name]:
                         self.faults.append(f"{name} touched {other or 'the robot'}")
 
     def check(self) -> None:

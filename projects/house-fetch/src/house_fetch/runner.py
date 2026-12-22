@@ -24,6 +24,7 @@ def options(ap: ArgumentParser) -> None:
     ap.add_argument("--workers", type=int, default=os.cpu_count())
     ap.add_argument("--only", default="", help="part of a condition's name")
     ap.add_argument("--out", type=Path, help="write the results as JSON")
+    ap.add_argument("--stop", action="store_true", help="stop at the first failure")
 
 
 def _start(build: Callable[..., list[Condition]], given: dict) -> None:
@@ -65,6 +66,9 @@ def gate(name: str, build: Callable[..., list[Condition]], given: dict, a: Names
                 print(f"  FAILED {JOBS[i].name}, seed {r.seed}: {r.label}: {r.why}", flush=True)
             if len(done[i]) == len(JOBS[i].seeds):
                 print(report(JOBS[i], done[i]), flush=True)
+            if failed and a.stop:
+                print("stopped at the first failure", flush=True)
+                break
     total = sum(len(v) * JOBS[i].commands for i, v in done.items())
     print(f"{'FAILED' if failed else 'PASSED' if full and not a.only else 'passed (smaller than the gate)'}: {total} runs, "
           f"{failed} failures, {(time.time() - t0) / 60:.1f} min")

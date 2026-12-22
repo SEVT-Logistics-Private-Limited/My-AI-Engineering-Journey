@@ -14,7 +14,7 @@ const query = new URLSearchParams(location.search);
 const QUALITY = ["high", "low"].find((q) => q === query.get("quality")) ?? "auto";
 const token = new URLSearchParams(location.hash.slice(1)).get("token") ?? "";
 
-let ws = null, view = null, map = null, ready = false, smooth = false, retry = 0, pinging = null, robots = 0;
+let ws = null, view = null, map = null, ready = false, smooth = false, retry = 0, pinging = null, waiting = false;
 let status = { busy: "", why: "", can_drive: false, slots: [] };
 let command = null;                    // the running command: { text, room }
 const tally = { done: 0, refused: 0, stopped: 0 };
@@ -60,15 +60,16 @@ el.resume.addEventListener("click", () => {
 
 const on = {
   queue(m) {
-    robots = m.robots;
+    waiting = true;
     ready = false;
     pill("wait", `Number ${m.position} in line`);
-    el.loadingText.textContent = `All ${robots} robots are in use. You are number ${m.position} in line; yours starts by itself.`;
+    el.loadingText.textContent = `All ${m.robots} robots are in use. You are number ${m.position} in line; yours starts by itself.`;
     refresh();
   },
   async scene(m) {
     view?.dispose();
-    smooth = false;
+    smooth = waiting = false;
+    refresh();
     el.loading.hidden = false;
     el.loadingText.textContent = "Loading the house…";
     camera.setHouse(m);
@@ -185,7 +186,7 @@ function refresh() {
   inset();
   if (ws?.readyState !== 1 && !ready) return controls(false);
   if (!ready) {
-    if (!robots) pill("wait", "Starting your robot…");
+    if (!waiting) pill("wait", "Starting your robot…");
     drive.offer(false, "Your robot is starting.");
     return controls(false);
   }

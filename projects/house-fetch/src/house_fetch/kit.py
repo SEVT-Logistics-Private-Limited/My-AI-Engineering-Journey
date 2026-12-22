@@ -63,6 +63,7 @@ class Checker:
                                   if world.is_robot[world.model.body_geomadr[world.model.jnt_bodyid[j]]]
                                   and a not in (*world.base_q, *world.arm_q)])
         self.on_block = self._fingers_on_block()
+        self.closing = self._closing()
 
     def keep(self, clearance: float) -> None:
         """The arm and what it holds stay this far from everything. Not the body: arm moves can't bring it nearer to anything,
@@ -93,15 +94,33 @@ class Checker:
             lo, hi = (closed, hi) if w.pad_gap(d) > w.house.block_size else (lo, closed)
         return d.qpos[self.finger_q].copy()
 
+    def _closing(self) -> list[tuple[float, np.ndarray]]:
+        """The gap between the fingers and their joints, about every 5 mm from open to closed on nothing. Closed slowly: slammed
+        shut, the fingertips tilt."""
+        w, d, out = self.world, mujoco.MjData(self.world.model), []
+        mujoco.mj_step(w.model, d, 200)
+        for closed in np.linspace(0, 1, 18):
+            d.ctrl[w.finger_u] = 255 * closed
+            mujoco.mj_step(w.model, d, 50)
+            out.append((w.pad_gap(d), d.qpos[self.finger_q].copy()))
+        return out
+
     def clash(self, base: np.ndarray, q: np.ndarray, holding: Held | None = None, closed: bool = False) -> str | None:
-        """What would touch with the robot at ``base`` and the arm at ``q``, or None.
+        """What would touch, or come closer than the clearance, with the robot at ``base`` and the arm at ``q``. None: nothing."""
+        return self.nearest(base, q, holding, closed)[1] or None
+
+    def nearest(self, base: np.ndarray, q: np.ndarray, holding: Held | None = None, closed: bool = False,
+                fingers: np.ndarray | None = None) -> tuple[float, str]:
+        """How far apart the two closest things are that must not touch, and which. Only within the clearance, else (inf, "").
 
         ``holding``: a block and its place in the hand (position and rotation relative to the grip point).
-        ``closed``: the fingers are closed as on a block, which they always are when holding one."""
+        ``closed``: the fingers are closed as on a block, which they always are when holding one. ``fingers``: other finger joints."""
         w, d, m = self.world, self.data, self.model
         d.qpos[:] = m.qpos0
         d.qpos[w.base_q], d.qpos[w.arm_q] = base, q
-        if holding or closed:
+        if fingers is not None:
+            d.qpos[self.finger_q] = fingers
+        elif holding or closed:
             d.qpos[self.finger_q] = self.on_block
         mujoco.mj_kinematics(m, d)
         if holding:
@@ -116,10 +135,11 @@ class Checker:
         mujoco.mj_comPos(m, d)
         mujoco.mj_collision(m, d)
         held = next((g for g, b in w.block_of_geom.items() if holding and b == holding[0]), -1)
-        for g1, g2 in d.contact.geom[:d.ncon]:
-            if not w.allowed[g1, g2] or (held in (g1, g2) and not (w.is_hand[g1] or w.is_hand[g2])):
-                return w.describe((int(g1), int(g2)))
-        return None
+        gap, pair = math.inf, None
+        for (g1, g2), far in zip(d.contact.geom[:d.ncon], d.contact.dist[:d.ncon], strict=True):
+            if far < gap and (not w.allowed[g1, g2] or (held in (g1, g2) and not (w.is_hand[g1] or w.is_hand[g2]))):
+                gap, pair = float(far), (int(g1), int(g2))
+        return gap, w.describe(pair) if pair else ""
 
 
 def to_map(pose: np.ndarray, x: float, y: float) -> tuple[float, float]:

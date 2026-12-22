@@ -220,10 +220,9 @@ def takeover(seed: int, fault: str) -> Result:
                           f"{fault}, by hand: {why or (end.reset or end.reason if end else s.last)}")
         rec.person(False)
         driven = range(steps, len(rec._sent))
-        b.referee.start()
+        b.referee.start(moved=True)
         r.watch = [b.referee]
         after = b.commander.say(f"bring the {block_words(then.block)} from {ROOM_NAMES[then.room]}")
-        b.referee.faults = [f for f in b.referee.faults if "touched" not in f]
         label, why, _ = judge_fetch(b, after, then.block)
         if label:
             return Result(False, seed, label, f"{fault}: the command after it: {why}")

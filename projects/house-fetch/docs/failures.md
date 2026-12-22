@@ -38,6 +38,10 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
 | H31 | takeovers 42003, 42010, 42017, 42045, manual session 40208 | limit, grasp | three mistakes of the test itself, none of the robot | closed |
 | H32 | code review before the gates | plan | a planner's answer that took longer than 1.7 s was thrown away; the limit is 5 s | closed |
 | H33 | code review before the gates | perception, grasp, carry | a contact while the robot stood still ended as "something went wrong in the robot's program" | closed |
+| H34 | takeover 45094 | grasp | the scripted person ignored "Drive to a floor marker" at the last step (its mistake, not the robot's) | closed |
+| H35 | takeover 48206 | grasp | by hand, a block on the floor 9 cm from the bed was out of reach: the bed beside it counted as the surface below | closed |
+| H36 | gripping blocks by hand all over the floor spot, 32711 | grasp | with the hand as near to the bed as allowed, even straight up was refused | closed |
+| H37 | manual sessions 48323, 48410, 48413 | limit | closing the fingers low in front of the counter, a fingertip touched it | closed |
 
 ## H1: "bedroom three"
 
@@ -331,7 +335,8 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
   nearly all of the time is spent in one phase: waiting for the answer.
 - **Fix:** one limit of 5 s over the whole call, a second try included. Measured again: 4.5 s is used, 6 s falls back after 5.00 s.
 - **Test:** `test_client.py::test_the_whole_limit_is_the_planners_to_use`, with a real server.
-- **Elsewhere:** the client in `projects/pickplace-abcd` has the same line. Its planner answers in well under a second, so nothing shows.
+- **Elsewhere:** the client in `projects/pickplace-abcd` has the same line. On one computer its planner answered within 22 ms, so nothing
+  showed; the live service was not timed. It needs its own small fix there.
 
 ## H33: a contact with no name
 
@@ -340,3 +345,48 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
 - **Fix:** every step of a command and every automatic move by hand carries a label from its first to its last moment.
 - **Test:** `test_fetch.py::test_a_contact_while_standing_still_is_a_safe_stop`,
   `test_manual.py::test_a_contact_in_an_automatic_move_is_a_safe_stop`.
+
+## H34: pushing against "Drive to a floor marker"
+
+- **What:** a person drove a block to the drop table with the keys. The robot knew its place only to 7 cm, so it kept that much further from
+  the table and said why. The scripted person pushed for a minute and gave up.
+- **Why:** on the way through the house the script did what the page says. In the last half metre it did not.
+- **Fix:** the script follows the page at every step: when the robot asks for a floor marker and has not got anywhere for 2 s, it drives to
+  one and comes back. Here that took 6 s.
+- **Test:** the same takeover, in `test_data.py::test_takeovers_that_once_failed`.
+
+## H35: a floor block beside the bed
+
+- **What:** in arm mode the hand stopped half a metre above a block on the floor: "The table is right below". There was no table. The block
+  lay at the edge of the floor spot, 9 cm from the bed.
+- **Why:** two rules took what is *beside* the hand for what is *below* it. The surface in front was the furniture nearest to the robot's
+  middle line, here the bed. And the lowest height counted all furniture within 9 cm of the grip point.
+- **Fix:** the floor spot now counts as the surface in front when the hand points at it. Over the floor, the lowest height counts only
+  furniture the grip point may really be over. The collision check guards the sides: with slipping wheels it now allows for how far off the
+  hand may really be (12 mm in most cases, 20 mm at most) instead of always 9 mm.
+- **Also:** next to the bed there is room for the wrist camera on one side only, so by hand the wrist now turns 140° each way and a cube can
+  be held all four ways, as the robot itself does. The scripted person learned to lift the hand clear before turning it.
+- **Test:** `test_manual.py::test_a_floor_block_beside_the_bed_can_be_gripped`, `test_the_surface_in_front`, and the same takeover in
+  `test_data.py::test_takeovers_that_once_failed`.
+
+## H36: refused to go up
+
+- **What:** the hand stood as near to the bed as it may come. Now every key could be answered with "That would touch the bed", even straight up.
+- **Why:** the check knew only "too near" and "not too near". A rounding error of a thousandth of a millimetre made "up" count as nearer.
+- **Fix:** where the hand is as near as allowed, it can still slide along or move away. A move may bring it nearer by at most 2% of its own way,
+  and by 0.1% once half of the 6 mm is used up. The first try, a fixed allowance per step, was wrong: while a person kept pushing, the hand
+  crept 3 mm nearer in tiny steps.
+- **Test:** `test_manual.py::test_beside_an_obstacle_the_hand_can_go_along_and_away_but_no_nearer`. Then 400 floor blocks with slipping
+  wheels, half of them on the edge of the spot: 400 of 400 gripped by hand.
+
+## H37: fingertips swing down as they close
+
+- **What:** the scripted person who tries what is not allowed held the hand low in front of the counter and pressed "grip". A fingertip
+  touched the counter's edge: 3 of 46 such sessions.
+- **Why:** the first fix of H35 let the hand get lower beside the counter. That showed a check that was always missing: closing fingers move
+  inward and up to 13 mm further down, and only the open hand had been checked. A test beside the bed then showed that the closed hand is not
+  enough either: there the fingertips touch halfway.
+- **Fix:** before the fingers close or let go, every position on the way is checked, 18 steps from open to closed. No room: "The fingers would
+  touch the counter south here: move the hand away first". And beside a table the hand stays as high as before H35.
+- **Test:** `test_manual.py::test_the_fingers_close_only_where_their_tips_have_room`, and the three sessions in
+  `test_a_person_at_the_controls` and `test_a_person_at_the_controls_with_slipping_wheels`.

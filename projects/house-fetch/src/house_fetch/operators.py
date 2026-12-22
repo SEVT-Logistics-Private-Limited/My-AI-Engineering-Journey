@@ -174,8 +174,12 @@ class Session:
 
     def drive_near(self, x: float, y: float, heading: float | None, near: float = 0.01, seconds: float = 60.0) -> bool:
         """Drive with the keys to a point, then turn to a heading. With the wall as near as the robot allows, that is it."""
+        since, stood = self.r.time, self.at
         for _ in range(round(seconds / limits.TICK_S)):
             at = self.at
+            since, stood = self._waits_for_a_marker(since, stood)
+            if self.r.time - since > 2:
+                return False
             dx, dy = x - at[0], y - at[1]
             far = math.hypot(dx, dy)
             v = math.hypot(self.r.velocity[0], self.r.velocity[1])
@@ -196,12 +200,19 @@ class Session:
                 return False
         return False
 
+    def _waits_for_a_marker(self, since: float, stood: np.ndarray) -> tuple[float, np.ndarray]:
+        """Since when, and where, the robot has not got on because it wants to see a floor marker first."""
+        off = self.at - stood
+        if "floor marker" in self.last and math.hypot(off[0], off[1]) < 0.02 and abs(wrap(off[2])) < 0.04:
+            return since, stood
+        return self.r.time, self.at
+
     def drive_route(self, x: float, y: float) -> bool:
         """Drive with the keys along the way a person would take."""
         r, m = self.r, self.m.map
         path = m.route(m.nearest_free(*map(float, self.at[:2])), (x, y), 0.5).xy
         self.speed(1)
-        i = still = 0
+        i, since, stood = 0, r.time, self.at
         tight = None                                                 # where there was no room to turn: straight on for a while
         for _ in range(round(120 / limits.TICK_S)):
             at = self.at
@@ -211,8 +222,8 @@ class Session:
                 continue
             if tight is not None and np.linalg.norm(at[:2] - tight) > 0.8:
                 tight = None
-            still = 0 if r.moving() or "floor marker" not in self.last else still + 1
-            if still * limits.TICK_S > 2:                            # it wants to see a floor marker before it goes on
+            since, stood = self._waits_for_a_marker(since, stood)
+            if self.r.time - since > 2:
                 return False
             while i < len(path) - 1 and math.hypot(path[i][0] - at[0], path[i][1] - at[1]) < 0.08:
                 i += 1
@@ -229,10 +240,15 @@ class Session:
         return False
 
     def hand_to(self, x: float, y: float, z: float, yaw: float | None = None, near: float = 0.002) -> bool:
-        """Move the hand with the keys to a point ahead of the robot."""
+        """Move the hand with the keys to a point ahead of the robot. Where it goes no further for 3 s, the page has said why."""
+        since, was = self.r.time, self.m.target
         for _ in range(round(40 / limits.TICK_S)):
             t = self.m.target
             if t is None or self.over:
+                return False
+            if t != was:
+                since, was = self.r.time, t
+            elif self.r.time - since > 3:
                 return False
             dx, dy = x - t.x, y - t.y
             far = max(abs(dx), abs(dy), abs(z - t.z))
@@ -326,14 +342,13 @@ def _travel(s: Session, surface: Surface, place: str, by_keys: bool) -> bool:
         s.view = float(s.rng.uniform(-math.pi, math.pi))
         x, y = s.m.map.park(surface)
         x, y = s.m.map.nearest_free(x - 0.06 * math.cos(surface.heading), y - 0.06 * math.sin(surface.heading))
-        for _ in range(4):
-            if there := s.drive_route(x, y):
-                break
-            if "floor marker" not in s.last or not _show_a_marker(s, 0.05):
+        for _ in range(4):                                           # turn before the surface: closer in there is no room to
+            if (s.drive_route(x, y) and s.drive_near(x, y, None, 0.02) and _turn(s, x, y, surface.heading)
+                    and s.drive_near(*surface.approach, surface.heading)):
+                return True
+            if "floor marker" not in s.last or not _show_a_marker(s, 0.05):      # what the page says, at every step (H34)
                 return False
-        # Turn there: closer in there is no room to.
-        return (there and s.drive_near(x, y, None, 0.02) and _turn(s, x, y, surface.heading)
-                and s.drive_near(*surface.approach, surface.heading))
+        return False
     for _ in range(6):                                               # one press per surface of the room (stage 3)
         said = s.press("go", place)
         if surface.name.replace("_", " ") in said:
@@ -351,10 +366,11 @@ def _line_up(s: Session, surface: Surface, x: float, y: float) -> str:
     gx, gy = surface.approach[0] + c * closer - sn * slide, surface.approach[1] + sn * closer + c * slide
     s.view = surface.heading
     for _ in range(3):
-        if not s.drive_near(gx, gy, surface.heading):
+        if s.drive_near(gx, gy, surface.heading):
+            if "floor marker" not in s.press("mode"):
+                break
+        elif "floor marker" not in s.last:
             return f"did not line up at the {surface.name}: {s.last}"
-        if "floor marker" not in s.press("mode"):
-            break
         near = (p for p in s.r.where.reading_poses(surface.name) if s.m.map.is_free(*p[:2]))     # as the page says
         if not s.drive_near(*next(near)):
             return f"did not get to the marker of the {surface.name}: {s.last}"
@@ -362,12 +378,16 @@ def _line_up(s: Session, surface: Surface, x: float, y: float) -> str:
 
 
 def _grip(s: Session, block: str, surface: Surface) -> str:
-    ways = [(turn, above) for turn in (0.0, math.pi / 2) for above in (0.18, 0.12)]
-    for turn, above in ways:                                         # the other way round when the first does not reach
+    ways = [(turn, above) for turn in (0.0, -math.pi / 2, math.pi / 2) for above in (0.18, 0.12)]
+    for turn, above in ways:                                         # another way round when the first does not reach (H35)
         if above < 0.18 and "lower the hand" not in s.last:          # far away the arm reaches only low: the page says so (H29)
             continue
         x, y, yaw = s.block(block)
-        yaw = yaw - math.copysign(turn, yaw)
+        yaw += turn
+        if turn and above == 0.18:                                   # where there is room for it: up and clear of a bed beside it
+            t = s.m.target
+            up = max(t.z, max(surface.height, s.m._top_under(t, 0.20)) + 0.18)
+            _ = s.hand_to(t.x, t.y, up) and s.hand_to(t.x, t.y, up, yaw)
         t, above = s.m.target, surface.height + above
         if not s.hand_to(x - 0.12 * math.sin(t.tilt), y, above, yaw):
             continue
@@ -477,7 +497,7 @@ def abusive(s: Session, use: dict[str, str], seed: int) -> str:
     if r.carrying:                                                   # by luck the hand was right round the block
         s.press("gripper")
     else:
-        asked["grip on nothing"] = "No block" in said or "At the edge" in said
+        asked["grip on nothing"] = any(why in said for why in ("No block", "At the edge", "The fingers would touch"))
     if not _grip(s, p.block, surface):
         block = r.carrying
         asked["let go in the air"] = "Too high" in s.press("gripper") and r.carrying == block
@@ -541,14 +561,12 @@ def session(seed: int, stages: tuple[int, ...] = (1,), search: bool = False) -> 
         return Result(False, seed, "place", f"careful: after the hand-back: {fault or 'no block on a slot'}")
     if fault:
         b.reset(seed, use, slip=search)
-    b.referee.start()
-    b.referee.at = {p.block: b.referee.at[p.block] for p in b.kit.world.placements}
+    b.referee.start(moved=True)
     left = [p for p in b.kit.world.placements if p.block not in ex.slots.values()]
     label, why = "", ""
     if left:
         block, room = _where(b, left[int(rng.integers(len(left)))].block)
         out = b.commander.say(f"bring the {block_words(block)} from {ROOM_NAMES[room]}")
-        b.referee.faults = [f for f in b.referee.faults if "touched" not in f]        # blocks may lie on another surface now
         label, why, _ = judge_fetch(b, out, block)
     numbers = {"manual s": s.r.time, "closest mm": 1000 * min(s.ref.closest, 9), "refused": float(s.refused),
                "silent s": s.longest_silence, "reset": float(bool(fault)), **b.numbers}

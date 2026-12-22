@@ -88,6 +88,12 @@ class Where:
         side = math.sqrt(max(float(np.linalg.eigvalsh(self.p[:2, :2])[-1]), 0.0))
         return 3 * (side + math.sqrt(max(float(self.p[2, 2]), 0.0)) * limits.BASE_RADIUS_M)
 
+    def unsure_at(self, x: float, y: float) -> tuple[float, float]:
+        """The same for one point of the robot, along the map's x and y. ``x``, ``y``: from its middle, in the map's directions."""
+        p = self.p
+        return (3 * math.sqrt(max(p[0, 0] - 2 * y * p[0, 2] + y * y * p[2, 2], 0.0)),
+                3 * math.sqrt(max(p[1, 1] + 2 * x * p[1, 2] + x * x * p[2, 2], 0.0)))
+
     def step(self, ahead: float, left: float, turn: float) -> np.ndarray:
         """One control step: the wheels moved by this much (truth). Returns the new estimate."""
         self._wheels(*self.slip(ahead, left, turn))

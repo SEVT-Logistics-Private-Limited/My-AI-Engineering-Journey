@@ -8,6 +8,7 @@ import pytest
 from house_fetch import find, gates, motion, place
 from house_fetch import pick as picking
 from house_fetch.command import AWAY, FULL
+from house_fetch.data.checks import put_block
 from house_fetch.failures import Stop, Touched
 from house_fetch.kit import CLEARANCE_UNSURE_M, from_map
 from house_fetch.perception import Seen
@@ -152,6 +153,25 @@ def test_a_block_beside_its_slot_is_placed_again(bench, kit, monkeypatch):
     why, mm = gates.judge_slot(bench, p.block, 1)
     assert not why and mm < 10 and n[0] == 2
     assert any("not on its slot" in x for x in bench.commander.executor.retries)
+
+
+def test_the_referee_knows_where_a_person_left_the_blocks(bench, kit):
+    bench.reset(10390, start=kit.house.home)
+    ref, block = bench.referee, kit.world.placements[0].block
+
+    def on(surface, moved):
+        """The block lies on this surface for half a second. What does the referee say?"""
+        x, y = kit.house.surfaces[surface].spawn[:2]
+        put_block(bench, block, x, y, kit.house.surfaces[surface].height)
+        for i in range(30):
+            kit.robot.tick()
+            if i == 5 and moved:
+                ref.start(moved=True)
+        return ref.faults[:1]
+
+    assert on("counter_south", moved=True) == []                    # a person put it there
+    assert on("bedside_1", moved=False) == [f"{block} touched bedside_1"]
+    assert on("floor_pick", moved=True) == []
 
 
 def test_the_referee_sees_broken_limits(bench, kit):

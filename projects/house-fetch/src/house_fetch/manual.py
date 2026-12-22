@@ -21,7 +21,7 @@ from . import base, limits
 from .arm import READY, Hand
 from .executor import ROOM_NAMES, Executor, block_words
 from .failures import CannotMove, Lost, Stop, Touched, Trouble
-from .house import DROP, FETCH_ROOMS, HALF_M, Surface
+from .house import DROP, FETCH_ROOMS, FLOOR_PICK, HALF_M, Box, Surface
 from .kit import CLEARANCE_M, CLEARANCE_UNSURE_M, FREE_SPEED, from_map, to_map
 from .motion import fingers, hand_line, hand_now, held, joint_path, line, play, reach, tuck
 from .nav import Map
@@ -41,7 +41,7 @@ DRIVE_SPEEDS = (0.15, 0.30, 0.50)
 ARM_SPEEDS = (0.06, 0.12, 0.24)
 TWIST_SPEEDS = tuple(math.radians(a) for a in (15, 30, 45))      # with the hand's speed: slow is for lining up (H18)
 TWIST_ACCEL = math.radians(225)
-WRIST_MAX = math.radians(100)
+WRIST_MAX = math.radians(140)           # a cube can be held all four ways: beside a bed the wrist camera must be on the free side
 DEADMAN_S = 0.3
 IDLE_S = 60.0
 TOTAL_S = 600.0
@@ -56,6 +56,9 @@ ROOMY_X = 0.55
 DRIFT_RAD = math.radians(10) * limits.TICK_S         # the arm's spare motion, by hand: at most 10 degrees a second
 ELBOW, BENT = 3, math.radians(8)         # a straight elbow cannot tell which way back is: by hand it stays bent this much
 UNDER_M = 0.09                          # the open gripper is this wide around the grip point
+TRAIL_M = 0.005                         # the real hand may be this far from where it was told to be
+ALONG, ALONG_LAST = 0.02, 0.001         # as near to something as allowed, the hand may still slide along it, getting nearer by at
+                                        # most this share of its way; the second when half the clearance is used up
 BLOCK_M = 0.029                         # a block turned any way, from its centre
 LOW_X, LOW_Z = 0.42, 0.20               # near the floor the hand stays this far ahead: a pushed block must not meet the base
 PUSH_M = 0.04                           # nor may one be pushed over the near edge of a table
@@ -321,8 +324,8 @@ class ManualControl:
             return self._no_reach(end, go)
         if abs(last[ELBOW]) < min(BENT, abs(r.q[ELBOW])):
             return self._no_reach(end, go)
-        for joints in (q, last):
-            if touch := self._touches(joints):
+        for joints, there in ((q, new), (last, end)):
+            if touch := self._touches(joints, float(np.linalg.norm(there.pos - t.pos)) + UNDER_M * abs(there.yaw - t.yaw)):
                 return f"That would touch the {_thing(touch)}"
         r.arm_to(q)
         self.target = r.hand = new
@@ -338,20 +341,41 @@ class ManualControl:
             return "The arm reaches no further at this height: lower the hand first"
         return "The arm reaches no further here"
 
-    def _touches(self, q: np.ndarray) -> str | None:
-        """What the arm would touch. In Stage 3 also with the robot standing a little off to any side; how high things are it
-        knows for certain, so it may still work close above a table."""
-        r, check = self.robot, self.kit.check
-        if not r.where:
-            return check.clash(r.pose, q, held(self.kit), r.finger > 0.5)
-        far = CLEARANCE_UNSURE_M - CLEARANCE_M
+    def _touches(self, q: np.ndarray, way: float = 0.0) -> str | None:
+        """What the arm would touch, ``way`` metres of hand movement from here. In Stage 3 also with the robot standing as far off
+        to any side as it may be; how high things are it knows for certain, so it may still work close above a table. Where it is
+        as near as allowed already, it can always move along or away (H35)."""
+        r, check, block = self.robot, self.kit.check, held(self.kit)
         with check.keeping(CLEARANCE_M):
-            return next((t for x, y in ((0, 0), (far, 0), (-far, 0), (0, far), (0, -far))
-                         if (t := check.clash(r.pose + (x, y, 0), q, held(self.kit), r.finger > 0.5))), None)
+            for base_at in self._stands(q):
+                gap, what = check.nearest(base_at, q, block, r.finger > 0.5)
+                if not what:
+                    continue
+                nearer = min(check.nearest(base_at, r.q, block, r.finger > 0.5)[0], CLEARANCE_M) - gap
+                if nearer > way * (ALONG if gap > CLEARANCE_M / 2 else ALONG_LAST):
+                    return what
+        return None
+
+    def _stands(self, q: np.ndarray) -> list[np.ndarray]:
+        """Where the robot may stand: where it thinks, and in Stage 3 as far off to each side as the hand may be."""
+        pose = self.robot.pose
+        if not self.robot.where:
+            return [pose]
+        a, b = (max(CLEARANCE_UNSURE_M - CLEARANCE_M, far) for far in self._hand_unsure(self.robot.arm.fk(q)[0]))
+        return [pose + (x, y, 0) for x, y in ((0, 0), (a, 0), (-a, 0), (0, b), (0, -b))]
+
+    def _fingers_meet(self, q: np.ndarray, letting_go: bool = False) -> str:
+        """Why the fingers can't close with the arm at ``q``, or let go of a block there, or ''. On the way their tips swing
+        inward and down, by up to 13 mm (H37)."""
+        check = self.kit.check
+        ways = [joints for gap, joints in check.closing if not letting_go or gap > self.kit.house.block_size]
+        with check.keeping(CLEARANCE_M):
+            what = next((t for at in self._stands(q) for way in ways if (t := check.nearest(at, q, fingers=way)[1])), "")
+        return f"The fingers would touch the {_thing(what)} here: move the hand away first" if what else ""
 
     def _not_there(self, t: Hand, new: Hand, go: np.ndarray) -> str:
         """Why the hand may not go from ``t`` to ``new``, or ''."""
-        if self.top == 0 and new.z < LOW_Z and new.x < LOW_X and new.x <= t.x + 1e-9:
+        if new.z < LOW_Z and new.x < LOW_X and new.x <= t.x + 1e-9:
             return "The arm comes no closer here"
         if self._would_push_off(go):
             return "That would push the block off the table"
@@ -359,7 +383,7 @@ class ManualControl:
             return "The arm reaches no further here"
         short = self._lowest(new) - new.z                          # how far below its lowest point here the hand would be
         if short > 1e-9 and short > self._lowest(t) - t.z - 1e-9:  # never deeper; already below, along or up is fine (H21)
-            return "The table is right below" if self.top > 0 else "The floor is right below"
+            return "The table is right below" if self._below(new) > 0 else "The floor is right below"
         if abs(new.yaw) > WRIST_MAX and abs(new.yaw) > abs(t.yaw):
             return "The wrist turns no further"
         return ""
@@ -400,9 +424,9 @@ class ManualControl:
         return out(new) < out(old)
 
     def _lowest(self, hand: Hand) -> float:
-        """The lowest grip point here: 5 cm above whatever is below the gripper, or the held block just touching it."""
+        """The lowest grip point here: 5 cm above whatever is below, or the held block just touching it."""
         r = self.robot
-        top = self._top_under(hand, UNDER_M)
+        top = self._below(hand)
         low = top + (self.surface.grip_height if self.surface else self.kit.house.surfaces[DROP].grip_height)
         if r.carrying:
             low = max(low, top + self._hangs() + 0.001)
@@ -415,14 +439,23 @@ class ManualControl:
         pos, turned = tilt.rot @ r.grip[0], tilt.rot @ r.grip[1]
         return float(-pos[2] + HALF_M * np.abs(turned[2]).sum())
 
+    def _below(self, hand: Hand) -> float:
+        """Height of what the hand has to stay above. At a table: everything the open gripper is over. At the floor: only what the
+        grip point may really be over, because a block there may lie 9 cm from a bed (H35)."""
+        return self._top_under(hand, UNDER_M if self.top > 0 else TRAIL_M + max(self._hand_unsure(hand.pos)))
+
+    def _hand_unsure(self, at: np.ndarray) -> tuple[float, float]:
+        """How far off the hand may be along the map's x and y, for a grip point in the robot's frame."""
+        r = self.robot
+        c, s = math.cos(r.pose[2]), math.sin(r.pose[2])
+        return r.where.unsure_at(c * at[0] - s * at[1], s * at[0] + c * at[1]) if r.where else (0.0, 0.0)
+
     def _top_under(self, hand: Hand, radius: float = 0.0) -> float:
         """Height of the highest furniture within ``radius`` of the point below the hand (0: floor)."""
         return self._top_at(*to_map(self.robot.pose, hand.x, hand.y), radius)
 
     def _top_at(self, x: float, y: float, radius: float = 0.0) -> float:
-        return max((f["h"] for f in self.kit.house.furniture.values()
-                    if math.hypot(max(f["box"][0] - x, x - f["box"][2], 0), max(f["box"][1] - y, y - f["box"][3], 0)) <= radius),
-                   default=0.0)
+        return max((f["h"] for f in self.kit.house.furniture.values() if _beside(f["box"], x, y) <= radius), default=0.0)
 
     # -- buttons -----------------------------------------------------------------------------------------------------------
 
@@ -459,6 +492,8 @@ class ManualControl:
                 return self._open()
             if self._would_squeeze_off():
                 return self._say("At the edge: put the hand square over the block first", True)
+            if why := self._fingers_meet(self.robot.q):
+                return self._say(why, True)
             return self._start(self._closing(), "closing the gripper")
         if name == "tuck":
             return self._to_drive()
@@ -593,7 +628,7 @@ class ManualControl:
         """Let go, only where the block can stand: within 2 cm above one flat surface."""
         r = self.robot
         if r.carrying:
-            if why := self._cannot_release():
+            if why := self._cannot_release() or self._fingers_meet(r.q, letting_go=True):
                 return self._say(why, True)
         self._start(self._opening(), "opening the gripper")
 
@@ -625,22 +660,19 @@ class ManualControl:
     # -- what is in front ----------------------------------------------------------------------------------------------------
 
     def _in_front(self) -> tuple[Surface | None, float]:
-        """The surface the hand will be over, and its height (0: the floor)."""
-        r, h = self.robot, self.kit.house
-        best: tuple[float, str] | None = None
-        for name, f in h.furniture.items():
-            b = f["box"]
-            for ahead in (0.40, 0.50, 0.60):
-                x, y = to_map(r.pose, ahead, 0.0)
-                gap = math.hypot(max(b[0] - x, x - b[2], 0), max(b[1] - y, y - b[3], 0))
-                if gap < 0.10 and (best is None or gap + 0.01 * ahead < best[0]):
-                    best = (gap + 0.01 * ahead, name)
-        if best is None:
-            floor = h.surfaces.get("floor_pick")
-            x, y = to_map(r.pose, 0.5, 0.0)
-            near = floor and math.hypot(max(floor.box[0] - x, x - floor.box[2], 0), max(floor.box[1] - y, y - floor.box[3], 0)) < 0.15
-            return (floor if near else None), 0.0
-        return h.surfaces.get(best[1]), h.furniture[best[1]]["h"]
+        """The surface the hand will be over, and its height (0: the floor). Furniture ahead comes first, then the floor spot,
+        then furniture beside it."""
+        h, ahead = self.kit.house, [to_map(self.robot.pose, x, 0.0) for x in (0.40, 0.50, 0.60)]
+
+        def gap(b: Box) -> float:
+            return min(_beside(b, x, y) + 0.004 * i for i, (x, y) in enumerate(ahead))
+        found = [(gap(f["box"]), f["h"], name) for name, f in h.furniture.items() if gap(f["box"]) < 0.10]
+        if (floor := h.surfaces.get(FLOOR_PICK)) and gap(floor.box) < 0.15:
+            found.append((gap(floor.box) + 0.02, 0.0, FLOOR_PICK))
+        if not found:
+            return None, 0.0
+        _, height, name = min(found)
+        return h.surfaces.get(name), height
 
     def _tilt_for(self, height: float) -> float:
         """The gripper tilt for a height, from the surfaces in the YAML: that of the one nearest in height."""
@@ -728,7 +760,8 @@ class ManualControl:
             self.target = Hand(x, y, 1.0, yaw, tilt)
             down = replace(self.target, z=self._top_under(self.target) + self._hangs() + 0.004)
             self.target = down
-            if self._cannot_release():
+            q = r.arm.solve(down, r.q)
+            if self._cannot_release() or q is None or self._fingers_meet(q, letting_go=True):
                 continue
             try:
                 up = replace(down, z=down.z + 0.10)
@@ -832,6 +865,11 @@ def _slewed(now: np.ndarray, want: np.ndarray) -> np.ndarray:
     out = now + change
     out[np.abs(out) < 1e-9] = 0.0
     return out
+
+
+def _beside(b: Box, x: float, y: float) -> float:
+    """How far a point is from a box on the map (0: inside)."""
+    return math.hypot(max(b[0] - x, x - b[2], 0), max(b[1] - y, y - b[3], 0))
 
 
 def _cm(far: float) -> str:
