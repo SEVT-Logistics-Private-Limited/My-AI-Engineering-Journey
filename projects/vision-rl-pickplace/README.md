@@ -2,7 +2,7 @@
 
 # Vision-RL Pick-and-Place
 
-**A simulated robot arm finds a cube with its camera, picks it up with a policy it learned by reinforcement learning, and sets it down on a goal. Watch it live in your browser, then take over from a laptop or phone.**
+**A simulated robot arm finds a cube with its camera, picks it up with a policy it learned by reinforcement learning, and sets it down on a goal. Watch it live in your browser, then take over from a laptop or phone. Robot: Franka Emika Panda arm. Simulation: PyBullet.**
 
 [![CI](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/workflows/vision-rl-pickplace.yml/badge.svg?branch=main)](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/workflows/vision-rl-pickplace.yml)
 ![Python](https://img.shields.io/badge/python-3.10%20%7C%203.12-2563eb)
@@ -27,18 +27,7 @@
 
 **Live now (December 2026):** the page opens with the trained AI picking and placing on its own; type an instruction for the trained 551M-parameter planner, or take the controls from a laptop, phone or gamepad. The 3D view fills the page's width, with the instruction box below it. The live demo runs with all five reliability enhancements switched on ([before and after](#enhancements-before-and-after)).
 
-**On this page:** [Robot and simulation](#robot-and-simulation) · [Problem](#problem) · [What I built](#what-i-built) · [Enhancements](#enhancements-before-and-after) · [Results](#results) · [Give it an instruction](#give-it-an-instruction) · [How it works](#how-it-works) · [System architecture](#system-architecture) · [Run it](#run-it) · [Limits](#limits-and-next-steps) · [Learn more](#learn-more)
-
-## Robot and simulation
-
-| | |
-|---|---|
-| **Robot** | Franka Emika Panda: a 7-joint arm with a two-finger gripper that opens 8 cm, on a fixed base |
-| **Simulator** | [PyBullet](https://pybullet.org), a 3D physics simulator (gravity, contact, friction): 240 physics steps and 24 control steps a second |
-| **Camera** | One colour-and-depth (RGB-D) camera above the work area, 320 × 240, simulated in PyBullet |
-| **Object** | One red cube, 4 cm, 100 g |
-| **How it moves** | Pick and place are learned by reinforcement learning (SAC); inverse kinematics turns each hand movement into joint angles |
-| **Computer** | An ordinary CPU, for training and for running; the browser draws the arm in 3D (three.js) |
+**On this page:** [Problem](#problem) · [What I built](#what-i-built) · [Enhancements](#enhancements-before-and-after) · [Results](#results) · [Give it an instruction](#give-it-an-instruction) · [How it works](#how-it-works) · [System architecture](#system-architecture) · [Run it](#run-it) · [Limits](#limits-and-next-steps) · [Learn more](#learn-more)
 
 ## Problem
 
