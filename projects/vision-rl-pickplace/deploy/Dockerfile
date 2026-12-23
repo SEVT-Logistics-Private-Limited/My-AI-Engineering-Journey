@@ -8,7 +8,7 @@
 # The base image is pinned by digest (Dependabot proposes updates); both stages use the same one.
 
 # ---- build: a virtualenv with every dependency, from prebuilt wheels only
-FROM python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34 AS build
+FROM python:3.11-slim@sha256:d53230baf257e695b3d3096b8bfe47bb24ebde171eb74b9d3c5164cf017849cf AS build
 # binutils for `strip` (this stage only; the runtime image never gets it).
 RUN apt-get update && apt-get install -y --no-install-recommends binutils \
     && rm -rf /var/lib/apt/lists/*
@@ -34,7 +34,7 @@ RUN if [ -n "$EXTRA_CA_PEM" ]; then { cat /etc/ssl/certs/ca-certificates.crt; pr
         ! -name 'cube.tga' ! -name 'franka_panda' -exec rm -rf {} +
 
 # ---- runtime: slim image, the virtualenv, the app, a non-root user
-FROM python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
+FROM python:3.11-slim@sha256:d53230baf257e695b3d3096b8bfe47bb24ebde171eb74b9d3c5164cf017849cf
 # Mesa's EGL with its CPU rasterizer: PyBullet's EGL renderer draws ~2x faster than TinyRenderer.
 # `upgrade` applies Debian security fixes published since the base image was built (CI's image scan
 # fails on any HIGH/CRITICAL one that has a fix). The system Python's setuptools and wheel are never
