@@ -405,7 +405,8 @@ of the app `abcd`. All deployed by the user from Azure Cloud Shell.
 
 | Version | Date | From `main` at | Revision | What changed |
 |---|---|---|---|---|
-| **v9 (live)** | 22 Dec 2026 | `0f64d21` | `abcd--0000010` | The page uses the live viewer's own pacing instead of its copy; nothing changes for visitors (live browser check 54/54, 3 of 3 runs) |
+| **v10 (live)** | 23 Dec 2026 | `ceaf682` | `abcd--0000011` | F26: the planner gets its whole 5 s, and after a wait the motion plays at its own speed (live browser check 54/54, 3 of 3 runs) |
+| v9 | 22 Dec 2026 | `0f64d21` | `abcd--0000010` | The page uses the live viewer's own pacing instead of its copy; nothing changes for visitors (live browser check 54/54, 3 of 3 runs) |
 | v8 | 21 Dec 2026 | `f113126` | `abcd--0000009` | The arm takes the shorter turn whenever joint 1 allows; C↔B still turns 260° and the page says why (live C→B 260°, live browser check 54/54) |
 | v7 | 21 Dec 2026 | `7f57a41` | `abcd--0000008` | F25: the page drops to a picture size the device can draw smoothly and offers the controls once frames are smooth (live browser check 54/54, 2 of 2 runs) |
 | v6 | 21 Dec 2026 | `a8c3438` | `abcd--0000007` | One robot per visitor: up to 10 at once, the 11th waits in line; an unused robot is handed on after 120 s (F25 found here: fixed in v7) |
@@ -414,6 +415,15 @@ of the app `abcd`. All deployed by the user from Azure Cloud Shell.
 | v3 | 21 Dec 2026 | `3c56207` | `abcd--0000004` | Drive the arm by hand: keyboard, touch, gamepad (manual gate v1, 300/300) |
 | v2 | 18 Dec 2026 | `8723510` | `abcd--0000002`, `abcd--0000003` | Public link (no token), idle pause |
 | v1 | 18 Dec 2026 | `fe42440` | `abcd--0000001` | First deploy (token link) |
+
+**v10 checked live** (23 Dec 2026): image `abcd:v10`, revision `abcd--0000011`; `/healthz` ok, `max_robots: 10`, planner
+`healthy: true`, `version: 2.1.0`; the page files equal `main`. Four typed commands, timed: every plan from the planner,
+in 4 to 7 ms; the clock moved on 10 to 13 ticks after each answer (the new code; v9's ran on without a gap) and each motion
+was shown at its own speed (13.7 s of robot time in 13.8 s, 23.1 s in 23.2 s). The real-browser check against the live
+link: **54/54 in 3 of 3 runs**; longest held-key gap 127, 202 and 139 ms (limit 250 ms).
+`multi_user_check.py --pages 3 --rounds 2 --extra 0`: 6 of 6 typed commands done (median 17.2 s, slowest 22.8 s) and 6 of
+6 hand drives handed back. A planner slower than 1.67 s was tested locally only: the live one is never that slow. The
+10-visitor and waiting-line check was not repeated: nothing in the admission or the line changed since v8.
 
 **v9 checked live** (22 Dec 2026): image `abcd:v9`, revision `abcd--0000010`; `/healthz` ok, `max_robots: 10`, planner
 `healthy: true`, `version: 2.1.0`; 10 of 10 fetches served the new `viewer.js` and the live project's v12 viewer. The
