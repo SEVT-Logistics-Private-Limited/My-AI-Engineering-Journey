@@ -1,6 +1,6 @@
 """Run one command in a new world.
 
-    python scripts/run_task.py --say "bring the red block from the kitchen"
+    python scripts/run_task.py --say "bring the blue block from the kitchen"
     python scripts/run_task.py --object RED_BLOCK --room KITCHEN --seed 12345 --stage 2
 
 ``--planner URL`` (or PLANNER_URL) asks a planner service; without it the robot's own rule planner answers.

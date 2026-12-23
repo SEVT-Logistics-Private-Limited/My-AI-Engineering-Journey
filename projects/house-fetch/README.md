@@ -30,7 +30,7 @@ Each stage ends with 3,000 mixed commands in a row. The sentences were read by t
 
 ## Try it
 
-Python 3.12.
+Python 3.12, in this folder:
 
 ```bash
 pip install -r requirements.txt
@@ -43,8 +43,10 @@ uvicorn --factory house_fetch.web.server:serve --port 8000
 Open `http://localhost:8000` and type a command, or press **Take the controls**. Without a browser:
 
 ```bash
-python scripts/run_task.py --say "bring the red block from the kitchen"
+python scripts/run_task.py --say "bring the blue block from the kitchen"
 ```
+
+There the kitchen always holds the blue block. Ask for the red one to see what the robot does when it is not there.
 
 On a Linux server without a screen, set `MUJOCO_GL=egl` first.
 

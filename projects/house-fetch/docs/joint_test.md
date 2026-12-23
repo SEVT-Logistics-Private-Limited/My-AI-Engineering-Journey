@@ -18,7 +18,7 @@ The robot is ready to talk to a real planner. Until Rekha's release arrives it u
 3. **Rishi** tries one sentence:
 
    ```bash
-   python scripts/run_task.py --planner <address> --say "bring the red block from the kitchen"
+   python scripts/run_task.py --planner <address> --say "bring the blue block from the kitchen"
    ```
 
 4. **Rishi** runs J2: 63 shared cases, 1,200 fetches, 144 refusals.
