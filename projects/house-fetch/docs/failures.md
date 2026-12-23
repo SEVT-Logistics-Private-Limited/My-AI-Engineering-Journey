@@ -598,7 +598,7 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
 - **Fix:** when all nine fail, it turns the hand back first, half the way and then straight. A run in which one of the nine worked is unchanged.
 - **Also:** if the arm could not follow even at its lowest speed, the page said just "slower", a word meant for the program. Now: "The arm cannot follow that
   way: try another direction".
-- **After:** the same session folds and hands back.
+- **After:** the same 110 sessions on the final code: all right, and the arm folded every time.
 - **Test:** `test_manual.py::test_the_arm_folds_with_the_hand_twisted_at_the_edge_of_the_counter`.
 
 ## H52: visitors that never pinged
