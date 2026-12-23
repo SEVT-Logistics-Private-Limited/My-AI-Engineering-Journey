@@ -2,7 +2,7 @@
 
 # Pick & Place ABCD
 
-**Tell a robot arm, in plain words, which of four stations to move a block to. It finds the block with its cameras, picks it up, swings it round and sets it down in the right zone, and refuses anything it can't do.**
+**Tell a robot arm, in plain words, which of four stations to move a block to. It finds the block with its cameras, picks it up, swings it round and sets it down in the right zone, and refuses anything it can't do. Robot: Franka Emika Panda arm. Simulation: PyBullet.**
 
 [![CI](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/workflows/pickplace-abcd.yml/badge.svg?branch=main)](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/workflows/pickplace-abcd.yml)
 ![Python](https://img.shields.io/badge/python-3.10%20%7C%203.12-2563eb)
@@ -29,18 +29,7 @@
 
 **Live now (December 2026):** type a sentence such as *"move the block to station C"*; the planner service (`planner-v2.1.0`) turns it into a plan, the arm carries it out in 3D while each step ticks off, and a request it can't do is refused with nothing moved. Or press **Take the controls** and drive the arm yourself from a laptop keyboard, a phone's touch stick or a gamepad, then hand back to typed commands. Everyone who opens the link gets their own robot (up to 10 at once; an 11th waits in line).
 
-**On this page:** [Robot and simulation](#robot-and-simulation) · [Problem](#problem) · [What I built](#what-i-built) · [Results](#results) · [Give it a command](#give-it-a-command) · [How it works](#how-it-works) · [System architecture](#system-architecture) · [Run it](#run-it) · [Limits](#limits-and-next-steps) · [Learn more](#learn-more)
-
-## Robot and simulation
-
-| | |
-|---|---|
-| **Robot** | Franka Emika Panda, the same arm as in Vision-RL: 7 joints, a two-finger gripper that opens 8 cm, a fixed base. It turns about its first joint to reach the four stations, within the real arm's ±166° |
-| **Simulator** | [PyBullet](https://pybullet.org), a 3D physics simulator (gravity, contact, friction): 240 physics steps and 24 control steps a second |
-| **Cameras** | Four colour-and-depth (RGB-D) cameras, one above each station, 320 × 240, simulated in PyBullet |
-| **Object** | One red cube, 4 cm, 100 g |
-| **How it moves** | The pick is Vision-RL's, learned by reinforcement learning and not retrained; place, turns and swings are programmed |
-| **Computer** | An ordinary CPU, no graphics card; the browser draws the arm in 3D (three.js) |
+**On this page:** [Problem](#problem) · [What I built](#what-i-built) · [Results](#results) · [Give it a command](#give-it-a-command) · [How it works](#how-it-works) · [System architecture](#system-architecture) · [Run it](#run-it) · [Limits](#limits-and-next-steps) · [Learn more](#learn-more)
 
 ## Problem
 
