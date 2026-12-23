@@ -13,7 +13,7 @@
 
 *The deployed web demo, re-rendered frame by frame from a logged session at 2× speed: the planner service reads each typed sentence, the arm carries out the plan, and an impossible request is refused without moving anything. [Full-resolution video](assets/abcd-demo.mp4).*
 
-> **Status (23 Dec 2026):** v9 is live and every gate passed. One fix waits for the next deploy: the planner now gets its whole 5 seconds ([F26](docs/failures.md)). Every test is under [Results](#results).
+> **Status (23 Dec 2026):** v10 is live, every gate passed and no known problem is open. Every test is under [Results](#results).
 
 | 0 failures | 1,200 / 1,200 | 3,000 / 3,000 |
 |:---:|:---:|:---:|
@@ -83,13 +83,13 @@ Every gate as measured, each on fresh seeds and at a fixed commit, 0 failures re
 | 10 | The web demo's own code path, with the planner service | **PASS** 300/300: 252/252 moves, 48/48 refusals, 0 fallbacks ([web demo](docs/web_demo.md#phase-10-gate-18-dec-2026-pass)) |
 | Manual | Drive by hand (careful, wandering and abusive operators), with the crane turn and any camera angle, then a typed command | **PASS** 300/300 safety, controls (never left between stations with the hand keys dead, F24), hand-back and next command · 100/100 refusals ([manual control](docs/web_demo.md#manual-control-gate-v3-no-dead-controls-21-dec-2026-pass)) |
 | Many visitors | 10 at once, a robot each, and an 11th waiting in line | **PASS** 330/330 commands · 330/330 hand drives; on the live link (v6) 33/33 · 33/33 ([web demo](docs/web_demo.md#multi-user-check-21-dec-2026-pass)) |
-| Real browser | The page itself, laptop and phone layouts, on the live link | **PASS** 54/54 on v9 (3 of 3 runs), v8 (1 run) and v7 (2 of 2) ([web demo](docs/web_demo.md#live-versions)) |
+| Real browser | The page itself, laptop and phone layouts, on the live link | **PASS** 54/54 on v10 (3 of 3 runs), v9 (3 of 3), v8 (1 run) and v7 (2 of 2) ([web demo](docs/web_demo.md#live-versions)) |
 | Stage 2 | Recording, takeover and an expert dataset | **PASS** 300/300 · 300/300 · 144/144 ([data](docs/stage2_data.md#gate-results)) |
 
 - **Phase 8** (commit `611d0d9`, 10,200 commands): 3,000 mixed commands in a row (2,435 moves, 565 refusals of five kinds), 0 fallbacks; place error 3.91 mm mean, 23.82 mm max (zone half-width 50 mm); the most any refusal moved the arm or block was 7.88e-06 (rule < 1e-4).
 - **Phase 9** (`planner-v2.1.0`, commit `2d93d7d`): sentences drawn from the release commit, so neither side could tune on them; every pair 100/100, every refusal category 24/24; place error 4.00 mm mean; 2.79 s per move.
 - **What "0 in 3,000" means:** the failure rate is below 0.1% (95% confidence). For Phase 9, moves below 0.25% and refusals below 2.1%.
-- **Deployed:** v9, live since 22 Dec 2026 ([every version and its live checks](docs/web_demo.md#live-versions)). First deploy 18 Dec 2026 ([record](docs/web_demo.md#deployed-18-dec-2026)).
+- **Deployed:** v10, live since 23 Dec 2026 ([every version and its live checks](docs/web_demo.md#live-versions)). First deploy 18 Dec 2026 ([record](docs/web_demo.md#deployed-18-dec-2026)).
 - **Tests:** 701 unit, regression and integration tests in CI on Python 3.10 and 3.12, run in parallel (`pytest -n auto`); every PR also runs the live project's 775 tests and proves no live file changed ([`check_live_untouched.sh`](scripts/check_live_untouched.sh)).
 
 Every number, every decision and the data: [Results](docs/results.md), [Design](docs/design.md), [docs/data](docs/data).
