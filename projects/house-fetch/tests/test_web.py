@@ -1,8 +1,11 @@
 """M2: the page's robot process, the message checks and the server, without a browser (that is ``browser_drive_check.cjs``)."""
 
+import asyncio
 import contextlib
+import importlib.util
 import json
 import queue
+import re
 import time
 
 import numpy as np
@@ -397,6 +400,42 @@ def test_files_and_headers(fake):
 
 
 @pytest.mark.timeout(120)
+def test_the_scripted_visitor_pings_like_the_page(monkeypatch):
+    """The server closes a page it has not heard from for 60 s. The demo gate's visitors never pinged: they were cut off in the
+    middle of a longer command (H52)."""
+    spec = importlib.util.spec_from_file_location("demo_gate", server.PROJECT / "scripts" / "demo_gate.py")
+    gate = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gate)
+    page = (server.WEB / "app.js").read_text(encoding="utf-8")
+    assert gate.PING_S == int(re.search(r"PING_MS = (\d+)", page)[1]) / 1000 <= server.SILENT_S / 2
+
+    class Mute:
+        """A server that never answers."""
+
+        said: list[str] = []
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_):
+            pass
+
+        async def send(self, text):
+            self.said.append(json.loads(text)["type"])
+
+        def __aiter__(self):
+            return self
+
+        async def __anext__(self):
+            await asyncio.sleep(60)
+
+    monkeypatch.setattr(gate, "PING_S", 0.01)
+    monkeypatch.setattr(gate.websockets, "connect", lambda *_, **__: Mute())
+    with pytest.raises(TimeoutError):
+        asyncio.run(asyncio.wait_for(gate.Gate(1, 0).visitor("ws://nowhere", None, 0), 0.5))
+    assert Mute.said[0] == "hello" and Mute.said.count("ping") > 5
+
+
 def test_a_real_robot_behind_the_server():
     with serving(worker=Worker) as c:
         ws = join(c)

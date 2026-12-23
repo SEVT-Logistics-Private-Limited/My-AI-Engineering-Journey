@@ -22,17 +22,19 @@ import socket
 import subprocess
 import sys
 import time
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 
 import websockets
 
 from house_fetch import limits, runner
+from house_fetch.gates import Condition, Result
 from house_fetch.planning import sentences
 from house_fetch.planning.sentences import OBJECTS, ROOMS
 
 SLOT_M, HOME_M, HOME_RAD = 0.05, 0.05, math.radians(5)
 GAP_S = 2.1                             # the server allows one command or reset in 2 s
+PING_S = 20.0                           # as the page does (web/app.js): one not heard from for 60 s is closed (H52)
 
 
 class Page:
@@ -44,6 +46,11 @@ class Page:
             m = json.loads(raw)
             self.last[m["type"]] = m
             self.beats[m["type"]] += 1
+
+    async def ping(self) -> None:
+        while True:
+            await asyncio.sleep(PING_S)
+            await self.send("ping")
 
     async def until(self, kind: str, after: int, seconds: float) -> dict:
         end = time.monotonic() + seconds
@@ -97,8 +104,9 @@ class Page:
 
 
 class Gate:
-    def __init__(self, commands: int, key: str):
-        self.left, self.done, self.failed, self.kinds, self.seconds = commands, 0, [], Counter(), []
+    def __init__(self, commands: int, first: int):
+        self.left, self.first, self.results = commands, first, defaultdict(list)
+        key = f"demo gate {first}"
         self.random = random.Random(key)
         per = commands // 12 + 3
         self.fetches = {}
@@ -119,10 +127,14 @@ class Gate:
         named = block if self.random.random() < 0.75 else "ANY_BLOCK"
         return self.fetches[named, room].pop(), {"what": "fetched", "kinds": ("success", "recovered"), "block": block}
 
+    @property
+    def done(self) -> int:
+        return sum(len(r) for r in self.results.values())
+
     async def visitor(self, url: str, token: str | None, number: int) -> None:
         async with websockets.connect(url, max_size=2**22, open_timeout=60) as ws:
             page = Page(ws)
-            reading = asyncio.create_task(page.read())
+            beside = [asyncio.create_task(page.read()), asyncio.create_task(page.ping())]
             try:
                 await page.send("hello", **({"token": token} if token else {}))
                 await page.until("ready", 0, 180)
@@ -136,25 +148,27 @@ class Gate:
                             await asyncio.sleep(GAP_S)
                             delivered = await self.command(page, room)
             finally:
-                reading.cancel()
+                for task in beside:
+                    task.cancel()
 
     async def command(self, page: Page, room: str) -> bool:
         text, want = self.next(page, room)
         try:
             out = await page.ask("result", limits.COMMAND_MAX_S + 30, "instruct", text=text)
-            why = page.judge(out, want)
-            self.seconds.append(out["seconds"])
+            why, numbers = page.judge(out, want), {"s": out["seconds"]}
         except (TimeoutError, websockets.ConnectionClosed) as e:
-            out, why = {"kind": "none"}, f"{type(e).__name__}: {e}"
-        self.done += 1
-        self.kinds[want["what"]] += 1
+            out, why, numbers = {"label": "connection"}, f"{type(e).__name__}: {e}", {}
+        self.note(want["what"], out["label"] if why else "", f"{text!r}: {why}" if why else "", numbers)
         if why:
-            self.failed.append({"text": text, "expected": want, "why": why})
-            print(f"  FAILED {text!r}: {why}", flush=True)
             await page.ask("world", 20, "reset")
         elif self.done % 25 == 0:
             print(f"  {self.done} commands", flush=True)
         return want["what"] == "fetched"
+
+    def note(self, what: str, label: str, why: str, numbers: dict[str, float]) -> None:
+        self.results[what].append(Result(not why, self.first, label, why, numbers))
+        if why:
+            print(f"  FAILED {what}: {label}: {why}", flush=True)
 
 
 def own_server(stage: int, pages: int) -> tuple[str, subprocess.Popen]:
@@ -178,8 +192,7 @@ async def everyone(gate: Gate, url: str, token: str | None, pages: int) -> None:
     results = await asyncio.gather(*(gate.visitor(ws, token, i) for i in range(pages)), return_exceptions=True)
     for e in results:
         if isinstance(e, BaseException):
-            gate.failed.append({"text": "", "expected": {}, "why": f"a page ended: {type(e).__name__}: {e}"})
-            print(f"  FAILED {gate.failed[-1]['why']}", flush=True)
+            gate.note("page ended", "connection", f"{type(e).__name__}: {e}", {})
 
 
 def main() -> int:
@@ -191,7 +204,7 @@ def main() -> int:
     ap.add_argument("--first", type=int, default=145000, help="the sentences are drawn with this number")
     ap.add_argument("--out", type=Path)
     a = ap.parse_args()
-    gate, server, t0 = Gate(a.commands, f"demo gate {a.first}"), None, time.time()
+    gate, server, t0 = Gate(a.commands, a.first), None, time.time()
     url = a.url
     if not url:
         url, server = own_server(a.stage, a.pages)
@@ -203,15 +216,18 @@ def main() -> int:
         if server:
             server.terminate()
             server.wait(20)
-    bad = len(gate.failed) or int(gate.done < a.commands)
-    times = f", robot time {sum(gate.seconds) / len(gate.seconds):.0f} s (longest {max(gate.seconds):.0f} s)" if gate.seconds else ""
-    print(f"{dict(gate.kinds)}{times}")
-    print(f"{'FAILED' if bad else 'PASSED' if a.commands >= 300 else 'passed (smaller than the gate)'}: {gate.done} commands, "
-          f"{len(gate.failed)} failures, {(time.time() - t0) / 60:.1f} min")
+    failed = sum(not r.ok for rs in gate.results.values() for r in rs)
+    for what, rs in gate.results.items():
+        print(runner.report(Condition(what, gate.command, range(a.first, a.first + 1)), rs))
+    bad, whole = failed or gate.done < a.commands, a.commands >= 300 and a.pages >= 10
+    print(f"{'FAILED' if bad else 'PASSED' if whole else 'passed (smaller than the gate)'}: {gate.done} commands, "
+          f"{failed} failures, {(time.time() - t0) / 60:.1f} min")
     if a.out:
         a.out.parent.mkdir(parents=True, exist_ok=True)
-        a.out.write_text(json.dumps({"gate": "R10", "commit": runner.commit(), "command": sys.argv, "commands": gate.done, "pages": a.pages,
-                                     "kinds": gate.kinds, "failures": gate.failed}, indent=1) + "\n")
+        conditions = [{"name": what, "seeds": [a.first, a.first], "of": len(rs), "runs": len(rs),
+                       "failures": [vars(r) for r in rs if not r.ok], "numbers": runner.summary(rs)} for what, rs in gate.results.items()]
+        a.out.write_text(json.dumps({"gate": "R10", "commit": runner.commit(), "command": sys.argv, "whole": whole,
+                                     "conditions": conditions}, indent=1) + "\n")
     return int(bool(bad))
 
 

@@ -64,6 +64,8 @@ jobs:
         run: python scripts/record_gate.py --runs 5 --first 37000
       - name: Joint test, rehearsed with the reference planner
         run: python scripts/planner_gate.py --rehearse --per-pair 1 --per-kind 1
+      - name: A short run of the web demo, in real time
+        run: python scripts/demo_gate.py --commands 4 --pages 2 --first 37500
       - name: Known vulnerabilities in the web demo's packages
         run: pip install -q pip-audit==2.10.1 && pip-audit -r deploy/requirements.txt --require-hashes --disable-pip --progress-spinner off
 

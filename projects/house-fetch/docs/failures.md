@@ -56,6 +56,7 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
 | H49 | a study of the worst case after H47, 4 of 200 sessions (Stage 3) | grasp | closing on a block that stands askew, the fingers were still turning it after 2 s; that ended the turn | closed |
 | H50 | a study with a clumsy person, 1 of 40 sessions | carry | gripped high up and off centre, a block hung on a corner of the fingertips and slipped out on the way | closed |
 | H51 | the clumsy person in Stage 3, 1 of 110 sessions | grasp | with the hand turned by 78° low over the counter, the arm found no way to fold; that ended the turn | closed |
+| H52 | **gate R10:** the first try with the final container, 9 of 10 visitors cut off | connection | the test's visitors never pinged the server as the page does, so it closed them as gone (the test's mistake, not the robot's) | closed |
 
 ## H1: "bedroom three"
 
@@ -599,3 +600,13 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
   way: try another direction".
 - **After:** the same session folds and hands back.
 - **Test:** `test_manual.py::test_the_arm_folds_with_the_hand_twisted_at_the_edge_of_the_counter`.
+
+## H52: visitors that never pinged
+
+- **What:** the web demo's gate against the final container (sentences from 145000, commit `9daa2e5`): within 90 s the server had closed 9 of the 10 pages as
+  "silent". The gate was stopped there.
+- **Why:** the page in the browser pings the server every 20 s, and the server closes a page it has not heard from for 60 s. The scripted visitors of
+  `demo_gate.py` never pinged, so in every command longer than that they were cut off. The robots and the server did what they should.
+- **Fix:** the visitors ping like the page. The gate also names the stage of a failure now and writes its report like the other gates.
+- **Why it was found so late:** nothing in CI ran this script. Now a short run does.
+- **Test:** `test_web.py::test_the_scripted_visitor_pings_like_the_page`, and 4 commands from 2 pages in real time in CI.
