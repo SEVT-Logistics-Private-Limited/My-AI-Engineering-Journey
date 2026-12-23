@@ -6,16 +6,7 @@
 
 <img src="assets/house-fetch-demo.gif" width="800" alt="The House Fetch page, playing in a loop: a white robot with one arm stands in the hall of a house. Bring the blue block from the kitchen is typed; the robot drives through the door, picks the blue block up from a table, drives back and puts it on the table in the hall while six steps are ticked off. Make me a cup of tea is refused and nothing moves. Then it fetches the green block from the bed in bedroom 1">
 
-## Robot and simulation
-
-| | |
-|---|---|
-| **Robot** | Stanford TidyBot: a 48 × 48 cm base on wheels that moves in any direction, a 7-joint Kinova Gen3 arm and a Robotiq 2F-85 two-finger gripper |
-| **Simulator** | [MuJoCo](https://mujoco.org) 4.2, a 3D physics simulator (gravity, contact, friction): 500 physics steps and 50 control steps a second. The base slides as one piece; single wheels are not simulated, but Stage 3 adds their slip |
-| **Cameras** | A colour-and-depth camera on the wrist finds the blocks; one on the base reads the floor markers. Both 320 × 240 |
-| **World** | A two-bedroom house, 8.5 × 9.1 m, with red, blue and green blocks (4 cm, 50 g) |
-| **How it moves** | Programmed skills, no training: a planned route (A*) for the base, inverse kinematics (mink) for the arm |
-| **Computer** | An ordinary CPU, no graphics card. Not yet run on a real robot |
+It runs in a physics simulator (MuJoCo) on a normal computer, without a graphics card. It has not run on a real robot.
 
 ## What it does
 

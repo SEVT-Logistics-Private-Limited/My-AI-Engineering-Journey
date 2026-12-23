@@ -25,21 +25,11 @@ By **Rishi Sasanala** · Yodha AI, SEVT Logistics Private Limited
 
 ## Projects
 
-### Robots and simulators
-
-| Project | Robot | Simulator | Sees with | How it moves |
-|---|---|---|---|---|
-| **Vision-RL Pick-and-Place** | **Franka Emika Panda**: a 7-joint arm with a two-finger gripper, on a fixed base | **PyBullet** | One camera above the work area | Pick and place learned by reinforcement learning |
-| **Pick & Place ABCD** | **Franka Emika Panda**, the same arm, turning between four stations | **PyBullet** | Four cameras, one above each station | Vision-RL's learned pick; place, turns and swings are programmed |
-| **House Fetch** | **Stanford TidyBot**: a base on wheels with a 7-joint Kinova Gen3 arm and a Robotiq 2F-85 gripper | **MuJoCo** | A camera on the wrist, and one on the base for floor markers | Programmed skills, no training |
-
-Both simulators compute 3D physics (gravity, contact, friction) on an ordinary CPU, no graphics card needed. All three robots are research prototypes: simulation only, not yet run on a physical robot.
-
 ### Vision-RL Pick-and-Place
 
 [![CI](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/workflows/vision-rl-pickplace.yml/badge.svg?branch=main)](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/workflows/vision-rl-pickplace.yml)
 
-**A robot arm that finds a cube with its camera, picks it up with a policy it learned by reinforcement learning, and sets it down on a goal. Watch it live, give it a typed instruction, or take over from a laptop or phone.**
+**A robot arm that finds a cube with its camera, picks it up with a policy it learned by reinforcement learning, and sets it down on a goal. Watch it live, give it a typed instruction, or take over from a laptop or phone. Robot: Franka Emika Panda arm. Simulation: PyBullet.**
 
 <img src="projects/vision-rl-pickplace/assets/pick-and-place-demo.gif" width="800" alt="The live page on a laptop, playing in a loop: the 3D view spans the full width above the instruction box. The trained AI picks up the red cube and sets it on the green goal twice, with an inset of what its camera sees and a banner reading AI placed on the goal; then the instruction put the red block in the blue zone is typed, a plan appears (Find the red block, Pick up the red block, Place it in the blue zone, Done) and each step is ticked off as the arm carries it out; then the arm is driven from the keyboard and sets the cube down on the goal">
 
@@ -67,7 +57,7 @@ PyTorch · Stable-Baselines3 (SAC) · Gymnasium · PyBullet · OpenCV · FastAPI
 
 [![CI](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/workflows/pickplace-abcd.yml/badge.svg?branch=main)](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/workflows/pickplace-abcd.yml)
 
-**Tell a robot arm which of four stations to move a block to. It finds the block with four cameras, picks it up, swings it round and places it, and refuses anything it can't do.**
+**Tell a robot arm which of four stations to move a block to. It finds the block with four cameras, picks it up, swings it round and places it, and refuses anything it can't do. Robot: Franka Emika Panda arm. Simulation: PyBullet.**
 
 <img src="projects/pickplace-abcd/assets/abcd-demo.gif" width="800" alt="The ABCD web page, playing in a loop: a Panda arm between four stations, A (green), B (blue), C (purple) and D (yellow), with the red block at A. Move the block to station C is typed; a plan (Find, Pick, Place at C, End) from the planner service is ticked off as the arm picks the block, swings round and sets it down at C. Make me a cup of tea is refused and nothing moves. Put it in the yellow zone moves the block to D, and please take the red block to the back-left corner moves it to B">
 
@@ -97,7 +87,7 @@ PyBullet · NumPy · OpenCV · FastAPI · WebSockets · three.js · JSON Schema 
 
 [![CI](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/workflows/house-fetch.yml/badge.svg?branch=main)](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/workflows/house-fetch.yml)
 
-**A robot with wheels and an arm in a two-bedroom house. Type which block to bring from which room: it drives there, finds the block with its camera, and brings it to the table in the hall.**
+**A robot with wheels and an arm in a two-bedroom house. Type which block to bring from which room: it drives there, finds the block with its camera, and brings it to the table in the hall. Robot: Stanford TidyBot, a wheeled base with a Kinova Gen3 arm. Simulation: MuJoCo.**
 
 <img src="projects/house-fetch/assets/house-fetch-demo.gif" width="800" alt="The House Fetch page, playing in a loop: a white robot with one arm stands in the hall of a house. Bring the blue block from the kitchen is typed; the robot drives through the door, picks the blue block up from a table, drives back and puts it on the table in the hall while six steps are ticked off. Make me a cup of tea is refused and nothing moves. Then it fetches the green block from the bed in bedroom 1">
 
@@ -115,6 +105,8 @@ PyBullet · NumPy · OpenCV · FastAPI · WebSockets · three.js · JSON Schema 
 [Write-up](projects/house-fetch/README.md) · [Results](projects/house-fetch/docs/results.md) · [Design](projects/house-fetch/docs/design.md) · [Code](projects/house-fetch)
 
 MuJoCo · mink · OpenCV · FastAPI · WebSockets · three.js · JSON Schema · LeRobot format · Docker
+
+*All three robots are research prototypes: simulation only, not yet run on a physical robot.*
 
 ### Yodha: Telugu Voice AI Assistant
 
