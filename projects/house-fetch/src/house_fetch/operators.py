@@ -504,7 +504,7 @@ def abusive(s: Session, use: dict[str, str], seed: int) -> str:
     if r.carrying:                                                   # by luck the hand was right round the block
         s.press("gripper")
     else:
-        asked["grip on nothing"] = any(why in said for why in ("No block", "At the edge", "The fingers would touch"))
+        asked["grip on nothing"] = any(why in said for why in ("No block", "in line", "a corner", "At the edge", "The fingers would touch"))
     if not _grip(s, p.block, surface):
         block = r.carrying
         asked["let go in the air"] = "Too high" in s.press("gripper") and r.carrying == block

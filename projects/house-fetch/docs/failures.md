@@ -53,6 +53,8 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
 | H46 | **gate S3:** command 211005, 1 failure in 687 runs | perception | the robot lined up beside the bed with its hand still far out: 14 mm from the bed, and there the arm refused to move | closed |
 | H47 | a study of the worst case after H45, 13 of 60 sessions | grasp | the open finger came down on a block near the edge of a table and dragged it over the edge, onto the robot | closed |
 | H48 | **gate R9:** takeover 143285, 1 failure in 289 runs (Stage 3) | grasp | 5 cm unsure of its place, the robot kept away from a wall and said only "Wall ahead"; the person did not know what would help | closed |
+| H49 | a study of the worst case after H47, 4 of 200 sessions (Stage 3) | grasp | closing on a block that stands askew, the fingers were still turning it after 2 s; that ended the turn | closed |
+| H50 | a study with a clumsy person, 1 of 40 sessions | carry | gripped high up and off centre, a block hung on a corner of the fingertips and slipped out on the way | closed |
 
 ## H1: "bedroom three"
 
@@ -561,3 +563,26 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
   But it only spoke of its doubt, and of the floor marker that would end it, from 5 cm on.
 - **Fix:** it says so from 2.5 cm on. From there, being unsure costs more room than the distance it keeps anyway.
 - **Test:** `test_manual.py::test_a_little_unsure_is_enough_to_ask_for_a_marker`; takeover 143285 in `test_data.py`.
+
+## H49: fingers that turn a block for longer than 2 s
+
+- **What:** the study of H47 in Stage 3, sessions 23203, 23216, 23258 and 23310 (4 of 200): "the fingers did not come to rest", a safe stop, and the
+  world had to be reset.
+- **Why:** closing on a block that stands askew, the fingers turn it into line. That can take almost 4 s (25° askew), and a block caught by
+  its corner creeps on for longer. The robot waited 2 s and then took it for a fault. Its own grips are never askew.
+- **Fix:** it waits up to 5 s. By hand, fingers that still move then are a bad grip and no fault: they open again, and the page says "Turn the hand in
+  line with the block".
+- **After:** the same 200 sessions: none.
+- **Test:** `test_manual.py::test_a_block_askew_is_turned_into_line_or_let_go_again`.
+
+## H50: a block held by a corner
+
+- **What:** a study with a fourth scripted person, a clumsy one, who grips askew and off centre, lets go in odd places and presses anything:
+  1 of 40 sessions (16614). "Holding the green block", and 8 s later it was no longer between the fingers.
+- **Why:** after closing, the robot looked at the gap and at the colour between the fingers. Both were right, but the hand was 24 mm off and too high: only a
+  corner of the fingertips touched the block, and it crept out.
+- **Fix:** by hand, a grip counts only when at least 15% of the finger pads lie on the block. Otherwise the fingers open again, and the page says what helps.
+  Measured in 47 grips: with more than that, a block slid by 1 mm in 20 s (median; at most 5), with less by 3 mm (at most 18), and one was lost. The
+  robot's own grips have 26% to 80%.
+- **After:** 130 sessions of that person with 237 grips: no block lost, no safe stop.
+- **Test:** `test_manual.py::test_a_block_held_by_a_corner_is_let_go_again`.

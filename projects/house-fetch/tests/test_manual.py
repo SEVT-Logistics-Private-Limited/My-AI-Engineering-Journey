@@ -297,6 +297,41 @@ def test_the_hand_does_not_come_down_on_a_block(surface, block, turned, hand, th
     assert d.m.target.z > at.z + 0.05
 
 
+def test_a_block_askew_is_turned_into_line_or_let_go_again(monkeypatch):
+    """25 degrees askew, the closing fingers need almost 4 s to turn it. Waiting only 2 s ended the person's turn (H49)."""
+    d = Driver("kitchen_low_table")
+    name = next(p.block for p in d.blocks if p.surface == "kitchen_low_table")
+    put_block(d.b, name, *to_map(d.r.pose, 0.45, 0.0), 0.5, float(d.r.pose[2]) + math.radians(25))
+    d.press("mode")
+    hand_to(d, 0.45, 0.0, 0.0)
+    d.hold(4.0, "down")
+    d.press("gripper")
+    assert d.r.carrying == name and not d.m.ended
+    d.press("gripper")
+    monkeypatch.setattr(motion, "REST_M", 0.0)                       # caught by a corner it creeps on for longer still
+    d.press("gripper")
+    assert d.said[-1] == "Turn the hand in line with the block" and not d.m.ended and not d.r.carrying
+    monkeypatch.undo()
+    d.press("gripper")
+    assert d.r.carrying == name
+
+
+def test_a_block_held_by_a_corner_is_let_go_again():
+    """High up and 3 cm off, the fingertips catch only a corner. The gap and the colour look right, but on the way it creeps out (H50)."""
+    d = Driver("kitchen_low_table")
+    name = next(p.block for p in d.blocks if p.surface == "kitchen_low_table")
+    put_block(d.b, name, *to_map(d.r.pose, 0.422, 0.0), 0.5, float(d.r.pose[2]))
+    d.press("mode")
+    hand_to(d, 0.45, 0.0, 0.0)
+    d.press("speed", 0)
+    while d.m.target.z > 0.575:
+        d.tick("down")
+    assert "Only a corner" in d.press("gripper") and not d.r.carrying
+    hand_to(d, 0.425, 0.0, 0.0)
+    d.hold(2.0, "down")
+    assert "Holding" in d.press("gripper") and d.kit.world.on_pads(name) > 0.5
+
+
 @pytest.mark.parametrize("slip", [False, True])
 def test_the_fingers_close_only_where_their_tips_have_room(slip):
     """Closing, the fingertips reach 13 mm further. Low over the edge of the bed they would touch it (H37)."""

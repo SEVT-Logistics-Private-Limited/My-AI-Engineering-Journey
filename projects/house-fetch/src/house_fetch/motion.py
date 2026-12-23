@@ -22,6 +22,7 @@ CATCH_UP = math.radians(8)              # per point of a hand line (H38)
 ARRIVED_RAD, ARRIVED_SPEED = math.radians(0.25), math.radians(1.0)
 ARRIVE_LIMIT_S = 2.0
 REST_TICKS, REST_M = 10, 0.0002           # fingers that move less than this in 0.2 s have stopped; on a block they tremble by 0.1 mm (H22)
+REST_LIMIT_S = 5.0                      # they slowly turn a block that stands askew into line: up to 4 s (H49)
 # Ways round when the straight joint path would touch something, tried in this order.
 VIA = (READY, READY + [0, -0.45, 0, -0.35, 0, 0.0, 0], READY + [0, -0.8, 0, -0.9, 0, 0.3, 0])
 
@@ -187,7 +188,7 @@ def fingers(kit: Kit, closed: bool) -> Skill:
     r = kit.robot
     r.fingers(1.0 if closed else 0.0)
     gaps: list[float] = []
-    for _ in range(100):
+    for _ in range(round(REST_LIMIT_S / limits.TICK_S)):
         yield
         gaps.append(r.finger_gap())
         last = gaps[-REST_TICKS:]

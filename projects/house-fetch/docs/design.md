@@ -21,7 +21,7 @@ flowchart LR
 - **One place moves the robot.** Skills and people only say what they want. `Robot.tick` clips every wish to the limits, steps the physics, and stops safely on a forbidden touch, a lost block, or an arm that is not where it should be.
 - **Skills are generators.** Each yields once per 20 ms step. The same code runs in tests at full speed, on the page in real time, and inside a recording.
 - **One word for every stop:** `plan · navigation · alignment · perception · grasp · carry · place · limit`.
-- **The robot never reads the simulator's truth.** Tests do, to judge it. The one exception is manual mode: its guards against rolling over, pushing, squeezing or leaning on a block use where the blocks really are.
+- **The robot never reads the simulator's truth.** Tests do, to judge it. The one exception is manual mode: its guards against rolling over, pushing, squeezing, leaning on or badly gripping a block use where the blocks really are.
 
 ## Where things are
 
@@ -74,7 +74,8 @@ These are ours, marked `ours` in the code. Changing one means running the gates 
 | by hand: along something that near, at most 2% nearer | `manual.py` | never stuck there (H36) |
 | by hand: a block less than 5 cm from the near edge can be gripped but not pushed | `manual.py` | tipped over, it lies 4 cm further on (H47) |
 | by hand: from 2.5 cm unsure, "Wall near" says where a floor marker is | `manual.py` | from there on doubt costs more room than the usual distance (H48) |
-| fingers at rest: less than 0.2 mm in 0.2 s | `motion.py` | on a block they tremble by 0.1 mm (H22) |
+| fingers at rest: less than 0.2 mm in 0.2 s, within 5 s | `motion.py` | on a block they tremble by 0.1 mm (H22); they turn one that stands askew into line in up to 4 s (H49) |
+| by hand: 15% of the finger pads must lie on the block | `manual.py` | with less it creeps out of the hand (H50) |
 | 0.2 m/s after 3 m without a marker | `limits.py` | the plan says "slow down" |
 | 1 cm extra room when choosing where to stand, start 8 cm above the block where 12 is out of reach | `find.py` | the robot stands a few millimetres off (H27) |
 | at most 6 cm unsure before driving off alone, 10 cm after one more metre | `base.py` | further off it can't pass a door (H24, H41) |

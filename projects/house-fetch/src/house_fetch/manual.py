@@ -71,6 +71,7 @@ EDGE_M = 0.05                           # so close to it a block may only be gri
 TOUCHING_M = 0.063                      # two blocks whose middles are closer than this may push each other
 LOOK_CLEAR_M = 0.12                     # this high above the table, a hand with or without a block passes over the others
 SQUARE_M, SQUARE_TURN = 0.015, math.radians(20)     # there the fingers close only on a block they hold by two faces
+FIRM = 0.15                             # with less of the finger pads on it, a block slowly creeps out of the hand (H50)
 SAY_AGAIN_S = 2.0
 ARM_SURE_M = 0.02                       # Stage 3: the arm unfolds only when the robot knows its place this well
 SAID_M = 0.025                          # and less sure than this, it says that a floor marker would let it get closer (H48)
@@ -573,7 +574,7 @@ class ManualControl:
         that closed on nothing are opened."""
         r = self.robot
         if r.finger > 0 and not r.carrying:
-            yield from fingers(self.kit, closed=False)
+            yield from self._fingers(closed=False)
         now = None if r.tucked() else hand_now(self.kit)
         if now is not None:
             def take() -> None:
@@ -651,19 +652,31 @@ class ManualControl:
         self._say(text, refused)
 
     def _closing(self) -> Skill:
-        """Close, then believe it only if the gap and the wrist camera say there is a block."""
+        """Close, then believe it only if the gap and the wrist camera say there is a block, and enough of the fingers is on it."""
         r = self.robot
-        yield from labelled("grasp", fingers(self.kit, closed=True))
-        if r.gripping() and (block := held_block(self.kit.camera.take())):
+        rest = yield from labelled("grasp", self._fingers(closed=True))
+        block = held_block(self.kit.camera.take()) if rest and r.gripping() else None
+        if block and self.kit.world.on_pads(block) >= FIRM:
             top = self._top_under(self.target)
             hand = Hand(0, 0, self.target.z, 0, self.target.tilt)
             down = np.array([0.0, 0.0, top + HALF_M - self.target.z])
             r.grip = hand.rot.T @ down, hand.rot.T @ Hand(0, 0, 0, 0).rot
             r.grip_tilt, r.carrying = self.target.tilt, block
             return lambda: self._say(f"Holding the {block_words(block)}")
-        wide = r.finger_gap() > limits.FINGER_GAP_MAX_M
-        yield from labelled("grasp", fingers(self.kit, closed=False))
-        return lambda: self._say("Turn the hand in line with the block" if wide else "No block between the fingers", True)
+        why = "Only a corner is held: put the hand lower and right over the block"
+        if not block:
+            closed = rest and r.finger_gap() < limits.FINGER_GAP_MIN_M
+            why = "No block between the fingers" if closed else "Turn the hand in line with the block"
+        yield from labelled("grasp", self._fingers(closed=False))
+        return lambda: self._say(why, True)
+
+    def _fingers(self, closed: bool) -> Skill:
+        """Open or close. False: they still move after 5 s, on a block caught by its corner. No reason to end a person's turn (H49)."""
+        try:
+            yield from fingers(self.kit, closed)
+        except CannotMove:
+            return False
+        return True
 
     def _open(self) -> None:
         """Let go, only where the block can stand: within 2 cm above one flat surface."""
@@ -676,7 +689,7 @@ class ManualControl:
     def _opening(self) -> Skill:
         r = self.robot
         block, r.carrying = r.carrying, None
-        yield from labelled("grasp", fingers(self.kit, closed=False))
+        yield from labelled("grasp", self._fingers(closed=False))
         yield from wait(0.1)
         return lambda: self._say(f"Put down the {block_words(block)}" if block else "Gripper open")
 
@@ -767,7 +780,7 @@ class ManualControl:
                     r.freeze()
                     return lambda: self._finish(Ended(False, reason, reset="the block could not be put down"))
             elif r.finger > 0:                                     # stopped while closing: the block stands there still
-                yield from labelled("grasp", fingers(self.kit, closed=False))
+                yield from labelled("grasp", self._fingers(closed=False))
             if not (yield from self._labelled("grasp", self._folding())):
                 r.freeze()
                 return lambda: self._finish(Ended(False, reason, reset="the arm could not be folded safely"))

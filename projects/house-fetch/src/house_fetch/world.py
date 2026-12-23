@@ -14,7 +14,7 @@ import mujoco
 import numpy as np
 
 from . import limits
-from .house import BLOCK_RGB, FETCH_ROOMS, PROJECT, WALL_HEIGHT, House, Marker, Surface
+from .house import BLOCK_RGB, FETCH_ROOMS, HALF_M, PROJECT, WALL_HEIGHT, House, Marker, Surface
 
 ROBOT_XML = PROJECT / "assets" / "stanford_tidybot" / "tidybot.xml"
 BASE_JOINTS = ("joint_x", "joint_y", "joint_th")
@@ -208,6 +208,16 @@ class World:
         """Distance between the finger pads' faces."""
         x = (d or self.data).geom_xpos
         return float(np.linalg.norm(x[self.pads["left"]].mean(0) - x[self.pads["right"]].mean(0))) - PAD_FACE_M
+
+    def on_pads(self, name: str) -> float:
+        """How much of the finger pads' faces lies on this block between them, 0 to 1."""
+        d, (at, turned), on = self.data, self.block_pose(name), []
+        for a, b in zip(self.pads["left"], self.pads["right"], strict=True):
+            (wide, _, long), turn = self.model.geom_size[a], d.geom_xmat[a].reshape(3, 3)
+            u, v = np.meshgrid(np.linspace(-wide, wide, 12), np.linspace(-long, long, 10))
+            points = (d.geom_xpos[a] + d.geom_xpos[b]) / 2 + u.reshape(-1, 1) * turn[:, 0] + v.reshape(-1, 1) * turn[:, 2]
+            on.append((np.abs((points - at) @ turned) <= HALF_M).all(axis=1))
+        return float(np.mean(on))
 
     def forbidden(self) -> tuple[int, int] | None:
         """The first pair of shapes touching that must not, or None."""
