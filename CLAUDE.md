@@ -24,3 +24,9 @@ When the user gives an implementation plan for something new, it becomes its own
 ## Main README: short and simple
 
 It is an overview for someone new. Each project gets one sentence on what it does, a demo, one small table of test results, a few key points and links. Release notes, version history, failure counts and detailed test results go in the project's own README and docs.
+
+## Next project, after House Fetch
+
+Something like [theseus.bot](https://theseus.bot): a two-armed robot on wheels that works in a grocery store at night (restocking shelves, picking online orders, scanning shelves, checking expiry dates).
+
+This is a note for reference. Don't start, plan or create a folder until the user shares the implementation plan. Then the rules under "New projects: one plan, one folder" apply.
