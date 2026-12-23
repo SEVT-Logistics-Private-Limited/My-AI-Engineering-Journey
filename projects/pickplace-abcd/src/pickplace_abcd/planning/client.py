@@ -20,6 +20,8 @@ from __future__ import annotations
 
 import json
 import logging
+import queue
+import threading
 import time
 from dataclasses import dataclass
 from typing import Any, Literal
@@ -67,11 +69,9 @@ class PlannerClient:
             raise ValueError("timeout_s must be positive")
         self.url = url.rstrip("/") if url else None
         self.timeout_s = timeout_s
-        # httpx limits each phase (connect, write, each read), not the total: a third each keeps the sum within
-        # timeout_s, and _read_json checks the total while the body arrives.
         if http is not None and not self.url:
             raise ValueError("an http client needs the planner's url")
-        self._http = http or (httpx.Client(timeout=timeout_s / 3, transport=transport,
+        self._http = http or (httpx.Client(timeout=timeout_s, transport=transport,
                                            limits=httpx.Limits(keepalive_expiry=KEEPALIVE_EXPIRY_S))
                                if self.url else None)
 
@@ -89,25 +89,41 @@ class PlannerClient:
         t0 = time.perf_counter()
         if self._http is None:
             return Answer(rules.plan(request), "rules", time.perf_counter() - t0)
-        deadline, retried = t0 + self.timeout_s, ""
+        # In a thread of its own: httpx limits each phase of a call, never the sum, and timeout_s is for everything (F26).
+        # A call that is given up ends by itself soon after; its answer is not read.
+        came: queue.SimpleQueue[tuple[dict | None, str]] = queue.SimpleQueue()
+        threading.Thread(target=lambda: came.put(self._call(request, t0 + self.timeout_s)), name="ask-planner",
+                         daemon=True).start()
+        try:
+            body, detail = came.get(timeout=self.timeout_s)
+        except queue.Empty:
+            body, detail = None, self._too_slow()
+        if body is not None:
+            return Answer(body, "planner", time.perf_counter() - t0, detail)
+        log.warning("planner answer not used (%s): the rule planner answers", detail)
+        return Answer(rules.plan(request), "fallback", time.perf_counter() - t0, detail)
+
+    def _too_slow(self) -> str:
+        return f"no answer within {self.timeout_s:g} s"
+
+    def _call(self, request: dict, deadline: float) -> tuple[dict | None, str]:
+        """The checked answer and what is worth noting about it, or None and why there is none to use. Never raises."""
+        retried = ""
         try:
             try:
-                body = self._ask(request, deadline)
+                return self._ask(request, deadline), ""
             except RETRY_ERRORS as exc:
                 if time.perf_counter() >= deadline:
                     raise
                 retried = f"retried once after {type(exc).__name__}: {str(exc)[:120]}"
                 log.info("planner connection failed (%s): asking again on a new connection", retried)
-                body = self._ask(request, deadline)
-            return Answer(body, "planner", time.perf_counter() - t0, retried)
+                return self._ask(request, deadline), retried
         except _Unusable as exc:
-            detail = str(exc)
+            return None, str(exc)
         except httpx.TimeoutException:
-            detail = f"no answer within {self.timeout_s:g} s"
-        except httpx.HTTPError as exc:
-            detail = f"{type(exc).__name__}: {str(exc)[:200]}" + (f" ({retried})" if retried else "")
-        log.warning("planner answer not used (%s): the rule planner answers", detail)
-        return Answer(rules.plan(request), "fallback", time.perf_counter() - t0, detail)
+            return None, self._too_slow()
+        except Exception as exc:                # noqa: BLE001 (e.g. a mistyped address: the rule planner answers)
+            return None, f"{type(exc).__name__}: {str(exc)[:200]}" + (f" ({retried})" if retried else "")
 
     def _ask(self, request: dict, deadline: float) -> dict:
         assert self._http is not None
@@ -134,7 +150,7 @@ class PlannerClient:
                 body = _read_json(res, time.perf_counter() + self.timeout_s)
                 return (res.status_code == 200 and isinstance(body, dict) and body.get("status") == "ok"
                         and body.get("spec_version") == SPEC_VERSION)
-        except (httpx.HTTPError, _Unusable):
+        except (httpx.HTTPError, httpx.InvalidURL, _Unusable):
             return False
 
 

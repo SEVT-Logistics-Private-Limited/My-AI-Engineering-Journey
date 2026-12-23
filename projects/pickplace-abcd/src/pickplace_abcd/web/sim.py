@@ -192,6 +192,13 @@ class DemoSim:
         self._base, self._k = self.wall_tick() + 2, 0      # two ticks of slack: the first state is never late
         return CommandTap(self.env.scene.client, on_tick=self._on_tick)
 
+    def _go_on_from_now(self) -> None:
+        """After a wait (the planner thinks for up to 5 s) the next tick is due now, not back when the wait began: the
+        motion would otherwise be shown several times too fast until it had caught up (F26)."""
+        now = math.ceil((time.monotonic() - self.clock0) / self.period)
+        if self._base + self._k < now:
+            self._base = now + 2 - self._k
+
     def _on_tick(self) -> None:
         self._k += 1
         tick = self._base + self._k
@@ -242,6 +249,7 @@ class DemoSim:
             self.emit("plan", {**body, "steps": [], "error_code": answer.error_code,
                                "message": answer.body.get("error", {}).get("message", "")})
             return
+        self._go_on_from_now()
         self._steps = [{k: v for k, v in s.items() if k in ("action", "object_id", "station")} | {"status": "pending"}
                        for s in answer.plan["steps"]]
         source = next((o.get("current_station") for o in (request or {}).get("scene", {}).get("objects", [])), None)
@@ -257,7 +265,6 @@ class DemoSim:
         self._steps, self._step = [], -1
         self.seed = int(seed) if seed is not None else self.seed + 1
         self.emit("command", {"id": command_id, "text": text})
-        start_tick = self.wall_tick()
         with self._tap():
             res = self.executor.command(text, self.seed)
         ok = res.ok
@@ -274,7 +281,7 @@ class DemoSim:
             "found_at": res.found_at, "destination": res.destination, "block_at": self.block_at,
             "answer_source": res.answer_source, "answer_detail": res.answer_detail, "error_code": res.error_code,
             "confidence": res.confidence, "seconds": round(res.seconds, 2),
-            "robot_seconds": round((self.last_tick - start_tick) * self.period, 2) if res.moved else 0.0,
+            "robot_seconds": round(self._k * self.period, 2) if res.moved else 0.0,     # without waiting for the planner
             "seed": self.seed, "moved": bool(res.moved),
             "at_stations": (res.chain or {}).get("at_stations"), "seen_at": (res.chain or {}).get("seen_at"),
         }

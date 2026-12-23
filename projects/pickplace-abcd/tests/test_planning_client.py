@@ -1,7 +1,9 @@
 """The planner client over HTTP: plans and refusals pass through checked; anything else falls back, never hangs."""
 
 import json
+import threading
 import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import httpx
 import pytest
@@ -97,11 +99,84 @@ def test_a_slow_planner_is_not_waited_for():
     def slow(r):
         time.sleep(1.5)
         return httpx.Response(200, json=rules.plan(json.loads(r.content)))
-    t0 = time.perf_counter()
-    with PlannerClient(URL, timeout_s=0.6, transport=httpx.MockTransport(slow)) as client:
+    with answering(slow) as client:
         ans = client.plan(request())
-    # MockTransport calls the handler inline, so the wait is the handler's; the check is that the answer is not used
-    assert ans.source == "fallback" and "0.6" in ans.detail and time.perf_counter() - t0 < 3
+    assert ans.source == "fallback" and ans.detail == "no answer within 0.6 s" and 0.6 <= ans.seconds < 1.2
+
+
+# ---------------------------------------------------------------------- F26: the whole limit, and never more
+def _planner_that_thinks(seconds: float, drip: bool = False):
+    """A real HTTP planner that answers after ``seconds``: silent until then, or (``drip``) with a header line every 0.1 s."""
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            plan = json.dumps(rules.plan(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))).encode()
+            try:
+                if drip:
+                    self.wfile.write(b"HTTP/1.1 200 OK\r\n")
+                    for i in range(int(seconds / 0.1)):
+                        time.sleep(0.1)
+                        self.wfile.write(b"X-Wait-%d: 1\r\n" % i)
+                else:
+                    time.sleep(seconds)
+                    self.wfile.write(b"HTTP/1.1 200 OK\r\n")
+                self.wfile.write(b"Content-Length: %d\r\n\r\n" % len(plan) + plan)
+            except OSError:                             # the client gave up
+                pass
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    server.daemon_threads = True
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
+
+
+@pytest.mark.parametrize("drip", [False, True], ids=["silent", "drip"])
+def test_the_whole_limit_is_the_planners_to_use(drip):
+    """It was a third of it: httpx limits each phase of a call, and nearly all of the time is one phase, waiting."""
+    server = _planner_that_thinks(1.0, drip)
+    try:
+        with PlannerClient(f"http://127.0.0.1:{server.server_port}", timeout_s=2.0) as client:
+            ans = client.plan(request())
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert ans.source == "planner" and ans.plan == rules.plan(request()) and 1.0 <= ans.seconds < 2.0
+
+
+@pytest.mark.parametrize("drip", [False, True], ids=["silent", "drip"])
+def test_no_planner_gets_more_than_the_limit(drip):
+    """Not even one that keeps sending something: every single read is quick, the sum is not."""
+    server = _planner_that_thinks(3.0, drip)
+    try:
+        with PlannerClient(f"http://127.0.0.1:{server.server_port}", timeout_s=0.8) as client:
+            ans = client.plan(request())
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert ans.source == "fallback" and ans.detail == "no answer within 0.8 s" and 0.8 <= ans.seconds < 2.0
+
+
+def test_a_second_try_shares_the_same_limit():
+    """0.4 s until the connection breaks leaves 0.2 s for the second try, not another 0.6 s."""
+    tries = []
+
+    def breaks_then_thinks(r):
+        tries.append(r)
+        time.sleep(0.4 if len(tries) == 1 else 2.0)
+        raise httpx.ReadError("reset")
+    with answering(breaks_then_thinks) as client:
+        ans = client.plan(request())
+    assert len(tries) == 2 and ans.source == "fallback" and 0.6 <= ans.seconds < 0.95
+
+
+@pytest.mark.parametrize("url", ["planner.example.invalid", "http://127.0.0.1:abc", "http://[bad"])
+def test_a_mistyped_address_falls_back_and_says_why(url):
+    with PlannerClient(url) as client:
+        ans = client.plan(request())
+        assert ans.source == "fallback" and ans.plan and ans.detail
+        assert client.healthy() is False
 
 
 # ---------------------------------------------------------------------- F12: a connection broken before the answer
@@ -146,7 +221,6 @@ def test_keep_alive_race_with_a_real_server():
     keep-alive (0.3 s) shorter than the client's (KEEPALIVE_EXPIRY_S) and gaps around it: every answer is the
     planner's."""
     import socket
-    import threading
 
     import uvicorn
 
