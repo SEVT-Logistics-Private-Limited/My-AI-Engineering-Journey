@@ -13,7 +13,7 @@ from house_fetch.data.checks import put_block
 from house_fetch.failures import Touched
 from house_fetch.gates import bench, in_use
 from house_fetch.house import DROP, FETCH_ROOMS, FLOOR_PICK
-from house_fetch.kit import CLEARANCE_M, from_map
+from house_fetch.kit import CLEARANCE_M, from_map, to_map
 from house_fetch.manual import ManualControl, blocks_fault
 
 TICK = limits.TICK_S
@@ -261,6 +261,40 @@ def test_the_arm_does_not_come_down_on_a_block(slip):
     d.hold(1.0, "up")
     assert d.m.target.z > at.z + 0.05
     assert "Drive mode" in d.press("mode") and d.r.tucked()
+
+
+def hand_to(d, x, y, yaw):
+    """Move the hand level to here, as the robot sees it, slowly, with the keys."""
+    d.press("speed", 0)
+    for _ in range(900):
+        t = d.m.target
+        off = {"forward": x - t.x, "back": t.x - x, "left": y - t.y, "right": t.y - y,
+               "twist_left": yaw - t.yaw, "twist_right": t.yaw - yaw}
+        if not (keys := [k for k, far in off.items() if far > (0.02 if "twist" in k else 0.003)]) and not d.m.hand_v.any():
+            return d.press("speed", 2)
+        d.tick(*keys)
+    raise AssertionError(d.said[-3:])
+
+
+@pytest.mark.parametrize("surface,block,turned,hand,then", [
+    ("bedside_1", (0.345, 0.005), -0.687, (0.343, 0.075, -0.234), ("left",)),
+    ("study_table", (0.389, 0.034), 0.333, (0.390, -0.006, -0.398), ("back", "twist_right"))])
+def test_the_hand_does_not_come_down_on_a_block(surface, block, turned, hand, then):
+    """An open finger came down on a block near the edge of the table and dragged it along, over the edge, onto the robot (H47)."""
+    d = Driver(surface)
+    name = next(p.block for p in d.blocks if p.surface == surface)
+    height, w = d.kit.house.surfaces[surface].height, d.kit.world
+    put_block(d.b, name, *to_map(d.r.pose, *block), height, float(d.r.pose[2]) + turned)
+    was = w.block_pose(name)[0]
+    d.press("mode")
+    hand_to(d, *hand)
+    d.hold(3.0, "down")
+    assert "touch the" in d.said[-1] and np.abs(w.block_pose(name)[0] - was).max() < 0.001
+    d.hold(1.0, *then)
+    assert not d.m.ended and np.abs(w.block_pose(name)[0] - was).max() < 0.001
+    at = d.m.target
+    d.hold(1.0, "up")
+    assert d.m.target.z > at.z + 0.05
 
 
 @pytest.mark.parametrize("slip", [False, True])
@@ -532,6 +566,16 @@ def test_unsure_of_its_place_the_robot_keeps_away_and_says_why():
     assert d.m.mode == "drive" and d.r.tucked()
     d.hold(8, "left")
     assert "Turn left to the floor marker" in d.said[-1]
+
+
+def test_a_little_unsure_is_enough_to_ask_for_a_marker():
+    """In a narrow place even 5 cm of doubt stop the robot. "Wall ahead" alone did not help the person there (H48)."""
+    d = Driver(start=(3.01, 6.70, math.radians(106)))
+    d.kit.lose_position(1)
+    d.r.where.p[0, 0] = d.r.where.p[1, 1] = 0.0145 ** 2
+    d.view = math.pi / 2
+    d.hold(3.0, "forward")
+    assert 0.04 < d.r.unsure() < 0.05 and "I know my place only to 5 cm" in d.said[-1] and "floor marker" in d.said[-1]
 
 
 @pytest.mark.parametrize("sure,off", [(0.5, 0.8), (1.5, 2.4), (2.8, 4.5), (2.8, -4.5)])

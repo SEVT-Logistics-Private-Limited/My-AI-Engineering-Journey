@@ -51,6 +51,8 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
 | H44 | takeovers 43143, 43146 and manual session 45812 on GitHub (Stage 3) | grasp, limit | very unsure of its place in a door, or in a corner: neither the person nor "Go to" could move the robot | closed |
 | H45 | **gate M, Stage 1:** manual session 151040, 1 failure in 210 runs | grasp | the hand went down beside a table, and the upper arm came down on a block on it: the arm check knew the house, not the blocks | closed |
 | H46 | **gate S3:** command 211005, 1 failure in 687 runs | perception | the robot lined up beside the bed with its hand still far out: 14 mm from the bed, and there the arm refused to move | closed |
+| H47 | a study of the worst case after H45, 13 of 60 sessions | grasp | the open finger came down on a block near the edge of a table and dragged it over the edge, onto the robot | closed |
+| H48 | **gate R9:** takeover 143285, 1 failure in 289 runs (Stage 3) | grasp | 5 cm unsure of its place, the robot kept away from a wall and said only "Wall ahead"; the person did not know what would help | closed |
 
 ## H1: "bedroom three"
 
@@ -536,4 +538,26 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
   refused the next move from there. Where the hand looks from next had been checked, but not where it was on the way.
 - **Fix:** if the hand, as it is, would come within 25 mm of something at the next stand (16 mm in Stages 1 and 2), it first goes to where it
   will look from there.
+  In 160 fetches with the block always at that edge, 3 failed before and none after.
 - **Test:** `test_fetch.py::test_lining_up_beside_the_bed_keeps_the_hand_away_from_it`.
+
+## H47: a block dragged over the edge of a table
+
+- **What:** not a gate, but a study made to look for more like H45: one to three blocks 2.5 to 7.5 cm from the near edge of a table, and a person
+  who pushes them about with a low hand. In 13 of 60 sessions a block fell onto the robot, and the session ended with a contact.
+- **Why:** the hand may push blocks. Near the edge it was not allowed to move toward the robot or to turn, but it was allowed to come down on a
+  block and to move sideways. An open finger then stood on the block, tilted it and dragged it along, in any direction.
+- **Fix:** the arm check now decides, from the real shapes. On its way down, the hand comes near no block. Less than 5 cm from the near edge, it
+  touches a block only by closing on it; the same goes for blocks that lie against such a block. "Look" first goes straight up.
+- **After:** the same 60 sessions: none.
+- **Test:** `test_manual.py::test_the_hand_does_not_come_down_on_a_block`.
+
+## H48: "Wall ahead" was not enough
+
+- **What:** gate R9, takeovers from 143000 on commit `ef9bcb2`, share 2 of 2: 289 runs, 1 failure. A person took over after the floor camera had been
+  covered and drove toward the bedside table. Between the bed and the wall the robot stopped and said "Wall ahead". The person kept pushing for
+  almost two minutes, until the time was up.
+- **Why:** it had read no marker for 2 m and was 4.7 cm unsure of its place. It rightly kept that much more distance, which left no way through.
+  But it only spoke of its doubt, and of the floor marker that would end it, from 5 cm on.
+- **Fix:** it says so from 2.5 cm on. From there, being unsure costs more room than the distance it keeps anyway.
+- **Test:** `test_manual.py::test_a_little_unsure_is_enough_to_ask_for_a_marker`; takeover 143285 in `test_data.py`.

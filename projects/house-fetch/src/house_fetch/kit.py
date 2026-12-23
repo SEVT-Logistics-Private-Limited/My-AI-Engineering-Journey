@@ -68,7 +68,8 @@ class Checker:
         self.model = copy.copy(world.model)
         self.keep(CLEARANCE_M)
         self.hand_over = 0.0            # how high the grip point has to stay above furniture: a rule for driving by hand
-        self.sees_blocks = False        # the hand may touch them, the rest of the arm may not (H45)
+        self.sees_blocks = False        # the arm keeps clear of them, and the hand does not come down on one (H45, H47)
+        self.guarded: frozenset[str] = frozenset()      # blocks that the hand may not touch at all, unless it closes on them
         self.data = mujoco.MjData(self.model)
         self.finger_q = np.array([a for j, a in enumerate(world.model.jnt_qposadr)
                                   if world.is_robot[world.model.body_geomadr[world.model.jnt_bodyid[j]]]
@@ -133,13 +134,13 @@ class Checker:
         """How far apart the two closest things are that must not touch, and which. Only within the clearance, else (inf, "").
 
         ``holding``: a block and its place in the hand (position and rotation relative to the grip point).
-        ``closed``: the fingers are closed as on a block, which they always are when holding one. ``fingers``: other finger joints."""
+        ``closed``: the fingers are closed as on a block, which they always are when holding one. ``fingers``: other finger joints,
+        on the way to closed or open; then it does not matter where the hand meets a block."""
         w, d, m = self.world, self.data, self.model
         d.qpos[:] = m.qpos0
         d.qpos[w.base_q], d.qpos[w.arm_q] = base, q
         if self.sees_blocks:
-            for i in w.block_q.values():
-                d.qpos[i:i + 7] = w.data.qpos[i:i + 7]
+            self._put_blocks(base)
         if fingers is not None:
             d.qpos[self.finger_q] = fingers
         elif holding or closed:
@@ -160,13 +161,28 @@ class Checker:
         gap, pair = math.inf, None
         n, near = d.ncon, min(self.clearance, CLEARANCE_M)
         for (g1, g2), far, upright in zip(d.contact.geom[:n], d.contact.dist[:n], np.abs(d.contact.frame[:n, 2]), strict=True):
-            # How far it is from itself and how high things are the robot always knows (H38); a held block may come down to a surface.
-            certain = upright > 0.7 or all(w.is_robot[g] or g == held for g in (g1, g2))
-            enough = 0.0 if held in (g1, g2) and upright > 0.7 else near if certain else math.inf
-            harmless = w.allowed[g1, g2] and (held not in (g1, g2) or any(w.is_hand[g] or (w.is_block[g] and g != held) for g in (g1, g2)))
+            hand, above = held in (g1, g2) or w.is_hand[g1] or w.is_hand[g2], upright > 0.7
+            other = next((w.block_of_geom[g] for g in (g1, g2) if w.is_block[g] and g != held), "")
+            # How far it is from itself and from blocks, and how high things are, is always certain (H38).
+            certain = above or other or all(w.is_robot[g] or g == held for g in (g1, g2))
+            if other:
+                harmless = w.allowed[g1, g2] and not (hand and fingers is None and (above or other in self.guarded))
+            else:
+                harmless = w.allowed[g1, g2] and (held not in (g1, g2) or w.is_hand[g1] or w.is_hand[g2])
+            enough = 0.0 if held in (g1, g2) and above and not other else near if certain else math.inf     # it may come down to a surface
             if far < min(gap, enough) and not harmless:
                 gap, pair = float(far), (int(g1), int(g2))
         return gap, w.describe(pair) if pair else ""
+
+    def _put_blocks(self, base: np.ndarray) -> None:
+        """Blocks where they are now, as seen from the robot, wherever it thinks it stands."""
+        w, true, q = self.world, self.world.base_pose(), self.data.qpos
+        turn = (float(base[2]) - true[2]) / 2
+        for i in w.block_q.values():
+            at = w.data.qpos[i:i + 7]
+            q[i:i + 2] = to_map(base, *from_map(true, at[0], at[1]))
+            q[i + 2] = at[2]
+            mujoco.mju_mulQuat(q[i + 3:i + 7], np.array([math.cos(turn), 0, 0, math.sin(turn)]), at[3:7])
 
 
 def to_map(pose: np.ndarray, x: float, y: float) -> tuple[float, float]:

@@ -72,6 +72,8 @@ These are ours, marked `ours` in the code. Changing one means running the gates 
 | wrist at most 140° each way by hand | `manual.py` | a cube can be held all four ways, so also right beside a bed (H35) |
 | arm, hand and held block: 6 mm from everything; in Stage 3, on the robot's own moves, 15 mm sideways | `kit.py` | twice the worst tracking error (H39); in Stage 3 its own position is a little off |
 | by hand: along something that near, at most 2% nearer | `manual.py` | never stuck there (H36) |
+| by hand: a block less than 5 cm from the near edge can be gripped but not pushed | `manual.py` | tipped over, it lies 4 cm further on (H47) |
+| by hand: from 2.5 cm unsure, "Wall near" says where a floor marker is | `manual.py` | from there on doubt costs more room than the usual distance (H48) |
 | fingers at rest: less than 0.2 mm in 0.2 s | `motion.py` | on a block they tremble by 0.1 mm (H22) |
 | 0.2 m/s after 3 m without a marker | `limits.py` | the plan says "slow down" |
 | 1 cm extra room when choosing where to stand, start 8 cm above the block where 12 is out of reach | `find.py` | the robot stands a few millimetres off (H27) |

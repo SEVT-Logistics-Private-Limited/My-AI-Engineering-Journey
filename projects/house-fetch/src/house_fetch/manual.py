@@ -67,9 +67,13 @@ BLOCK_M = 0.029                         # a block turned any way, from its centr
 LOW_X, LOW_Z = 0.42, 0.20               # near the floor the hand stays this far ahead: a pushed block must not meet the base
 PUSH_M = 0.04                           # nor may one be pushed over the near edge of a table
 NEAR_HAND_M = 0.09                      # closer than this to the grip point the hand may be pushing it
+EDGE_M = 0.05                           # so close to it a block may only be gripped: tipped over, it lies 4 cm further on
+TOUCHING_M = 0.063                      # two blocks whose middles are closer than this may push each other
+LOOK_CLEAR_M = 0.12                     # this high above the table, a hand with or without a block passes over the others
 SQUARE_M, SQUARE_TURN = 0.015, math.radians(20)     # there the fingers close only on a block they hold by two faces
 SAY_AGAIN_S = 2.0
 ARM_SURE_M = 0.02                       # Stage 3: the arm unfolds only when the robot knows its place this well
+SAID_M = 0.025                          # and less sure than this, it says that a floor marker would let it get closer (H48)
 SLOWER = "slower"
 
 
@@ -120,6 +124,7 @@ class ManualControl:
         self._stuck: tuple[object, str] = (None, "")
         self._unfold_q: np.ndarray | None = None            # the joints where Arm mode began: folding from there is safe
         self.hand_v = np.zeros(4)                           # the target's velocity: x, y, z, turn
+        self._fragile: frozenset[str] = frozenset()         # blocks that the hand may only grip
         self._waiting: list[tuple[str, object]] = []        # buttons pressed while the hand still moves
         self.kit.by_hand(True)
         # What the base keeps away from: walls, furniture and blocks on the floor, but not an empty pick-up area.
@@ -225,7 +230,7 @@ class ManualControl:
 
     def _wall(self) -> str:
         r = self.robot
-        if r.unsure() <= 0.05:
+        if r.unsure() <= SAID_M:
             return "Wall ahead"
         side = r.where.nearest()
         return f"Wall near, and I know my place only to {_cm(r.unsure())}. " + (
@@ -300,7 +305,7 @@ class ManualControl:
         asked = tuple(np.round(want, 4)), self.target
         if asked == self._stuck[0]:                                # nothing changed since the last refusal
             return self._say(self._stuck[1], True)
-        why = ""
+        why, self._fragile = "", self._near_edge()
         for k, part in enumerate(_shares(want)):
             go = _slewed(self.hand_v, part)
             problem = self._try(go)
@@ -323,6 +328,8 @@ class ManualControl:
         end = replace(new, x=new.x + stop[0], y=new.y + stop[1], z=new.z + stop[2], yaw=new.yaw + spin)
         if why := self._not_there(t, new, go) or self._not_there(t, end, go):       # a corner can lie between the two
             return why
+        # Going down, the hand comes near no block: a finger on top of one would drag it along (H47).
+        self.kit.check.guarded = frozenset(self.kit.house.block_types) if go[2] < 0 else self._fragile
         q = r.arm.descend(new, r.q, 12, DRIFT_RAD)                 # at most 5 mm away: more rounds would not help
         if q is None:
             return self._no_reach(new, go)
@@ -425,6 +432,16 @@ class ManualControl:
                 out.append((ahead, left, w.block_yaw(p.block) - float(pose[2])))
         return out
 
+    def _near_edge(self) -> frozenset[str]:
+        """Blocks close to the near edge, and those that lie against one: pushed about, they would fall onto the robot (H47)."""
+        w, pose = self.kit.world, self.robot.pose
+        at = {p.block: w.data.xpos[w.block_ids[p.block]] for p in w.placements if p.block != self.robot.carrying}
+        at = {b: from_map(pose, x, y) for b, (x, y, z) in at.items() if self.top > 0 and abs(z - self.top) < 0.06}
+        out = {b for b, (ahead, left) in at.items() if self._top_at(*to_map(pose, ahead - EDGE_M, left)) < self.top}
+        for _ in at:
+            out |= {b for b in at if any(math.dist(at[b], at[o]) < TOUCHING_M for o in out)}
+        return frozenset(out)
+
     @staticmethod
     def _back_in(old: Hand, new: Hand) -> bool:
         """Outside the box is only allowed on the way back in."""
@@ -510,6 +527,7 @@ class ManualControl:
 
     def _start(self, skill: Skill, name: str, label: str = "grasp", cancels: bool = False) -> None:
         self.auto_name, self.auto_cancels = name, cancels
+        self.kit.check.guarded = self._near_edge()
         self.auto = Runner(self.robot, self._labelled(label, skill))
         if self.auto.done:                                         # nothing to do
             after, self.auto, self.auto_name = self.auto.result, None, ""
@@ -605,8 +623,21 @@ class ManualControl:
         self._start(go(), "folding the arm")
 
     def _looking(self) -> Skill:
-        """Back to a look pose above the surface in front, where the wrist camera sees most of it."""
+        """Back to a look pose above the surface in front, where the wrist camera sees most of it. First straight up: on a slanted
+        way a low hand would push a block along (H47)."""
         h = replace(self.target, x=0.36, y=0.0, z=min(self.top + 0.35, 1.05), yaw=0.0)
+        up, check = replace(self.target, z=self.top + LOOK_CLEAR_M), self.kit.check
+        if up.z > self.target.z:
+            try:
+                check.sees_blocks = False                          # up is away from every block, even from one at the fingers
+                path = hand_line(self.kit, self.robot.q, self.target, up)
+            except CannotMove:
+                path = None
+            finally:
+                check.sees_blocks = True
+            if path is not None:
+                yield from play(self.kit, path)
+                self.target = self.robot.hand = up
         for hand in (h, replace(h, z=h.z - 0.08), replace(h, x=0.42)):
             try:
                 yield from line(self.kit, hand)

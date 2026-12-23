@@ -25,7 +25,7 @@ from .failures import Stop
 from .gates import SLOT_M, Bench, Broken, Condition, Result, bench, guarded, in_use, judge_fetch
 from .house import DROP, FETCH_ROOMS, HALF_M, Surface, side_room, to_robot
 from .kit import from_map
-from .manual import HELD, KEEP_M, PLACES, TOTAL_S, ManualControl
+from .manual import HELD, KEEP_M, PLACES, SAID_M, TOTAL_S, ManualControl
 from .nav import Map
 from .robot import wrap
 from .world import fold_quarter
@@ -352,7 +352,7 @@ def _travel(s: Session, surface: Surface, place: str, by_keys: bool) -> bool:
             if (s.drive_route(x, y) and s.drive_near(x, y, None, 0.02) and _turn(s, x, y, surface.heading)
                     and s.drive_near(*surface.approach, surface.heading)):
                 return True
-            if "floor marker" not in s.last or not _show_a_marker(s, 0.05):      # what the page says, at every step (H34)
+            if "floor marker" not in s.last or not _show_a_marker(s, SAID_M):    # what the page says, at every step (H34)
                 return False
         return False
     for _ in range(6):                                               # one press per surface of the room (stage 3)
