@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "request_schema_v3.json",
+  "title": "Robot Planner V3 Request",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "spec_version",
+    "instruction",
+    "scene"
+  ],
+  "properties": {
+    "spec_version": {
+      "const": "3"
+    },
+    "instruction": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "scene": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "robot_at",
+        "holding",
+        "free_drop_slots",
+        "delivered",
+        "rooms"
+      ],
+      "properties": {
+        "robot_at": {
+          "enum": [
+            "HALL",
+            "KITCHEN",
+            "BEDROOM_1",
+            "BEDROOM_2"
+          ]
+        },
+        "holding": {
+          "enum": [
+            null,
+            "RED_BLOCK",
+            "BLUE_BLOCK",
+            "GREEN_BLOCK"
+          ]
+        },
+        "free_drop_slots": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "delivered": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "RED_BLOCK",
+              "BLUE_BLOCK",
+              "GREEN_BLOCK"
+            ]
+          }
+        },
+        "rooms": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "prefixItems": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "reachable"
+              ],
+              "properties": {
+                "name": {
+                  "const": "KITCHEN"
+                },
+                "reachable": {
+                  "type": "boolean"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "reachable"
+              ],
+              "properties": {
+                "name": {
+                  "const": "BEDROOM_1"
+                },
+                "reachable": {
+                  "type": "boolean"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "reachable"
+              ],
+              "properties": {
+                "name": {
+                  "const": "BEDROOM_2"
+                },
+                "reachable": {
+                  "type": "boolean"
+                }
+              }
+            }
+          ],
+          "items": false
+        }
+      }
+    }
+  }
+}

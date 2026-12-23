@@ -1,0 +1,14 @@
+# What the House Fetch web demo image needs, pinned as in ../requirements.txt (without the test tools).
+# Edit, then regenerate the hash-locked requirements.txt with deploy/lock.sh. Wheels only, Python 3.12.
+mujoco==4.2.0
+mink==1.5.0
+daqp==0.12.1
+numpy==2.5.5
+scipy==1.18.1
+opencv-python-headless==5.1.0.95
+PyYAML==6.0.5
+jsonschema==4.26.0
+httpx==0.29.0
+fastapi==0.168.4
+uvicorn[standard]==0.58.0
+websockets==17.4

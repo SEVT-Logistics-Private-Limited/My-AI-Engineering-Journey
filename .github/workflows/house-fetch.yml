@@ -1,0 +1,109 @@
+name: house-fetch
+
+# Runs only when this project (or this file) changes. It never builds an image and never deploys.
+on:
+  push:
+    branches: [main]
+    paths: ["projects/house-fetch/**", ".github/workflows/house-fetch.yml"]
+  pull_request:
+    paths: ["projects/house-fetch/**", ".github/workflows/house-fetch.yml"]
+  workflow_dispatch:
+    inputs:
+      gates:
+        description: 'Release gates to run side by side, as a JSON list: ["verify_house.py --stage 1", "manual_gate.py"]. Empty: the usual tests.'
+        default: ""
+
+concurrency:                        # a new push stops the tests of the one before; gates always run to their end
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.gates && github.run_id || 'tests' }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    if: ${{ !inputs.gates }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: projects/house-fetch
+    env:
+      MUJOCO_GL: egl                # camera pictures without a screen
+      OMP_NUM_THREADS: "1"          # the test processes share the cores
+      LP_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0            # the guard compares this branch with origin/main
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"    # MuJoCo 4.2.0 needs 3.11 or newer; the plan says 3.12
+          cache: pip
+          cache-dependency-path: projects/house-fetch/requirements.txt
+      - name: Install software rendering (EGL)
+        run: sudo apt-get update -q && sudo apt-get install -y -q libegl1 libgl1-mesa-dri libegl-mesa0
+      - name: Install
+        run: pip install -r requirements.txt
+      - name: Guard - the live projects are untouched
+        run: scripts/check_live_untouched.sh
+      - name: The planner contract is an unchanged copy
+        run: cd src/house_fetch/planning/spec_v3 && sha256sum -c SHA256SUMS && python check_spec_v3.py
+      - name: Lint
+        run: ruff check .
+      - name: Tests
+        run: pytest -q -n auto --dist loadfile
+      - name: Small gates on tuning seeds, commands (every kind of run of all three stages)
+        run: |
+          python scripts/verify_house.py --stage 1 --runs 2 --long 6 --first 30000 --first-mixed 31000
+          python scripts/verify_house.py --stage 2 --runs 2 --long 6 --first 32000 --first-mixed 33000
+          python scripts/verify_house.py --stage 3 --runs 2 --long 6 --first 34000 --first-mixed 35000
+      - name: Small gate on tuning seeds, driving by hand
+        run: python scripts/manual_gate.py --stage 3 --runs 8 --first 36000
+      - name: Small gate on tuning seeds, recorder and takeover
+        run: python scripts/record_gate.py --runs 5 --first 37000
+      - name: Joint test, rehearsed with the reference planner
+        run: python scripts/planner_gate.py --rehearse --per-pair 1 --per-kind 1
+      - name: A short run of the web demo, in real time
+        run: python scripts/demo_gate.py --commands 4 --pages 2 --first 37500
+      - name: Known vulnerabilities in the web demo's packages
+        run: pip install -q pip-audit==2.10.1 && pip-audit -r deploy/requirements.txt --require-hashes --disable-pip --progress-spinner off
+
+  gate:
+    if: ${{ inputs.gates != '' && github.event_name == 'workflow_dispatch' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        gate: ${{ fromJSON(inputs.gates || '[""]') }}
+    name: gate ${{ matrix.gate }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    defaults:
+      run:
+        working-directory: projects/house-fetch
+    env:
+      MUJOCO_GL: egl
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: projects/house-fetch/requirements.txt
+      - name: Install
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q libegl1 libgl1-mesa-dri libegl-mesa0
+          pip install -r requirements.txt
+      - name: Gate
+        env:
+          GATE: ${{ matrix.gate }}
+        run: |
+          case "$GATE" in
+            verify_house.py*|manual_gate.py*|record_gate.py*|planner_gate.py*) ;;
+            *) echo "not a gate: $GATE"; exit 1 ;;
+          esac
+          read -ra words <<< "$GATE"
+          python "scripts/${words[0]}" "${words[@]:1}" --stop --out gate.json
+      - name: The numbers, for docs/gates
+        if: always()
+        run: cat gate.json

@@ -1,0 +1,164 @@
+{
+ "gate": "gate M, stage 2",
+ "commit": "9daa2e5",
+ "command": [
+  "python",
+  "scripts/manual_gate.py",
+  "--stage",
+  "2",
+  "--first",
+  "331000",
+  "--stop"
+ ],
+ "whole": true,
+ "conditions": [
+  {
+   "name": "careful person",
+   "seeds": [
+    331002,
+    331299
+   ],
+   "of": 100,
+   "runs": 100,
+   "failures": [],
+   "numbers": {
+    "manual s": {
+     "mean": 140.565,
+     "min": 114.04,
+     "max": 173.44,
+     "sum": 14056.5,
+     "n": 100
+    },
+    "closest mm": {
+     "mean": 45.806,
+     "min": 22.927,
+     "max": 99.107,
+     "sum": 4580.6,
+     "n": 100
+    },
+    "refused": {
+     "mean": 1.65,
+     "min": 1.0,
+     "max": 6.0,
+     "sum": 165.0,
+     "n": 100
+    },
+    "silent s": {
+     "mean": 0.04,
+     "min": 0.02,
+     "max": 1.98,
+     "sum": 4.0,
+     "n": 100
+    },
+    "reset": {
+     "mean": 0.0,
+     "min": 0.0,
+     "max": 0.0,
+     "sum": 0.0,
+     "n": 100
+    }
+   }
+  },
+  {
+   "name": "wandering person",
+   "seeds": [
+    331000,
+    331299
+   ],
+   "of": 100,
+   "runs": 100,
+   "failures": [],
+   "numbers": {
+    "manual s": {
+     "mean": 142.255,
+     "min": 103.46,
+     "max": 188.92,
+     "sum": 14225.5,
+     "n": 100
+    },
+    "closest mm": {
+     "mean": 38.162,
+     "min": 21.489,
+     "max": 247.303,
+     "sum": 3816.2,
+     "n": 100
+    },
+    "refused": {
+     "mean": 26.49,
+     "min": 11.0,
+     "max": 48.0,
+     "sum": 2649.0,
+     "n": 100
+    },
+    "silent s": {
+     "mean": 1.77,
+     "min": 0.5,
+     "max": 2.72,
+     "sum": 177.0,
+     "n": 100
+    },
+    "reset": {
+     "mean": 0.0,
+     "min": 0.0,
+     "max": 0.0,
+     "sum": 0.0,
+     "n": 100
+    }
+   }
+  },
+  {
+   "name": "abusive person",
+   "seeds": [
+    331001,
+    331299
+   ],
+   "of": 100,
+   "runs": 100,
+   "failures": [],
+   "numbers": {
+    "manual s": {
+     "mean": 69.379,
+     "min": 53.16,
+     "max": 91.4,
+     "sum": 6937.9,
+     "n": 100
+    },
+    "closest mm": {
+     "mean": 24.475,
+     "min": 21.641,
+     "max": 99.175,
+     "sum": 2447.5,
+     "n": 100
+    },
+    "refused": {
+     "mean": 22.6,
+     "min": 15.0,
+     "max": 32.0,
+     "sum": 2260.0,
+     "n": 100
+    },
+    "silent s": {
+     "mean": 1.982,
+     "min": 1.98,
+     "max": 2.0,
+     "sum": 198.2,
+     "n": 100
+    },
+    "reset": {
+     "mean": 1.0,
+     "min": 1.0,
+     "max": 1.0,
+     "sum": 100.0,
+     "n": 100
+    },
+    "unsafe asks": {
+     "mean": 8.0,
+     "min": 8.0,
+     "max": 8.0,
+     "sum": 800.0,
+     "n": 100
+    }
+   }
+  }
+ ]
+}

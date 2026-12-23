@@ -19,6 +19,7 @@ By **Rishi Sasanala** · Yodha AI, SEVT Logistics Private Limited
 |---|---|---|---|
 | **[Vision-RL Pick-and-Place](#vision-rl-pick-and-place)** | A robot arm that sees a cube, picks it up with a policy learned by reinforcement learning, and follows typed instructions planned by a 551M-parameter Transformer | Live simulation on Azure | [Live demo](https://teleop.yellowsea-1b2af215.centralindia.azurecontainerapps.io/), no sign-in |
 | **[Pick & Place ABCD](#pick--place-abcd)** | Tell a robot arm in plain words which of four stations to move a block to, or drive it by hand: it finds, picks, swings and places it | Live simulation on Azure | [Live demo](https://abcd.yellowsea-1b2af215.centralindia.azurecontainerapps.io/), no sign-in |
+| **[House Fetch](#house-fetch)** | Type "bring the red block from the kitchen": a robot on wheels drives there, finds the block and brings it back. Or drive it by hand | Simulation, runs on your computer | [How to run it](projects/house-fetch/README.md#try-it) |
 | **[Yodha](#yodha-telugu-voice-ai-assistant)** | A Telugu voice assistant that answers vehicle questions out loud | In production on Azure | [Open](https://telugu-voice-app.gentletree-f4002f64.southindia.azurecontainerapps.io/assistant), sign-in required |
 | **[Engineering notes](#engineering-notes)** | 34 short pages from CPUs to Transformers, each with a diagram and a runnable Python example | 34 of 34 written, every example run in CI | [Start reading](docs/01-cpu.md) |
 
@@ -82,7 +83,30 @@ flowchart LR
 
 PyBullet · NumPy · OpenCV · FastAPI · WebSockets · three.js · JSON Schema · LeRobot format · Docker · Azure
 
-*Both robots are research prototypes: simulation only, not yet run on a physical robot.*
+### House Fetch
+
+[![CI](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/workflows/house-fetch.yml/badge.svg?branch=main)](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/workflows/house-fetch.yml)
+
+**A robot with wheels and an arm in a two-bedroom house. Type which block to bring from which room: it drives there, finds the block with its camera, and brings it to the table in the hall.**
+
+<img src="projects/house-fetch/assets/house-fetch-demo.gif" width="800" alt="The House Fetch page, playing in a loop: a white robot with one arm stands in the hall of a house. Bring the blue block from the kitchen is typed; the robot drives through the door, picks the blue block up from a table, drives back and puts it on the table in the hall while six steps are ticked off. Make me a cup of tea is refused and nothing moves. Then it fetches the green block from the bed in bedroom 1">
+
+| Test | Result |
+|---|---|
+| Block on a table in any of three rooms: each step on its own, and full commands | **9,444/9,444** |
+| Also on the counter, the bed and the floor | **4,800/4,800** |
+| Searching the room, with wheels that slip | **5,700/5,700** |
+| Driving by hand, then a typed command | **900/900** |
+
+- **One robot body for everything:** typed commands and driving by hand use the same skills and the same safety limits, checked in code 50 times a second.
+- **Knows where it is:** wheels slip, so it corrects itself with markers on the floor and keeps more distance when unsure.
+- **Next:** the joint test with the new planner service, then an online demo.
+
+[Write-up](projects/house-fetch/README.md) · [Results](projects/house-fetch/docs/results.md) · [Design](projects/house-fetch/docs/design.md) · [Code](projects/house-fetch)
+
+MuJoCo · mink · OpenCV · FastAPI · WebSockets · three.js · JSON Schema · LeRobot format · Docker
+
+*All three robots are research prototypes: simulation only, not yet run on a physical robot.*
 
 ### Yodha: Telugu Voice AI Assistant
 
@@ -142,11 +166,12 @@ My-AI-Engineering-Journey/
 ├── projects/
 │   ├── vision-rl-pickplace/    the robot: code, tests, trained models, deployment
 │   ├── pickplace-abcd/         the robot at four stations: code, gates, web demo, deployment
+│   ├── house-fetch/            the robot that drives through a house: code, gates, page
 │   └── telugu-voice-assistant/ Yodha: write-up and docs (code in its own repository)
 └── .github/                    CI workflows, checks, Dependabot
 ```
 
-**Checked on every change:** every note's sections and examples, every internal link and image, every Mermaid diagram, both robots' test suites (775 and 692 tests), CodeQL and pip-audit. Results are reported as measured, under the [quality bar](ROADMAP.md#quality-bar-zero-failures).
+**Checked on every change:** every note's sections and examples, every internal link and image, every Mermaid diagram, all three robots' test suites (775, 692 and 369 tests), CodeQL and pip-audit. Results are reported as measured, under the [quality bar](ROADMAP.md#quality-bar-zero-failures).
 
 ## Contact
 

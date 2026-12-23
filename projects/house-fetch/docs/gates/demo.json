@@ -1,0 +1,76 @@
+{
+ "gate": "R10",
+ "commit": "56194ff",
+ "command": [
+  "python",
+  "scripts/demo_gate.py",
+  "--url",
+  "http://127.0.0.1:8020",
+  "--commands",
+  "300",
+  "--pages",
+  "10",
+  "--first",
+  "146000"
+ ],
+ "whole": true,
+ "conditions": [
+  {
+   "name": "refused",
+   "seeds": [
+    146000,
+    146000
+   ],
+   "of": 31,
+   "runs": 31,
+   "failures": [],
+   "numbers": {
+    "s": {
+     "mean": 0.0,
+     "min": 0.0,
+     "max": 0.0,
+     "sum": 0.0,
+     "n": 31
+    }
+   }
+  },
+  {
+   "name": "another colour",
+   "seeds": [
+    146000,
+    146000
+   ],
+   "of": 21,
+   "runs": 21,
+   "failures": [],
+   "numbers": {
+    "s": {
+     "mean": 65.024,
+     "min": 53.9,
+     "max": 76.2,
+     "sum": 1365.5,
+     "n": 21
+    }
+   }
+  },
+  {
+   "name": "fetched",
+   "seeds": [
+    146000,
+    146000
+   ],
+   "of": 248,
+   "runs": 248,
+   "failures": [],
+   "numbers": {
+    "s": {
+     "mean": 79.646,
+     "min": 53.0,
+     "max": 106.8,
+     "sum": 19752.1,
+     "n": 248
+    }
+   }
+  }
+ ]
+}

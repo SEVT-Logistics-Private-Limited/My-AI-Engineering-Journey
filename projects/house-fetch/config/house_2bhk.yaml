@@ -1,0 +1,67 @@
+# 2BHK layout v1.1 (same rooms and furniture as v1; grasp values added). Units: metres. Origin: south-west corner. Boxes: [x0, y0, x1, y1]. Walls are centred on room edges.
+size: [8.5, 9.1]
+wall_thickness: 0.12
+rooms:
+  HALL:          [0.0, 0.0, 5.4, 3.7]
+  UTILITY:       [5.4, 0.0, 8.5, 1.2]
+  KITCHEN:       [5.4, 1.2, 8.5, 3.7]
+  PASSAGE:       [0.0, 3.7, 8.5, 4.9]
+  BEDROOM_1:     [0.0, 4.9, 3.7, 9.1]
+  COMMON_BATH:   [3.7, 4.9, 5.4, 6.9]
+  ATTACHED_BATH: [3.7, 6.9, 5.4, 9.1]
+  BEDROOM_2:     [5.4, 4.9, 8.5, 9.1]
+# axis: the wall's fixed coordinate; span: the clear opening along it. All doors stay open; robot: false = never entered.
+doors:
+  main_entrance: {axis: y, at: 0.0, span: [0.4, 1.4],  robot: false}
+  hall_opening:  {axis: y, at: 3.7, span: [2.2, 4.4],  robot: true}
+  kitchen:       {axis: x, at: 5.4, span: [2.45, 3.35], robot: true}
+  bedroom_1:     {axis: y, at: 4.9, span: [2.5, 3.4],  robot: true}
+  bedroom_2:     {axis: y, at: 4.9, span: [5.7, 6.6],  robot: true}
+  common_bath:   {axis: y, at: 4.9, span: [4.2, 4.95], robot: false}
+  attached_bath: {axis: x, at: 3.7, span: [7.3, 8.05], robot: false}
+  utility:       {axis: y, at: 1.2, span: [5.6, 6.35], robot: false}
+# h: top surface height. stage: first stage in which items are placed here.
+furniture:
+  sofa:             {box: [0.06, 1.3, 0.95, 3.2],  h: 0.45}
+  centre_table:     {box: [1.5, 1.9, 2.1, 2.7],    h: 0.40}
+  tv_unit:          {box: [2.0, 0.06, 3.5, 0.46],  h: 0.50}
+  drop_table:       {box: [4.89, 0.3, 5.34, 1.1],  h: 0.60, role: drop}
+  counter_south:    {box: [6.5, 1.26, 8.44, 1.86], h: 0.85, stage: 2}
+  counter_east:     {box: [7.84, 1.86, 8.44, 3.64], h: 0.85}
+  kitchen_low_table: {box: [6.7, 3.19, 7.3, 3.64], h: 0.50, stage: 1}
+  bed_1:            {box: [0.85, 7.0, 2.65, 9.04], h: 0.45, stage: 2}
+  bedside_1:        {box: [2.72, 8.6, 3.2, 9.04],  h: 0.50, stage: 1}
+  wardrobe_1:       {box: [0.06, 5.2, 0.66, 6.8],  h: 2.10}
+  study_table:      {box: [5.5, 8.49, 6.6, 9.04],  h: 0.75, stage: 1}
+  bed_2:            {box: [7.04, 7.0, 8.44, 9.04], h: 0.45}
+  wardrobe_2:       {box: [7.84, 5.2, 8.44, 6.6],  h: 2.10}
+floor_pick: {box: [6.5, 6.9, 7.0, 7.5], room: BEDROOM_2, stage: 2}
+home: [4.4, 0.7]
+# Where the robot's centre stops for each surface (base front 0.10 m from the edge). The robot then slides sideways
+# to line up with the block, but only as far as the free space allows.
+approach:
+  drop_table:        [4.55, 0.7]
+  kitchen_low_table: [7.0, 2.85]
+  counter_south:     [7.0, 2.2]
+  bedside_1:         [2.96, 8.26]
+  bed_1:             [1.75, 6.66]
+  study_table:       [6.05, 8.15]
+  floor_pick:        [6.75, 6.45]
+# Allowed block centres [x0, y0, x1, y1]; reach-checked with the furniture in place. Yaw is always random.
+spawn:
+  kitchen_low_table: [6.80, 3.24, 7.20, 3.49]
+  bedside_1:         [2.80, 8.65, 3.12, 8.90]
+  study_table:       [5.65, 8.54, 6.45, 8.69]
+  counter_south:     [6.60, 1.61, 7.30, 1.81]
+  bed_1:             [1.10, 7.05, 2.40, 7.30]
+  floor_pick:        [6.55, 6.95, 6.95, 7.15]
+drop_slots: {SLOT_1: [5.02, 0.45], SLOT_2: [5.02, 0.70], SLOT_3: [5.02, 0.95]}
+# Gripper tilt from straight down, and height of the grip point above the surface. Tested by simulated grips, 22 Dec 2026.
+grasp_tilt_deg: {default: 0, study_table: 30, counter_south: 45}
+grip_height: {straight: 0.050, tilted: 0.055}
+# Starting values for the look pose: gripper tilt (deg) and height of the grip point above the block centre (m).
+look: {kitchen_low_table: [15, 0.35], bedside_1: [30, 0.30], study_table: [30, 0.20], counter_south: [45, 0.15], bed_1: [30, 0.35], floor_pick: [0, 0.35], drop_table: [30, 0.35]}
+blocks: {size: 0.04, types: [RED_BLOCK, BLUE_BLOCK, GREEN_BLOCK]}
+# Stage 3. Floor markers (ArUco 4x4): side of the black square, and how far its centre lies before each surface and before each
+# robot door, on both sides of it.
+markers: {size: 0.15, before: 0.45}

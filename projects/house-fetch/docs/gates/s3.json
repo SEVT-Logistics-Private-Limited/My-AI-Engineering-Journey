@@ -1,0 +1,594 @@
+{
+ "gate": "gate S3",
+ "commit": "460df3a",
+ "command": [
+  "python",
+  "scripts/verify_house.py",
+  "--stage",
+  "3",
+  "--first",
+  "292000",
+  "--first-mixed",
+  "295000",
+  "--stop"
+ ],
+ "whole": true,
+ "parts": 4,
+ "conditions": [
+  {
+   "name": "position at every surface",
+   "seeds": [
+    292000,
+    292099
+   ],
+   "of": 300,
+   "runs": 300,
+   "failures": [],
+   "numbers": {
+    "stop mm": {
+     "mean": 3.857,
+     "min": 1.565,
+     "max": 8.318,
+     "sum": 385.8,
+     "n": 100
+    },
+    "stop deg": {
+     "mean": 0.329,
+     "min": 0.037,
+     "max": 0.818,
+     "sum": 32.8,
+     "n": 100
+    },
+    "s": {
+     "mean": 55.99,
+     "min": 27.92,
+     "max": 72.64,
+     "sum": 5599.0,
+     "n": 100
+    },
+    "estimate off mm": {
+     "mean": 48.576,
+     "min": 27.148,
+     "max": 129.241,
+     "sum": 4857.6,
+     "n": 100
+    },
+    "off deg": {
+     "mean": 2.023,
+     "min": 1.142,
+     "max": 2.896,
+     "sum": 202.3,
+     "n": 100
+    },
+    "blind m": {
+     "mean": 2.285,
+     "min": 1.17,
+     "max": 2.735,
+     "sum": 228.5,
+     "n": 100
+    },
+    "of its claim": {
+     "mean": 0.524,
+     "min": 0.408,
+     "max": 0.936,
+     "sum": 52.3,
+     "n": 100
+    }
+   }
+  },
+  {
+   "name": "search, block on kitchen_low_table",
+   "seeds": [
+    292100,
+    292399
+   ],
+   "of": 300,
+   "runs": 300,
+   "failures": [],
+   "numbers": {
+    "slot mm": {
+     "mean": 4.016,
+     "min": 0.355,
+     "max": 13.183,
+     "sum": 1204.6,
+     "n": 300
+    },
+    "s": {
+     "mean": 58.208,
+     "min": 55.46,
+     "max": 61.68,
+     "sum": 17462.4,
+     "n": 300
+    },
+    "recovered": {
+     "mean": 0.0,
+     "min": 0.0,
+     "max": 0.0,
+     "sum": 0.0,
+     "n": 300
+    },
+    "estimate off mm": {
+     "mean": 36.173,
+     "min": 24.296,
+     "max": 49.275,
+     "sum": 10851.7,
+     "n": 300
+    },
+    "off deg": {
+     "mean": 1.702,
+     "min": 1.132,
+     "max": 2.39,
+     "sum": 510.8,
+     "n": 300
+    },
+    "blind m": {
+     "mean": 1.512,
+     "min": 1.492,
+     "max": 1.57,
+     "sum": 453.7,
+     "n": 300
+    },
+    "of its claim": {
+     "mean": 0.516,
+     "min": 0.365,
+     "max": 0.865,
+     "sum": 154.5,
+     "n": 300
+    }
+   }
+  },
+  {
+   "name": "search, block on counter_south",
+   "seeds": [
+    292400,
+    292699
+   ],
+   "of": 300,
+   "runs": 300,
+   "failures": [],
+   "numbers": {
+    "slot mm": {
+     "mean": 5.551,
+     "min": 0.14,
+     "max": 16.52,
+     "sum": 1665.3,
+     "n": 300
+    },
+    "s": {
+     "mean": 81.347,
+     "min": 77.92,
+     "max": 85.06,
+     "sum": 24404.2,
+     "n": 300
+    },
+    "recovered": {
+     "mean": 0.0,
+     "min": 0.0,
+     "max": 0.0,
+     "sum": 0.0,
+     "n": 300
+    },
+    "estimate off mm": {
+     "mean": 35.882,
+     "min": 24.861,
+     "max": 49.408,
+     "sum": 10764.4,
+     "n": 300
+    },
+    "off deg": {
+     "mean": 1.683,
+     "min": 1.121,
+     "max": 2.361,
+     "sum": 504.6,
+     "n": 300
+    },
+    "blind m": {
+     "mean": 2.127,
+     "min": 2.06,
+     "max": 2.212,
+     "sum": 638.0,
+     "n": 300
+    },
+    "of its claim": {
+     "mean": 0.521,
+     "min": 0.372,
+     "max": 0.69,
+     "sum": 156.1,
+     "n": 300
+    }
+   }
+  },
+  {
+   "name": "search, block on bedside_1",
+   "seeds": [
+    292700,
+    292999
+   ],
+   "of": 300,
+   "runs": 300,
+   "failures": [],
+   "numbers": {
+    "slot mm": {
+     "mean": 4.189,
+     "min": 0.342,
+     "max": 13.382,
+     "sum": 1256.9,
+     "n": 300
+    },
+    "s": {
+     "mean": 103.374,
+     "min": 99.32,
+     "max": 107.14,
+     "sum": 31012.3,
+     "n": 300
+    },
+    "recovered": {
+     "mean": 0.0,
+     "min": 0.0,
+     "max": 0.0,
+     "sum": 0.0,
+     "n": 300
+    },
+    "estimate off mm": {
+     "mean": 60.297,
+     "min": 40.162,
+     "max": 150.51,
+     "sum": 18088.9,
+     "n": 300
+    },
+    "off deg": {
+     "mean": 2.322,
+     "min": 1.532,
+     "max": 3.441,
+     "sum": 696.8,
+     "n": 300
+    },
+    "blind m": {
+     "mean": 3.989,
+     "min": 3.373,
+     "max": 4.48,
+     "sum": 1196.7,
+     "n": 300
+    },
+    "of its claim": {
+     "mean": 0.539,
+     "min": 0.397,
+     "max": 1.053,
+     "sum": 161.8,
+     "n": 300
+    }
+   }
+  },
+  {
+   "name": "search, block on bed_1",
+   "seeds": [
+    293000,
+    293299
+   ],
+   "of": 300,
+   "runs": 300,
+   "failures": [],
+   "numbers": {
+    "slot mm": {
+     "mean": 4.119,
+     "min": 0.091,
+     "max": 13.409,
+     "sum": 1235.6,
+     "n": 300
+    },
+    "s": {
+     "mean": 76.994,
+     "min": 69.66,
+     "max": 86.58,
+     "sum": 23098.2,
+     "n": 300
+    },
+    "recovered": {
+     "mean": 0.0,
+     "min": 0.0,
+     "max": 0.0,
+     "sum": 0.0,
+     "n": 300
+    },
+    "estimate off mm": {
+     "mean": 59.371,
+     "min": 40.077,
+     "max": 148.922,
+     "sum": 17811.3,
+     "n": 300
+    },
+    "off deg": {
+     "mean": 2.288,
+     "min": 1.445,
+     "max": 3.428,
+     "sum": 686.2,
+     "n": 300
+    },
+    "blind m": {
+     "mean": 2.845,
+     "min": 2.291,
+     "max": 3.565,
+     "sum": 853.4,
+     "n": 300
+    },
+    "of its claim": {
+     "mean": 0.517,
+     "min": 0.375,
+     "max": 0.79,
+     "sum": 155.3,
+     "n": 300
+    }
+   }
+  },
+  {
+   "name": "search, block on study_table",
+   "seeds": [
+    293300,
+    293599
+   ],
+   "of": 300,
+   "runs": 300,
+   "failures": [],
+   "numbers": {
+    "slot mm": {
+     "mean": 4.496,
+     "min": 0.267,
+     "max": 13.027,
+     "sum": 1348.7,
+     "n": 300
+    },
+    "s": {
+     "mean": 99.281,
+     "min": 94.7,
+     "max": 105.66,
+     "sum": 29784.3,
+     "n": 300
+    },
+    "recovered": {
+     "mean": 0.0,
+     "min": 0.0,
+     "max": 0.0,
+     "sum": 0.0,
+     "n": 300
+    },
+    "estimate off mm": {
+     "mean": 53.642,
+     "min": 37.847,
+     "max": 71.485,
+     "sum": 16092.6,
+     "n": 300
+    },
+    "off deg": {
+     "mean": 2.113,
+     "min": 1.224,
+     "max": 2.984,
+     "sum": 634.1,
+     "n": 300
+    },
+    "blind m": {
+     "mean": 2.648,
+     "min": 2.01,
+     "max": 3.485,
+     "sum": 794.6,
+     "n": 300
+    },
+    "of its claim": {
+     "mean": 0.532,
+     "min": 0.395,
+     "max": 0.819,
+     "sum": 159.5,
+     "n": 300
+    }
+   }
+  },
+  {
+   "name": "search, block on floor_pick",
+   "seeds": [
+    293600,
+    293899
+   ],
+   "of": 300,
+   "runs": 300,
+   "failures": [],
+   "numbers": {
+    "slot mm": {
+     "mean": 4.266,
+     "min": 0.194,
+     "max": 15.096,
+     "sum": 1279.9,
+     "n": 300
+    },
+    "s": {
+     "mean": 74.677,
+     "min": 72.82,
+     "max": 77.7,
+     "sum": 22403.2,
+     "n": 300
+    },
+    "recovered": {
+     "mean": 0.0,
+     "min": 0.0,
+     "max": 0.0,
+     "sum": 0.0,
+     "n": 300
+    },
+    "estimate off mm": {
+     "mean": 53.41,
+     "min": 37.751,
+     "max": 69.311,
+     "sum": 16023.1,
+     "n": 300
+    },
+    "off deg": {
+     "mean": 2.072,
+     "min": 1.418,
+     "max": 2.877,
+     "sum": 621.6,
+     "n": 300
+    },
+    "blind m": {
+     "mean": 2.284,
+     "min": 2.094,
+     "max": 2.531,
+     "sum": 685.2,
+     "n": 300
+    },
+    "of its claim": {
+     "mean": 0.519,
+     "min": 0.393,
+     "max": 0.955,
+     "sum": 155.7,
+     "n": 300
+    }
+   }
+  },
+  {
+   "name": "room with no block",
+   "seeds": [
+    293900,
+    294199
+   ],
+   "of": 300,
+   "runs": 300,
+   "failures": [],
+   "numbers": {
+    "s": {
+     "mean": 66.659,
+     "min": 56.9,
+     "max": 73.36,
+     "sum": 19997.6,
+     "n": 300
+    },
+    "estimate off mm": {
+     "mean": 50.157,
+     "min": 26.801,
+     "max": 141.744,
+     "sum": 15047.3,
+     "n": 300
+    },
+    "off deg": {
+     "mean": 2.053,
+     "min": 1.102,
+     "max": 3.218,
+     "sum": 615.7,
+     "n": 300
+    },
+    "blind m": {
+     "mean": 3.062,
+     "min": 2.097,
+     "max": 4.482,
+     "sum": 918.6,
+     "n": 300
+    },
+    "of its claim": {
+     "mean": 0.533,
+     "min": 0.395,
+     "max": 0.871,
+     "sum": 160.0,
+     "n": 300
+    }
+   }
+  },
+  {
+   "name": "room with another colour",
+   "seeds": [
+    294200,
+    294499
+   ],
+   "of": 300,
+   "runs": 300,
+   "failures": [],
+   "numbers": {
+    "s": {
+     "mean": 65.794,
+     "min": 51.3,
+     "max": 78.1,
+     "sum": 19738.1,
+     "n": 300
+    },
+    "estimate off mm": {
+     "mean": 49.323,
+     "min": 27.301,
+     "max": 143.971,
+     "sum": 14797.1,
+     "n": 300
+    },
+    "off deg": {
+     "mean": 2.022,
+     "min": 1.082,
+     "max": 3.329,
+     "sum": 606.4,
+     "n": 300
+    },
+    "blind m": {
+     "mean": 2.896,
+     "min": 1.935,
+     "max": 4.735,
+     "sum": 868.9,
+     "n": 300
+    },
+    "of its claim": {
+     "mean": 0.528,
+     "min": 0.381,
+     "max": 0.901,
+     "sum": 158.4,
+     "n": 300
+    }
+   }
+  },
+  {
+   "name": "mixed: everything",
+   "seeds": [
+    295000,
+    295499
+   ],
+   "of": 3000,
+   "runs": 3000,
+   "failures": [],
+   "numbers": {
+    "fetched": {
+     "mean": 2.292,
+     "min": 1.0,
+     "max": 3.0,
+     "sum": 1146.0,
+     "n": 500
+    },
+    "refused": {
+     "mean": 1.59,
+     "min": 0.0,
+     "max": 4.0,
+     "sum": 795.0,
+     "n": 500
+    },
+    "nothing": {
+     "mean": 2.118,
+     "min": 0.0,
+     "max": 5.0,
+     "sum": 1059.0,
+     "n": 500
+    },
+    "recovered": {
+     "mean": 0.0,
+     "min": 0.0,
+     "max": 0.0,
+     "sum": 0.0,
+     "n": 500
+    },
+    "slot mm": {
+     "mean": 5.547,
+     "min": 1.015,
+     "max": 16.38,
+     "sum": 2773.7,
+     "n": 500
+    },
+    "s": {
+     "mean": 91.581,
+     "min": 57.1,
+     "max": 107.2,
+     "sum": 45790.5,
+     "n": 500
+    }
+   }
+  }
+ ]
+}

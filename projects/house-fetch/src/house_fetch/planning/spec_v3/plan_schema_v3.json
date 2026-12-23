@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "plan_schema_v3.json",
+  "title": "Robot Planner V3 Successful Response",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "spec_version",
+    "steps",
+    "confidence"
+  ],
+  "properties": {
+    "spec_version": {
+      "const": "3"
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 6,
+      "prefixItems": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "location"
+          ],
+          "properties": {
+            "action": {
+              "const": "GO_TO"
+            },
+            "location": {
+              "enum": [
+                "KITCHEN",
+                "BEDROOM_1",
+                "BEDROOM_2"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "object"
+          ],
+          "properties": {
+            "action": {
+              "const": "FIND"
+            },
+            "object": {
+              "enum": [
+                "RED_BLOCK",
+                "BLUE_BLOCK",
+                "GREEN_BLOCK",
+                "ANY_BLOCK"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "object"
+          ],
+          "properties": {
+            "action": {
+              "const": "PICK"
+            },
+            "object": {
+              "enum": [
+                "RED_BLOCK",
+                "BLUE_BLOCK",
+                "GREEN_BLOCK",
+                "ANY_BLOCK"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "location"
+          ],
+          "properties": {
+            "action": {
+              "const": "GO_TO"
+            },
+            "location": {
+              "const": "HALL"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "location"
+          ],
+          "properties": {
+            "action": {
+              "const": "PLACE"
+            },
+            "location": {
+              "const": "DROP_TABLE"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action"
+          ],
+          "properties": {
+            "action": {
+              "const": "END"
+            }
+          }
+        }
+      ],
+      "items": false
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0.9,
+      "maximum": 1.0
+    }
+  }
+}
