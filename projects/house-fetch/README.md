@@ -1,6 +1,6 @@
 # House Fetch
 
-**A wheeled robot in a two-bedroom house. Type "bring the red block from the kitchen" and it drives there, finds the block with its camera, picks it up and puts it on the table in the hall. Or take the controls and drive it yourself.**
+**A wheeled robot in a two-bedroom house. Type "bring the red block from the kitchen" and it drives there, finds the block with its camera, picks it up and puts it on the table in the hall. Or take the controls and drive it yourself. Robot: Stanford TidyBot, a wheeled base with a Kinova Gen3 arm. Simulation: MuJoCo.**
 
 [![CI](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/workflows/house-fetch.yml/badge.svg?branch=main)](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/workflows/house-fetch.yml)
 
