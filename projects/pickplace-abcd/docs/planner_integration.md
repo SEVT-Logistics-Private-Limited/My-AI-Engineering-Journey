@@ -47,7 +47,7 @@ shared cases still test them.
 |---|---|
 | HTTP 200, a plan that passes both checks | Runs it |
 | HTTP 400 / 422, a valid v2 error body | Stops before any motion, reports the code (stage `plan`) |
-| No answer within **5 s** in total, connection error, another status, a body outside the schema, a plan for another destination or object, a plan below 0.90 | The rule planner answers instead; the record says `fallback` and why |
+| No answer within **5 s** in total (a second try included), connection error, another status, a body outside the schema, a plan for another destination or object, a plan below 0.90 | The rule planner answers instead; the record says `fallback` and why |
 | `GET /healthz` | Healthy only for `{"status": "ok", "spec_version": "2"}` |
 
 Bodies over 64 KiB are not read. In the gates a fallback counts as a failure: every plan must come from the planner.

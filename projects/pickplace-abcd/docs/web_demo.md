@@ -45,6 +45,9 @@ Seeds 88544–88843 (gate range, unused before). 132 s on 4 workers; 17–27 s o
 **What this supports:** failure rate below 1% (95% confidence) for the deployed configuration, in simulation.
 Data: [data/phase10_demo_gate.json](data/phase10_demo_gate.json).
 
+Run again on 23 Dec 2026 after [F26](failures.md) (seeds 57300–57599, commit `95f9deb`), with about one planner answer in
+five taking 2 to 4.5 s: 300/300, 0 fallbacks ([data](data/f26_demo_gate.json)).
+
 Also checked on the container image itself (`docker build` from the staged context, run with 2 CPUs / 4 GB, as in
 Azure): the planner inside it answers the 60 shared v2 cases 60/60 (on the image's library versions); in Chromium,
 four typed commands (three moves, one refusal) end as expected; the page loads on a phone viewport; the security

@@ -197,6 +197,35 @@ def test_the_drive_viewer_relies_only_on_what_the_live_viewer_still_has():
         "the drive viewer must turn on the live viewer's pacing"
 
 
+def test_after_a_slow_planner_the_motion_is_shown_at_its_own_speed(monkeypatch):
+    """F26: the seconds the planner thought were made up by showing the start of the motion several times too fast."""
+    from pickplace_abcd.executor import scene_for
+    from pickplace_abcd.planning import rules
+    from pickplace_abcd.web.sim import DemoSim
+
+    shown: list[tuple[float, int]] = []
+    sim = DemoSim(lambda k, p: shown.append((time.monotonic(), p["tick"])) if k == "state" else None,
+                  planner_url=None, pace=True, seed=1)
+    try:
+        answers_at_once = sim.planner.plan
+
+        def thinks(request):
+            time.sleep(1.0)
+            return answers_at_once(request)
+
+        monkeypatch.setattr(sim.planner, "plan", thinks)
+        request = rules.build_request("move the block to C", scene_for("STATION_A"), "STATION_C", "RED_BLOCK_01")
+        with sim._tap():                                 # a command: ask the planner, then a second of motion
+            sim.executor.planner.plan(request)
+            for _ in range(24):
+                sim._on_tick()
+    finally:
+        sim.close()
+    ticks = [k for _, k in shown]
+    assert ticks == list(range(ticks[0], ticks[0] + 24))
+    assert shown[-1][0] - shown[0][0] > 0.8 * 23 * sim.period
+
+
 def test_the_demo_simulation_runs_a_command_and_refuses_without_moving():
     """The worker's code path for real: one move with the rule planner, then a refusal; events in order."""
     from pickplace_abcd.web.sim import DemoSim

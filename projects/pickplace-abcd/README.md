@@ -13,11 +13,11 @@
 
 *The deployed web demo, re-rendered frame by frame from a logged session at 2× speed: the planner service reads each typed sentence, the arm carries out the plan, and an impossible request is refused without moving anything. [Full-resolution video](assets/abcd-demo.mp4).*
 
-> **Status (22 Dec 2026):** v9 is live, every gate passed and no known problem is open. Every test is under [Results](#results).
+> **Status (23 Dec 2026):** v9 is live and every gate passed. One fix waits for the next deploy: the planner now gets its whole 5 seconds ([F26](docs/failures.md)). Every test is under [Results](#results).
 
 | 0 failures | 1,200 / 1,200 | 3,000 / 3,000 |
 |:---:|:---:|:---:|
-| in every gate, Phases 2–10, manual control and Stage 2 (25 failures found during development, all fixed, none open) | held-out typed sentences read by the planner service and carried out, all 12 station pairs | mixed commands in a row through the whole robot side, refusals included |
+| in every gate, Phases 2–10, manual control and Stage 2 (26 failures found during development, all fixed, none open) | held-out typed sentences read by the planner service and carried out, all 12 station pairs | mixed commands in a row through the whole robot side, refusals included |
 
 **[Try the live demo](https://abcd.yellowsea-1b2af215.centralindia.azurecontainerapps.io/)**: no sign-in. After a quiet spell the first visit takes about 25 seconds (24.3 s measured) while the app starts.
 
@@ -63,7 +63,7 @@ Problems found and fixed along the way:
 | Off-centre holds turn or slide during the swing, invisible to the robot (F9) | Transport re-grasp: set down, look, centred pick before every swing | Every swing 300/300 |
 | An HTTP keep-alive race made 1 plan in 3,600 fall back (F12) | One safe retry on a new connection; shorter idle pool | Every plan from the planner, 0 fallbacks |
 
-All twenty-four, with root causes, fixes and regression tests: [Failures](docs/failures.md).
+All of them, with root causes, fixes and regression tests: [Failures](docs/failures.md).
 
 ## Results
 
@@ -90,7 +90,7 @@ Every gate as measured, each on fresh seeds and at a fixed commit, 0 failures re
 - **Phase 9** (`planner-v2.1.0`, commit `2d93d7d`): sentences drawn from the release commit, so neither side could tune on them; every pair 100/100, every refusal category 24/24; place error 4.00 mm mean; 2.79 s per move.
 - **What "0 in 3,000" means:** the failure rate is below 0.1% (95% confidence). For Phase 9, moves below 0.25% and refusals below 2.1%.
 - **Deployed:** v9, live since 22 Dec 2026 ([every version and its live checks](docs/web_demo.md#live-versions)). First deploy 18 Dec 2026 ([record](docs/web_demo.md#deployed-18-dec-2026)).
-- **Tests:** 692 unit, regression and integration tests in CI on Python 3.10 and 3.12, run in parallel (`pytest -n auto`); every PR also runs the live project's 775 tests and proves no live file changed ([`check_live_untouched.sh`](scripts/check_live_untouched.sh)).
+- **Tests:** 701 unit, regression and integration tests in CI on Python 3.10 and 3.12, run in parallel (`pytest -n auto`); every PR also runs the live project's 775 tests and proves no live file changed ([`check_live_untouched.sh`](scripts/check_live_untouched.sh)).
 
 Every number, every decision and the data: [Results](docs/results.md), [Design](docs/design.md), [docs/data](docs/data).
 
