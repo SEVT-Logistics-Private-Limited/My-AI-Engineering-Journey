@@ -25,6 +25,16 @@ By **Rishi Sasanala** · Yodha AI, SEVT Logistics Private Limited
 
 ## Projects
 
+### Robots and simulators
+
+| Project | Robot | Simulator | Sees with | How it moves |
+|---|---|---|---|---|
+| **Vision-RL Pick-and-Place** | **Franka Emika Panda**: a 7-joint arm with a two-finger gripper, on a fixed base | **PyBullet** | One camera above the work area | Pick and place learned by reinforcement learning |
+| **Pick & Place ABCD** | **Franka Emika Panda**, the same arm, turning between four stations | **PyBullet** | Four cameras, one above each station | Vision-RL's learned pick; place, turns and swings are programmed |
+| **House Fetch** | **Stanford TidyBot**: a base on wheels with a 7-joint Kinova Gen3 arm and a Robotiq 2F-85 gripper | **MuJoCo** | A camera on the wrist, and one on the base for floor markers | Programmed skills, no training |
+
+Both simulators compute 3D physics (gravity, contact, friction) on an ordinary CPU, no graphics card needed. All three robots are research prototypes: simulation only, not yet run on a physical robot.
+
 ### Vision-RL Pick-and-Place
 
 [![CI](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/workflows/vision-rl-pickplace.yml/badge.svg?branch=main)](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/workflows/vision-rl-pickplace.yml)
@@ -74,7 +84,7 @@ flowchart LR
     A["Typed<br/>sentence"] --> B["Planner service<br/>Plan Spec v2.1"] --> C["Check the plan<br/>or refuse"] --> D["FIND<br/>four cameras"] --> E["PICK"] --> F["SWING"] --> G["PLACE"]
 ```
 
-- **Reuses Vision-RL's trained skills unchanged** at all four stations; the new parts (turns, swings, checks) are maths tested exactly.
+- **Reuses Vision-RL's pick and place unchanged** at all four stations; the new parts (turns, swings, checks) are maths tested exactly.
 - **Drive it by hand** on a laptop (keyboard), a phone (touch) or a gamepad, with a 360° camera; every move goes through safety limits in code.
 - **A robot each:** up to 10 people at once; the next visitor waits in line.
 - **Next, learned policies:** a LeRobot-format recorder and an expert dataset are ready (Stage 2 done); the staged plan is in the [Physical AI direction](projects/pickplace-abcd/docs/physical_ai_direction.md).
@@ -105,8 +115,6 @@ PyBullet · NumPy · OpenCV · FastAPI · WebSockets · three.js · JSON Schema 
 [Write-up](projects/house-fetch/README.md) · [Results](projects/house-fetch/docs/results.md) · [Design](projects/house-fetch/docs/design.md) · [Code](projects/house-fetch)
 
 MuJoCo · mink · OpenCV · FastAPI · WebSockets · three.js · JSON Schema · LeRobot format · Docker
-
-*All three robots are research prototypes: simulation only, not yet run on a physical robot.*
 
 ### Yodha: Telugu Voice AI Assistant
 

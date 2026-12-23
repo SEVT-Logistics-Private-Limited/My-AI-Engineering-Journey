@@ -7,6 +7,7 @@
 [![CI](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/workflows/vision-rl-pickplace.yml/badge.svg?branch=main)](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/workflows/vision-rl-pickplace.yml)
 ![Python](https://img.shields.io/badge/python-3.10%20%7C%203.12-2563eb)
 ![RL](https://img.shields.io/badge/RL-SAC%20%C2%B7%20Stable--Baselines3-7c3aed)
+![Robot](https://img.shields.io/badge/robot-Franka%20Panda-d97706)
 ![Sim](https://img.shields.io/badge/sim-PyBullet-16a34a)
 
 <img src="assets/pick-and-place-demo.gif" width="800" alt="The live page on a laptop, playing in a loop: the 3D view spans the full width above the instruction box. The trained AI picks up the red cube and sets it on the green goal twice, with an inset of what its camera sees and a banner reading AI placed on the goal; then the instruction put the red block in the blue zone is typed, a plan appears (Find the red block, Pick up the red block, Place it in the blue zone, Done) and each step is ticked off as the arm carries it out; then the arm is driven from the keyboard and sets the cube down on the goal">
@@ -26,7 +27,18 @@
 
 **Live now (December 2026):** the page opens with the trained AI picking and placing on its own; type an instruction for the trained 551M-parameter planner, or take the controls from a laptop, phone or gamepad. The 3D view fills the page's width, with the instruction box below it. The live demo runs with all five reliability enhancements switched on ([before and after](#enhancements-before-and-after)).
 
-**On this page:** [Problem](#problem) · [What I built](#what-i-built) · [Enhancements](#enhancements-before-and-after) · [Results](#results) · [Give it an instruction](#give-it-an-instruction) · [How it works](#how-it-works) · [System architecture](#system-architecture) · [Run it](#run-it) · [Limits](#limits-and-next-steps) · [Learn more](#learn-more)
+**On this page:** [Robot and simulation](#robot-and-simulation) · [Problem](#problem) · [What I built](#what-i-built) · [Enhancements](#enhancements-before-and-after) · [Results](#results) · [Give it an instruction](#give-it-an-instruction) · [How it works](#how-it-works) · [System architecture](#system-architecture) · [Run it](#run-it) · [Limits](#limits-and-next-steps) · [Learn more](#learn-more)
+
+## Robot and simulation
+
+| | |
+|---|---|
+| **Robot** | Franka Emika Panda: a 7-joint arm with a two-finger gripper that opens 8 cm, on a fixed base |
+| **Simulator** | [PyBullet](https://pybullet.org), a 3D physics simulator (gravity, contact, friction): 240 physics steps and 24 control steps a second |
+| **Camera** | One colour-and-depth (RGB-D) camera above the work area, 320 × 240, simulated in PyBullet |
+| **Object** | One red cube, 4 cm, 100 g |
+| **How it moves** | Pick and place are learned by reinforcement learning (SAC); inverse kinematics turns each hand movement into joint angles |
+| **Computer** | An ordinary CPU, for training and for running; the browser draws the arm in 3D (three.js) |
 
 ## Problem
 
