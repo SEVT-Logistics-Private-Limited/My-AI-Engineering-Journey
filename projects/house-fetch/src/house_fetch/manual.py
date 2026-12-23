@@ -60,6 +60,7 @@ UNDER_M = 0.09                          # the open gripper is this wide around t
 # within. Clear of what is below; above everything beside it; then closer in, and higher (H38).
 FOLD_FROM = ((9.0, 0.16, UNDER_M), (9.0, 0.0, 0.0), (9.0, 0.16, 0.35), (0.50, 0.0, 0.0), (0.42, 0.0, 0.0), (0.42, 0.16, 0.35),
              (0.34, 0.0, 0.0), (0.34, 0.16, 0.35), (0.34, 0.30, 0.35))
+UNTWIST = (0.5, 0.0)                    # and at last with the hand turned back, half or all the way: twisted, it may not fold (H51)
 TRAIL_M = 0.005                         # the real hand may be this far from where it was told to be
 ALONG, ALONG_LAST = 0.02, 0.001         # as near to something as allowed, the hand may still slide along it, getting nearer by at
                                         # most this share of its way; the second when half the clearance is used up
@@ -75,7 +76,7 @@ FIRM = 0.15                             # with less of the finger pads on it, a 
 SAY_AGAIN_S = 2.0
 ARM_SURE_M = 0.02                       # Stage 3: the arm unfolds only when the robot knows its place this well
 SAID_M = 0.025                          # and less sure than this, it says that a floor marker would let it get closer (H48)
-SLOWER = "slower"
+SLOWER = "The arm cannot follow that way: try another direction"       # said only if it cannot even at the lowest speed
 
 
 @dataclass
@@ -592,13 +593,14 @@ class ManualControl:
         r = self.robot
         if r.tucked():
             return True
-        for ahead, up, around in FOLD_FROM:
+        for ahead, up, around, twist in [(*way, 1.0) for way in FOLD_FROM] + [(9.0, 0.0, 0.0, k) for k in UNTWIST]:
             try:
                 if now := hand_now(self.kit):
                     clear = min(max(now.z, self._top_under(now, around) + up), BOX_Z) if up else now.z
-                    if clear > now.z + 0.005 or ahead < now.x - 0.005:
+                    if clear > now.z + 0.005 or ahead < now.x - 0.005 or twist < 1:
                         r.hand = now
-                        yield from line(self.kit, replace(now, x=min(ahead, now.x), z=clear), 0.15, check=around != UNDER_M)
+                        yield from line(self.kit, replace(now, x=min(ahead, now.x), z=clear, yaw=twist * now.yaw), 0.15,
+                                        check=around != UNDER_M)
             except CannotMove:                                     # out of reach or no room: the next step may work from here
                 pass
             for via in (None, self._unfold_q):

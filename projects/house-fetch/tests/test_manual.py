@@ -13,7 +13,7 @@ from house_fetch.data.checks import put_block
 from house_fetch.failures import Touched
 from house_fetch.gates import bench, in_use
 from house_fetch.house import DROP, FETCH_ROOMS, FLOOR_PICK
-from house_fetch.kit import CLEARANCE_M, from_map, to_map
+from house_fetch.kit import CLEARANCE_M, CLEARANCE_UNSURE_M, from_map, to_map
 from house_fetch.manual import ManualControl, blocks_fault
 
 TICK = limits.TICK_S
@@ -314,6 +314,14 @@ def test_a_block_askew_is_turned_into_line_or_let_go_again(monkeypatch):
     monkeypatch.undo()
     d.press("gripper")
     assert d.r.carrying == name
+
+
+def test_the_arm_folds_with_the_hand_twisted_at_the_edge_of_the_counter():
+    """There it can neither rise nor, with the 15 mm of Stage 3, fold as it is: it turns the hand back first (H51)."""
+    d = in_posture("counter_south", (7.0, 2.199, 4.47), (72.9, 42.7, 91.2, -41.3, 1.2, -118.7, 160.9))
+    with d.kit.check.keeping(CLEARANCE_UNSURE_M):
+        assert d.press("mode") == "Drive mode"
+    assert d.r.tucked()
 
 
 def test_a_block_held_by_a_corner_is_let_go_again():

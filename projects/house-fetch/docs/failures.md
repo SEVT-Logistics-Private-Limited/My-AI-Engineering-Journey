@@ -55,6 +55,7 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
 | H48 | **gate R9:** takeover 143285, 1 failure in 289 runs (Stage 3) | grasp | 5 cm unsure of its place, the robot kept away from a wall and said only "Wall ahead"; the person did not know what would help | closed |
 | H49 | a study of the worst case after H47, 4 of 200 sessions (Stage 3) | grasp | closing on a block that stands askew, the fingers were still turning it after 2 s; that ended the turn | closed |
 | H50 | a study with a clumsy person, 1 of 40 sessions | carry | gripped high up and off centre, a block hung on a corner of the fingertips and slipped out on the way | closed |
+| H51 | the clumsy person in Stage 3, 1 of 110 sessions | grasp | with the hand turned by 78° low over the counter, the arm found no way to fold; that ended the turn | closed |
 
 ## H1: "bedroom three"
 
@@ -586,3 +587,15 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
   robot's own grips have 26% to 80%.
 - **After:** 130 sessions of that person with 237 grips: no block lost, no safe stop.
 - **Test:** `test_manual.py::test_a_block_held_by_a_corner_is_let_go_again`.
+
+## H51: a twisted hand that could not fold
+
+- **What:** the clumsy person of H50 in Stage 3, 1 of 110 sessions (16837). The person handed back with the hand low over the counter, 78° turned and close
+  to the robot: "the arm could not be folded safely", a safe stop, and the world had to be reset.
+- **Why:** so close the arm cannot rise, and with the wrist turned that far its elbow and the open finger would have come too near the counter on every way to
+  the folded arm. The robot tried to bring the hand back and up in nine ways, but never to turn it.
+- **Fix:** when all nine fail, it turns the hand back first, half the way and then straight. A run in which one of the nine worked is unchanged.
+- **Also:** if the arm could not follow even at its lowest speed, the page said just "slower", a word meant for the program. Now: "The arm cannot follow that
+  way: try another direction".
+- **After:** the same session folds and hands back.
+- **Test:** `test_manual.py::test_the_arm_folds_with_the_hand_twisted_at_the_edge_of_the_counter`.
