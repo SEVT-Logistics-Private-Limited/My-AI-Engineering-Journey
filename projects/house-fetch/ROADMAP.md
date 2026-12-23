@@ -4,7 +4,18 @@ The full plan, with every task and number, is [docs/PLAN.md](docs/PLAN.md). This
 
 **Rule:** zero failures. One failure stops a gate until it has a cause, a fix and a test ([failures](docs/failures.md)); then the gate starts again from 0 on new seeds.
 
-<!-- status -->**Status, 22 December 2026:** every task of the robot side is built. The release gates are still to be passed.
+## Status, 23 December 2026
+
+| Task | Status |
+|---|---|
+| **R0–R7** project, house, driving, finding, picking, carrying, placing, commands | Done |
+| **R8, gate S1** one table in each room | Passed: 9,444/9,444 |
+| **M1–M4, gate M** driving by hand on a laptop, a phone and a gamepad | Passed: 300/300 sessions, 3 full runs in a real browser |
+| **R20–R24, M5, gate S2** counter, bed edge, floor | Passed: 4,800/4,800 commands, 300/300 sessions by hand |
+| **R30–R35, M6, gate S3** room search, wheels that slip, floor markers | Passed: 5,700/5,700 commands, 300/300 sessions by hand. Still to do here: repeat J2 with the planner in use then |
+| **R9** recorder and takeover | Passed: 600/600 |
+| **R10** online demo | Prepared and tested in its container on this machine: 300/300 commands, 10 visitors at once. Not deployed: that costs money and needs an OK |
+| **Tags** `house-stage1`, `-stage2`, `-stage3` | After J2, as the plan says |
 
 ## Waiting for others
 

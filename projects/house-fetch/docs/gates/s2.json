@@ -1,0 +1,271 @@
+{
+ "gate": "gate S2",
+ "commit": "460df3a",
+ "command": [
+  "python",
+  "scripts/verify_house.py",
+  "--stage",
+  "2",
+  "--first",
+  "287000",
+  "--first-mixed",
+  "291000",
+  "--stop"
+ ],
+ "whole": true,
+ "parts": 3,
+ "conditions": [
+  {
+   "name": "full command, counter_south",
+   "seeds": [
+    287000,
+    287299
+   ],
+   "of": 300,
+   "runs": 300,
+   "failures": [],
+   "numbers": {
+    "slot mm": {
+     "mean": 3.877,
+     "min": 3.665,
+     "max": 4.251,
+     "sum": 1163.0,
+     "n": 300
+    },
+    "s": {
+     "mean": 61.169,
+     "min": 57.58,
+     "max": 65.6,
+     "sum": 18350.8,
+     "n": 300
+    },
+    "recovered": {
+     "mean": 0.0,
+     "min": 0.0,
+     "max": 0.0,
+     "sum": 0.0,
+     "n": 300
+    }
+   }
+  },
+  {
+   "name": "full command, bed_1",
+   "seeds": [
+    287300,
+    287599
+   ],
+   "of": 300,
+   "runs": 300,
+   "failures": [],
+   "numbers": {
+    "slot mm": {
+     "mean": 0.192,
+     "min": 0.063,
+     "max": 0.445,
+     "sum": 57.7,
+     "n": 300
+    },
+    "s": {
+     "mean": 74.515,
+     "min": 66.58,
+     "max": 83.28,
+     "sum": 22354.6,
+     "n": 300
+    },
+    "recovered": {
+     "mean": 0.0,
+     "min": 0.0,
+     "max": 0.0,
+     "sum": 0.0,
+     "n": 300
+    }
+   }
+  },
+  {
+   "name": "full command, floor_pick",
+   "seeds": [
+    287600,
+    287899
+   ],
+   "of": 300,
+   "runs": 300,
+   "failures": [],
+   "numbers": {
+    "slot mm": {
+     "mean": 0.241,
+     "min": 0.077,
+     "max": 0.736,
+     "sum": 72.2,
+     "n": 300
+    },
+    "s": {
+     "mean": 72.666,
+     "min": 70.66,
+     "max": 76.0,
+     "sum": 21799.7,
+     "n": 300
+    },
+    "recovered": {
+     "mean": 0.0,
+     "min": 0.0,
+     "max": 0.0,
+     "sum": 0.0,
+     "n": 300
+    }
+   }
+  },
+  {
+   "name": "full command, kitchen_low_table",
+   "seeds": [
+    287900,
+    288199
+   ],
+   "of": 300,
+   "runs": 300,
+   "failures": [],
+   "numbers": {
+    "slot mm": {
+     "mean": 0.166,
+     "min": 0.063,
+     "max": 0.869,
+     "sum": 49.9,
+     "n": 300
+    },
+    "s": {
+     "mean": 55.506,
+     "min": 53.1,
+     "max": 58.96,
+     "sum": 16651.9,
+     "n": 300
+    },
+    "recovered": {
+     "mean": 0.0,
+     "min": 0.0,
+     "max": 0.0,
+     "sum": 0.0,
+     "n": 300
+    }
+   }
+  },
+  {
+   "name": "full command, bedside_1",
+   "seeds": [
+    288200,
+    288499
+   ],
+   "of": 300,
+   "runs": 300,
+   "failures": [],
+   "numbers": {
+    "slot mm": {
+     "mean": 0.184,
+     "min": 0.063,
+     "max": 0.445,
+     "sum": 55.1,
+     "n": 300
+    },
+    "s": {
+     "mean": 71.369,
+     "min": 69.66,
+     "max": 73.06,
+     "sum": 21410.8,
+     "n": 300
+    },
+    "recovered": {
+     "mean": 0.0,
+     "min": 0.0,
+     "max": 0.0,
+     "sum": 0.0,
+     "n": 300
+    }
+   }
+  },
+  {
+   "name": "full command, study_table",
+   "seeds": [
+    288500,
+    288799
+   ],
+   "of": 300,
+   "runs": 300,
+   "failures": [],
+   "numbers": {
+    "slot mm": {
+     "mean": 1.389,
+     "min": 1.005,
+     "max": 1.664,
+     "sum": 416.8,
+     "n": 300
+    },
+    "s": {
+     "mean": 86.37,
+     "min": 82.2,
+     "max": 92.02,
+     "sum": 25911.1,
+     "n": 300
+    },
+    "recovered": {
+     "mean": 0.0,
+     "min": 0.0,
+     "max": 0.0,
+     "sum": 0.0,
+     "n": 300
+    }
+   }
+  },
+  {
+   "name": "mixed over six surfaces",
+   "seeds": [
+    291000,
+    291499
+   ],
+   "of": 3000,
+   "runs": 3000,
+   "failures": [],
+   "numbers": {
+    "fetched": {
+     "mean": 2.276,
+     "min": 0.0,
+     "max": 3.0,
+     "sum": 1138.0,
+     "n": 500
+    },
+    "refused": {
+     "mean": 1.68,
+     "min": 0.0,
+     "max": 4.0,
+     "sum": 840.0,
+     "n": 500
+    },
+    "nothing": {
+     "mean": 2.044,
+     "min": 0.0,
+     "max": 5.0,
+     "sum": 1022.0,
+     "n": 500
+    },
+    "recovered": {
+     "mean": 0.0,
+     "min": 0.0,
+     "max": 0.0,
+     "sum": 0.0,
+     "n": 500
+    },
+    "slot mm": {
+     "mean": 1.75,
+     "min": 0.0,
+     "max": 4.044,
+     "sum": 874.9,
+     "n": 500
+    },
+    "s": {
+     "mean": 76.785,
+     "min": 43.28,
+     "max": 91.82,
+     "sum": 38392.5,
+     "n": 500
+    }
+   }
+  }
+ ]
+}

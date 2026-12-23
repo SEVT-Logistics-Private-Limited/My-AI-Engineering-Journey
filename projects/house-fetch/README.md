@@ -18,7 +18,15 @@ It runs in a physics simulator (MuJoCo) on a normal computer, without a graphics
 
 ## Results
 
-<!-- results -->The release tests are still running, and none has passed yet: [where they stand](docs/results.md).
+| Test, in simulation | Result |
+|---|---|
+| Stage 1: one table in each room, every step on its own and full commands | **9,444/9,444** |
+| Stage 2: also the counter, the bed and the floor | **4,800/4,800** |
+| Stage 3: search the room, with wheels that slip | **5,700/5,700** |
+| Driving by hand, then a typed command | **900/900** |
+| Web demo, 10 visitors at once, a robot each | **300/300** |
+
+Each stage ends with 3,000 mixed commands in a row. The sentences were read by the reference planner; the joint test with Rekha's planner comes next. [All results](docs/results.md).
 
 ## Try it
 

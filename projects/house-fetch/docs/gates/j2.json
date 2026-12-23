@@ -1,0 +1,84 @@
+{
+ "gate": "rehearsal",
+ "commit": "460df3a",
+ "command": [
+  "python",
+  "scripts/planner_gate.py",
+  "--rehearse",
+  "--stop"
+ ],
+ "whole": false,
+ "conditions": [
+  {
+   "name": "shared cases over HTTP",
+   "seeds": [
+    0,
+    62
+   ],
+   "of": 63,
+   "runs": 63,
+   "failures": [],
+   "numbers": {
+    "planner ms": {
+     "mean": 39.771,
+     "min": 3.457,
+     "max": 43.558,
+     "sum": 2505.6,
+     "n": 63
+    }
+   }
+  },
+  {
+   "name": "fetches, new sentences",
+   "seeds": [
+    40000,
+    41199
+   ],
+   "of": 1200,
+   "runs": 1200,
+   "failures": [],
+   "numbers": {
+    "planner ms": {
+     "mean": 4.337,
+     "min": 2.831,
+     "max": 14.439,
+     "sum": 5204.1,
+     "n": 1200
+    },
+    "slot mm": {
+     "mean": 0.586,
+     "min": 0.063,
+     "max": 1.776,
+     "sum": 703.1,
+     "n": 1200
+    },
+    "s": {
+     "mean": 71.161,
+     "min": 53.22,
+     "max": 92.16,
+     "sum": 85393.6,
+     "n": 1200
+    }
+   }
+  },
+  {
+   "name": "refusals, new sentences",
+   "seeds": [
+    41200,
+    41343
+   ],
+   "of": 144,
+   "runs": 144,
+   "failures": [],
+   "numbers": {
+    "planner ms": {
+     "mean": 2.955,
+     "min": 1.64,
+     "max": 10.79,
+     "sum": 425.5,
+     "n": 144
+    }
+   }
+  }
+ ]
+}

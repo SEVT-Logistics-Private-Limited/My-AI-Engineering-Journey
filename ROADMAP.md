@@ -2,7 +2,7 @@
 
 [Home](README.md)
 
-Status as of 21 December 2026. Project limits are listed in each write-up: [Vision-RL Pick-and-Place](projects/vision-rl-pickplace/README.md#limits-and-next-steps), [Pick & Place ABCD](projects/pickplace-abcd/README.md) and [Yodha](projects/telugu-voice-assistant/README.md#limits-and-next-steps); Yodha's detailed plan is in its [implementation repository](https://github.com/SEVT-Logistics-Private-Limited/tiny-llm-jetson#roadmap).
+Status as of 23 December 2026. Project limits are listed in each write-up: [Vision-RL Pick-and-Place](projects/vision-rl-pickplace/README.md#limits-and-next-steps), [Pick & Place ABCD](projects/pickplace-abcd/README.md), [House Fetch](projects/house-fetch/README.md) and [Yodha](projects/telugu-voice-assistant/README.md#limits-and-next-steps); Yodha's detailed plan is in its [implementation repository](https://github.com/SEVT-Logistics-Private-Limited/tiny-llm-jetson#roadmap).
 
 ## Quality bar: zero failures
 
@@ -46,6 +46,7 @@ Every project from now on, in simulation and on hardware, aims for **100%: not a
 
 | Area | Work |
 |---|---|
+| **House Fetch** | A robot on wheels fetches blocks through a two-bedroom house, from typed sentences or driven by hand. The robot side is finished in simulation: Stages 1, 2 and 3, manual control, recorder ([results](projects/house-fetch/docs/results.md)). Next: the joint test with Rekha's planner, then an online demo once the money for it is approved ([status](projects/house-fetch/ROADMAP.md)) |
 | **Physical AI, Stage 1** | The lead's direction (16 December 2026): a staged move to a learned (VLA) robot stack and a mobile-manipulation use case in Isaac Lab. The Stage 1 [decision record](projects/pickplace-abcd/docs/stage1_decision_record.md) (goal, robot, compute, budget) is proposed and waits for the lead's sign-off; nothing paid starts before it |
 | **Edge compression for Yodha** | A Telugu LoRA fine-tune of a pretrained 3B model, then ternary quantisation-aware training, so the assistant can run offline ([code](https://github.com/SEVT-Logistics-Private-Limited/tiny-llm-jetson/tree/main/compression)) |
 

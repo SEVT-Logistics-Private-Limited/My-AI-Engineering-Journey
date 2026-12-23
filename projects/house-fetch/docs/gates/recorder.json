@@ -1,0 +1,234 @@
+{
+ "gate": "gate R9",
+ "commit": "9daa2e5",
+ "command": [
+  "python",
+  "scripts/record_gate.py",
+  "--first",
+  "334000",
+  "--stop"
+ ],
+ "whole": true,
+ "parts": 2,
+ "conditions": [
+  {
+   "name": "recorded = unrecorded, replays exactly",
+   "seeds": [
+    334000,
+    334299
+   ],
+   "of": 300,
+   "runs": 300,
+   "failures": [],
+   "numbers": {
+    "frames": {
+     "mean": 1705.81,
+     "min": 741.0,
+     "max": 2544.0,
+     "sum": 511743.0,
+     "n": 300
+    }
+   }
+  },
+  {
+   "name": "takeover: slips away",
+   "seeds": [
+    335000,
+    335059
+   ],
+   "of": 60,
+   "runs": 60,
+   "failures": [],
+   "numbers": {
+    "manual s": {
+     "mean": 71.747,
+     "min": 55.1,
+     "max": 99.78,
+     "sum": 4304.8,
+     "n": 60
+    },
+    "stopped at s": {
+     "mean": 47.777,
+     "min": 27.48,
+     "max": 73.7,
+     "sum": 2866.7,
+     "n": 60
+    },
+    "frames": {
+     "mean": 4714.5,
+     "min": 3698.0,
+     "max": 5672.0,
+     "sum": 282870.0,
+     "n": 60
+    },
+    "closest mm": {
+     "mean": 49.547,
+     "min": 12.517,
+     "max": 97.534,
+     "sum": 2972.9,
+     "n": 60
+    }
+   }
+  },
+  {
+   "name": "takeover: pulled out",
+   "seeds": [
+    335060,
+    335119
+   ],
+   "of": 60,
+   "runs": 60,
+   "failures": [],
+   "numbers": {
+    "manual s": {
+     "mean": 68.039,
+     "min": 49.48,
+     "max": 87.28,
+     "sum": 4082.3,
+     "n": 60
+    },
+    "stopped at s": {
+     "mean": 46.989,
+     "min": 23.84,
+     "max": 65.8,
+     "sum": 2819.4,
+     "n": 60
+    },
+    "frames": {
+     "mean": 4646.3,
+     "min": 3632.0,
+     "max": 5495.0,
+     "sum": 278778.0,
+     "n": 60
+    },
+    "closest mm": {
+     "mean": 58.921,
+     "min": 28.276,
+     "max": 99.446,
+     "sum": 3535.2,
+     "n": 60
+    }
+   }
+  },
+  {
+   "name": "takeover: pushed off",
+   "seeds": [
+    335120,
+    335179
+   ],
+   "of": 60,
+   "runs": 60,
+   "failures": [],
+   "numbers": {
+    "manual s": {
+     "mean": 45.456,
+     "min": 42.2,
+     "max": 49.18,
+     "sum": 2727.3,
+     "n": 60
+    },
+    "stopped at s": {
+     "mean": 109.989,
+     "min": 83.48,
+     "max": 133.94,
+     "sum": 6599.3,
+     "n": 60
+    },
+    "frames": {
+     "mean": 5600.617,
+     "min": 4788.0,
+     "max": 6701.0,
+     "sum": 336037.0,
+     "n": 60
+    },
+    "closest mm": {
+     "mean": 84.257,
+     "min": 54.522,
+     "max": 100.02,
+     "sum": 5055.4,
+     "n": 60
+    }
+   }
+  },
+  {
+   "name": "takeover: out of time",
+   "seeds": [
+    335180,
+    335239
+   ],
+   "of": 60,
+   "runs": 60,
+   "failures": [],
+   "numbers": {
+    "manual s": {
+     "mean": 63.391,
+     "min": 25.82,
+     "max": 93.34,
+     "sum": 3803.4,
+     "n": 60
+    },
+    "stopped at s": {
+     "mean": 22.226,
+     "min": 2.74,
+     "max": 39.56,
+     "sum": 1333.5,
+     "n": 60
+    },
+    "frames": {
+     "mean": 3876.883,
+     "min": 3019.0,
+     "max": 4862.0,
+     "sum": 232613.0,
+     "n": 60
+    },
+    "closest mm": {
+     "mean": 57.931,
+     "min": 30.928,
+     "max": 102.948,
+     "sum": 3475.9,
+     "n": 60
+    }
+   }
+  },
+  {
+   "name": "takeover: covered lens",
+   "seeds": [
+    335240,
+    335299
+   ],
+   "of": 60,
+   "runs": 60,
+   "failures": [],
+   "numbers": {
+    "manual s": {
+     "mean": 71.224,
+     "min": 50.28,
+     "max": 95.46,
+     "sum": 4273.4,
+     "n": 60
+    },
+    "stopped at s": {
+     "mean": 15.749,
+     "min": 6.66,
+     "max": 30.88,
+     "sum": 944.9,
+     "n": 60
+    },
+    "frames": {
+     "mean": 3982.817,
+     "min": 3233.0,
+     "max": 5193.0,
+     "sum": 238969.0,
+     "n": 60
+    },
+    "closest mm": {
+     "mean": 52.854,
+     "min": 29.448,
+     "max": 99.377,
+     "sum": 3171.2,
+     "n": 60
+    }
+   }
+  }
+ ]
+}

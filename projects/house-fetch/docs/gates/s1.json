@@ -1,0 +1,636 @@
+{
+ "gate": "gate S1",
+ "commit": "460df3a",
+ "command": [
+  "python",
+  "scripts/verify_house.py",
+  "--stage",
+  "1",
+  "--first",
+  "280000",
+  "--first-mixed",
+  "290000",
+  "--stop"
+ ],
+ "whole": true,
+ "parts": 3,
+ "conditions": [
+  {
+   "name": "A drive to KITCHEN",
+   "seeds": [
+    280000,
+    280299
+   ],
+   "of": 300,
+   "runs": 300,
+   "failures": [],
+   "numbers": {
+    "stop mm": {
+     "mean": 1.654,
+     "min": 1.654,
+     "max": 1.654,
+     "sum": 496.2,
+     "n": 300
+    },
+    "stop deg": {
+     "mean": 0.199,
+     "min": 0.199,
+     "max": 0.199,
+     "sum": 59.7,
+     "n": 300
+    },
+    "s": {
+     "mean": 24.521,
+     "min": 24.06,
+     "max": 25.02,
+     "sum": 7356.3,
+     "n": 300
+    }
+   }
+  },
+  {
+   "name": "A drive to BEDROOM_1",
+   "seeds": [
+    280300,
+    280599
+   ],
+   "of": 300,
+   "runs": 300,
+   "failures": [],
+   "numbers": {
+    "stop mm": {
+     "mean": 1.456,
+     "min": 1.456,
+     "max": 1.456,
+     "sum": 436.8,
+     "n": 300
+    },
+    "stop deg": {
+     "mean": 0.199,
+     "min": 0.199,
+     "max": 0.199,
+     "sum": 59.7,
+     "n": 300
+    },
+    "s": {
+     "mean": 37.718,
+     "min": 37.52,
+     "max": 37.92,
+     "sum": 11315.4,
+     "n": 300
+    }
+   }
+  },
+  {
+   "name": "A drive to BEDROOM_2",
+   "seeds": [
+    280600,
+    280899
+   ],
+   "of": 300,
+   "runs": 300,
+   "failures": [],
+   "numbers": {
+    "stop mm": {
+     "mean": 0.752,
+     "min": 0.746,
+     "max": 0.758,
+     "sum": 225.6,
+     "n": 300
+    },
+    "stop deg": {
+     "mean": 0.2,
+     "min": 0.2,
+     "max": 0.2,
+     "sum": 60.0,
+     "n": 300
+    },
+    "s": {
+     "mean": 45.697,
+     "min": 45.3,
+     "max": 46.08,
+     "sum": 13709.2,
+     "n": 300
+    }
+   }
+  },
+  {
+   "name": "A drive, 80 cm doors",
+   "seeds": [
+    280900,
+    281199
+   ],
+   "of": 300,
+   "runs": 300,
+   "failures": [],
+   "numbers": {
+    "stop mm": {
+     "mean": 1.348,
+     "min": 0.747,
+     "max": 1.65,
+     "sum": 404.4,
+     "n": 300
+    },
+    "stop deg": {
+     "mean": 0.196,
+     "min": 0.189,
+     "max": 0.199,
+     "sum": 58.7,
+     "n": 300
+    },
+    "s": {
+     "mean": 36.124,
+     "min": 24.46,
+     "max": 46.34,
+     "sum": 10837.1,
+     "n": 300
+    }
+   }
+  },
+  {
+   "name": "B find on kitchen_low_table",
+   "seeds": [
+    281200,
+    281499
+   ],
+   "of": 300,
+   "runs": 300,
+   "failures": [],
+   "numbers": {
+    "error mm": {
+     "mean": 0.219,
+     "min": 0.012,
+     "max": 0.562,
+     "sum": 65.7,
+     "n": 300
+    },
+    "turn deg": {
+     "mean": 0.042,
+     "min": 0.0,
+     "max": 1.795,
+     "sum": 12.7,
+     "n": 300
+    }
+   }
+  },
+  {
+   "name": "B find on bedside_1",
+   "seeds": [
+    281500,
+    281799
+   ],
+   "of": 300,
+   "runs": 300,
+   "failures": [],
+   "numbers": {
+    "error mm": {
+     "mean": 0.19,
+     "min": 0.003,
+     "max": 0.629,
+     "sum": 57.0,
+     "n": 300
+    },
+    "turn deg": {
+     "mean": 0.024,
+     "min": 0.0,
+     "max": 0.99,
+     "sum": 7.2,
+     "n": 300
+    }
+   }
+  },
+  {
+   "name": "B find on study_table",
+   "seeds": [
+    281800,
+    282099
+   ],
+   "of": 300,
+   "runs": 300,
+   "failures": [],
+   "numbers": {
+    "error mm": {
+     "mean": 0.13,
+     "min": 0.008,
+     "max": 0.383,
+     "sum": 38.9,
+     "n": 300
+    },
+    "turn deg": {
+     "mean": 0.016,
+     "min": 0.0,
+     "max": 0.673,
+     "sum": 4.9,
+     "n": 300
+    }
+   }
+  },
+  {
+   "name": "B empty surface",
+   "seeds": [
+    282100,
+    282399
+   ],
+   "of": 300,
+   "runs": 300,
+   "failures": [],
+   "numbers": {}
+  },
+  {
+   "name": "C pick on kitchen_low_table",
+   "seeds": [
+    282400,
+    282699
+   ],
+   "of": 300,
+   "runs": 300,
+   "failures": [],
+   "numbers": {
+    "tries": {
+     "mean": 1.0,
+     "min": 1.0,
+     "max": 1.0,
+     "sum": 300.0,
+     "n": 300
+    },
+    "lifted mm": {
+     "mean": 99.621,
+     "min": 99.492,
+     "max": 100.111,
+     "sum": 29886.2,
+     "n": 300
+    }
+   }
+  },
+  {
+   "name": "C pick on bedside_1",
+   "seeds": [
+    282700,
+    282999
+   ],
+   "of": 300,
+   "runs": 300,
+   "failures": [],
+   "numbers": {
+    "tries": {
+     "mean": 1.0,
+     "min": 1.0,
+     "max": 1.0,
+     "sum": 300.0,
+     "n": 300
+    },
+    "lifted mm": {
+     "mean": 99.604,
+     "min": 99.444,
+     "max": 100.113,
+     "sum": 29881.2,
+     "n": 300
+    }
+   }
+  },
+  {
+   "name": "C pick on study_table",
+   "seeds": [
+    283000,
+    283299
+   ],
+   "of": 300,
+   "runs": 300,
+   "failures": [],
+   "numbers": {
+    "tries": {
+     "mean": 1.0,
+     "min": 1.0,
+     "max": 1.0,
+     "sum": 300.0,
+     "n": 300
+    },
+    "lifted mm": {
+     "mean": 99.629,
+     "min": 99.531,
+     "max": 99.98,
+     "sum": 29888.7,
+     "n": 300
+    }
+   }
+  },
+  {
+   "name": "D carry from kitchen_low_table",
+   "seeds": [
+    283300,
+    283599
+   ],
+   "of": 300,
+   "runs": 300,
+   "failures": [],
+   "numbers": {
+    "slip mm": {
+     "mean": 0.222,
+     "min": 0.189,
+     "max": 0.294,
+     "sum": 66.5,
+     "n": 300
+    }
+   }
+  },
+  {
+   "name": "D carry from bedside_1",
+   "seeds": [
+    283600,
+    283899
+   ],
+   "of": 300,
+   "runs": 300,
+   "failures": [],
+   "numbers": {
+    "slip mm": {
+     "mean": 0.159,
+     "min": 0.063,
+     "max": 0.195,
+     "sum": 47.8,
+     "n": 300
+    }
+   }
+  },
+  {
+   "name": "D carry from study_table",
+   "seeds": [
+    283900,
+    284199
+   ],
+   "of": 300,
+   "runs": 300,
+   "failures": [],
+   "numbers": {
+    "slip mm": {
+     "mean": 0.648,
+     "min": 0.572,
+     "max": 0.737,
+     "sum": 194.5,
+     "n": 300
+    }
+   }
+  },
+  {
+   "name": "E place on slot 1",
+   "seeds": [
+    284200,
+    284499
+   ],
+   "of": 300,
+   "runs": 300,
+   "failures": [],
+   "numbers": {
+    "slot mm": {
+     "mean": 0.351,
+     "min": 0.063,
+     "max": 1.051,
+     "sum": 105.2,
+     "n": 300
+    },
+    "repairs": {
+     "mean": 0.0,
+     "min": 0.0,
+     "max": 0.0,
+     "sum": 0.0,
+     "n": 300
+    }
+   }
+  },
+  {
+   "name": "E place on slot 2",
+   "seeds": [
+    284500,
+    284799
+   ],
+   "of": 300,
+   "runs": 300,
+   "failures": [],
+   "numbers": {
+    "slot mm": {
+     "mean": 0.335,
+     "min": 0.001,
+     "max": 0.9,
+     "sum": 100.4,
+     "n": 300
+    },
+    "repairs": {
+     "mean": 0.0,
+     "min": 0.0,
+     "max": 0.0,
+     "sum": 0.0,
+     "n": 300
+    }
+   }
+  },
+  {
+   "name": "E place on slot 3",
+   "seeds": [
+    284800,
+    285099
+   ],
+   "of": 300,
+   "runs": 300,
+   "failures": [],
+   "numbers": {
+    "slot mm": {
+     "mean": 0.354,
+     "min": 0.064,
+     "max": 1.261,
+     "sum": 106.2,
+     "n": 300
+    },
+    "repairs": {
+     "mean": 0.0,
+     "min": 0.0,
+     "max": 0.0,
+     "sum": 0.0,
+     "n": 300
+    }
+   }
+  },
+  {
+   "name": "full command, kitchen_low_table",
+   "seeds": [
+    285100,
+    285399
+   ],
+   "of": 300,
+   "runs": 300,
+   "failures": [],
+   "numbers": {
+    "slot mm": {
+     "mean": 0.153,
+     "min": 0.063,
+     "max": 0.586,
+     "sum": 45.9,
+     "n": 300
+    },
+    "s": {
+     "mean": 55.319,
+     "min": 52.84,
+     "max": 59.08,
+     "sum": 16595.6,
+     "n": 300
+    },
+    "recovered": {
+     "mean": 0.0,
+     "min": 0.0,
+     "max": 0.0,
+     "sum": 0.0,
+     "n": 300
+    }
+   }
+  },
+  {
+   "name": "full command, bedside_1",
+   "seeds": [
+    285400,
+    285699
+   ],
+   "of": 300,
+   "runs": 300,
+   "failures": [],
+   "numbers": {
+    "slot mm": {
+     "mean": 0.195,
+     "min": 0.063,
+     "max": 0.506,
+     "sum": 58.5,
+     "n": 300
+    },
+    "s": {
+     "mean": 71.349,
+     "min": 69.72,
+     "max": 72.98,
+     "sum": 21404.8,
+     "n": 300
+    },
+    "recovered": {
+     "mean": 0.0,
+     "min": 0.0,
+     "max": 0.0,
+     "sum": 0.0,
+     "n": 300
+    }
+   }
+  },
+  {
+   "name": "full command, study_table",
+   "seeds": [
+    285700,
+    285999
+   ],
+   "of": 300,
+   "runs": 300,
+   "failures": [],
+   "numbers": {
+    "slot mm": {
+     "mean": 1.415,
+     "min": 0.988,
+     "max": 1.783,
+     "sum": 424.6,
+     "n": 300
+    },
+    "s": {
+     "mean": 86.747,
+     "min": 82.42,
+     "max": 92.02,
+     "sum": 26024.2,
+     "n": 300
+    },
+    "recovered": {
+     "mean": 0.0,
+     "min": 0.0,
+     "max": 0.0,
+     "sum": 0.0,
+     "n": 300
+    }
+   }
+  },
+  {
+   "name": "block missing or other colour",
+   "seeds": [
+    286000,
+    286299
+   ],
+   "of": 300,
+   "runs": 300,
+   "failures": [],
+   "numbers": {
+    "s": {
+     "mean": 44.482,
+     "min": 30.2,
+     "max": 63.92,
+     "sum": 13344.5,
+     "n": 300
+    }
+   }
+  },
+  {
+   "name": "refusals",
+   "seeds": [
+    286300,
+    286443
+   ],
+   "of": 144,
+   "runs": 144,
+   "failures": [],
+   "numbers": {}
+  },
+  {
+   "name": "mixed in a row",
+   "seeds": [
+    290000,
+    290499
+   ],
+   "of": 3000,
+   "runs": 3000,
+   "failures": [],
+   "numbers": {
+    "fetched": {
+     "mean": 2.296,
+     "min": 0.0,
+     "max": 3.0,
+     "sum": 1148.0,
+     "n": 500
+    },
+    "refused": {
+     "mean": 1.666,
+     "min": 0.0,
+     "max": 5.0,
+     "sum": 833.0,
+     "n": 500
+    },
+    "nothing": {
+     "mean": 2.038,
+     "min": 0.0,
+     "max": 5.0,
+     "sum": 1019.0,
+     "n": 500
+    },
+    "recovered": {
+     "mean": 0.0,
+     "min": 0.0,
+     "max": 0.0,
+     "sum": 0.0,
+     "n": 500
+    },
+    "slot mm": {
+     "mean": 1.077,
+     "min": 0.0,
+     "max": 1.87,
+     "sum": 538.7,
+     "n": 500
+    },
+    "s": {
+     "mean": 80.47,
+     "min": 42.42,
+     "max": 91.7,
+     "sum": 40234.9,
+     "n": 500
+    }
+   }
+  }
+ ]
+}
