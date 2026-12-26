@@ -1,6 +1,6 @@
 # Robot Planner: Plan Specification V3 (house fetch)
 
-**Status:** DRAFT revision 1 (22 Dec 2026). Not approved until Rekha (planner) and Rishi (robot) both sign section 12.
+**Status:** APPROVED, revision 2 (26 Dec 2026), by Rishi, who owns both sides. Tag: `spec-v3.0`.
 **Specification version:** 3
 **Changes nothing in v1 or v2.1.** Those contracts and their live services stay exactly as they are.
 
@@ -42,43 +42,63 @@ Schema: `request_schema_v3.json`.
 
 ## 4. Reading the instruction
 
-Case, hyphens, underscores and punctuation do not matter. The planner never guesses.
+**The planner never guesses. A sentence that is not clearly a request to fetch one block from one room is refused.** A refusal costs
+a second try; a wrong plan sends the robot off.
+
+Case, hyphens, underscores, punctuation and curly or straight apostrophes do not matter. Letters of another alphabet and emoji count as
+unknown words; they are never dropped silently.
 
 ### 4.1 Objects
 
 | Words | Reads as |
 |---|---|
-| red / blue / green + block or cube | that block |
-| block, cube, item, object or it, with no colour | `ANY_BLOCK` |
+| red / blue / green + block or cube, also "the red one", "redblock", "the block that is red" | that block |
+| block, cube, item or object, with no colour | `ANY_BLOCK` |
+| it, when no other thing is named in the sentence | `ANY_BLOCK` |
+
+Plain descriptions may stand before the block and change nothing: small, big, wooden, coloured, dark, other, next and the like. Any other word
+there ("the crimson block") is refused: it may be a colour the planner does not know.
 
 ### 4.2 Rooms
 
 | Words | Reads as |
 |---|---|
 | kitchen | `KITCHEN` |
-| bedroom 1, bedroom one, bedroom no/number 1, first / master / main bedroom | `BEDROOM_1` |
-| bedroom 2, bedroom two, bedroom no/number 2, second bedroom | `BEDROOM_2` |
+| bedroom 1, bedroom one, bedroom1, bedroom no/number 1, first / 1st / master / main bedroom | `BEDROOM_1` |
+| bedroom 2, bedroom two, bedroom2, bedroom no/number 2, second / 2nd bedroom | `BEDROOM_2` |
 | hall, living room, home, drop table | `HALL` (never a room to fetch from) |
 
-### 4.3 Refusals, in check order
+### 4.3 What counts as a fetch
+
+One of these must hold, and none of row 10 below:
+
+- **A verb asks for the block:** bring, fetch, get, collect, grab, take, pick, carry, deliver, retrieve, find, need, want; give, pass or hand
+  with "me"; come or return with it; "can I have", "I'd like"; put, place, drop, move, send or transfer with "from" or with the hall as the goal.
+- **No verb at all:** only the block, the room and small words ("the red block from the kitchen, please"), or the same with the verb last
+  ("kitchen red block bring").
+
+### 4.4 Refusals, in check order
 
 | # | Situation | Code |
 |---|---|---|
 | 1 | The request breaks the schema, or the instruction is only spaces | `INVALID_REQUEST` |
-| 2 | "not", "don't", "never", "except" or "without" is used | `INVALID_REQUEST` |
-| 3 | More than one block by number or plural (blocks, all, both, everything, two) | `INVALID_REQUEST` |
-| 4 | Another colour or another object (yellow block, ball, cup, tea) | `UNSUPPORTED_OBJECT` |
+| 2 | "not", any word ending in "n't", "no", "never", "except", "without", "instead" or the like is used ("bedroom no 1" is fine) | `INVALID_REQUEST` |
+| 3 | More than one block or room by number or plural (blocks, all, both, everything, two, "bedroom 1 and 2") | `INVALID_REQUEST` |
+| 4 | Another colour or another object (yellow block, crimson block, ball, cup, tea, "the red block and the hammer") | `UNSUPPORTED_OBJECT` |
 | 5 | Two different colours | `INVALID_REQUEST` |
-| 6 | No supported object named ("go to the kitchen", "dance") | `UNSUPPORTED_OBJECT` |
-| 7 | A room that is not on the list (bathroom, balcony, bedroom 3) | `INVALID_LOCATION` |
+| 6 | No supported object named ("go to the kitchen", "dance"); a colour that belongs to something else ("the red kitchen") is `INVALID_REQUEST` | `UNSUPPORTED_OBJECT` |
+| 7 | A room that is not on the list (bathroom, balcony, bedroom 3, bedroom three) | `INVALID_LOCATION` |
 | 8 | "from the hall" | `PLAN_NOT_POSSIBLE` |
-| 9 | A destination other than the hall ("take it to bedroom 1") | `PLAN_NOT_POSSIBLE` |
-| 10 | "bedroom" without saying which | `INVALID_REQUEST` |
-| 11 | Two rooms to fetch from | `INVALID_REQUEST` |
-| 12 | No room named | `INVALID_REQUEST` |
-| 13 | Not at home, already holding a block, no free drop slot, block already delivered, or room not reachable | `PLAN_NOT_POSSIBLE` |
+| 9 | A destination other than the hall ("take it to bedroom 1", "put it on the sofa", "leave it in the kitchen") | `PLAN_NOT_POSSIBLE` |
+| 10 | Not a fetch: a question ("is the red block in the kitchen?"), a statement, a cancellation, another action (clean, paint, throw), or a time or condition (tomorrow, later, after, if) | `INVALID_REQUEST` |
+| 11 | "bedroom" without saying which | `INVALID_REQUEST` |
+| 12 | Two rooms to fetch from | `INVALID_REQUEST` |
+| 13 | No room named | `INVALID_REQUEST` |
+| 14 | Not at home, already holding a block, no free drop slot, block already delivered, or room not reachable | `PLAN_NOT_POSSIBLE` |
 
-`reference_planner_v3.py` is the executable form of this section. If the two disagree, stop and fix the spec together.
+"If you can", "when you can" and "as soon as possible" are manners, not conditions.
+
+`reference_planner_v3.py` is the executable form of this section. If the two disagree, stop and fix the spec.
 
 ## 5. Plan
 
@@ -94,7 +114,7 @@ Always exactly six steps in this order:
 Two rules are checked in code by both sides because the schema cannot express them:
 
 - **rule:** FIND and PICK name the same object.
-- **scene:** the plan is allowed by the scene (row 13 above).
+- **scene:** the plan is allowed by the scene (row 14 of 4.4).
 
 Schema: `plan_schema_v3.json`.
 
@@ -136,14 +156,14 @@ When the block is missing or has another colour, the robot drives home and says 
 |---|---|
 | `PLAN_SPEC_V3.md` | this document |
 | `request_schema_v3.json`, `plan_schema_v3.json`, `error_response_schema_v3.json` | JSON Schemas |
-| `plan_cases_v3.jsonl` | 63 shared cases: request and expected answer. **Never used for training** |
+| `plan_cases_v3.jsonl` | 100 shared cases: request and expected answer. **Never used for training** |
 | `plan_response_cases_v3.jsonl` | 14 planner answers, marked valid or rejected by `schema`, `rule` or `scene` |
 | `reference_planner_v3.py` | reference rule planner |
 | `check_spec_v3.py` | self-check; must print `errors: 0` |
 | `SHA256SUMS` | fingerprints; `sha256sum -c SHA256SUMS` must pass in both repositories |
 
 The planner repository owns these files. The robot repository holds a byte-for-byte copy. Any change is a pull request approved
-by both people, followed by new checksums.
+by Rishi, followed by new checksums.
 
 ## 11. Planned revision v3.1 (Stage 3 extension, not part of v3.0)
 
@@ -152,11 +172,18 @@ refused.
 
 ## 12. Approval
 
-| Item | Rekha | Rishi |
-|---|---|---|
-| Vocabulary, including the three block colours (section 2) | | |
-| Request and scene (section 3) | | |
-| Reading rules and refusal order (section 4) | | |
-| Plan, errors, HTTP and confidence (sections 5 to 8) | | |
-| Shared cases: 63 and 14 | | |
-| Date and commit | | |
+| Item | Rishi |
+|---|---|
+| Vocabulary, including the three block colours (section 2) | approved |
+| Request and scene (section 3) | approved |
+| Reading rules, what counts as a fetch, and refusal order (section 4) | approved |
+| Plan, errors, HTTP and confidence (sections 5 to 8) | approved |
+| Shared cases: 100 and 14 | approved |
+| Date and commit | 26 Dec 2026, the commit tagged `spec-v3.0` |
+
+## 13. Changes
+
+| Revision | Change |
+|---|---|
+| 2, 26 Dec 2026 | Sentences must clearly ask for a fetch (4.3, row 10). Negation with a curly apostrophe is understood. Colours and unknown descriptions are never dropped. "The red one", "2nd bedroom", "bedroom2" and similar wording is read. "Bedroom three" is an unknown room (H1). An unknown destination is refused. 37 shared cases added; the first 63 are unchanged. One approver |
+| 1, 22 Dec 2026 | First draft |

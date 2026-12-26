@@ -1,6 +1,6 @@
 """The joint tests with the planner side, J2 and J3 (docs/PLAN.md, section 9), over HTTP and with the whole robot.
 
-``case``    one of the 63 shared cases of the spec: the planner's answer is the agreed one
+``case``    one of the 100 shared cases of the spec: the planner's answer is the agreed one
 ``fetch``   a sentence nobody has seen, in a new world where the named block is in the named room: the plan came from the
             planner service and is the right one, and the right block ends on the drop table
 ``refusal`` a sentence that must be refused: the right code from the service, and nothing moves

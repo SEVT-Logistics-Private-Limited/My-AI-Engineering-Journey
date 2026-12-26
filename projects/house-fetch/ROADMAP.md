@@ -4,7 +4,9 @@ The full plan, with every task and number, is [docs/PLAN.md](docs/PLAN.md). This
 
 **Rule:** zero failures. One failure stops a gate until it has a cause, a fix and a test ([failures](docs/failures.md)); then the gate starts again from 0 on new seeds.
 
-## Status, 23 December 2026
+## Status, 26 December 2026
+
+Since 26 December both sides, the robot and the planner, are built by the same team.
 
 | Task | Status |
 |---|---|
@@ -15,16 +17,16 @@ The full plan, with every task and number, is [docs/PLAN.md](docs/PLAN.md). This
 | **R30–R35, M6, gate S3** room search, wheels that slip, floor markers | Passed: 5,700/5,700 commands, 300/300 sessions by hand. Still to do here: repeat J2 with the planner in use then |
 | **R9** recorder and takeover | Passed: 600/600 |
 | **R10** online demo | Prepared and tested in its container on this machine: 300/300 commands, 10 visitors at once. Not deployed: that costs money and needs an OK |
+| **J1** Plan Spec v3 | Approved on 26 December 2026: [the spec](src/house_fetch/planning/spec_v3/PLAN_SPEC_V3.md), 100 shared cases |
 | **Tags** `house-stage1`, `-stage2`, `-stage3` | After J2, as the plan says |
 
-## Waiting for others
+## What comes next
 
-| What | Who | Blocks |
+| What | Who | Needed for |
 |---|---|---|
-| **J1:** agree Plan Spec v3 and the [open points](docs/joint_test.md#open-points-for-j1), tag `spec-v3.0` | Rekha and Rishi | J2 |
-| **K4:** the rule release `planner-v3.0.0` | Rekha | J2 |
-| **J2:** 1,200 fetches and 144 refusals through her planner. The robot side is ready: [how to run it](docs/joint_test.md) | both | tag `house-stage1` |
-| **J3:** the same with the model reader | both | the model replaces the rules |
+| **K2–K4:** the planner service that reads with rules, release `planner-v3.0.0` | us, in `Robot_Brain_project` | J2 |
+| **J2:** 1,200 fetches and 144 refusals through that service. The robot side is ready: [how to run it](docs/joint_test.md) | us | tag `house-stage1` |
+| **J3:** the same with the model reader (K5–K9) | us | the model replaces the rules |
 | An OK to spend money | the lead, then Rishi | the Azure app |
 
 ## Not in this plan

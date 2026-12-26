@@ -24,7 +24,7 @@ def test_a_healthy_planner_is_found(planner):
 
 def test_the_shared_cases_agree_over_http(planner):
     cases = joint.conditions(planner, KEY, 40000, per_pair=1, per_kind=1)[0]
-    assert len(cases.seeds) == 63
+    assert len(cases.seeds) == 100
     bad = [r for r in map(cases.test, cases.seeds) if not r.ok]
     assert not bad, bad
 

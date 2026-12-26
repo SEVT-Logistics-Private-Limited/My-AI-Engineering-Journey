@@ -25,9 +25,9 @@ MAX_LENGTH = 200
 ROOM_WORDS = {
     "KITCHEN": ("the kitchen", "the kitchen", "the kitchen", "KITCHEN", "the Kitchen"),
     "BEDROOM_1": ("bedroom 1", "bedroom one", "bedroom no 1", "bedroom number 1", "bedroom number one", "BEDROOM_1", "bedroom-1",
-                  "the first bedroom", "the master bedroom", "the main bedroom", "Bedroom 1"),
+                  "the first bedroom", "the 1st bedroom", "the master bedroom", "the main bedroom", "Bedroom 1"),
     "BEDROOM_2": ("bedroom 2", "bedroom two", "bedroom no 2", "bedroom number 2", "bedroom number two", "BEDROOM_2", "bedroom-2",
-                  "the second bedroom", "Bedroom 2"),
+                  "the second bedroom", "the 2nd bedroom", "Bedroom 2"),
 }
 GET = ("bring", "fetch", "get", "collect", "grab", "take", "pick up", "pick")
 GO = ("go to", "drive to", "move to", "head to", "walk to", "go over to", "run to")
@@ -60,7 +60,7 @@ def _object(rng: random.Random, name: str) -> str:
     noun = rng.choice(("block", "cube"))
     if name == "ANY_BLOCK":
         return rng.choice((f"the {noun}", f"a {noun}", f"that {noun}", "the item", "the object", f"this {noun}", f"whatever {noun} you find"))
-    return rng.choice(("the ", "the ", "a ", "that ", "")) + name.split("_")[0].lower() + " " + noun
+    return rng.choice(("the ", "the ", "a ", "that ", "")) + name.split("_")[0].lower() + " " + rng.choice((noun, noun, noun, "one"))
 
 
 def _wrap(rng: random.Random, text: str) -> str:
@@ -108,8 +108,7 @@ def _refusal(rng: random.Random, kind: str) -> tuple[str, str]:
         return rng.choice((f"{get} {thing} from {r}", f"{rng.choice(GO)} {r} and {get} {thing}", f"{get} {thing} in {r}", f"from {r}, {get} {thing}",
                            f"I need {thing} from {r}")), "UNSUPPORTED_OBJECT"
     if kind == "unknown room":
-        # Not "bedroom three": the spec's rows 3 and 7 and the reference planner disagree about it (docs/failures.md, H1).
-        u = rng.choice(("the bathroom", "the balcony", "the garage", "bedroom 3", "bedroom 7", "bedroom 4", "the utility", "the toilet",
+        u = rng.choice(("the bathroom", "the balcony", "the garage", "bedroom 3", "bedroom three", "bedroom 7", "bedroom 4", "the utility", "the toilet",
                         "the dining room", "the store room", "the terrace", "the garden", "the office", "the guest room", "bedroom number 5"))
         return rng.choice((f"{get} {o} from {u}", f"{rng.choice(GO)} {u} and {get} {o}", f"{get} {o} in {u}", f"from {u}, {get} {o}",
                            f"{get} {o} from {u} and bring it to {rng.choice(HOME)}")), "INVALID_LOCATION"

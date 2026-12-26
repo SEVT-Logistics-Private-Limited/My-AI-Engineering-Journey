@@ -119,3 +119,4 @@ def test_health():
     assert client(lambda r: httpx.Response(200, json={**ok, "spec_version": "2"})).health() is None
     assert client(lambda r: httpx.Response(200, json=[])).health() is None
     assert PlannerClient().health() is None
+    assert PlannerClient("http://localhost:80x").health() is None        # a mistyped port is no planner, not a crash
