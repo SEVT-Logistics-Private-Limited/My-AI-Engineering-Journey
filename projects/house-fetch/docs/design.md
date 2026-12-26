@@ -7,7 +7,7 @@ How the robot side works and why. The task list is in [PLAN.md](PLAN.md), measur
 ```mermaid
 flowchart LR
   T["typed sentence"] --> C["planner client<br/>5 s, then own rules"]
-  C <-->|"POST /plan"| P["planner service<br/>(Rekha)"]
+  C <-->|"POST /plan"| P["planner service"]
   C -->|"checked Plan Spec v3"| E["executor<br/>six steps"]
   H["keys, touch, gamepad"] --> M["manual control"]
   E --> S["skills: drive, find, pick, place"]

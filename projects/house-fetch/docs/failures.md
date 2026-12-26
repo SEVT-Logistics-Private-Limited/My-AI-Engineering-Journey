@@ -5,7 +5,7 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
 
 | # | Where found | Label | What | Status |
 |---|---|---|---|---|
-| H1 | sentence generator, comparing with the reference planner | plan | "bedroom three" is an unknown room in the spec, but the reference answers `INVALID_REQUEST` | open: the contract is Rekha's file, settle in J1 |
+| H1 | sentence generator, comparing with the reference planner | plan | "bedroom three" is an unknown room in the spec, but the reference answers `INVALID_REQUEST` | closed |
 | H2 | S1 rehearsal, seeds 21591, 21651, 22916, 22948 | alignment, grasp | "no place to stand" for 4 of 600 blocks on the bedside table | closed |
 | H3 | first small gate | limit | the last 1 cm/s was braked away at once, above 0.5 m/s² | closed |
 | H4 | manual sessions, seed 12005 | grasp | a finger touched the study table while unfolding: the arm trailed its command by up to 19 mm | closed |
@@ -57,6 +57,7 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
 | H50 | a study with a clumsy person, 1 of 40 sessions | carry | gripped high up and off centre, a block hung on a corner of the fingertips and slipped out on the way | closed |
 | H51 | the clumsy person in Stage 3, 1 of 110 sessions | grasp | with the hand turned by 78° low over the counter, the arm found no way to fold; that ended the turn | closed |
 | H52 | **gate R10:** the first try with the final container, 9 of 10 visitors cut off | connection | the test's visitors never pinged the server as the page does, so it closed them as gone (the test's mistake, not the robot's) | closed |
+| H53 | trying everyday sentences on the reference planner before J1 | plan | "don’t bring the red block" with a phone's apostrophe, questions and cancellations were taken for a fetch; "the red coloured block" lost its colour | closed |
 
 ## H1: "bedroom three"
 
@@ -64,8 +65,8 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
   its list of unknown rooms. But the reference checks "more than one block" first (row 3), and its word list contains "three". So
   "fetch the cube from bedroom three" is refused with `INVALID_REQUEST`.
 - **Why it matters:** both planners refuse and nothing moves, but J2 compares codes. The two sides must agree on one.
-- **Now:** the held-out generator never uses "bedroom three". "bedroom 3" and "bedroom number 5" are used and agree.
-- **Suggested fix in J1:** remove "bedroom three/four/five" before counting blocks, as the reference already does for "bedroom two".
+- **Fix (J1, 26 December 2026):** the number of a bedroom is taken out before blocks are counted, for every number.
+- **Test:** shared case `V3-INVALID_LOCATION-05`; the held-out generator uses "bedroom three" too.
 
 ## H2: no place to stand at the bedside table
 
@@ -610,3 +611,13 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
 - **Fix:** the visitors ping like the page. The gate also names the stage of a failure now and writes its report like the other gates.
 - **Why it was found so late:** nothing in CI ran this script. Now a short run does.
 - **Test:** `test_web.py::test_the_scripted_visitor_pings_like_the_page`, and 4 commands from 2 pages in real time in CI.
+
+## H53: a sentence that was no request
+
+- **What:** the draft of Plan Spec v3 sent the robot off for "don’t bring the red block from the kitchen" (with the curly apostrophe phones type), "is the red
+  block in the kitchen?" and "cancel the red block from the kitchen". "The red coloured block" was read as any block, so the wrong one could be brought.
+- **Why:** the rules took every sentence with a block and a room for a fetch unless a listed word stopped it. No list is complete.
+- **Why the tests missed it:** the shared cases and our own generator hold only sentences somebody meant as a fetch, or refusals from the six agreed kinds.
+- **Fix:** turned round. A verb must ask for the block, or the sentence holds nothing but a block and a room. Everything else is refused, and colours and unknown
+  words are never dropped (spec section 4.3). Made in `Robot_Brain_project`, approved, copied here.
+- **Test:** 37 new shared cases, run here by `test_spec.py` and over HTTP by `test_joint.py`; 99 more in the planner's `tests_v3/`.

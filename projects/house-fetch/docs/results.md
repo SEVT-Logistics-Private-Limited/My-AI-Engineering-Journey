@@ -17,7 +17,7 @@ Every release gate as measured, on the seeds the plan sets aside for it. A run c
 - **Three commits.** The stage gates and the rehearsal ran on `460df3a`. After it only `manual.py` changed ([H51](failures.md#h51-a-twisted-hand-that-could-not-fold)), which they never load, so only the runs by hand and the takeovers were repeated, on `9daa2e5`. The web demo ran on `56194ff`, where only its own test script is different.
 - **Where:** on GitHub's machines, the longer gates split into shares that run side by side. `scripts/merge_gate.py` puts the shares together and refuses if one is missing, doubled or from another version.
 - **What 0 failures in 300 says:** with 95% confidence fewer than 1 run in 100 fails. 0 in 3,000: fewer than 1 in 1,000.
-- **Simulation only.** Nothing here was measured on a real robot, and every sentence was read by the reference planner, not yet by Rekha's.
+- **Simulation only.** Nothing here was measured on a real robot, and every sentence was read by the reference planner, not yet by the planner service.
 
 ## Summary
 
@@ -161,7 +161,7 @@ Ten visitors at once against the container from `deploy/`, limited to what it wo
 
 ## The joint test, rehearsed
 
-`planner_gate.py` is the test we run with Rekha's planner (J2). Here it ran against the reference planner over HTTP, so it checks our side and the test itself, not hers.
+`planner_gate.py` is the test we run with the planner service (J2). Here it ran against the reference planner over HTTP, so it checks the robot and the test itself, not the service. It used the draft of Plan Spec v3 with 63 shared cases; the approved spec has 100 and reads sentences more strictly ([H53](failures.md#h53-a-sentence-that-was-no-request)), so J2 runs everything again.
 
 `python scripts/planner_gate.py --rehearse --stop` · commit `460df3a` · [data](gates/j2.json)
 
@@ -192,7 +192,7 @@ Three objects of the YCB set as plain shapes with the set's sizes and weights, 2
 - **Brick:** works where the arm reaches. The 6 misses on the high table are out of reach, because the brick is gripped higher than a block.
 - **Can:** heavy (349 g). It slides in the fingers, and on the high table the tilted hand hits it first. It needs a firmer grip and an approach of its own.
 - **Ball:** it slips out while the arm folds, and rolls away when it is let go. It needs softer or curved fingers, or a bowl to put it in.
-- **Any release** needs new object names in the plan spec, so it starts with Rekha.
+- **Any release** needs new object names in the plan spec, so it starts there.
 
 ### A soft mattress (R21)
 

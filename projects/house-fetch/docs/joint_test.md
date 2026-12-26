@@ -1,6 +1,6 @@
 # Joining the planner and the robot (J1, J2, J3)
 
-The robot is ready to talk to a real planner. Until Rekha's release arrives it uses the reference planner from the spec. Switching is one setting: `PLANNER_URL`.
+The robot is ready to talk to a real planner. Until the first release it uses the reference planner from the spec. Switching is one setting: `PLANNER_URL`.
 
 ## What the robot needs from the planner
 
@@ -13,15 +13,15 @@ The robot is ready to talk to a real planner. Until Rekha's release arrives it u
 
 ## Step by step
 
-1. **J1, once:** read `spec_v3/PLAN_SPEC_V3.md` together, settle the [open points](#open-points-for-j1), tag it `spec-v3.0`. Copy the agreed files into both repositories; `sha256sum -c SHA256SUMS` passes in both.
-2. **Rekha** freezes `planner-v3.0.0`, starts it, and sends the address, the commit and the sentences already used for development (one per line, or JSON lines with an `instruction` field).
-3. **Rishi** tries one sentence:
+1. **J1 (done, 26 December 2026):** Plan Spec v3 is approved. Both repositories hold the same files; `sha256sum -c SHA256SUMS` passes in both.
+2. Freeze `planner-v3.0.0` in `Robot_Brain_project` and start it. The test needs its address, its commit and the sentences already used for development (one per line, or JSON lines with an `instruction` field).
+3. Try one sentence:
 
    ```bash
    python scripts/run_task.py --planner <address> --say "bring the blue block from the kitchen"
    ```
 
-4. **Rishi** runs J2: 63 shared cases, 1,200 fetches, 144 refusals.
+4. Run J2: 100 shared cases, 1,200 fetches, 144 refusals.
 
    ```bash
    python scripts/planner_gate.py --url <address> --key <commit> --exclude dev_sentences.txt --out j2.json
@@ -44,11 +44,13 @@ This starts the reference planner as a real HTTP service on this computer and ru
 python scripts/planner_gate.py --rehearse --per-pair 2 --per-kind 2
 ```
 
-## Open points for J1
+## Settled in J1
 
-| Point | Now | Suggestion |
-|---|---|---|
-| "bedroom three" | the spec's table says `INVALID_LOCATION`, the reference planner answers `INVALID_REQUEST` ([H1](failures.md#h1-bedroom-three)) | remove the room's number before counting blocks, as for "bedroom two" |
-| "the red one" | "please fetch the red one from bedroom 1" is refused: `UNSUPPORTED_OBJECT`, "No supported object is named." People will type this | read "the red one" as the red block, in both planners |
-| Texts for people | the plan's examples are shorter than the planner's messages, for example "Which bedroom: 1 or 2?" | the page shows the planner's text; agree on one set |
-| Proposed decisions D1 to D6 | built as proposed | confirm |
+Plan Spec v3 was approved on 26 December 2026 (revision 2). The proposed decisions D1 to D7 stand as built.
+
+| Point | Settled |
+|---|---|
+| "bedroom three" ([H1](failures.md#h1-bedroom-three)) | an unknown room, `INVALID_LOCATION` |
+| "the red one" | the red block |
+| Texts for people | the page shows the planner's text, now with the plan's wording ("Which bedroom: 1 or 2?") |
+| Sentences that ask for nothing ([H53](failures.md#h53-a-sentence-that-was-no-request)) | refused: a sentence must clearly ask for a fetch |

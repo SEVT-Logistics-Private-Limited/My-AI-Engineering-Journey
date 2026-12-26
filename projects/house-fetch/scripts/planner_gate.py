@@ -1,7 +1,7 @@
 """The joint tests with the planner side. Exit code 1 if anything failed.
 
     python scripts/planner_gate.py --rehearse --per-pair 2 --per-kind 2           the reference planner behind real HTTP, tuning seeds
-    python scripts/planner_gate.py --url https://... --key <release commit>       J2: 63 shared cases, 1,200 fetches, 144 refusals
+    python scripts/planner_gate.py --url https://... --key <release commit>       J2: 100 shared cases, 1,200 fetches, 144 refusals
     python scripts/planner_gate.py --test J3 --url https://... --key <commit>     J3, for the model reader
     python scripts/planner_gate.py ... --stage 3 --first 153000                   once more on the final robot
 

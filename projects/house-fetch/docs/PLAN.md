@@ -2,6 +2,8 @@
 
 A wheeled robot that fetches blocks from the rooms of a 2BHK house · v1.2 · 22 December 2026
 
+> **Since 26 December 2026** one team does both sides: where this plan says Rekha, that is us now, and Rishi alone approves. Plan Spec v3 is approved, with 100 shared cases instead of 63. The rest of the plan is as delivered.
+
 | Item | Summary |
 |---|---|
 | Goal | Type “bring the red block from the kitchen” and the robot fetches it and places it on the drop table in the hall. Or take the controls and drive the robot yourself from a laptop. |

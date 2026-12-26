@@ -122,7 +122,7 @@ class PlannerClient:
                 body = _read_json(res, time.perf_counter() + self.timeout_s)
             good = res.status_code == 200 and body.get("status") == "ok" and body.get("spec_version") == VERSION
             return body if good else None
-        except (httpx.HTTPError, _Unusable, AttributeError):
+        except (httpx.HTTPError, httpx.InvalidURL, _Unusable, AttributeError):
             return None
 
 

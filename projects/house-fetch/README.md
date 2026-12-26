@@ -14,7 +14,7 @@ It runs in a physics simulator (MuJoCo) on a normal computer, without a graphics
 - **Searches.** In Stage 3 it looks at every surface of the room, and it no longer knows exactly where it is: its wheels slip, and it corrects itself with markers on the floor.
 - **Can be driven by hand** with a keyboard, a phone or a gamepad. The robot brakes before walls whatever you press.
 - **Stops safely and says why.** Speed, touch and workspace limits are checked in code on every 20 ms step.
-- **Is ready for the planner.** Rekha's planner turns sentences into plans; the robot checks every plan before it moves. Until her release arrives, the reference planner of the shared spec stands in.
+- **Is ready for the planner.** A planner service turns sentences into plans; the robot checks every plan before it moves. Until its first release, the reference planner of the approved spec stands in.
 
 ## Results
 
@@ -26,7 +26,7 @@ It runs in a physics simulator (MuJoCo) on a normal computer, without a graphics
 | Driving by hand, then a typed command | **900/900** |
 | Web demo, 10 visitors at once, a robot each | **300/300** |
 
-Each stage ends with 3,000 mixed commands in a row. The sentences were read by the reference planner; the joint test with Rekha's planner comes next. [All results](docs/results.md).
+Each stage ends with 3,000 mixed commands in a row. The sentences were read by the reference planner; the joint test with the planner service comes next. [All results](docs/results.md).
 
 ## Try it
 
@@ -58,7 +58,7 @@ On a Linux server without a screen, set `MUJOCO_GL=egl` first.
 | [Design](docs/design.md) | how it works |
 | [Results](docs/results.md) and [failures](docs/failures.md) | every test as measured; every problem, its cause and its fix |
 | [The page](docs/web.md) | settings, keys, Azure (prepared, not deployed) |
-| [Joining the planner](docs/joint_test.md) | what Rekha's planner must offer, and the joint test |
+| [Joining the planner](docs/joint_test.md) | what the planner must offer, and the joint test |
 | [Recording and takeover](docs/data.md) | datasets in the LeRobot layout, exact replay |
 
 The robot model is Stanford's TidyBot from [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie); its licences are in [`assets/stanford_tidybot`](assets/stanford_tidybot).

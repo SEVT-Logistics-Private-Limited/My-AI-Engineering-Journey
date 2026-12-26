@@ -28,9 +28,9 @@ def test_14_answers_are_judged_correctly(case):
         assert e.value.by == case["rejected_by"]
 
 
-def test_63_shared_cases_on_the_fallback_planner():
+def test_100_shared_cases_on_the_fallback_planner():
     cases = lines("plan_cases_v3.jsonl")
-    assert len(cases) == 63
+    assert len(cases) == 100
     for c in cases:
         status, body = reference.plan(c["request"])
         if status == 200:
