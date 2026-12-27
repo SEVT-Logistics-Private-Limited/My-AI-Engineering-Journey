@@ -58,7 +58,7 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
 | H51 | the clumsy person in Stage 3, 1 of 110 sessions | grasp | with the hand turned by 78° low over the counter, the arm found no way to fold; that ended the turn | closed |
 | H52 | **gate R10:** the first try with the final container, 9 of 10 visitors cut off | connection | the test's visitors never pinged the server as the page does, so it closed them as gone (the test's mistake, not the robot's) | closed |
 | H53 | trying everyday sentences on the reference planner before J1 | plan | "don’t bring the red block" with a phone's apostrophe, questions and cancellations were taken for a fetch; "the red coloured block" lost its colour | closed |
-| H54 | 717 sentences that people typed or said to home robots, before the release of the planner | plan | words the rules did not know were skipped, so "take the red block from the kitchen to Taylor" brought it to the hall | fixed in revision 3 of the spec, which waits for approval |
+| H54 | 717 sentences that people typed or said to home robots, before the release of the planner | plan | words the rules did not know were skipped, so "take the red block from the kitchen to Taylor" brought it to the hall | fixed in revision 3 of the spec |
 
 ## H1: "bedroom three"
 

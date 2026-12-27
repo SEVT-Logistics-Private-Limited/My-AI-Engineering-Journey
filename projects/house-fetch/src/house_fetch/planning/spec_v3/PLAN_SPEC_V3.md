@@ -1,6 +1,6 @@
 # Robot Planner: Plan Specification V3 (house fetch)
 
-**Status:** revision 3, PROPOSED (26 Dec 2026). It waits for the approval of Rishi, who owns both sides. Approved until then: revision 2, tag `spec-v3.0`.
+**Status:** APPROVED, revision 3 (27 Dec 2026), by Rishi, who owns both sides. Tag: `planner-v3.0.0`. Revision 2 has the tag `spec-v3.0`.
 Revision 3 changes section 4 (how sentences are read) and nothing else: the same requests, plans, errors and shared cases.
 **Specification version:** 3
 **Changes nothing in v1 or v2.1.** Those contracts and their live services stay exactly as they are.
@@ -217,15 +217,15 @@ refused.
 |---|---|---|
 | Vocabulary, including the three block colours (section 2) | approved | no change |
 | Request and scene (section 3) | approved | no change |
-| Reading rules, what counts as a fetch, and refusal order (section 4) | approved | **waiting** |
+| Reading rules, what counts as a fetch, and refusal order (section 4) | approved | approved |
 | Plan, errors, HTTP and confidence (sections 5 to 8) | approved | no change |
 | Shared cases: 100 and 14 | approved | no change |
-| Date and commit | 26 Dec 2026, the commit tagged `spec-v3.0` | |
+| Date and commit | 26 Dec 2026, the commit tagged `spec-v3.0` | 27 Dec 2026, the commit tagged `planner-v3.0.0` |
 
 ## 13. Changes
 
 | Revision | Change |
 |---|---|
-| 3, proposed 26 Dec 2026 | Section 4 only, from 717 sentences that people really typed or said to home robots. **Now read:** where the block stands ("on the second shelf from the top"), the way there ("down the hallway to"), more verbs and polite forms, a remark before the request. **Now refused:** any word without a job, anywhere in the sentence; an unknown word or sign that may be a misspelled "don't" ("dnt bring ..."); a statement about the person or somebody else ("I helped my flatmate bring me ..."); a sentence that is cut off or has a gap; a place that may be a destination; "move", "put" and "place" from a shelf or counter without a goal in the hall. 4.4 has examples, 4.5 is new. All 100 shared cases keep their answers |
+| 3, 27 Dec 2026 | Section 4 only, from 717 sentences that people really typed or said to home robots. **Now read:** where the block stands ("on the second shelf from the top"), the way there ("down the hallway to"), more verbs and polite forms, a remark before the request. **Now refused:** any word without a job, anywhere in the sentence; an unknown word or sign that may be a misspelled "don't" ("dnt bring ..."); a statement about the person or somebody else ("I helped my flatmate bring me ..."); a sentence that is cut off or has a gap; a place that may be a destination; "move", "put" and "place" from a shelf or counter without a goal in the hall. 4.4 has examples, 4.5 is new. All 100 shared cases keep their answers |
 | 2, 26 Dec 2026 | Sentences must clearly ask for a fetch (4.3, row 10). Negation with a curly apostrophe is understood. Colours and unknown descriptions are never dropped. "The red one", "2nd bedroom", "bedroom2" and similar wording is read. "Bedroom three" is an unknown room (H1). An unknown destination is refused. 37 shared cases added; the first 63 are unchanged. One approver |
 | 1, 22 Dec 2026 | First draft |
