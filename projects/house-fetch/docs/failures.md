@@ -58,6 +58,7 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
 | H51 | the clumsy person in Stage 3, 1 of 110 sessions | grasp | with the hand turned by 78° low over the counter, the arm found no way to fold; that ended the turn | closed |
 | H52 | **gate R10:** the first try with the final container, 9 of 10 visitors cut off | connection | the test's visitors never pinged the server as the page does, so it closed them as gone (the test's mistake, not the robot's) | closed |
 | H53 | trying everyday sentences on the reference planner before J1 | plan | "don’t bring the red block" with a phone's apostrophe, questions and cancellations were taken for a fetch; "the red coloured block" lost its colour | closed |
+| H54 | 717 sentences that people typed or said to home robots, before the release of the planner | plan | words the rules did not know were skipped, so "take the red block from the kitchen to Taylor" brought it to the hall | fixed in revision 3 of the spec |
 
 ## H1: "bedroom three"
 
@@ -621,3 +622,14 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
 - **Fix:** turned round. A verb must ask for the block, or the sentence holds nothing but a block and a room. Everything else is refused, and colours and unknown
   words are never dropped (spec section 4.3). Made in `Robot_Brain_project`, approved, copied here.
 - **Test:** 37 new shared cases, run here by `test_spec.py` and over HTTP by `test_joint.py`; 99 more in the planner's `tests_v3/`.
+
+## H54: words nobody looked at
+
+- **What:** on 717 sentences that people typed or said to home robots (public research collections, with our blocks and rooms put in), the approved rules
+  sent the robot off wrongly 33 times. "Take the red block from the kitchen to Taylor" brought it to the drop table, and nobody heard that Taylor was skipped.
+  "Dnt bring the red block from the kitchen" fetched it.
+- **Why:** the reader took the words it knew (a verb, a block, a room) and skipped the others without saying so.
+- **Why the tests missed it:** the shared cases and our own generator use only words that the spec lists.
+- **Fix:** every word must have a job, before and after the request; a word without one is a reason to refuse. Where a block stands ("on the second shelf from
+  the top"), the way there and polite forms are read, because people say them. Made in `Robot_Brain_project` (revision 3), copied here.
+- **Test:** there, in CI: all 717 sentences, 1,629 of our own, and 347,581 sentences that must never move the robot. Here: the same 100 shared cases as before.

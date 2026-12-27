@@ -97,10 +97,11 @@ PyBullet · NumPy · OpenCV · FastAPI · WebSockets · three.js · JSON Schema 
 | Also on the counter, the bed and the floor | **4,800/4,800** |
 | Searching the room, with wheels that slip | **5,700/5,700** |
 | Driving by hand, then a typed command | **900/900** |
+| Joint test with the planner service that reads the sentences | **2,888/2,888** |
 
 - **One robot body for everything:** typed commands and driving by hand use the same skills and the same safety limits, checked in code 50 times a second.
 - **Knows where it is:** wheels slip, so it corrects itself with markers on the floor and keeps more distance when unsure.
-- **Next:** the joint test with the new planner service, then an online demo.
+- **Next:** an online demo, once its cost is approved.
 
 [Write-up](projects/house-fetch/README.md) · [Results](projects/house-fetch/docs/results.md) · [Design](projects/house-fetch/docs/design.md) · [Code](projects/house-fetch)
 

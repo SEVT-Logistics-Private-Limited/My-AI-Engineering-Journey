@@ -1,6 +1,6 @@
 # Joining the planner and the robot (J1, J2, J3)
 
-The robot is ready to talk to a real planner. Until the first release it uses the reference planner from the spec. Switching is one setting: `PLANNER_URL`.
+The planner is released as `planner-v3.0.0`, and the joint test with it has passed ([results](results.md#the-joint-test-with-the-planner-j2)). One setting connects them: `PLANNER_URL`. Without it the robot reads sentences with its own copy of the same rules.
 
 ## What the robot needs from the planner
 
@@ -14,21 +14,21 @@ The robot is ready to talk to a real planner. Until the first release it uses th
 ## Step by step
 
 1. **J1 (done, 26 December 2026):** Plan Spec v3 is approved. Both repositories hold the same files; `sha256sum -c SHA256SUMS` passes in both.
-2. Freeze `planner-v3.0.0` in `Robot_Brain_project` and start it. The test needs its address, its commit and the sentences already used for development (one per line, or JSON lines with an `instruction` field).
+2. Freeze a release in `Robot_Brain_project` and start it. For J2 that was `planner-v3.0.0`, commit `fd579bb526a1ffdb1a2f07e4fb7595241813de3a` (27 December 2026). The test needs its address, its commit and the sentences already used for development (one per line, or JSON lines with an `instruction` field).
 3. Try one sentence:
 
    ```bash
    python scripts/run_task.py --planner <address> --say "bring the blue block from the kitchen"
    ```
 
-4. Run J2: 100 shared cases, 1,200 fetches, 144 refusals.
+4. Run J2 (passed, 27 December 2026): 100 shared cases, 1,200 fetches, 144 refusals.
 
    ```bash
    python scripts/planner_gate.py --url <address> --key <commit> --exclude dev_sentences.txt --out j2.json
    ```
 
 5. A mismatch prints the sentence, the answer and the expected answer. The side that caused it fixes it. The gate starts again with a new release and new sentences.
-6. J3 is the same with `--test J3`, against the model reader. At the end of Stage 3, J2 runs once more: `--stage 3 --first 153000`.
+6. J3 is the same with `--test J3`, against the model reader. At the end of Stage 3, J2 runs once more: `--stage 3 --first 153000` (passed the same day).
 
 ## What a pass means
 
@@ -54,3 +54,7 @@ Plan Spec v3 was approved on 26 December 2026 (revision 2). The proposed decisio
 | "the red one" | the red block |
 | Texts for people | the page shows the planner's text, now with the plan's wording ("Which bedroom: 1 or 2?") |
 | Sentences that ask for nothing ([H53](failures.md#h53-a-sentence-that-was-no-request)) | refused: a sentence must clearly ask for a fetch |
+
+## Revision 3 (approved on 27 December 2026)
+
+It changes only how sentences are read ([H54](failures.md#h54-words-nobody-looked-at)): every word must have a job, or the sentence is refused. Requests, plans, error codes and all 100 shared cases stay the same, so nothing changes in the robot's code.
