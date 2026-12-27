@@ -54,3 +54,7 @@ Plan Spec v3 was approved on 26 December 2026 (revision 2). The proposed decisio
 | "the red one" | the red block |
 | Texts for people | the page shows the planner's text, now with the plan's wording ("Which bedroom: 1 or 2?") |
 | Sentences that ask for nothing ([H53](failures.md#h53-a-sentence-that-was-no-request)) | refused: a sentence must clearly ask for a fetch |
+
+## Revision 3 (proposed)
+
+It changes only how sentences are read ([H54](failures.md#h54-words-nobody-looked-at)): every word must have a job, or the sentence is refused. Requests, plans, error codes and all 100 shared cases stay the same, so nothing changes in the robot's code. It counts once Rishi has approved it.
