@@ -1,0 +1,123 @@
+{
+ "gate": "J2",
+ "commit": "c413284",
+ "command": [
+  "scripts/planner_gate.py",
+  "--url",
+  "http://127.0.0.1:8011",
+  "--key",
+  "fd579bb526a1ffdb1a2f07e4fb7595241813de3a",
+  "--stage",
+  "3",
+  "--first",
+  "153000",
+  "--exclude",
+  "plan_cases_v3_dev.jsonl",
+  "--exclude",
+  "own_sentences.txt",
+  "--out",
+  "j2_stage3.json"
+ ],
+ "whole": true,
+ "conditions": [
+  {
+   "name": "shared cases over HTTP",
+   "seeds": [
+    0,
+    99
+   ],
+   "of": 100,
+   "runs": 100,
+   "failures": [],
+   "numbers": {
+    "planner ms": {
+     "mean": 2.599,
+     "min": 0.988,
+     "max": 7.843,
+     "sum": 259.9,
+     "n": 100
+    }
+   }
+  },
+  {
+   "name": "fetches, new sentences",
+   "seeds": [
+    153000,
+    154199
+   ],
+   "of": 1200,
+   "runs": 1200,
+   "failures": [],
+   "numbers": {
+    "planner ms": {
+     "mean": 3.625,
+     "min": 2.325,
+     "max": 20.882,
+     "sum": 4349.7,
+     "n": 1200
+    },
+    "slot mm": {
+     "mean": 4.368,
+     "min": 0.069,
+     "max": 14.721,
+     "sum": 5241.5,
+     "n": 1200
+    },
+    "s": {
+     "mean": 82.062,
+     "min": 56.02,
+     "max": 107.04,
+     "sum": 98474.1,
+     "n": 1200
+    },
+    "estimate off mm": {
+     "mean": 50.257,
+     "min": 24.087,
+     "max": 145.096,
+     "sum": 60308.1,
+     "n": 1200
+    },
+    "off deg": {
+     "mean": 2.051,
+     "min": 1.021,
+     "max": 3.479,
+     "sum": 2461.3,
+     "n": 1200
+    },
+    "blind m": {
+     "mean": 2.56,
+     "min": 1.494,
+     "max": 4.481,
+     "sum": 3072.5,
+     "n": 1200
+    },
+    "of its claim": {
+     "mean": 0.523,
+     "min": 0.372,
+     "max": 0.882,
+     "sum": 628.1,
+     "n": 1200
+    }
+   }
+  },
+  {
+   "name": "refusals, new sentences",
+   "seeds": [
+    154200,
+    154343
+   ],
+   "of": 144,
+   "runs": 144,
+   "failures": [],
+   "numbers": {
+    "planner ms": {
+     "mean": 3.004,
+     "min": 1.968,
+     "max": 9.095,
+     "sum": 432.5,
+     "n": 144
+    }
+   }
+  }
+ ]
+}

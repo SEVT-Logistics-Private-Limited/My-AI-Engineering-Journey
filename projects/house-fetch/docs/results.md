@@ -14,10 +14,10 @@ Every release gate as measured, on the seeds the plan sets aside for it. A run c
   | Web demo | `9daa2e5` | 145000 | 9 of 10 visitors cut off | the test's own mistake: [H52](failures.md#h52-visitors-that-never-pinged) |
 
 - **Stages 1, 2 and 3 had passed before.** All 19,944 runs were right on each of four earlier commits, on seeds of their own: `694598a`, `52cee02`, `ef9bcb2` and `877e6c7`. Practice runs, studies and failed gates then found more to fix ([H38](failures.md) to H52), so everything was repeated on the final code with fresh seeds. The tables show that last pass.
-- **Three commits.** The stage gates and the rehearsal ran on `460df3a`. After it only `manual.py` changed ([H51](failures.md#h51-a-twisted-hand-that-could-not-fold)), which they never load, so only the runs by hand and the takeovers were repeated, on `9daa2e5`. The web demo ran on `56194ff`, where only its own test script is different.
+- **Four commits.** The stage gates ran on `460df3a`. After it only `manual.py` changed ([H51](failures.md#h51-a-twisted-hand-that-could-not-fold)), which they never load, so only the runs by hand and the takeovers were repeated, on `9daa2e5`. The web demo ran on `56194ff`, where only its own test script is different. The joint test ran on `c413284`: since `56194ff` only the reading of sentences and the link to the planner changed.
 - **Where:** on GitHub's machines, the longer gates split into shares that run side by side. `scripts/merge_gate.py` puts the shares together and refuses if one is missing, doubled or from another version.
 - **What 0 failures in 300 says:** with 95% confidence fewer than 1 run in 100 fails. 0 in 3,000: fewer than 1 in 1,000.
-- **Simulation only.** Nothing here was measured on a real robot, and every sentence was read by the reference planner, not yet by the planner service.
+- **Simulation only.** Nothing here was measured on a real robot. Only in the joint test (J2) did the planner service read the sentences; everywhere else the robot's own copy of the rules did.
 
 ## Summary
 
@@ -29,7 +29,7 @@ Every release gate as measured, on the seeds the plan sets aside for it. A run c
 | Gate M: three scripted people at the controls, 300 sessions in each stage | **900/900** |
 | Gate R9: recordings that replay exactly, and takeovers | **600/600** |
 | Web demo: 10 visitors at once | **300/300** |
-| Rehearsal of the joint test with the reference planner | **1,407/1,407** |
+| Joint test with the released planner, in Stage 1 and again in Stage 3 | **2,888/2,888** |
 
 ## Stage 1: one table in each room
 
@@ -159,35 +159,22 @@ Ten visitors at once against the container from `deploy/`, limited to what it wo
 | Another colour | 21/21 | 146000–146000 | 65 s (most 76) |
 | Fetched | 248/248 | 146000–146000 | 80 s (most 107) |
 
-## The joint test, rehearsed
+## The joint test with the planner (J2)
 
-`planner_gate.py` is the test we run with the planner service (J2). Here it ran against the reference planner over HTTP, so it checks the robot and the test itself, not the service. It used the draft of Plan Spec v3 with 63 shared cases; the approved spec has 100 and reads sentences more strictly ([H53](failures.md#h53-a-sentence-that-was-no-request)), so J2 runs everything again.
+The released planner `planner-v3.0.0` of `Robot_Brain_project`, started from a fresh copy of commit `fd579bb`, turns sentences into plans over HTTP; the robot carries them out. The sentences are made from the release's commit, so nobody could tune on them. A fetch counts only if the plan came from the service and the right block lies on the table in the hall. The plan asks for J2 after Stage 1 and once more on the final robot, Stage 3.
 
-`python scripts/planner_gate.py --rehearse --stop` · commit `460df3a` · [data](gates/j2.json)
+`python scripts/planner_gate.py --url <address> --key fd579bb… --stage <1 or 3> --first <seed>` · commit `c413284` · data: [Stage 1](gates/j2_stage1.json), [Stage 3](gates/j2_stage3.json)
 
-| Test | Passed | Seeds | Average (and most) |
-|---|---|---|---|
-| Shared cases over HTTP | 63/63 | 0–62 |  |
-| Fetches, new sentences | 1,200/1,200 | 40000–41199 | 0.6 mm from the middle of the slot (most 1.8), 71 s (most 92) |
-| Refusals, new sentences | 144/144 | 41200–41343 |  |
-
-### Practice with the planner service
-
-The same test against the new planner service of `Robot_Brain_project` itself, started from a fresh copy. It is practice: the real J2 runs after the release, with sentences made from the release's commit.
-
-`python scripts/planner_gate.py --url <address> --key <commit> --stage <1 or 3> --first <seed>` · robot code of commit `2abfd10` · data: [Stage 1](gates/j2_practice_stage1.json), [Stage 3](gates/j2_practice_stage3.json)
-
-| Test | Stage 1 (seeds from 46000) | Stage 3 (seeds from 30000) |
+| Test | Stage 1 (seeds from 111000) | Stage 3 (seeds from 153000) |
 |---|---|---|
 | Shared cases over HTTP | 100/100 | 100/100 |
 | Fetches, new sentences | 1,200/1,200 | 1,200/1,200 |
 | Refusals, new sentences | 144/144 | 144/144 |
-| Planner's answer to a fetch, on average (most) | 4 ms (15) | 8 ms (53) |
-| Block from the middle of the slot, on average (most) | 0.6 mm (1.7) | 4.5 mm (14.9) |
+| Planner's answer to a fetch, on average (most) | 3 ms (8) | 4 ms (21) |
+| Block from the middle of the slot, on average (most) | 0.6 mm (1.8) | 4.4 mm (14.7) |
 | One fetch, on average (most) | 71 s (92) | 82 s (107) |
 
-- **Stage 1** ran with the planner of commit `9340796`. The version proposed for the release has the same code.
-- **Stage 3** ran with an earlier one of the same night (`e5d32ef`). Only the reading of unusual sentences changed after it. The real J2 runs both stages again.
+**Before it, on other seeds:** a rehearsal with the reference planner ([1,407/1,407](gates/j2.json)) and a night of practice with the new service ([Stage 1](gates/j2_practice_stage1.json), [Stage 3](gates/j2_practice_stage3.json): 2,888/2,888).
 
 ## Studies
 

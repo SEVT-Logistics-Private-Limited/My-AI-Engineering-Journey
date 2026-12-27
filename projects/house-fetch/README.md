@@ -14,7 +14,7 @@ It runs in a physics simulator (MuJoCo) on a normal computer, without a graphics
 - **Searches.** In Stage 3 it looks at every surface of the room, and it no longer knows exactly where it is: its wheels slip, and it corrects itself with markers on the floor.
 - **Can be driven by hand** with a keyboard, a phone or a gamepad. The robot brakes before walls whatever you press.
 - **Stops safely and says why.** Speed, touch and workspace limits are checked in code on every 20 ms step.
-- **Is ready for the planner.** A planner service turns sentences into plans; the robot checks every plan before it moves. Until its first release, the reference planner of the approved spec stands in.
+- **Works with the planner service.** The service turns sentences into plans; the robot checks every plan before it moves. If no answer comes within 5 seconds, the robot reads the sentence with its own copy of the rules.
 
 ## Results
 
@@ -25,8 +25,9 @@ It runs in a physics simulator (MuJoCo) on a normal computer, without a graphics
 | Stage 3: search the room, with wheels that slip | **5,700/5,700** |
 | Driving by hand, then a typed command | **900/900** |
 | Web demo, 10 visitors at once, a robot each | **300/300** |
+| Joint test with the released planner service, in Stage 1 and in Stage 3 | **2,888/2,888** |
 
-Each stage ends with 3,000 mixed commands in a row. The sentences were read by the reference planner; the joint test with the planner service comes next. [All results](docs/results.md).
+Each stage ends with 3,000 mixed commands in a row. [All results](docs/results.md).
 
 ## Try it
 
