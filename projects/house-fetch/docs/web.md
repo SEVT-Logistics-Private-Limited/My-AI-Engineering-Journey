@@ -74,3 +74,10 @@ BUDGET_AMOUNT=10 BUDGET_EMAIL=<your address> deploy/deploy_house.sh budget
 ```
 
 It scales to zero when nobody is there. `deploy/lock.sh` regenerates the hash-locked package list.
+
+**Another planner.** Without a planner address the robot's own rules read the sentences. This lets the app `planner-house` of the same Azure environment read them, and
+waits until House Fetch reaches it. The same command with an empty `PLANNER_URL` goes back to the rules:
+
+```bash
+PLANNER_URL=http://planner-house deploy/deploy_house.sh planner
+```
