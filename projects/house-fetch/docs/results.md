@@ -186,7 +186,7 @@ The same test against the new planner service of `Robot_Brain_project` itself, s
 | Block from the middle of the slot, on average (most) | 0.6 mm (1.7) | 4.5 mm (14.9) |
 | One fetch, on average (most) | 71 s (92) | 82 s (107) |
 
-- **Stage 1** ran with the planner of commit `9340796`, the version proposed for the release.
+- **Stage 1** ran with the planner of commit `9340796`. The version proposed for the release has the same code.
 - **Stage 3** ran with an earlier one of the same night (`e5d32ef`). Only the reading of unusual sentences changed after it. The real J2 runs both stages again.
 
 ## Studies
