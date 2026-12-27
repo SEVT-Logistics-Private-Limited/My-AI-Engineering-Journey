@@ -175,19 +175,19 @@ Ten visitors at once against the container from `deploy/`, limited to what it wo
 
 The same test against the new planner service of `Robot_Brain_project` itself, started from a fresh copy. It is practice: the real J2 runs after the release, with sentences made from the release's commit.
 
-`python scripts/planner_gate.py --url <address> --key <commit> --stage <1 or 3> --first <seed>` · robot at commit `2abfd10` · data: [Stage 1](gates/j2_practice_stage1.json), [Stage 3](gates/j2_practice_stage3.json)
+`python scripts/planner_gate.py --url <address> --key <commit> --stage <1 or 3> --first <seed>` · robot code of commit `2abfd10` · data: [Stage 1](gates/j2_practice_stage1.json), [Stage 3](gates/j2_practice_stage3.json)
 
-| Test | Stage 1 (seeds from 42000) | Stage 3 (seeds from 30000) |
+| Test | Stage 1 (seeds from 46000) | Stage 3 (seeds from 30000) |
 |---|---|---|
 | Shared cases over HTTP | 100/100 | 100/100 |
 | Fetches, new sentences | 1,200/1,200 | 1,200/1,200 |
 | Refusals, new sentences | 144/144 | 144/144 |
-| Planner's answer to a fetch, on average (most) | 4 ms (11) | 8 ms (53) |
-| Block from the middle of the slot, on average (most) | 0.6 mm (1.8) | 4.5 mm (14.9) |
+| Planner's answer to a fetch, on average (most) | 4 ms (15) | 8 ms (53) |
+| Block from the middle of the slot, on average (most) | 0.6 mm (1.7) | 4.5 mm (14.9) |
 | One fetch, on average (most) | 71 s (92) | 82 s (107) |
 
-- **Stage 1** ran with the planner of commit `b1a9fda`, the version proposed for the release.
-- **Stage 3** ran with an earlier one of the same evening (`e5d32ef`). Only the reading of unusual sentences changed after it. The real J2 runs both stages again.
+- **Stage 1** ran with the planner of commit `9340796`, the version proposed for the release.
+- **Stage 3** ran with an earlier one of the same night (`e5d32ef`). Only the reading of unusual sentences changed after it. The real J2 runs both stages again.
 
 ## Studies
 

@@ -632,4 +632,4 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
 - **Why the tests missed it:** the shared cases and our own generator use only words that the spec lists.
 - **Fix:** every word must have a job, before and after the request; a word without one is a reason to refuse. Where a block stands ("on the second shelf from
   the top"), the way there and polite forms are read, because people say them. Made in `Robot_Brain_project` (revision 3), copied here.
-- **Test:** there, in CI: all 717 sentences, 1,621 of our own, and 347,361 sentences that must never move the robot. Here: the same 100 shared cases as before.
+- **Test:** there, in CI: all 717 sentences, 1,629 of our own, and 347,581 sentences that must never move the robot. Here: the same 100 shared cases as before.

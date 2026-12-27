@@ -110,7 +110,8 @@ FURNITURE_KINDS = FURNITURE | set("bedside big bottom breakfast center centre co
 WHERE = set("in on at inside under underneath beneath by near beside behind above below against around leftof".split())  # leftof: "to the left of"
 BESIDE = WHERE - {"in", "on", "at", "inside"}
 TOWARDS = set("to into onto towards toward".split())
-UNFINISHED = set("and so with the a an my your our its some i we".split())   # nobody ends a sentence with one of these
+ARTICLES = set("the a an my your our".split())                              # a thing must follow
+UNFINISHED = ARTICLES | set("and so with its some i we".split())            # nobody ends a sentence with one of these
 PREPOSITIONS = WHERE | TOWARDS | {"from", "lying", "for", "of"}               # "lying" stands for "that is in", "which is on", "kept at"
 ADVERBS = set("over back down up out straight directly right".split())
 AT_HOME = {"me", "us", "here", "table", "@HALL@"}                           # the only goals the robot has: "the table" is the drop table
@@ -131,6 +132,7 @@ SAME = [(re.compile(rf"\b(?:{words})\b"), plain) for words, plain in (       # o
     (r"(hi|hey|hello) there(?! (?:is|are|was|were|s|(?:may|might|must|should|could|can|will|would) be|has|have|used to)\b)", r"\1"), (r"dear robot", "robot"), (r"the one (?:that|which) (?:is|s) (red|blue|green)", r"the \1 one"),
     (r"(?:trash|garbage|rubbish|litter) (?:can|bin)", "trash"), (r"either", ""), (r"and (?=(?:many |big )?(?:thanks|thank you)\b)", ""),
     (r"fro|frm|form", "from"), (r"bing|brng|birng|brign", "bring"), (r"pick p", "pick up"), (r"livingroom", "living room"), (r"teh|hte|da|d", "the"),
+    (r"the near(?= (?:left |right )?(?:corner|end|side|wall|edge)\b)", "the"),
     (r"gimme", "give me"), (r"(bring|give|get|fetch|grab|hand|pass) be(?= (?:the|a|my)\b)", r"\1 me"),
     (r"as (?:fast|quick|quickly|soon) as (?:you (?:can|could)|possible)|at once|(?:right|straight) away", ""), (MANNERS, ""),
     (r"(?:and )?(?:thats|(?:that|this|it) (?:is|s|will be|would be)) (?:all|it)(?: for(?: today| me)?| (?:i|we) (?:need|want)(?:ed)?)?(?= thank| robot|$)", ""),
@@ -158,11 +160,12 @@ SAME = [(re.compile(rf"\b(?:{words})\b"), plain) for words, plain in (       # o
     (r"let s|lets|let us", ""),                                    # "let's go get my block": people say it to the robot
     # where the block stands. "leftof" is "to the left of": with some verbs it says where the block is to go, so it keeps its own word
     (r"(left|right) hand|(counter|desk|cabinet|cupboard|fridge|shelf) top", r"\1\2"),
+    (r"to (?:the|your|my) (?:(?:far|farthest|furthest|very|extreme) )?(?=(?:left|right)\b(?!(?: \w+)? of\b))", "to the "),
     (r"(?<!the )(?<!your )(?<!my )(?:directly|right|straight|slightly|exactly|all the way) (?=(?:in|on|at|inside|under|underneath|beneath|below|above|over|"
      r"behind|beside|by|near|next to|close to|closest|nearest|across|opposite|outside|in front of|against|between|to|into|from|left of|right of)\b)", ""),
     (rf"(?:{_IS} (?:{_LIES} )?|{_LIES} )(?:the )?(?:highest|lowest)(?! (?:to|from|by|on|at)\b)", ""),
     (rf"(?:{_IS} (?:{_LIES} )?)?(?:attached|fixed|stuck|taped|pinned|glued|tied) (?:to|on|onto)", "lying on"),
-    (r"(?:closest|nearest|furthest|farthest|lowest|highest)(?: away)? (?:to|from|by|on|at)|"
+    (r"(?:the )?(?:closest|nearest|furthest|farthest|lowest|highest)(?: away)? (?:to|from|by|on|at)|"
      r"(?<!the )(?:closest|nearest|furthest|farthest)(?= (?:the|a|an|my|our|your|his|her|bedroom (?:\d|one|two))\b)", "near"),
     (rf"{_IS} (?:closer|nearer|further|farther)(?: away)? (?:to|from)", "lying near"), (r"(?:further|farther|(?:further |farther )?away) from", "to near"),
     (r"(?:closer|nearer) to(?! (?:me|us)\b)", "leftof"),            # "take the block closer to the window": the one there, or take it there?
@@ -681,6 +684,9 @@ def breaks_off(words):
             last in ("in", "by") and before[:1] in ("@", "#")):                                     # not "bring it in", "come by"
         return True
     for i, w in enumerate(words):
+        thing = w in ARTICLES or w in DETERMINERS and words[max(i - 1, 0)] in ("and", "or", "with")      # one must follow
+        if thing and (i + 1 == len(words) or words[i + 1] in PREPOSITIONS):                              # "... to the near the window", "... and one"
+            return True
         j = i + 1
         while w in PREPOSITIONS and j < len(words) and words[j] in DETERMINERS | DESCRIPTIONS | set(COLOURS):
             j += 1
