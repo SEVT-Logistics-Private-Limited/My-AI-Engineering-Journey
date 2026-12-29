@@ -6,6 +6,8 @@
 
 <img src="assets/house-fetch-demo.gif" width="800" alt="The House Fetch page, playing in a loop: a white robot with one arm stands in the hall of a house. Bring the blue block from the kitchen is typed; the robot drives through the door, picks the blue block up from a table, drives back and puts it on the table in the hall while six steps are ticked off. Make me a cup of tea is refused and nothing moves. Then it fetches the green block from the bed in bedroom 1">
 
+**[Try the live demo](https://house-fetch.yellowsea-1b2af215.centralindia.azurecontainerapps.io/)**: no sign-in, a robot of your own. After a quiet spell the first visitor waits while the server starts.
+
 It runs in a physics simulator (MuJoCo) on a normal computer, without a graphics card. It has not run on a real robot.
 
 ## What it does
@@ -58,7 +60,7 @@ On a Linux server without a screen, set `MUJOCO_GL=egl` first.
 | [Plan](docs/PLAN.md) and [roadmap](ROADMAP.md) | what is built, in which order, and what each step must pass |
 | [Design](docs/design.md) | how it works |
 | [Results](docs/results.md) and [failures](docs/failures.md) | every test as measured; every problem, its cause and its fix |
-| [The page](docs/web.md) | settings, keys, Azure (prepared, not deployed) |
+| [The page](docs/web.md) | settings, keys, the live demo on Azure |
 | [Joining the planner](docs/joint_test.md) | what the planner must offer, and the joint test |
 | [Recording and takeover](docs/data.md) | datasets in the LeRobot layout, exact replay |
 
