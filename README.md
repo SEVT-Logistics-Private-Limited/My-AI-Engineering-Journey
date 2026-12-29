@@ -2,7 +2,7 @@
 
 # My AI Engineering Journey
 
-**AI engineering from first principles to working systems: 34 engineering notes with runnable examples, two robot simulations live on Azure, and a Telugu voice assistant in production.**
+**AI engineering from first principles to working systems: 34 engineering notes with runnable examples, three robot simulations live on Azure, and a Telugu voice assistant in production.**
 
 By **Rishi Sasanala** · Yodha AI, SEVT Logistics Private Limited
 
@@ -19,7 +19,7 @@ By **Rishi Sasanala** · Yodha AI, SEVT Logistics Private Limited
 |---|---|---|---|
 | **[Vision-RL Pick-and-Place](#vision-rl-pick-and-place)** | A robot arm that sees a cube, picks it up with a policy learned by reinforcement learning, and follows typed instructions planned by a 551M-parameter Transformer | Live simulation on Azure | [Live demo](https://teleop.yellowsea-1b2af215.centralindia.azurecontainerapps.io/), no sign-in |
 | **[Pick & Place ABCD](#pick--place-abcd)** | Tell a robot arm in plain words which of four stations to move a block to, or drive it by hand: it finds, picks, swings and places it | Live simulation on Azure | [Live demo](https://abcd.yellowsea-1b2af215.centralindia.azurecontainerapps.io/), no sign-in |
-| **[House Fetch](#house-fetch)** | Type "bring the red block from the kitchen": a robot on wheels drives there, finds the block and brings it back. Or drive it by hand | Simulation, runs on your computer | [How to run it](projects/house-fetch/README.md#try-it) |
+| **[House Fetch](#house-fetch)** | Type "bring the red block from the kitchen": a robot on wheels drives there, finds the block and brings it back. Or drive it by hand | Live simulation on Azure | [Live demo](https://house-fetch.yellowsea-1b2af215.centralindia.azurecontainerapps.io/), no sign-in |
 | **[Yodha](#yodha-telugu-voice-ai-assistant)** | A Telugu voice assistant that answers vehicle questions out loud | In production on Azure | [Open](https://telugu-voice-app.gentletree-f4002f64.southindia.azurecontainerapps.io/assistant), sign-in required |
 | **[Engineering notes](#engineering-notes)** | 34 short pages from CPUs to Transformers, each with a diagram and a runnable Python example | 34 of 34 written, every example run in CI | [Start reading](docs/01-cpu.md) |
 
@@ -101,11 +101,10 @@ PyBullet · NumPy · OpenCV · FastAPI · WebSockets · three.js · JSON Schema 
 
 - **One robot body for everything:** typed commands and driving by hand use the same skills and the same safety limits, checked in code 50 times a second.
 - **Knows where it is:** wheels slip, so it corrects itself with markers on the floor and keeps more distance when unsure.
-- **Next:** an online demo, once its cost is approved.
 
-[Write-up](projects/house-fetch/README.md) · [Results](projects/house-fetch/docs/results.md) · [Design](projects/house-fetch/docs/design.md) · [Code](projects/house-fetch)
+**[Try the live demo](https://house-fetch.yellowsea-1b2af215.centralindia.azurecontainerapps.io/)** · [Write-up](projects/house-fetch/README.md) · [Results](projects/house-fetch/docs/results.md) · [Design](projects/house-fetch/docs/design.md) · [Code](projects/house-fetch)
 
-MuJoCo · mink · OpenCV · FastAPI · WebSockets · three.js · JSON Schema · LeRobot format · Docker
+MuJoCo · mink · OpenCV · FastAPI · WebSockets · three.js · JSON Schema · LeRobot format · Docker · Azure Container Apps
 
 *All three robots are research prototypes: simulation only, not yet run on a physical robot.*
 

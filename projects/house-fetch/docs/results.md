@@ -159,6 +159,23 @@ Ten visitors at once against the container from `deploy/`, limited to what it wo
 | Another colour | 21/21 | 146000–146000 | 65 s (most 76) |
 | Fetched | 248/248 | 146000–146000 | 80 s (most 107) |
 
+## The live demo
+
+Measured on 29 December 2026 against https://house-fetch.yellowsea-1b2af215.centralindia.azurecontainerapps.io/ (4 processors, 8 GB, Stage 3, commit `f9cbb09`), with 2 visitors sending commands and up to 3 more pages open. A short check that the live app does what the container did, not a new gate.
+
+`python scripts/demo_gate.py --url https://house-fetch.yellowsea-1b2af215.centralindia.azurecontainerapps.io --pages 2 --commands 12 --first 146001`
+
+| Test | Result |
+|---|---|
+| Refused | 3/3 |
+| Fetched | 9/9, 74 s on average (most 105) |
+| The same command typed in a real browser, laptop and phone size | 2/2, no error on the page |
+| Page opened until the robot is ready, app already running | 7 to 8 s in the test browsers, 2.5 s without drawing |
+| Positions sent while the robot moves | 24.5 per second, 99% of them within 68 ms of the last |
+| Driving by keyboard: key pressed until the robot is seen moving | 351 to 437 ms (6 keys), of which about 240 ms is the way to the server and back from the test machine |
+
+Not measured: the wait when the app has to start first, and ten visitors at once on Azure itself.
+
 ## The joint test with the planner (J2)
 
 The released planner `planner-v3.0.0` of `Robot_Brain_project`, started from a fresh copy of commit `fd579bb`, turns sentences into plans over HTTP; the robot carries them out. The sentences are made from the release's commit, so nobody could tune on them. A fetch counts only if the plan came from the service and the right block lies on the table in the hall. The plan asks for J2 after Stage 1 and once more on the final robot, Stage 3.
