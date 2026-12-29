@@ -633,3 +633,12 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
 - **Fix:** every word must have a job, before and after the request; a word without one is a reason to refuse. Where a block stands ("on the second shelf from
   the top"), the way there and polite forms are read, because people say them. Made in `Robot_Brain_project` (revision 3), copied here.
 - **Test:** there, in CI: all 717 sentences, 1,629 of our own, and 347,581 sentences that must never move the robot. Here: the same 100 shared cases as before.
+
+## H55: one failure that looked like two
+
+- **What:** a rehearsal of the Azure setup, two containers side by side with a stand-in planner that knows only the shared cases (28 December 2026): after a
+  command that was refused at once, `demo_gate.py` reported "no 'world' within 20 s" and that page was over. Its other commands were never sent.
+- **Why:** after a failure the script presses Reset at once. The server takes one command or reset in 2 s, so it answered "One moment, please" and set up no new
+  house. Until then every failure had come late in a long command, so it never happened.
+- **Fix:** the script waits those 2 s before every Reset. The server did what it should.
+- **Test:** `test_web.py::test_the_scripted_visitor_goes_on_after_a_quick_failure`.

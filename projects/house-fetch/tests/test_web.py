@@ -399,13 +399,19 @@ def test_files_and_headers(fake):
         assert all(f.is_file() for f in page_files().values())
 
 
+def demo_gate():
+    """The script that visits the page like people do."""
+    spec = importlib.util.spec_from_file_location("demo_gate", server.PROJECT / "scripts" / "demo_gate.py")
+    gate = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gate)
+    return gate
+
+
 @pytest.mark.timeout(120)
 def test_the_scripted_visitor_pings_like_the_page(monkeypatch):
     """The server closes a page it has not heard from for 60 s. The demo gate's visitors never pinged: they were cut off in the
     middle of a longer command (H52)."""
-    spec = importlib.util.spec_from_file_location("demo_gate", server.PROJECT / "scripts" / "demo_gate.py")
-    gate = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(gate)
+    gate = demo_gate()
     page = (server.WEB / "app.js").read_text(encoding="utf-8")
     assert gate.PING_S == int(re.search(r"PING_MS = (\d+)", page)[1]) / 1000 <= server.SILENT_S / 2
 
@@ -434,6 +440,51 @@ def test_the_scripted_visitor_pings_like_the_page(monkeypatch):
     with pytest.raises(TimeoutError):
         asyncio.run(asyncio.wait_for(gate.Gate(1, 0).visitor("ws://nowhere", None, 0), 0.5))
     assert Mute.said[0] == "hello" and Mute.said.count("ping") > 5
+
+
+@pytest.mark.timeout(120)
+def test_the_scripted_visitor_goes_on_after_a_quick_failure(monkeypatch):
+    """The server takes one command or reset in 2 s. After a command that failed at once the demo gate pressed Reset too soon, got no
+    new house and gave up: one failure looked like two, and that page's other commands were never sent (H55)."""
+    gate, gap = demo_gate(), 0.2
+    assert gate.GAP_S > server.COMMAND_GAP_S
+    monkeypatch.setattr(gate, "GAP_S", gap * gate.GAP_S / server.COMMAND_GAP_S)
+    monkeypatch.setattr(gate.limits, "COMMAND_MAX_S", 0)
+    house = {"rooms": {r: [0, 0, 1, 1] for r in gate.ROOMS}, "blocks": [], "slots": []}
+    refused = {"kind": "refused", "code": "UNKNOWN", "label": "plan", "message": "no", "planner": "service", "seconds": 0.0}
+
+    class Strict:
+        """A server that refuses every command at once, for no reason the gate knows, and keeps to its pause."""
+
+        def __init__(self):
+            self.answers, self.last = asyncio.Queue(), 0.0
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_):
+            pass
+
+        async def send(self, text):
+            kind, now = json.loads(text)["type"], time.monotonic()
+            answers = {"hello": ("scene", "status", "ready"), "reset": ("world",), "instruct": ("result",)}.get(kind, ())
+            if kind in ("reset", "instruct"):
+                answers, self.last = (("error",), self.last) if now - self.last < gap else (answers, now)
+            for answer in answers:
+                self.answers.put_nowait({**house, **refused, "type": answer})
+
+        def __aiter__(self):
+            return self
+
+        async def __anext__(self):
+            await asyncio.sleep(0.002)
+            return json.dumps({"type": "state", "blocks": []} if self.answers.empty() else self.answers.get_nowait())
+
+    monkeypatch.setattr(gate.websockets, "connect", lambda *_, **__: Strict())
+    visits = gate.Gate(7, 0)
+    asyncio.run(gate.everyone(visits, "http://nowhere", None, 1))
+    assert visits.done == 7 and "page ended" not in visits.results
+    assert not any(r.ok for results in visits.results.values() for r in results)
 
 
 def test_a_real_robot_behind_the_server():

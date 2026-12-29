@@ -10,7 +10,7 @@
 #   deploy/deploy_house.sh status | url | logs | delete-app
 #   deploy/deploy_house.sh public             # no token: anyone with the plain link can use it (scales to zero when idle)
 #   deploy/deploy_house.sh rotate-token       # token mode with a new link; old links stop working (also undoes public)
-#   PLANNER_URL=https://... deploy/deploy_house.sh planner     # ask this Plan Spec v3 planner; empty: the built-in rules
+#   PLANNER_URL=http://planner-house deploy/deploy_house.sh planner     # ask this Plan Spec v3 planner; empty: the built-in rules
 #   MIN_REPLICAS=1 deploy/deploy_house.sh scale       # keep it warm while demoing (0 again: scales to zero)
 #   deploy/deploy_house.sh stage <empty dir>          # only assemble the build context (local Docker tests)
 #
@@ -118,19 +118,34 @@ cmd_update() {
   cmd_status
 }
 
+# The version of the planner House Fetch gets answers from. The app itself is asked: nothing outside its Azure environment can reach planner-house.
+planner_version() {
+  curl -fsS --max-time 10 "https://$(fqdn)/healthz" 2>/dev/null | python3 -c "
+import json, sys
+planner = json.load(sys.stdin)['planner']
+sys.exit(print(planner['version']) if planner['mode'] == 'service' and planner['healthy'] else 1)" 2>/dev/null
+}
 cmd_planner() {
   preflight
-  local url="${PLANNER_URL:-}"
-  if [[ -n "$url" ]]; then
-    [[ "$url" == https://* ]] || die "PLANNER_URL starts with https://"
-    curl -fsS --max-time 120 "$url/healthz" | python3 -c "import json, sys; sys.exit(json.load(sys.stdin).get('spec_version') != '3')" \
-      || die "$url/healthz does not answer as a Plan Spec v3 planner"
-    say "sentences go to $url; if it does not answer within 5 seconds the built-in rules do"
-    az containerapp update -n "$APP" -g "$RG" --set-env-vars "PLANNER_URL=$url" -o none
-  else
+  local url="${PLANNER_URL:-}" version
+  if [[ -z "$url" ]]; then
     say "sentences are read by the built-in rules"
     az containerapp update -n "$APP" -g "$RG" --remove-env-vars PLANNER_URL -o none
+    return
   fi
+  # Without encryption only to a neighbour, whose name has no dots: never over the internet.
+  [[ "$url" =~ ^(https://[A-Za-z0-9.-]+|http://[a-z0-9-]+)$ ]] || die "PLANNER_URL is http://<an app of the same environment>, like http://planner-house, or https://<address>"
+  say "sentences go to $url; if it does not answer within 5 seconds the built-in rules do"
+  az containerapp update -n "$APP" -g "$RG" --set-env-vars "PLANNER_URL=$url" -o none
+  say "waiting until House Fetch reaches it. The planner may have to start first: up to 5 minutes"
+  for _ in $(seq 1 60); do
+    if version="$(planner_version)"; then
+      say "House Fetch now asks $version"
+      return
+    fi
+    sleep 5
+  done
+  die "House Fetch does not reach $url, so the built-in rules answer. '$0 planner' without PLANNER_URL goes back to them for good"
 }
 
 cmd_budget() {

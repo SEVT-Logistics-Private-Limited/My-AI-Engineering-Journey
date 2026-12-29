@@ -71,6 +71,11 @@ class Page:
         await self.until("state", self.beats["state"], 5)
         return got
 
+    async def reset(self) -> None:
+        """A new house. Never right after a command: the server would only say "one moment", also when that command failed at once (H55)."""
+        await asyncio.sleep(GAP_S)
+        await self.ask("world", 20, "reset")
+
     def in_room(self, room: str) -> str | None:
         """The block that is really in a room."""
         x0, y0, x1, y1 = self.last["scene"]["rooms"][room]
@@ -140,7 +145,7 @@ class Gate:
                 await page.until("ready", 0, 180)
                 await asyncio.sleep(GAP_S * number / 10)
                 while self.left > 0:
-                    await page.ask("world", 20, "reset")
+                    await page.reset()
                     for room in self.random.sample(ROOMS, 3):
                         delivered = False
                         while self.left > 0 and not delivered:
@@ -160,7 +165,7 @@ class Gate:
             out, why, numbers = {"label": "connection"}, f"{type(e).__name__}: {e}", {}
         self.note(want["what"], out["label"] if why else "", f"{text!r}: {why}" if why else "", numbers)
         if why:
-            await page.ask("world", 20, "reset")
+            await page.reset()
         elif self.done % 25 == 0:
             print(f"  {self.done} commands", flush=True)
         return want["what"] == "fetched"
