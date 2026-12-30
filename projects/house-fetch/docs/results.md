@@ -149,7 +149,7 @@ Three scripted people use the same controls as the page: a careful one fetches a
 | Wandering person | 100/100 | 462001–462299 | 141 s at the controls (most 178), never closer than 25 mm |
 | Abusive person | 100/100 | 462002–462299 | 65 s at the controls (most 82), never closer than 29 mm, 800 forbidden requests, all refused |
 
-**In a real browser:** three full runs of `scripts/browser_drive_check.cjs` on a laptop, a phone and with a gamepad: 270 of 270 checks passed (on `460df3a`).
+**In a real browser:** three full runs of `scripts/browser_drive_check.cjs` on a laptop, a phone and with a gamepad: 270 of 270 checks passed (on `e443a94`).
 
 ## Recording and takeover
 
