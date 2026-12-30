@@ -51,7 +51,7 @@ Every fixed failure and its cause: [House Fetch](projects/house-fetch/docs/failu
 
 **Can wait:**
 
-- The dependency updates [#104](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/pull/104), [#135](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/pull/135) and [#136](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/pull/136). The user has not decided about them, so don't merge them.
+- The dependency updates [#104](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/pull/104), [#135](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/pull/135) and [#146](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/pull/146). The user has not decided about them, so don't merge them.
 - The "Go to" buttons of House Fetch answer after up to 0.8 s, because the robot plans the whole way first ([H65](projects/house-fetch/docs/failures.md#h65-silence-taken-for-the-end-of-a-drive)). An earlier answer would mean all tests by hand again. The user has not decided.
 - GitHub's security notice about KaTeX (low). It is a part of the tool that checks our diagrams on GitHub, not of any live page. The fix needs a new major version of Mermaid there.
 
