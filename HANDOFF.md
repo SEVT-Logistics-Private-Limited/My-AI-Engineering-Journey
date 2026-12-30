@@ -2,7 +2,7 @@
 
 One page for whoever goes on with the work: a new chat, or a person. It says what is true **now**. Results and history are in the linked pages.
 
-**Updated:** 30 December 2026, 14:45 (India)
+**Updated:** 30 December 2026, 15:03 (India)
 
 ## 1. Goal
 
@@ -13,7 +13,7 @@ One page for whoever goes on with the work: a new chat, or a person. It says wha
 | Work | State |
 |---|---|
 | **House Fetch, the robot** | Finished in simulation, every gate at 100% ([results](projects/house-fetch/docs/results.md)). [Online](https://house-fetch.yellowsea-1b2af215.centralindia.azurecontainerapps.io/) since 29 December 2026, with the rules |
-| **House Fetch, the trained planner** | Passed all eight release checks in round 5, but **not the joint test with the robot (J3): 2 failures in 1,444 runs**. It refused two good sentences because it was not sure enough. The user decides how to go on (section 6) |
+| **House Fetch, the trained planner** | Passed all eight release checks in round 5. **The joint test with the robot (J3) failed first: 2 of 1,444 runs.** The user then decided for a safety net: what the model is less than 90% sure of, the rules read. It is built, and **J3 is run again from 0** |
 | **Vision-RL and ABCD** | Finished and online, no known problem open ([Vision-RL](projects/vision-rl-pickplace/README.md), [ABCD](projects/pickplace-abcd/README.md)) |
 | **Yodha** | Online. The search in the vehicle manuals is off there until its storage is attached again ([limits](projects/telugu-voice-assistant/README.md#limits-and-next-steps)) |
 | **Physical AI** | Stage 2 is done. Stage 1 waits for the lead's answers to [six questions](projects/pickplace-abcd/docs/stage1_decision_record.md). Nothing paid starts before them |
@@ -26,7 +26,8 @@ One page for whoever goes on with the work: a new chat, or a person. It says wha
 
 ## 4. What changed last
 
-- **30 December:** the trained planner passed every release check, and the user uploaded it to Hugging Face (tag `v3`). It runs on Azure as `planner-house`, **not connected to House Fetch**. The joint test J3 found 2 failures. Also new: this page, the setup for Matt Pocock's skills ([how](docs/agents/issue-tracker.md)) and three rules for writing code ([rules](CLAUDE.md#before-writing-code)).
+- **30 December, afternoon:** the safety net of the planner, after J3 had found 2 failures ([cause](projects/house-fetch/docs/failures.md#h56-read-right-but-not-sure-enough)).
+- **30 December:** the trained planner passed every release check, and the user uploaded it to Hugging Face (tag `v3`). It runs on Azure as `planner-house`, still without the safety net, and is **not connected to House Fetch**. Also new: this page, the setup for Matt Pocock's skills ([how](docs/agents/issue-tracker.md)) and three rules for writing code ([rules](CLAUDE.md#before-writing-code)).
 - **29 December:** House Fetch went online, 12 of 12 commands worked there ([#140](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/pull/140)). It can ask a planner that only its neighbours on Azure can reach ([#139](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/pull/139)).
 - **27 December:** the joint test with the planner that reads with rules passed, 2,888 of 2,888 ([#138](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/pull/138)).
 
@@ -41,14 +42,10 @@ Every fixed failure and its cause: [House Fetch](projects/house-fetch/docs/failu
 
 ## 6. What comes next
 
-1. **The user decides how the planner gets past J3.** Nothing is built before that:
-   - **A safety net (recommended):** the model reads, and when it is less than 90% sure, the rules read. No training. Checked on paper: all 1,344 sentences of J3 would have been right, and 697 instead of 677 of the 717 sentences of people.
-   - **Another round on Colab:** 4 to 5 hours, without a guarantee.
-   - **House Fetch stays with the rules.** It is online with them and works.
-2. **After a change: J3 again from 0,** with a new release commit and new sentences: 100 shared cases, 1,200 fetches, 144 refusals ([how](projects/house-fetch/docs/joint_test.md)). A single failure stops the release.
-3. **When J3 has passed, the user updates `planner-house` on Azure and connects House Fetch to it.** Say first, again, how the planner reads sentences of real people.
-4. **You test it online** and update the pages of House Fetch. Merge with the user's OK.
-5. **The grocery-store robot,** when its plan is there. A good moment for a fresh chat.
+1. **J3 again from 0** with the safety net, new sentences and new seeds: 100 shared cases, 1,200 fetches, 144 refusals ([how](projects/house-fetch/docs/joint_test.md)). The details are in the planner's `HANDOFF.md`. A single failure stops the release: find the cause, then the user decides.
+2. **When J3 has passed, the user updates `planner-house` on Azure and connects House Fetch to it.** Say first, again, how the planner reads sentences of real people: 697 of 717 right, and 1 wrong fetch.
+3. **You test it online** and update the pages of House Fetch. Merge with the user's OK.
+4. **The grocery-store robot,** when its plan is there. A good moment for a fresh chat.
 
 **Can wait:**
 
