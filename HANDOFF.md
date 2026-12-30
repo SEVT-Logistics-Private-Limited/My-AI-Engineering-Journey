@@ -2,7 +2,7 @@
 
 One page for whoever goes on with the work: a new chat, or a person. It says what is true **now**. Results and history are in the linked pages.
 
-**Updated:** 30 December 2026, 11:40 (India)
+**Updated:** 30 December 2026, 13:10 (India)
 
 ## 1. Goal
 
@@ -26,7 +26,7 @@ One page for whoever goes on with the work: a new chat, or a person. It says wha
 
 ## 4. What changed last
 
-- **30 December:** training round 5 started. This page is new.
+- **30 December:** training round 5 started. This page is new. Matt Pocock's skills are set up: tickets are GitHub issues, and each project gets its own glossary ([how](docs/agents/issue-tracker.md)). There are no tickets yet.
 - **29 December:** House Fetch went online, 12 of 12 commands worked there ([#140](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/pull/140)). It can ask a planner that only its neighbours on Azure can reach ([#139](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/pull/139)).
 - **27 December:** the joint test with the planner that reads with rules passed, 2,888 of 2,888 ([#138](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/pull/138)).
 
