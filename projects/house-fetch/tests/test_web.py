@@ -465,8 +465,8 @@ def test_the_scripted_visitor_pings_like_the_page(monkeypatch):
 
 @pytest.mark.timeout(120)
 def test_the_scripted_visitor_goes_on_after_a_quick_failure(monkeypatch):
-    """The server takes one command or reset in 2 s. After a command that failed at once the demo gate pressed Reset too soon, got no
-    new house and gave up: one failure looked like two, and that page's other commands were never sent (H55)."""
+    """The server wants a pause between commands and resets. After a command that failed at once the demo gate pressed Reset too soon,
+    got no new house and gave up: one failure looked like two, and that page's other commands were never sent (H55)."""
     gate, gap = demo_gate(), 0.2
     assert gate.GAP_S > server.COMMAND_GAP_S
     monkeypatch.setattr(gate, "GAP_S", gap * gate.GAP_S / server.COMMAND_GAP_S)

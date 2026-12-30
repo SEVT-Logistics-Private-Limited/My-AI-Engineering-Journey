@@ -43,7 +43,7 @@ class ManualReferee:
     def __init__(self, b: Bench, m: ManualControl):
         self.b, self.m, self.r, self.w = b, m, b.kit.robot, b.kit.world
         self.walls = Map(b.kit.house)
-        self.last_v, self.last_q = np.zeros(3), self.r.q.copy()
+        self.last_v, self.last_q = self.r.velocity.copy(), self.r.q.copy()      # after a trip it may still roll a little (H63)
         self.last_hand = self.r.arm.fk(self.last_q)[0]
         self.held = self.r.carrying
         self.finger = self.r.finger

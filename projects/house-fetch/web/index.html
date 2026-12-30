@@ -48,11 +48,14 @@
           <input id="text" maxlength="200" placeholder="red block from the kitchen" enterkeyhint="send" disabled>
           <button type="submit" class="primary" id="send" disabled>Send</button>
         </div>
-        <p class="why" id="why"></p>
+        <div class="answer">
+          <div role="status"><p class="result" id="result" hidden></p><p class="why" id="why"></p></div>
+          <button type="button" class="second" id="again" title="New blocks in new places" hidden>Reset</button>
+        </div>
         <div class="chips" id="examples">
-          <button type="button" class="chip" data-room="KITCHEN" data-say="bring the block from the kitchen" disabled>From the kitchen</button>
-          <button type="button" class="chip" data-room="BEDROOM_1" data-say="bring the block from bedroom 1" disabled>From bedroom 1</button>
-          <button type="button" class="chip" data-room="BEDROOM_2" data-say="bring the block from bedroom 2" disabled>From bedroom 2</button>
+          <button type="button" class="chip" data-room="KITCHEN" data-say="bring the block from the kitchen" disabled>From the kitchen<small>fetched</small></button>
+          <button type="button" class="chip" data-room="BEDROOM_1" data-say="bring the block from bedroom 1" disabled>From bedroom 1<small>fetched</small></button>
+          <button type="button" class="chip" data-room="BEDROOM_2" data-say="bring the block from bedroom 2" disabled>From bedroom 2<small>fetched</small></button>
         </div>
       </form>
 
@@ -122,7 +125,6 @@
           <li><b>Go to the room</b><small></small></li><li><b>Find the block</b><small></small></li><li><b>Pick it up</b><small></small></li>
           <li><b>Carry it home</b><small></small></li><li><b>Place it</b><small></small></li><li><b>Done</b><small></small></li>
         </ol>
-        <p class="result" id="result" hidden></p>
       </section>
 
       <section class="card" aria-labelledby="table-title">

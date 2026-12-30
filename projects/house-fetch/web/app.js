@@ -6,16 +6,18 @@ import { createMap } from "./map.js";
 
 const $ = (id) => document.getElementById(id);
 const el = Object.fromEntries(["view", "loading", "loading-text", "loading-bar", "status", "status-text", "resume", "text", "send", "form", "examples",
-  "reset", "steps", "source", "result", "history", "tally", "views", "toast", "hint", "wrist", "wrist-name", "map", "why", "reader", "slots", "speedo"]
+  "reset", "again", "steps", "source", "result", "history", "tally", "views", "toast", "hint", "wrist", "wrist-name", "map", "why", "reader", "slots", "speedo"]
   .map((id) => [id.replace(/-(.)/g, (_, c) => c.toUpperCase()), $(id)]));
 const PING_MS = 20000;
+const DOUBLE_CLICK_MS = 500;           // the server takes no two commands closer together than 0.4 s
 const STEP_NAMES = ["Go to the room", "Find the block", "Pick it up", "Carry it home", "Place it", "Done"];
 const query = new URLSearchParams(location.search);
 const QUALITY = ["high", "low"].find((q) => q === query.get("quality")) ?? "auto";
 const token = new URLSearchParams(location.hash.slice(1)).get("token") ?? "";
 
 let ws = null, view = null, map = null, house = null, ready = false, smooth = false, retry = 0, pinging = null, waiting = false;
-let status = { busy: "", why: "", can_drive: false, slots: [] };
+let status = { busy: "", why: "", can_drive: false, slots: [], fetched: {} };
+let help = false;                      // new blocks would help after the last answer
 let command = null;                    // the running command: { text, room }
 const tally = { done: 0, refused: 0, stopped: 0 };
 
@@ -69,6 +71,7 @@ const on = {
   async scene(m) {
     view?.dispose();
     smooth = waiting = false;
+    answer("");
     refresh();
     el.loading.hidden = false;
     el.loadingText.textContent = "Loading the house…";
@@ -95,11 +98,15 @@ const on = {
         : `Sentences are read by the planner${m.version ? ` ${m.version}` : ""}.`;
   },
   state(m) { view?.push(m); },
-  status(m) { status = m; refresh(); },
+  status(m) {
+    status = m;
+    if (m.busy === "driving") answer("");                          // a person may move the blocks it speaks of
+    refresh();
+  },
   command(m) {
     command = { text: m.text };
     steps(null);
-    el.result.hidden = true;
+    answer(`On it: ${m.text}`);
     el.source.textContent = "reading…";
     camera.show("follow");
   },
@@ -125,11 +132,9 @@ const on = {
   },
   result(m) {
     const tone = { success: "ok", recovered: "ok", nothing: "watch", refused: "watch", stopped: "bad" }[m.kind];
-    el.result.hidden = false;
-    el.result.dataset.tone = tone;
-    el.result.textContent = m.message;
-    if (m.seconds) el.result.append(Object.assign(document.createElement("small"), { textContent: `${Math.round(m.seconds)} s of robot time${m.label ? ` · ${m.label}` : ""}` }));
-    if (m.kind === "nothing") el.result.append(Object.assign(document.createElement("small"), { textContent: "Reset puts new blocks in new places" }));
+    const [what, ...next] = m.message.split(". ");
+    answer(what, tone, next.join(". "), m.seconds ? `${Math.round(m.seconds)} s of robot time${m.label ? ` · ${m.label}` : ""}` : "");
+    help = m.kind === "nothing" || m.code === "PLAN_NOT_POSSIBLE";
     if (m.kind === "refused") el.source.textContent = "refused";
     tally[m.kind in tally ? m.kind : "done"] += 1;
     el.tally.textContent = `${tally.done} done · ${tally.refused} refused · ${tally.stopped} stopped`;
@@ -144,6 +149,7 @@ const on = {
   },
   world(m) {
     view?.restart();
+    if (!m.why) answer("");
     if (m.why) toast(`New blocks: ${m.why}`, "watch", 8000);
   },
   error(m) { toast(m.message, "watch"); refresh(); },
@@ -197,6 +203,15 @@ function inset() {
   }
 }
 
+/** What the robot says, right under the text field: what happened, what to do now, and how long it took. */
+function answer(text, tone = "", next = "", time = "") {
+  const line = (textContent, className = "") => Object.assign(document.createElement("small"), { textContent, className });
+  help = false;
+  el.result.hidden = !text;
+  el.result.dataset.tone = tone;
+  el.result.replaceChildren(text, ...(next ? [line(next)] : []), ...(time ? [line(time, "quiet")] : []));
+}
+
 function pill(tone, text) {
   el.status.dataset.tone = tone;
   el.statusText.textContent = text;
@@ -204,6 +219,8 @@ function pill(tone, text) {
 
 function refresh() {
   inset();
+  for (const b of el.examples.querySelectorAll("[data-room]")) b.toggleAttribute("data-fetched", b.dataset.room in status.fetched);
+  el.again.hidden = !ready || Boolean(status.busy) || !(help || status.why);
   if (ws?.readyState !== 1 && !ready) return controls(false);
   if (!ready) {
     if (!waiting) pill("wait", "Starting your robot…");
@@ -214,7 +231,7 @@ function refresh() {
   else if (status.busy) pill("busy", "Working");
   else if (status.stopped) pill("bad", status.can_drive ? "Stopped safely. Take over or reset" : "Stopped safely. Press Reset");
   else pill("ok", status.why || "Ready for a command");
-  controls(!status.why);
+  controls(!status.why, !status.busy);
   el.why.textContent = status.busy ? "" : status.why;
   drive.offer(status.can_drive && smooth, status.busy === "command" ? "The robot is busy with a command."
     : status.stopped && !status.can_drive ? "The robot stopped safely. Press Reset first."
@@ -227,9 +244,10 @@ function refresh() {
     return s;
   }));
 }
-function controls(enabled) {
+/** `answers`: the button of a room that was fetched still says so, also when no command can start now. */
+function controls(enabled, answers = enabled) {
   el.text.disabled = el.send.disabled = !enabled;
-  for (const b of el.examples.querySelectorAll("button")) b.disabled = !enabled;
+  for (const b of el.examples.querySelectorAll("button")) b.disabled = !(enabled || (answers && b.hasAttribute("data-fetched")));
   el.reset.disabled = !ready;
 }
 
@@ -269,18 +287,33 @@ function toast(text, tone = "", ms = 3500) {
 }
 
 // ------------------------------------------------------------------------------------------------------------------ input
+// A double click counts once. An answer moves the buttons below it, so the second click could even land on another button.
+let clicked = -Infinity;
+for (const area of [el.form, el.reset]) {
+  area.addEventListener("click", (e) => {
+    if (e.timeStamp - clicked > DOUBLE_CLICK_MS) clicked = e.timeStamp;
+    else {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+  }, true);
+}
+function ask(text) {
+  send({ type: "instruct", text });
+  controls(false);                                                 // until the robot answers
+}
 el.form.addEventListener("submit", (e) => {
   e.preventDefault();
   const text = el.text.value.trim();
   if (!text) return;
-  send({ type: "instruct", text });
+  ask(text);
   el.text.value = "";
 });
 el.examples.addEventListener("click", (e) => {
   const b = e.target.closest("button");
-  if (b) send({ type: "instruct", text: b.dataset.say });
+  if (b) ask(b.dataset.say);
 });
-el.reset.addEventListener("click", () => send({ type: "reset" }));
+for (const b of [el.reset, el.again]) b.addEventListener("click", () => send({ type: "reset" }));
 el.views.addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (b) camera.show(b.dataset.view);
