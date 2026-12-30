@@ -83,6 +83,7 @@ These are ours, marked `ours` in the code. Changing one means running the gates 
 | ceiling cameras: 2.4 m high, 100°, 1280 × 960 | `house_2bhk.yaml` | every place of a room in one picture; with a quarter of the pixels a block on the floor is only 8 to 12 pixels large (H57) |
 | in Stage 3, drive at most 25 cm beside the middle of a surface, the rest on the last straight move | `base.py` | further aside, the floor marker before it is read too early (H57) |
 | 1 cm extra room when choosing where to stand, start 8 cm above the block where 12 is out of reach | `find.py` | the robot stands a few millimetres off (H27) |
+| the arm may go 3 cm further to the side than the plan's 12 cm | `find.py` | the robot is a little wrong about its own place, so a block can seem to lie outside its area (H60) |
 | at most 6 cm unsure before driving off alone, 10 cm after one more metre | `base.py` | further off it can't pass a door (H24, H41) |
 | near something, along it only while three quarters of its claim and 2 cm still fit | `where.py` | wheels that are 2% off in both ways are hardly ever further off than that (H41) |
 | Stage 3 routes: 48 cm from things where there is room | `nav.py` | the shortest way runs along the edge of the furniture (H43) |

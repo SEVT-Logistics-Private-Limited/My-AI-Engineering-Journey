@@ -177,6 +177,17 @@ def test_where_to_stand_leaves_room_to_spare(kit, surface):
                     assert find.grip_paths(kit, s, pose, seen, q), (x, y, yaw, dx, dy)
 
 
+def test_a_block_that_seems_to_lie_outside_its_area_is_picked_too(bench, kit):
+    """The robot is up to a centimetre wrong about its own place, and so about the block's. For a block at the corner of the
+    bedside table there was then no place to stand (H60)."""
+    bench.reset(10363, slip=True)
+    for s in (s for room in FETCH_ROOMS for s in kit.house.fetch_surfaces(room)):
+        x0, y0, x1, y1 = s.spawn
+        for x, y, out_x, out_y in ((x0, y0, -1, -1), (x0, y1, -1, 1), (x1, y0, 1, -1), (x1, y1, 1, 1)):
+            for dx, dy, yaw in ((0.012 * out_x, 0, -0.6), (0.012 * out_x, 0, 0.6), (0, 0.012 * out_y, -0.6), (0, 0.012 * out_y, 0.6)):
+                find.stance(kit, s, Seen("RED_BLOCK", x + dx, y + dy, s.height + 0.04, s.heading + yaw, True, 999))
+
+
 def test_a_block_close_to_the_bed_is_fetched():
     r = gates.fetch(23714, surface="floor_pick", stage=3)
     assert r.ok, r

@@ -64,6 +64,7 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
 | H57 | **the live demo**, the user's own test in the kitchen | perception | the robot drove to both places of the room, one after the other, and came home with nothing | closed |
 | H58 | 240 practice runs of the faster robot (0.8 m/s), seed 45088 | navigation | unsure of its place it began to brake, read a floor marker right after, and gave up all the same | closed |
 | H59 | practice drives of the faster robot, there and back | navigation | on the way home it passed a floor marker without seeing it, and drove up to 3.8 m by its wheels alone | closed |
+| H60 | **gate S3** of the faster robot, seed 542881 | alignment | for a block at the outermost corner of a bedside table it found no place to stand, and stopped safely | closed |
 
 ## H1: "bedroom three"
 
@@ -700,3 +701,16 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
 - **Fix:** as long as it faces more than 30° away from where it goes, it goes no faster than before: 0.5 m/s, and 0.3 m/s with a block.
 - **After:** 96 of 96 drives, again never more than 2.8 m without a marker. A trip there and back takes 36 s instead of 43 s.
 - **Test:** `test_where.py::test_it_goes_no_faster_before_it_faces_its_way`.
+
+## H60: no place to stand at the corner of the bedside table
+
+- **What:** the block lay at the outermost corner of bedside table 1. The robot was 6 mm wrong about its own place and saw the block 1 cm further out
+  than it was. It found "no place to stand from which the block can be picked" and stopped safely.
+- **Why:** the bed lets the robot slide only 5 cm to that side. The arm does the rest, at most the 12 cm of the plan. This corner needs 11 cm, so 1 cm was
+  left for being wrong. In 32 drives there the block seemed to lie up to 9.5 mm off. Every other surface leaves 5 cm or more. Speed has nothing to do
+  with it: the version before had the same weak point and never met it.
+- **Fix:** when it chooses where to stand, the arm may go 3 cm further to the side: as far as a block may seem to lie outside its area. The distances to
+  everything, the reach and the check of the whole way are as strict as before. Where blocks may lie is still planned with 12 cm.
+- **After:** the failed run fetches its block, and so did 64 of 64 practice trips to this corner. A block may now seem to lie 12 mm outside at the corners of all
+  six surfaces. The next one to give up would be the floor beside the bed: at 12 mm it still works, at 15 mm not always.
+- **Test:** `test_fetch.py::test_a_block_that_seems_to_lie_outside_its_area_is_picked_too`.
