@@ -19,7 +19,7 @@ By **Rishi Sasanala** · Yodha AI, SEVT Logistics Private Limited
 |---|---|---|---|
 | **[Vision-RL Pick-and-Place](#vision-rl-pick-and-place)** | A robot arm that sees a cube, picks it up with a policy learned by reinforcement learning, and follows typed instructions planned by a 551M-parameter Transformer | Live simulation on Azure | [Live demo](https://teleop.yellowsea-1b2af215.centralindia.azurecontainerapps.io/), no sign-in |
 | **[Pick & Place ABCD](#pick--place-abcd)** | Tell a robot arm in plain words which of four stations to move a block to, or drive it by hand: it finds, picks, swings and places it | Live simulation on Azure | [Live demo](https://abcd.yellowsea-1b2af215.centralindia.azurecontainerapps.io/), no sign-in |
-| **[House Fetch](#house-fetch)** | Type "bring the red block from the kitchen": a robot on wheels drives there, finds the block and brings it back. Or drive it by hand | Live simulation on Azure | [Live demo](https://house-fetch.yellowsea-1b2af215.centralindia.azurecontainerapps.io/), no sign-in |
+| **[House Fetch](#house-fetch)** | Type "bring the red block from the kitchen": our own trained 551M-parameter model reads the sentence, and a robot on wheels drives there, finds the block and brings it back. Or drive it by hand | Live simulation on Azure | [Live demo](https://house-fetch.yellowsea-1b2af215.centralindia.azurecontainerapps.io/), no sign-in |
 | **[Yodha](#yodha-telugu-voice-ai-assistant)** | A Telugu voice assistant that answers vehicle questions out loud | In production on Azure | [Open](https://telugu-voice-app.gentletree-f4002f64.southindia.azurecontainerapps.io/assistant), sign-in required |
 | **[Engineering notes](#engineering-notes)** | 34 short pages from CPUs to Transformers, each with a diagram and a runnable Python example | 34 of 34 written, every example run in CI | [Start reading](docs/01-cpu.md) |
 
@@ -87,7 +87,7 @@ PyBullet · NumPy · OpenCV · FastAPI · WebSockets · three.js · JSON Schema 
 
 [![CI](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/workflows/house-fetch.yml/badge.svg?branch=main)](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/workflows/house-fetch.yml)
 
-**A robot with wheels and an arm in a two-bedroom house. Type which block to bring from which room: a camera above shows it where the block is, it drives straight there and brings the block to the table in the hall. Robot: Stanford TidyBot, a wheeled base with a Kinova Gen3 arm. Simulation: MuJoCo.**
+**A robot with wheels and an arm in a two-bedroom house. Type which block to bring from which room: a model we trained ourselves reads the sentence, a camera above shows where the block is, and the robot drives straight there and brings it to the table in the hall. Robot: Stanford TidyBot, a wheeled base with a Kinova Gen3 arm. Simulation: MuJoCo.**
 
 <img src="projects/house-fetch/assets/house-fetch-demo.gif" width="800" alt="The House Fetch page, playing in a loop: a white robot with one arm stands in the hall of a house. Bring the blue block from the kitchen is typed; the robot drives through the door, picks the blue block up from a table, drives back and puts it on the table in the hall while six steps are ticked off. Make me a cup of tea is refused and nothing moves. Then it fetches the green block from the bed in bedroom 1">
 
@@ -97,14 +97,24 @@ PyBullet · NumPy · OpenCV · FastAPI · WebSockets · three.js · JSON Schema 
 | Also on the counter, the bed and the floor | **4,800/4,800** |
 | A block anywhere in the room, with wheels that slip | **6,735/6,735** |
 | Driving by hand, then a typed command | **900/900** |
-| Joint test with our own trained model, 551 million parameters, that reads the sentences | **2,888/2,888** |
+| A difficult visitor: asks again for what was fetched, clicks twice, presses Reset on the way | **300/300** |
+| 10 visitors at once, a robot each | **300/300** |
+| Our own trained model reads new sentences, the robot carries them out | **1,444/1,444** |
+| **All release tests of the newest version,** recordings and takeovers included | **24,523/24,523**, 0 failures |
 
+```mermaid
+flowchart LR
+    A["Typed<br/>sentence"] --> B["Planner service<br/>our 551M model"] --> C["Check the plan<br/>or refuse"] --> D["Ceiling camera<br/>finds the block"] --> E["DRIVE<br/>there"] --> F["PICK"] --> G["DRIVE home,<br/>PLACE"]
+```
+
+- **Our own model reads the sentences:** 551 million parameters, trained in five rounds on Google Colab. Every round's mistakes got a cause and a fix, until it read 6,000 of 6,000 new sentences right ([the rounds](projects/house-fetch/README.md#the-planner-trained-on-colab)).
+- **Drives straight to the block:** a camera on the ceiling of each room shows where it lies. A fetch takes about a minute.
 - **One robot body for everything:** typed commands and driving by hand use the same skills and the same safety limits, checked in code 50 times a second.
 - **Knows where it is:** wheels slip, so it corrects itself with markers on the floor and keeps more distance when unsure.
 
 **[Try the live demo](https://house-fetch.yellowsea-1b2af215.centralindia.azurecontainerapps.io/)** · [Write-up](projects/house-fetch/README.md) · [Results](projects/house-fetch/docs/results.md) · [Design](projects/house-fetch/docs/design.md) · [Code](projects/house-fetch)
 
-MuJoCo · mink · OpenCV · FastAPI · WebSockets · three.js · JSON Schema · LeRobot format · Docker · Azure Container Apps
+PyTorch · Google Colab · MuJoCo · mink · OpenCV · FastAPI · WebSockets · three.js · JSON Schema · LeRobot format · Docker · Azure Container Apps
 
 *All three robots are research prototypes: simulation only, not yet run on a physical robot.*
 
@@ -171,7 +181,7 @@ My-AI-Engineering-Journey/
 └── .github/                    CI workflows, checks, Dependabot
 ```
 
-**Checked on every change:** every note's sections and examples, every internal link and image, every Mermaid diagram, all three robots' test suites (775, 701 and 369 tests), CodeQL and pip-audit. Results are reported as measured, under the [quality bar](ROADMAP.md#quality-bar-zero-failures).
+**Checked on every change:** every note's sections and examples, every internal link and image, every Mermaid diagram, all three robots' test suites (775, 701 and 412 tests), CodeQL and pip-audit. Results are reported as measured, under the [quality bar](ROADMAP.md#quality-bar-zero-failures).
 
 ## Contact
 

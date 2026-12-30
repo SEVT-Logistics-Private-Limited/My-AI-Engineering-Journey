@@ -1,0 +1,118 @@
+{
+ "gate": "gate T",
+ "commit": "51cbdcb",
+ "command": [
+  "python",
+  "scripts/tester_gate.py",
+  "--first",
+  "766000",
+  "--stop"
+ ],
+ "whole": true,
+ "parts": 6,
+ "conditions": [
+  {
+   "name": "a difficult visitor",
+   "seeds": [
+    766000,
+    766299
+   ],
+   "of": 300,
+   "runs": 300,
+   "failures": [],
+   "numbers": {
+    "presses Reset": {
+     "mean": 1.0,
+     "min": 1.0,
+     "max": 1.0,
+     "sum": 39.0,
+     "n": 39
+    },
+    "lies elsewhere": {
+     "mean": 4.82,
+     "min": 1.0,
+     "max": 11.0,
+     "sum": 1422.0,
+     "n": 295
+    },
+    "double clicks": {
+     "mean": 5.023,
+     "min": 0.0,
+     "max": 14.0,
+     "sum": 1507.0,
+     "n": 300
+    },
+    "slot mm": {
+     "mean": 6.941,
+     "min": 2.3,
+     "max": 15.659,
+     "sum": 2082.3,
+     "n": 300
+    },
+    "fetched": {
+     "mean": 4.74,
+     "min": 3.0,
+     "max": 8.0,
+     "sum": 1422.0,
+     "n": 300
+    },
+    "a colour again": {
+     "mean": 4.241,
+     "min": 1.0,
+     "max": 10.0,
+     "sum": 1268.0,
+     "n": 299
+    },
+    "a room again": {
+     "mean": 3.539,
+     "min": 1.0,
+     "max": 8.0,
+     "sum": 1051.0,
+     "n": 297
+    },
+    "a fourth block": {
+     "mean": 2.987,
+     "min": 2.0,
+     "max": 4.0,
+     "sum": 896.0,
+     "n": 300
+    },
+    "Reset on the way": {
+     "mean": 0.84,
+     "min": 0.0,
+     "max": 1.0,
+     "sum": 252.0,
+     "n": 300
+    },
+    "carries a block": {
+     "mean": 1.0,
+     "min": 1.0,
+     "max": 1.0,
+     "sum": 52.0,
+     "n": 52
+    },
+    "leaves a mess": {
+     "mean": 1.0,
+     "min": 1.0,
+     "max": 1.0,
+     "sum": 33.0,
+     "n": 33
+    },
+    "drives around": {
+     "mean": 1.0,
+     "min": 1.0,
+     "max": 1.0,
+     "sum": 72.0,
+     "n": 72
+    },
+    "moves a block": {
+     "mean": 1.0,
+     "min": 1.0,
+     "max": 1.0,
+     "sum": 104.0,
+     "n": 104
+    }
+   }
+  }
+ ]
+}

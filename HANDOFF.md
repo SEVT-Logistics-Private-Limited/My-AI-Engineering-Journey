@@ -2,7 +2,7 @@
 
 One page for whoever goes on with the work: a new chat, or a person. It says what is true **now**. Results and history are in the linked pages.
 
-**Updated:** 30 December 2026, 22:25 (India)
+**Updated:** 30 December 2026, 23:02 (India)
 
 ## 1. Goal
 
@@ -26,6 +26,7 @@ One page for whoever goes on with the work: a new chat, or a person. It says wha
 
 ## 4. What changed last
 
+- **30 December, night:** both READMEs, as the user asked ([#145](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/pull/145)). The one of House Fetch is now built like those of Vision-RL and ABCD; the main one has the new values. Both say that our model was [trained in five rounds on Colab](projects/house-fetch/README.md#the-planner-trained-on-colab).
 - **30 December, evening:** the robot got cameras on the ceilings. The user had tried it online: once it came back from the kitchen with nothing, and it always looked at one place after the other. Now it knows before it sets off. All gates ran again from 0 on new seeds, with 15 places in each room. The user put it online as `v2`, and it was tested there ([results](projects/house-fetch/docs/results.md#the-live-demo)).
 - **30 December, afternoon:** the user connected House Fetch to the trained planner on Azure, and it was tested there ([results](projects/house-fetch/docs/results.md#the-live-demo)). Before that J3 had found 2 failures ([cause](projects/house-fetch/docs/failures.md#h56-read-right-but-not-sure-enough)); the user decided for the safety net, and J3 passed from 0.
 - **30 December:** this page, the setup for Matt Pocock's skills ([how](docs/agents/issue-tracker.md)) and three rules for writing code ([rules](CLAUDE.md#before-writing-code)).
@@ -43,7 +44,7 @@ Every fixed failure and its cause: [House Fetch](projects/house-fetch/docs/failu
 
 1. **The robot drives faster** ([#145](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/pull/145)), as the user decided on 30 December: 0.8 instead of 0.5 m/s, and 0.5 instead of 0.3 with a block. Built. Three weak points were found and fixed ([H58](projects/house-fetch/docs/failures.md#h58-it-gave-up-although-it-knew-its-place-again) to [H60](projects/house-fetch/docs/failures.md#h60-no-place-to-stand-at-the-corner-of-the-bedside-table)). A fetch takes 60 s instead of 68 s on average.
 2. **Clear answers for whoever tests it deeply,** in the same version, as the user approved on 30 December. Built, and checked in a real browser on a laptop and two phones ([what it says](projects/house-fetch/docs/failures.md#h62-right-but-no-help)). New blocks come only with Reset. A scripted difficult visitor plays 300 sessions (`scripts/tester_gate.py`).
-3. **All release tests** run again from 0 on commit `51cbdcb`. On GitHub everything has passed, 22,779 of 22,779: Stages 1 to 3 ([run](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/runs/52785243634)), then driving by hand, recorder and takeovers, and the difficult visitor ([run](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/runs/52788712323)). The last step of each job shows its numbers, for `docs/gates/`; `scripts/merge_gate.py` joins the shares. Left: section 8. When all have passed: results into the pages, then **ask the user for the merge**.
+3. **All release tests** run again from 0 on commit `51cbdcb`. On GitHub everything has passed, 22,779 of 22,779: Stages 1 to 3 ([run](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/runs/52785243634)), then driving by hand, recorder and takeovers, and the difficult visitor ([run](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/runs/52788712323)). The last step of each job shows its numbers, for `docs/gates/`; `scripts/merge_gate.py` joins the shares. The joint test with the trained planner (1,444 of 1,444) and the web demo (300 of 300) have passed too, and all of this is in the pages. Left: the checks in a real browser (section 8). When they have passed, their numbers go into the pages, and [#145](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/pull/145) is **merged, as the user asked** on 30 December.
 4. **The user puts it online,** in Azure Cloud Shell: `git pull`, then `TAG=v3 deploy/deploy_house.sh update` ([commands](projects/house-fetch/docs/web.md#azure)). You test it there (first check that nobody is connected) and update the pages. Then the user deletes the two Hugging Face tokens.
 5. **The grocery-store robot,** when its plan is there. A good moment for a fresh chat.
 
@@ -66,7 +67,7 @@ Every fixed failure and its cause: [House Fetch](projects/house-fetch/docs/failu
 | What | Where | Until |
 |---|---|---|
 | Live pages | Azure | always. The robot pages stop by themselves when nobody uses them |
-| The rest of the release tests on `51cbdcb`, one after the other: the joint test with the trained planner (seeds from 770000), the web demo (from 149000), the two browser checks | in the chat's own container; gone when the chat ends | about 23:50 on 30 December |
+| The two browser checks on `51cbdcb`, the last of the release tests | in the chat's own container; gone when the chat ends | about 23:50 on 30 December |
 | `planner-house`, the trained planner | Azure, only reachable from our own apps | always; it runs, and costs, only while House Fetch has visitors |
 
 ## 9. Check this page before you trust it
