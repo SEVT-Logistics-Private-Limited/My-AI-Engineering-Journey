@@ -1,6 +1,6 @@
 # Joining the planner and the robot (J1, J2, J3)
 
-Two planners have passed the joint test: `planner-v3.0.0`, which reads with rules ([J2](results.md#the-joint-test-with-the-planner-j2)), and the trained planner ([J3](results.md#the-joint-test-with-the-trained-planner-j3)). One setting connects them: `PLANNER_URL`. Without it the robot reads sentences with its own copy of the same rules.
+Two planners have passed the joint test: `planner-v3.0.0`, which reads with rules ([J2](results.md#the-joint-test-with-the-planner-j2)), and the trained planner, `planner-v3.1.0` ([J3](results.md#the-joint-test-with-the-trained-planner-j3)). One setting connects them: `PLANNER_URL`. Without it the robot reads sentences with its own copy of the same rules.
 
 ## What the robot needs from the planner
 

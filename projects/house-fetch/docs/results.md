@@ -228,7 +228,7 @@ The released planner `planner-v3.0.0` of `Robot_Brain_project`, started from a f
 
 ## The joint test with the trained planner (J3)
 
-The same test against release 2 of the planner: a model with 551 million parameters, trained for this robot, reads the sentences. What it is less than 90% sure of, the rules read. It ran in Stage 1, and once more in Stage 3 after the robot got its cameras on the ceilings. The sentences are new each time: made from the commit of the planner's release (`047ffaa`), then, as the planner was the same, from the commit of the new robot (`7ad9a36`).
+The same test against release 2 of the planner, `planner-v3.1.0`: a model with 551 million parameters, trained for this robot, reads the sentences. What it is less than 90% sure of, the rules read. It ran in Stage 1, and once more in Stage 3 after the robot got its cameras on the ceilings. The sentences are new each time: made from the planner's commit (`047ffaa`; after it only its pages changed), then, as the planner was the same, from the commit of the new robot (`7ad9a36`).
 
 `python scripts/planner_gate.py --test J3 --url <address> --key 047ffaa… --first 155000` · commit `77cb42c` (started on `d7123f5`; only pages changed in between) · [data](gates/j3.json)
 
