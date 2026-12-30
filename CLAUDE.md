@@ -23,6 +23,12 @@ Every project here aims for 100%, with no failure left unexplained or unfixed. T
 - On hardware, safety limits (collision, drop, workspace, speed, emergency stop) are enforced in code, never left to a success rate.
 - Report results as measured. Never round 199/200 up to 100%.
 
+## Before writing code
+
+- **Any code change:** follow the `karpathy-guidelines` skill.
+- **A new feature:** first use the `grilling` skill to question the user about the plan.
+- **A large new design:** stop before any code, and suggest that the user runs `/egm:egm-brainstorm`.
+
 ## New projects: one plan, one folder
 
 When the user gives an implementation plan for something new, it becomes its own project in `projects/<short-name>/`, set up like `projects/pickplace-abcd/`. Don't add it to an existing project.
