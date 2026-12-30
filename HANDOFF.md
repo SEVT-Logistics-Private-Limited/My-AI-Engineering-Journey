@@ -2,7 +2,7 @@
 
 One page for whoever goes on with the work: a new chat, or a person. It says what is true **now**. Results and history are in the linked pages.
 
-**Updated:** 30 December 2026, 21:52 (India)
+**Updated:** 30 December 2026, 22:25 (India)
 
 ## 1. Goal
 
@@ -43,7 +43,7 @@ Every fixed failure and its cause: [House Fetch](projects/house-fetch/docs/failu
 
 1. **The robot drives faster** ([#145](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/pull/145)), as the user decided on 30 December: 0.8 instead of 0.5 m/s, and 0.5 instead of 0.3 with a block. Built. Three weak points were found and fixed ([H58](projects/house-fetch/docs/failures.md#h58-it-gave-up-although-it-knew-its-place-again) to [H60](projects/house-fetch/docs/failures.md#h60-no-place-to-stand-at-the-corner-of-the-bedside-table)). A fetch takes 60 s instead of 68 s on average.
 2. **Clear answers for whoever tests it deeply,** in the same version, as the user approved on 30 December. Built, and checked in a real browser on a laptop and two phones ([what it says](projects/house-fetch/docs/failures.md#h62-right-but-no-help)). New blocks come only with Reset. A scripted difficult visitor plays 300 sessions (`scripts/tester_gate.py`).
-3. **All release tests** run again from 0 on commit `51cbdcb` (section 8). The robot passed them before on `780f61e`, 22,479 of 22,479; since then only answers, the page and the test programs changed. Practice found three mistakes in those programs ([H61](projects/house-fetch/docs/failures.md#h61-a-person-who-did-not-think-of-driving-back), [H63](projects/house-fetch/docs/failures.md#h63-a-standstill-that-was-none), [H64](projects/house-fetch/docs/failures.md#h64-keys-that-cancel-each-other-out)), all fixed. When all have passed: results into the pages, then **ask the user for the merge**.
+3. **All release tests** run again from 0 on commit `51cbdcb`. On GitHub everything has passed, 22,779 of 22,779: Stages 1 to 3 ([run](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/runs/52785243634)), then driving by hand, recorder and takeovers, and the difficult visitor ([run](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/runs/52788712323)). The last step of each job shows its numbers, for `docs/gates/`; `scripts/merge_gate.py` joins the shares. Left: section 8. When all have passed: results into the pages, then **ask the user for the merge**.
 4. **The user puts it online,** in Azure Cloud Shell: `git pull`, then `TAG=v3 deploy/deploy_house.sh update` ([commands](projects/house-fetch/docs/web.md#azure)). You test it there (first check that nobody is connected) and update the pages. Then the user deletes the two Hugging Face tokens.
 5. **The grocery-store robot,** when its plan is there. A good moment for a fresh chat.
 
@@ -66,9 +66,7 @@ Every fixed failure and its cause: [House Fetch](projects/house-fetch/docs/failu
 | What | Where | Until |
 |---|---|---|
 | Live pages | Azure | always. The robot pages stop by themselves when nobody uses them |
-| Release tests of Stages 1 to 3 on `51cbdcb`, seeds from 700000 | GitHub, [Actions](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/runs/52785243634) | about 22:40 on 30 December |
-| By hand (seeds 760000 to 762000), recorder and takeovers (764000), the difficult visitor (766000), on the same commit | GitHub, [Actions](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/runs/52788712323) | about 22:50 |
-| The joint test with the trained planner (seeds from 770000), after it the web demo and the browser checks, one after the other | in the chat's own container; gone when the chat ends | about 23:50 |
+| The rest of the release tests on `51cbdcb`, one after the other: the joint test with the trained planner (seeds from 770000), the web demo (from 149000), the two browser checks | in the chat's own container; gone when the chat ends | about 23:50 on 30 December |
 | `planner-house`, the trained planner | Azure, only reachable from our own apps | always; it runs, and costs, only while House Fetch has visitors |
 
 ## 9. Check this page before you trust it
