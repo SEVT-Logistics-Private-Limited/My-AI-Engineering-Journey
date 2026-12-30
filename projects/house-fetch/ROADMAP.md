@@ -4,7 +4,7 @@ The full plan, with every task and number, is [docs/PLAN.md](docs/PLAN.md). This
 
 **Rule:** zero failures. One failure stops a gate until it has a cause, a fix and a test ([failures](docs/failures.md)); then the gate starts again from 0 on new seeds.
 
-## Status, 30 December 2026
+## Status, 31 December 2026
 
 Since 26 December both sides, the robot and the planner, are built by the same team.
 
@@ -18,6 +18,7 @@ Since 26 December both sides, the robot and the planner, are built by the same t
 | **R9** recorder and takeover | Passed: 600/600 |
 | **R10** online demo | Prepared and tested in its container on this machine: 300/300 commands, 10 visitors at once. [Online](https://house-fetch.yellowsea-1b2af215.centralindia.azurecontainerapps.io/) since 29 December 2026, with the trained planner since 30 December: 12/12 commands and 19/19 sentences there ([results](docs/results.md#the-live-demo)) |
 | **Cameras above** (new, instead of the room search in the plan) | Done on 30 December 2026: a camera on the ceiling shows where the block is, and the robot drives straight there. Every gate passed again on new seeds ([why](docs/failures.md#h57-a-trip-for-nothing)) |
+| **Gate T** (new) a difficult visitor: asks twice, clicks twice, does not wait, presses Reset on the way, drives by hand in between | Passed: 300/300 sessions ([why](docs/failures.md#h62-right-but-no-help)) |
 | **J1** Plan Spec v3 | Approved on 26 December 2026: [the spec](src/house_fetch/planning/spec_v3/PLAN_SPEC_V3.md), 100 shared cases. Revision 3, approved on 27 December 2026, reads sentences more strictly ([H54](docs/failures.md#h54-words-nobody-looked-at)) |
 | **K2–K4** the planner service that reads with rules | Released on 27 December 2026 as `planner-v3.0.0` in `Robot_Brain_project` |
 | **J2** the joint test with that release | Passed in Stage 1 and in Stage 3: 100/100 shared cases, 1,200/1,200 fetches, 144/144 refusals each ([results](docs/results.md#the-joint-test-with-the-planner-j2)) |
@@ -29,8 +30,7 @@ Since 26 December both sides, the robot and the planner, are built by the same t
 
 | What | Who | Needed for |
 |---|---|---|
-| **The new version online:** the live demo still runs the robot without the cameras above | Rishi runs one command, then it is tested online | the live robot drives straight to the block |
-| **Drive faster,** decided by Rishi on 30 December 2026: 0.8 instead of 0.5 m/s, and 0.5 instead of 0.3 m/s with a block. It changes limits of the plan, so every gate runs again | us, once the version above is online | about 60 s instead of 68 s per fetch (60 practice runs) |
+| **The new version online:** it drives faster, 0.8 instead of 0.5 m/s and 0.5 instead of 0.3 m/s with a block, and gives clear answers when there is nothing to fetch. Both decided by Rishi on 30 December 2026. Every gate has passed again ([results](docs/results.md)) | Rishi runs one command, then it is tested online | a fetch in about 60 s instead of 68 s; nobody stands before a robot that seems to do nothing |
 
 ## Not in this plan
 

@@ -10,11 +10,11 @@
 ![Sim](https://img.shields.io/badge/sim-MuJoCo-16a34a)
 ![Planner](https://img.shields.io/badge/planner-our%20own%20551M%20model-7c3aed)
 
-<img src="assets/house-fetch-demo.gif" width="800" alt="The House Fetch page, playing in a loop: a white robot with one arm stands in the hall of a house. Bring the blue block from the kitchen is typed; the robot drives through the door, picks the blue block up from a table, drives back and puts it on the table in the hall while six steps are ticked off. Make me a cup of tea is refused and nothing moves. Then it fetches the green block from the bed in bedroom 1">
+<img src="assets/house-fetch-demo.gif" width="800" alt="The House Fetch page, playing in a loop: a white robot with one arm stands in the hall of a house, beside it the text field and the plan. Bring the blue block from the kitchen is typed; the robot drives through the door, takes the blue block from the counter, drives back and puts it on the table in the hall while six steps are ticked off. Make me a cup of tea is refused and nothing moves. Then it fetches the green block from the bed in bedroom 1. Asked for the red block from the kitchen, the page answers that the block from the kitchen was fetched already and that the red one is in bedroom 2">
 
-*The page as a visitor sees it, the trips sped up: a typed sentence becomes six steps, each is ticked off when the robot has checked it, and an impossible request is refused without moving anything.*
+*The page as a visitor sees it, the trips ten times faster: a typed sentence becomes six steps, and each is ticked off when the robot has checked it. An impossible request is refused, and asked for a room that is empty already, the page says so and where the block is.*
 
-> **Status (30 Dec 2026):** the newest version has passed its release tests, and no known problem is open; the last check, driving in a real browser, is still running. It goes online next; until then the live demo runs the version before it, which drives a little slower. Every test is under [Results](#results).
+> **Status (31 Dec 2026):** the newest version has passed every release test, and no known problem is open. It goes online next; until then the live demo runs the version before it, which drives a little slower. Every test is under [Results](#results).
 
 | 0 failures | 24,523 / 24,523 | 6,000 / 6,000 |
 |:---:|:---:|:---:|
@@ -91,6 +91,7 @@ Every test as measured, all on one version of the robot (commit `51cbdcb`), each
 | Joint test | The trained planner reads new sentences, the robot carries them out | **PASS** 1,444/1,444 |
 | Many visitors | 10 at once, a robot each, in the container built for Azure | **PASS** 300/300 |
 | **Together** | | **24,523/24,523 (100%), 0 failures** |
+| Real browser | Driving and answers on a laptop, a phone and with a gamepad | **PASS** 270/270 and 96/96 checks |
 
 - **What "0 in 3,000" means:** each stage ends with 3,000 mixed commands in a row. With 0 failures the failure rate is below 0.1% (95% confidence), with 0 in 300 below 1%.
 - **How well:** a fetch takes about a minute, 73 s at most, and the block ends about 5 mm from the middle of its place, 18 mm at most.

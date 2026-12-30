@@ -89,7 +89,7 @@ PyBullet · NumPy · OpenCV · FastAPI · WebSockets · three.js · JSON Schema 
 
 **A robot with wheels and an arm in a two-bedroom house. Type which block to bring from which room: a model we trained ourselves reads the sentence, a camera above shows where the block is, and the robot drives straight there and brings it to the table in the hall. Robot: Stanford TidyBot, a wheeled base with a Kinova Gen3 arm. Simulation: MuJoCo.**
 
-<img src="projects/house-fetch/assets/house-fetch-demo.gif" width="800" alt="The House Fetch page, playing in a loop: a white robot with one arm stands in the hall of a house. Bring the blue block from the kitchen is typed; the robot drives through the door, picks the blue block up from a table, drives back and puts it on the table in the hall while six steps are ticked off. Make me a cup of tea is refused and nothing moves. Then it fetches the green block from the bed in bedroom 1">
+<img src="projects/house-fetch/assets/house-fetch-demo.gif" width="800" alt="The House Fetch page, playing in a loop: a white robot with one arm stands in the hall of a house, beside it the text field and the plan. Bring the blue block from the kitchen is typed; the robot drives through the door, takes the blue block from the counter, drives back and puts it on the table in the hall while six steps are ticked off. Make me a cup of tea is refused and nothing moves. Then it fetches the green block from the bed in bedroom 1. Asked for the red block from the kitchen, the page answers that the block from the kitchen was fetched already and that the red one is in bedroom 2">
 
 | Test | Result |
 |---|---|

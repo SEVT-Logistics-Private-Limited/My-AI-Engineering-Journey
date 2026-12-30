@@ -18,7 +18,7 @@ Every release gate as measured, on the seeds the plan sets aside for it. A run c
   | Driving in a real browser | `51cbdcb` | – | 1 in 270 checks | the test's own mistake: [H65](failures.md#h65-silence-taken-for-the-end-of-a-drive) |
 
 - **Everything ran again on 30 December 2026,** on new seeds, after the robot learned to drive faster, 0.8 instead of 0.5 m/s and 0.5 instead of 0.3 m/s with a block, and to say clearly when there is nothing to fetch ([H62](failures.md#h62-right-but-no-help)). The tables show that pass, on commit `51cbdcb`. Only the joint test J2 and the first pass of J3 are from an earlier robot, without the cameras on the ceilings.
-- **On that commit: 24,523 runs, 0 failures.** The three stages 20,979, by hand 900, recording and takeover 600, the difficult visitor 300, the joint test with the trained planner 1,444, the web demo 300. The check of driving in a real browser is still running on it.
+- **On that commit: 24,523 runs, 0 failures.** The three stages 20,979, by hand 900, recording and takeover 600, the difficult visitor 300, the joint test with the trained planner 1,444, the web demo 300.
 - **Stages 1, 2 and 3 had passed before,** on each of seven earlier commits, on seeds of their own: all 19,944 runs on `694598a`, `52cee02`, `ef9bcb2`, `877e6c7` and `460df3a`, and all 20,979 on `7ad9a36`, the first with the cameras, and on `780f61e`, the first with the faster driving.
 - **Where:** on GitHub's machines, the longer gates split into shares that run side by side. `scripts/merge_gate.py` puts the shares together and refuses if one is missing, doubled or from another version.
 - **What 0 failures in 300 says:** with 95% confidence fewer than 1 run in 100 fails. 0 in 3,000: fewer than 1 in 1,000.
@@ -154,7 +154,7 @@ Three scripted people use the same controls as the page: a careful one fetches a
 | Wandering person | 100/100 | 762001–762299 | 136 s at the controls (most 173), never closer than 27 mm |
 | Abusive person | 100/100 | 762002–762299 | 60 s at the controls (most 72), never closer than 28 mm, 800 forbidden requests, all refused |
 
-**In a real browser:** three full runs of `scripts/browser_drive_check.cjs` on a laptop, a phone and with a gamepad: 270 of 270 checks passed (on `e443a94`).
+**In a real browser:** three full runs of `scripts/browser_drive_check.cjs` on a laptop, a phone and with a gamepad: 270 of 270 checks passed (on `51cbdcb`). That was the second try: the first had stopped at 269 of 270, because the check itself did not wait long enough for the robot's answer ([H65](failures.md#h65-silence-taken-for-the-end-of-a-drive)).
 
 ## Recording and takeover
 
