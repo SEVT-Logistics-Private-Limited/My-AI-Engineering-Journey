@@ -1,8 +1,7 @@
 {
  "gate": "R10",
- "commit": "56194ff",
+ "commit": "e443a94",
  "command": [
-  "python",
   "scripts/demo_gate.py",
   "--url",
   "http://127.0.0.1:8020",
@@ -11,18 +10,20 @@
   "--pages",
   "10",
   "--first",
-  "146000"
+  "148000",
+  "--out",
+  "demo.json"
  ],
  "whole": true,
  "conditions": [
   {
    "name": "refused",
    "seeds": [
-    146000,
-    146000
+    148000,
+    148000
    ],
-   "of": 31,
-   "runs": 31,
+   "of": 23,
+   "runs": 23,
    "failures": [],
    "numbers": {
     "s": {
@@ -30,45 +31,45 @@
      "min": 0.0,
      "max": 0.0,
      "sum": 0.0,
-     "n": 31
+     "n": 23
     }
    }
   },
   {
    "name": "another colour",
    "seeds": [
-    146000,
-    146000
+    148000,
+    148000
    ],
-   "of": 21,
-   "runs": 21,
+   "of": 27,
+   "runs": 27,
    "failures": [],
    "numbers": {
     "s": {
-     "mean": 65.024,
-     "min": 53.9,
-     "max": 76.2,
-     "sum": 1365.5,
-     "n": 21
+     "mean": 0.0,
+     "min": 0.0,
+     "max": 0.0,
+     "sum": 0.0,
+     "n": 27
     }
    }
   },
   {
    "name": "fetched",
    "seeds": [
-    146000,
-    146000
+    148000,
+    148000
    ],
-   "of": 248,
-   "runs": 248,
+   "of": 250,
+   "runs": 250,
    "failures": [],
    "numbers": {
     "s": {
-     "mean": 79.646,
-     "min": 53.0,
-     "max": 106.8,
-     "sum": 19752.1,
-     "n": 248
+     "mean": 66.261,
+     "min": 49.7,
+     "max": 83.6,
+     "sum": 16565.3,
+     "n": 250
     }
    }
   }

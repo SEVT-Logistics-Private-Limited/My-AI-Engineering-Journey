@@ -2,7 +2,7 @@
 
 One page for whoever goes on with the work: a new chat, or a person. It says what is true **now**. Results and history are in the linked pages.
 
-**Updated:** 30 December 2026, 17:43 (India)
+**Updated:** 30 December 2026, 18:00 (India)
 
 ## 1. Goal
 
@@ -41,7 +41,7 @@ Every fixed failure and its cause: [House Fetch](projects/house-fetch/docs/failu
 
 ## 6. What comes next
 
-1. **Merge [pull request 144](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/pull/144)** when every test has passed: the user has said yes. All gates (22,479 runs) and J3 with the new robot (1,444 runs) have passed, without a failure. The web demo with 10 visitors runs in the chat's own computer; its numbers go into `docs/results.md` first.
+1. **Merge [pull request 144](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/pull/144)** when every test has passed: the user has said yes. All gates (22,479 runs), J3 with the new robot (1,444 runs) and the web demo with 10 visitors (300 commands) have passed, without a failure. What is left is the check in a real browser, in the chat's own computer; its result goes into `docs/results.md` first.
 2. **The user puts the new robot online,** in Azure Cloud Shell: `git pull`, then `TAG=v2 deploy/deploy_house.sh update` ([commands](projects/house-fetch/docs/web.md#azure)). The link to the planner stays.
 3. **You test it online** (first check that nobody is connected) and update the pages.
 4. **The robot drives faster,** as the user decided on 30 December: 0.8 instead of 0.5 m/s, and 0.5 instead of 0.3 with a block (`limits.py`). A pull request of its own, once the version with the cameras is online. It changes limits of the plan, so every gate runs again. In 60 practice runs all were right, 60 s instead of 68 s on average. Once J3 has passed with it, the user deletes the two Hugging Face tokens.

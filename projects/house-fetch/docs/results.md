@@ -14,8 +14,7 @@ Every release gate as measured, on the seeds the plan sets aside for it. A run c
   | Web demo | `9daa2e5` | 145000 | 9 of 10 visitors cut off | the test's own mistake: [H52](failures.md#h52-visitors-that-never-pinged) |
   | J3 | `9ed4dec` | 113000 | 2 in 1,444 | the planner's: [H56](failures.md#h56-read-right-but-not-sure-enough) |
 
-- **Everything ran again on 30 December 2026,** on new seeds, after the robot got its cameras on the ceilings ([H57](failures.md#h57-a-trip-for-nothing)). The tables show that pass, all on commit `7ad9a36`. Only the joint test J2 and the first pass of J3 are from the robot without them.
-- **Not finished yet:** the web demo with the new robot is running. Until then its numbers below are from the robot without the cameras.
+- **Everything ran again on 30 December 2026,** on new seeds, after the robot got its cameras on the ceilings ([H57](failures.md#h57-a-trip-for-nothing)). The tables show that pass, on commit `7ad9a36`. After it only pages, one caption and one comment changed, and with that (`e443a94`) the web demo ran. Only the joint test J2 and the first pass of J3 are from the robot without the cameras.
 - **Stages 1, 2 and 3 had passed before.** All 19,944 runs were right on each of five earlier commits, on seeds of their own: `694598a`, `52cee02`, `ef9bcb2`, `877e6c7` and `460df3a`.
 - **Where:** on GitHub's machines, the longer gates split into shares that run side by side. `scripts/merge_gate.py` puts the shares together and refuses if one is missing, doubled or from another version.
 - **What 0 failures in 300 says:** with 95% confidence fewer than 1 run in 100 fails. 0 in 3,000: fewer than 1 in 1,000.
@@ -169,15 +168,15 @@ By hand the robot keeps 23 mm from walls and furniture. A takeover can begin whe
 
 ## The web demo
 
-Ten visitors at once against the container from `deploy/`, limited to what it would get on Azure: 4 processors and 8 GB. All ten robots together used 1.6 processors on average (95% of the time under 2.4) and at most 3.4 GB, on our machine. Every command is judged from what the visitor's page receives.
+Ten visitors at once against the container from `deploy/`, limited to what it would get on Azure: 4 processors and 8 GB. All ten robots together used 2.1 processors on average (95% of the time under 3.2) and at most 3.8 GB, on our machine. Every command is judged from what the visitor's page receives.
 
-`python scripts/demo_gate.py --url http://127.0.0.1:8020 --commands 300 --pages 10 --first 146000` · commit `56194ff` · [data](gates/demo.json)
+`python scripts/demo_gate.py --url http://127.0.0.1:8020 --commands 300 --pages 10 --first 148000` · commit `e443a94` · [data](gates/demo.json)
 
 | Test | Passed | Seeds | Average (and most) |
 |---|---|---|---|
-| Refused | 31/31 | 146000–146000 | 0 s (most 0) |
-| Another colour | 21/21 | 146000–146000 | 65 s (most 76) |
-| Fetched | 248/248 | 146000–146000 | 80 s (most 107) |
+| Refused | 23/23 | 148000–148000 | 0 s (most 0) |
+| Another colour | 27/27 | 148000–148000 | 0 s (most 0) |
+| Fetched | 250/250 | 148000–148000 | 66 s (most 84) |
 
 ## The live demo
 
