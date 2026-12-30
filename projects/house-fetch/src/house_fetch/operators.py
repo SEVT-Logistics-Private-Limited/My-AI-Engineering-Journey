@@ -364,6 +364,8 @@ def _travel(s: Session, surface: Surface, place: str, by_keys: bool) -> bool:
         said = s.press("go", place)
         if surface.name.replace("_", " ") in said:
             return True
+        if "floor marker" in said and not _show_a_marker(s, SAID_M):
+            return False
     return False
 
 

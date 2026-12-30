@@ -6,7 +6,7 @@ from house_fetch import tester
 
 
 @pytest.mark.timeout(240)
-@pytest.mark.parametrize("seed", [25000, 25002])                            # carries a block by hand; moves one
+@pytest.mark.parametrize("seed", [25000, 28002])                            # 28002: takes a block off the full table by hand
 def test_a_difficult_visitor(seed):
     r = tester.visit(seed)
     assert r.ok and r.numbers["fetched"] >= 4, r

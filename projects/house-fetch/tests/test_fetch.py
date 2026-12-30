@@ -83,7 +83,7 @@ def test_only_a_block_on_the_drop_table_counts_as_fetched(bench, kit):
     table = h.surfaces["drop_table"].height
     put_block(bench, third.block, *h.drop_slots[0], table)
     put_block(bench, mine.block, third.x, third.y, h.surfaces[third.surface].height)
-    assert blocks_fault(ex) == "" and ex.fetched() == {"BEDROOM_2": third.block}
+    assert blocks_fault(ex) == "" and ex.fetched() == {}                                           # bedroom 2 has one again
     assert say("bring the block from the kitchen").message == (
         "No block found in the kitchen. There is one in bedroom 1 and one in bedroom 2")
     put_block(bench, third.block, mine.x, mine.y, h.surfaces[mine.surface].height)

@@ -9,7 +9,12 @@ A wheeled robot that fetches blocks from the rooms of a 2BHK house · v1.2 · 22
 > driving there. Why: [H57](failures.md#h57-a-trip-for-nothing).
 >
 > **The same day**, decided by Rishi: the robot drives at up to 0.8 m/s, and 0.5 m/s with a block, instead of 0.5 and 0.3 (R2). Everything else stays: acceleration,
-> turning, the last straight move at 0.1 m/s, and by hand at most 0.5 m/s, now with a block too.
+> turning, the last straight move at 0.1 m/s, and by hand at most 0.5 m/s, now with a block too. When the robot chooses where to stand, the arm may go up to 15 cm to
+> the side instead of 12, for a block that seems to lie just outside its area ([H60](failures.md#h60-no-place-to-stand-at-the-corner-of-the-bedside-table)).
+>
+> **The same day**, decided by Rishi: clear answers when there is nothing to fetch. A room that was emptied: "You already fetched the green block from the kitchen.
+> Choose bedroom 1 or bedroom 2, or press Reset for new blocks". A full table: "All 3 blocks are fetched. Press Reset for new blocks". They replace two answers in
+> section 2. Why: [H62](failures.md#h62-right-but-no-help).
 
 | Item | Summary |
 |---|---|

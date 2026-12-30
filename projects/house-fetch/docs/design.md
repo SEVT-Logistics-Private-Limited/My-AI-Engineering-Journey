@@ -39,7 +39,7 @@ flowchart LR
 | By hand | `manual.py` | Drive mode and Arm mode with every safety rule |
 | Page | `web/`, `src/house_fetch/web/` | one robot process per page; the browser draws the house ([web.md](web.md)) |
 | Data | `data/` | recorder, exact replay, LeRobot datasets ([data.md](data.md)) |
-| Tests | `gates.py`, `operators.py`, `joint.py` | the release tests; a referee checks limits and touches on every step |
+| Tests | `gates.py`, `operators.py`, `tester.py`, `joint.py` | the release tests; a referee checks limits and touches on every step |
 
 ## A command, step by step
 
@@ -48,7 +48,9 @@ flowchart LR
 3. **FIND.** Look with the wrist camera, first where the camera above saw the block. Then line up with it and look three times. The looks must agree within a few millimetres. If someone took it away meanwhile, look from above again, at most three times. The robot stands where the whole pick works with 1 cm more room than needed (H27).
 4. **PICK.** Fingers 12 cm back, in, close, lift. A cube can be held four ways; the least turned one that has room is used. The grip is checked by finger gap, touch and camera.
 5. **GO_TO hall, PLACE.** Fold the arm, drive at up to 0.5 m/s, line up with the next free slot, lower to 2 cm, open, look at the result. At most two repairs.
-6. **END.** Drive home. Empty room or another colour: say so at once and where the block is, without moving.
+6. **END.** Drive home.
+
+Nothing to fetch: say so at once, without moving. In another room: where the block is. A room that was emptied, or a colour that is on the drop table: what was fetched, and what is left. The robot remembers from which room each block on the table came; after a turn by hand it looks where they are.
 
 ## Things worth knowing
 

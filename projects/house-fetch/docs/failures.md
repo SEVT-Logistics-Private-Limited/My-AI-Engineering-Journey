@@ -65,6 +65,9 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
 | H58 | 240 practice runs of the faster robot (0.8 m/s), seed 45088 | navigation | unsure of its place it began to brake, read a floor marker right after, and gave up all the same | closed |
 | H59 | practice drives of the faster robot, there and back | navigation | on the way home it passed a floor marker without seeing it, and drove up to 3.8 m by its wheels alone | closed |
 | H60 | **gate S3** of the faster robot, seed 542881 | alignment | for a block at the outermost corner of a bedside table it found no place to stand, and stopped safely | closed |
+| H61 | **gate R9** of the faster robot, seeds 565265 and 565266 | navigation | the scripted person who takes over did not show the robot a floor marker and gave up; the robot had stopped safely | closed |
+| H62 | **the live demo**, the user's question after testing it | plan | asked again for what it had fetched already, the robot was right to stay, but the page did not say why, and not where one looks | closed |
+| H63 | practice of gate T, 3 of 20 sessions | limit | the test took a robot that still rolled for one that stood, and its first step by hand for a jump | closed |
 
 ## H1: "bedroom three"
 
@@ -714,3 +717,34 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
 - **After:** the failed run fetches its block, and so did 64 of 64 practice trips to this corner. A block may now seem to lie 12 mm outside at the corners of all
   six surfaces. The next one to give up would be the floor beside the bed: at 12 mm it still works, at 15 mm not always.
 - **Test:** `test_fetch.py::test_a_block_that_seems_to_lie_outside_its_area_is_picked_too`.
+
+## H61: a person who did not think of driving back
+
+- **What:** the first release run of the faster robot, two takeovers. With its lens covered the robot had stopped safely in front of bedside table 1, 11 cm
+  unsure of its place. The lens was free again, but the scripted person "did not get to the bedside_1" without touching a key.
+- **Why:** this unsure, a person first shows the robot a floor marker. The script chose a spot around the marker with room to turn in. The robot stood right
+  on the marker, between the bed and the wall: no such spot is free there, and the script had no other idea. A mistake in the test, not in the robot.
+- **Fix:** then the person drives straight back, the way the robot came, until the camera sees the marker. That takes 3 s.
+- **After:** practice, 600 more takeovers, found the same place once more (seed 21505). This time the robot was 8 cm unsure, and the person pressed the button for the
+  trip. "I lost my place and see no floor marker from here", said the page, and the script pressed the button again. Now it shows the robot a marker there too.
+- **Test:** `test_data.py::test_takeovers_that_once_failed`.
+
+## H62: right, but no help
+
+- **What:** the user asked what the page says when a room or a colour was fetched already. The robot stayed where it was and answered at once, but with "No
+  block found in the kitchen", which sounds like a failure. On a phone the answer stood below the picture, the buttons and the plan, out of sight, and the
+  Reset button it pointed to was further down still. Pressed within 2 s after a command, Reset was turned away with "One moment, please".
+- **Why:** the robot knew what lies where now, not what it had fetched from where. The page showed the result where the plan ends.
+- **Fix:** the robot remembers from which room each block on the drop table came, also those a person carried. It says so and what is left to choose. The answer
+  stands right under the text field with a Reset button beside it, and the button of an emptied room turns grey, with a tick and "fetched". A double click
+  counts once, and the pause between two commands is 0.4 s.
+- **Test:** gate T, 300 sessions of a difficult visitor (`tester.py`), `browser_answers_check.cjs` on a laptop and two phones,
+  `test_fetch.py::test_what_it_fetched_already_it_says_and_stays` and `test_web.py::test_a_fourth_block_needs_a_reset`.
+
+## H63: a standstill that was none
+
+- **What:** the visitor of gate T took the controls right after a trip. "0.622 m/s2, more than 0.500", said the referee at the first step.
+- **Why:** a trip ends a few millimetres from home, at up to 1 cm/s. The referee of a turn by hand took that for a standstill. The robot had kept its limits:
+  from its real speed on, the step was within them.
+- **Fix:** the referee starts from the robot's real speed.
+- **Test:** `test_manual.py::test_the_controls_may_be_taken_while_the_robot_still_rolls`.

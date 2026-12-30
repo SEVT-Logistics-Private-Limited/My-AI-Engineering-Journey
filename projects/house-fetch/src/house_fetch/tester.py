@@ -107,13 +107,13 @@ class Visitor:
         return "nothing", [f"You already fetched the {b} from {here}. {end}" for b in gone] or [f"No block found in {here}. {end}"]
 
     def settled(self) -> None:
-        """The robot is at home, and the page shows what is true: what is on the table, which rooms were fetched from, and why no
-        command can start, if none can."""
+        """The robot is at home, and the page shows what is true: what is on the table, which rooms are empty because of that, and why
+        no command can start, if none can."""
         rooms, table = self.look()
         slots = {i: b for b, i in table.items()}
         right = {"busy": "", "why": FULL if len(table) == len(BLOCKS) else "", "stopped": False, "can_drive": True,
                  "slots": [slots.get(i) for i in range(len(BLOCKS))]}
-        gone = {(self.lay[b], b) for b in table}
+        gone = {(self.lay[b], b) for b in table if self.lay[b] not in rooms}
         shown = self.status["fetched"].items()
         if not set(shown) <= gone or {r for r, _ in shown} != {r for r, _ in gone}:
             right["fetched"] = gone
@@ -219,6 +219,8 @@ class Visitor:
     def by_hand(self) -> None:
         """A turn at the controls. The robot must know afterwards what the person did to the blocks."""
         what = str(self.rng.choice(list(BY_HAND), p=list(BY_HAND.values())))
+        if what == "carries a block" and not self.look()[0]:
+            what = "moves a block"                            # all are on the table: it takes one off
         self.count[what] += 1
         watch, self.r.watch = self.r.watch, []                # by hand other rules hold: gate M checks them
         try:
@@ -290,18 +292,19 @@ class Visitor:
 
 @guarded
 def visit(seed: int, planner_url: str | None = None) -> Result:
-    """Three blocks until the table is full, with tricks before each and once a turn by hand. Then Reset, also on the way."""
+    """Blocks until the table is full, with tricks before each, and once a turn by hand: at the start, in between or when the table is
+    full. Then Reset, also on the way."""
     v = Visitor(seed, planner_url)
     v.reset()
-    by_hand, n = int(v.rng.integers(len(BLOCKS))), 0
-    while len(v.look()[1]) < len(BLOCKS):
+    by_hand, n, full = int(v.rng.integers(len(BLOCKS) + 1)), 0, False
+    while not full or n <= by_hand:
         if n == by_hand:
             v.by_hand()
         v.tricks()
-        if len(v.look()[1]) < len(BLOCKS):
+        full = len(v.look()[1]) == len(BLOCKS)
+        if not full:
             v.fetch()
         n += 1
-    v.tricks()
     v.reset()
     if v.rng.random() < 0.5:
         v.fetch()

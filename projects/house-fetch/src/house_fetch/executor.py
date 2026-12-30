@@ -107,8 +107,10 @@ class Executor:
                 "rooms": [{"name": n, "reachable": self.reachable(n)} for n in FETCH_ROOMS]}
 
     def fetched(self) -> dict[str, str]:
-        """Room -> the block that was fetched from it and is on the drop table now."""
-        return {self.came_from[b]: b for b in self.slots.values() if b in self.came_from}
+        """Room -> the block that was fetched from it and is on the drop table now, unless a person put another one there."""
+        table = [b for b in self.came_from if b in self.slots.values()]
+        again = {room for b, room in self.came_from.items() if b not in table}
+        return {self.came_from[b]: b for b in table if self.came_from[b] not in again}
 
     def left(self, but: str = "") -> list[tuple[str, str]]:
         """(block, room) for every block the cameras on the ceilings see, except in the room ``but``."""
