@@ -78,6 +78,16 @@ def test_a_typed_command_from_start_to_end(page):
     assert np.all(np.diff([s["t"] for s in states]) >= 0)
 
 
+def test_an_answer_without_driving_comes_at_once(page):
+    """A room it has emptied: the page gets the answer in the same moment, and the next command can start (H57)."""
+    d = page.demo
+    assert page.say("bring the block from the kitchen")["kind"] == "success"
+    out = page.say("bring the block from the kitchen")
+    assert out["kind"] == "nothing" and out["seconds"] == 0 and out["message"].startswith("No block found in the kitchen. There is one")
+    assert [(b["index"], b["state"]) for k, b in page.heard if k == "step"] == [(1, "done"), (5, "done")]
+    assert not page.last("status")["busy"] and page.last("status")["why"] == "" and not d.running
+
+
 def test_a_refusal_moves_nothing(page):
     before = page.demo.kit.robot.time
     out = page.say("bring the block from the bedroom")

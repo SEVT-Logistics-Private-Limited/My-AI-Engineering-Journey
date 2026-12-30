@@ -2,12 +2,14 @@
 
 import math
 
+import mujoco
 import numpy as np
 import pytest
 
 from house_fetch import find, gates, perception
+from house_fetch.arm import TUCK
 from house_fetch.failures import Stop
-from house_fetch.house import BLOCK_RGB, FLOOR_PICK
+from house_fetch.house import BLOCK_RGB, FETCH_ROOMS, FLOOR_PICK
 from house_fetch.perception import Seen, agree, classify_rgb
 from house_fetch.robot import run
 from house_fetch.world import FLOOR_RGB, WALL_RGB
@@ -32,6 +34,25 @@ def test_find_is_right_within_a_millimetre(name):
     for seed in (10200, 10201, 10202):
         r = gates.look(seed, surface=name)
         assert r.ok and r.numbers["error mm"] < 1.0 and r.numbers["turn deg"] < 2.0, r
+
+
+@pytest.mark.parametrize("room", FETCH_ROOMS)
+def test_the_camera_above_sees_a_block_at_every_place(bench, kit, room):
+    """One picture, before the robot sets off. Also while the robot stands in front of the block, its arm folded (H57)."""
+    h, w = kit.house, kit.world
+    for i, (name, x, y) in enumerate(gates.spots(h, room)):
+        s, p = h.surfaces[name], next(p for p in w.placements if p.room == room)
+        gates.put_block(bench, p.block, x, y, s.height, 0.35 * i)
+        w.set_robot((*s.stop(find.in_front_of(h, s, find.to_robot(s, x, y)[1]).slide), s.heading), TUCK)
+        mujoco.mj_forward(w.model, w.data)
+        there = find.from_above(kit, room, h.fetch_surfaces(room))
+        assert [(t.name, seen.block) for t, seen in there] == [(name, p.block)], (x, y)
+        assert math.hypot(there[0][1].x - x, there[0][1].y - y) < 0.005
+
+
+def test_an_empty_room_is_empty_from_above(bench, kit):
+    bench.reset(10212, empty=FETCH_ROOMS)
+    assert not any(find.from_above(kit, r, kit.house.fetch_surfaces(r)) for r in FETCH_ROOMS)
 
 
 def test_an_empty_surface_is_empty():

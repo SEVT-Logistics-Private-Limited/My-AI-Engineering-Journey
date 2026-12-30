@@ -278,6 +278,8 @@ def build_spec(house: House) -> mujoco.MjSpec:
         _box(w, name, f["box"], f["h"], f["colour"])
     for k in house.markers:
         _marker(spec, k, house.marker_size)
+    for c in house.ceiling.values():                    # a camera that is not turned looks straight down
+        w.add_camera(name=f"ceiling_{c.room}", pos=[c.x, c.y, c.z], fovy=math.degrees(c.view))
     h = house.block_size / 2
     for i, b in enumerate(house.block_types):
         body = w.add_body(name=b, pos=[PARK[0] - 0.2 * i, PARK[1], h])

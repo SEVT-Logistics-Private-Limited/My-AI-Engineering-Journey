@@ -12,17 +12,21 @@ from dataclasses import dataclass, field
 
 from . import base, limits
 from .failures import Stop
-from .find import find
-from .house import DROP, FETCH_ROOMS, Surface
+from .find import find, from_above, in_front_of
+from .house import DROP, FETCH_ROOMS, Surface, to_robot
 from .kit import CLEARANCE_M, Kit
 from .motion import tuck
 from .nav import NoRoute
+from .perception import Seen
 from .pick import pick
 from .place import place
 from .robot import Skill, labelled, run, wrap
 
 HOME_TOL_M, HOME_TOL_RAD = 0.05, math.radians(5)
+LOOKS_ABOVE = 3                         # someone may move the block while the robot is on its way
 ROOM_NAMES = {"KITCHEN": "the kitchen", "BEDROOM_1": "bedroom 1", "BEDROOM_2": "bedroom 2", "HALL": "the hall"}
+ON = {"kitchen_low_table": "on the low table", "counter_south": "on the counter", "bedside_1": "on the bedside table",
+      "bed_1": "on the bed", "study_table": "on the study table", "floor_pick": "on the floor"}
 Event = tuple[str, str, str]            # step (GO_TO, FIND ...), state (running, done, recovered, stopped), text
 
 
@@ -42,6 +46,7 @@ class Outcome:
     slot: int | None = None
     seconds: float = 0.0
     seen: list[str] = field(default_factory=list)
+    visited: list[str] = field(default_factory=list)        # the surfaces it drove to for the block
     planner: str = ""                   # service or fallback
 
     @property
@@ -56,12 +61,13 @@ class Executor:
         self.slots: dict[int, str] = {}                     # drop slot -> block
         self.surfaces: dict[str, list[Surface]] = {}
         self.retries: list[str] = []
+        self.goal: Seen | None = None                       # the block it is on its way to, as the camera above saw it (for the page)
         self._step = "GO_TO"                                # the step being run, for reports
         kit.say = self._heard
         self.use_stage(1)
 
     def use_stage(self, stage: int, in_use: dict[str, str] | None = None) -> None:
-        """Which surfaces to look at in each room. Stages 1 and 2 are told; Stage 3 searches the whole room."""
+        """Where in each room blocks may lie. Stages 1 and 2 are told the surface; in Stage 3 it is any of the room's."""
         h = self.kit.house
         if in_use:
             self.surfaces = {r: [h.surfaces[in_use[r]]] for r in FETCH_ROOMS}
@@ -114,7 +120,7 @@ class Executor:
     def skill(self, plan: dict) -> Skill:
         """The whole command as one skill. Returns an ``Outcome``; never raises ``Stop``."""
         r = self.kit.robot
-        start, self.retries = r.time, []
+        start, self.retries, self.goal = r.time, [], None
         r.deadline = start + limits.COMMAND_MAX_S
         self._step = "GO_TO"
         try:
@@ -130,26 +136,29 @@ class Executor:
     def _steps(self, steps: list[dict]) -> Skill:
         kit, r = self.kit, self.kit.robot
         room, wanted = steps[0]["location"], steps[1]["object"]
-        found, surface, others = None, None, []
-        yield from self._leave()
-        if why := (yield from labelled("navigation", base.find_place(r, kit.map))):
-            raise Stop("navigation", why)
-        for s in self.route_order(room):
-            self._at("GO_TO", "running", f"driving to {ROOM_NAMES[room]}")
+        visited: list[str] = []
+        for n in range(LOOKS_ABOVE):
             yield from self._leave()
-            yield from labelled("navigation", base.go_near(r, kit.map, s))
-            yield from labelled("alignment", base.dock(r, s))
-            self._at("GO_TO", "done", f"in {ROOM_NAMES[room]}")
-            self._at("FIND", "running", f"looking for the {block_words(wanted)}")
-            seen = yield from labelled("perception", find(kit, s))
-            if seen and wanted in ("ANY_BLOCK", seen.block):
-                found, surface = seen, s
+            there = from_above(kit, room, self.surfaces[room])
+            surface, above = next(((s, b) for s, b in there if wanted in ("ANY_BLOCK", b.block)), (None, None))
+            if surface is None:
+                return (yield from self._empty_handed(room, wanted, [b.block for _, b in there], visited))
+            self.goal = above
+            self._at("GO_TO", "running", f"the {block_words(above.block)} is {ON[surface.name]}: straight there")
+            if n == 0 and (why := (yield from labelled("navigation", base.find_place(r, kit.map)))):
+                raise Stop("navigation", why)
+            slide = in_front_of(kit.house, surface, to_robot(surface, above.x, above.y)[1]).slide
+            visited.append(surface.name)
+            yield from labelled("navigation", base.go_near(r, kit.map, surface, slide))
+            yield from labelled("alignment", base.dock(r, surface, slide))
+            self._at("GO_TO", "done", f"in front of the {block_words(above.block)}")
+            self._at("FIND", "running", "looking closely")
+            found = yield from labelled("perception", find(kit, surface, above))
+            if found and wanted in ("ANY_BLOCK", found.block):
                 break
-            if seen:
-                others.append(seen.block)
-                self._at("FIND", "running", f"only the {block_words(seen.block)} here")
-        if found is None:
-            return (yield from self._empty_handed(room, wanted, others))
+            kit.say("retry", "it is not here any more, looking from above again")
+        else:
+            raise Stop("perception", f"the {block_words(above.block)} is not where the camera above sees it")
         self._at("FIND", "done", f"found the {block_words(found.block)}")
         self._at("PICK", "running", "gripping")
         yield from labelled("grasp", pick(kit, surface, found))
@@ -168,14 +177,21 @@ class Executor:
         yield from self._go_home()
         return Outcome("recovered" if self.retries else "success",
                        f"Done: {block_words(found.block)} from {ROOM_NAMES[room]}, slot {slot + 1}",
-                       block=found.block, slot=slot, seen=[found.block])
+                       block=found.block, slot=slot, seen=[found.block], visited=visited)
 
-    def _empty_handed(self, room: str, wanted: str, others: list[str]) -> Skill:
+    def _empty_handed(self, room: str, wanted: str, others: list[str], visited: list[str]) -> Skill:
+        """The block is not in that room. The robot says so, and where it is instead; it does not drive there to look."""
         text = (f"{ROOM_NAMES[room].capitalize()} has the {block_words(others[0])}, not the "
                 f"{block_words(wanted).split()[0]} one" if others else f"No block found in {ROOM_NAMES[room]}")
         self._at("FIND", "done", text)
-        yield from self._go_home()
-        return Outcome("nothing", text, seen=others)
+        if elsewhere := [ROOM_NAMES[n] for n in FETCH_ROOMS if n != room
+                         and any(wanted in ("ANY_BLOCK", b.block) for _, b in from_above(self.kit, n, self.surfaces[n]))]:
+            text += f". {'There is one' if wanted == 'ANY_BLOCK' else f'The {block_words(wanted)} is'} in {' and one in '.join(elsewhere)}"
+        if self.at_home():
+            self._at("END", "done", "at home")
+        else:
+            yield from self._go_home()
+        return Outcome("nothing", text, seen=others, visited=visited)
 
     def _go_home(self) -> Skill:
         kit = self.kit
@@ -193,18 +209,6 @@ class Executor:
     def _carry(self, skill: Skill) -> Skill:
         """Driving with a block: every way to fail here is a ``carry`` failure except a blocked route."""
         yield from labelled("carry", skill)
-
-    def route_order(self, room: str) -> list[Surface]:
-        """The room's surfaces, the shortest tour first."""
-        todo, here, out = list(self.surfaces[room]), tuple(self.kit.robot.pose[:2]), []
-        m = self.kit.map
-        while todo:
-            if len(todo) > 1:
-                start = m.nearest_free(*here)
-                todo.sort(key=lambda s: m.route(start, m.park(s), 0.5).length)
-            out.append(todo.pop(0))
-            here = m.park(out[-1])
-        return out
 
     # -- reporting -----------------------------------------------------------------------------------------------------
 

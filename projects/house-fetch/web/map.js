@@ -26,6 +26,7 @@ export function createMap(box, scene) {
     e.style.fill = `rgb(${b.rgb.map((c) => Math.round(255 * Math.min(1, c * 1.15))).join(",")})`;
     return e;
   });
+  const goal = add(svg, "circle", { r: 0.27, class: "goal", visibility: "hidden" });
   const thinks = add(svg, "circle", { class: "thinks", visibility: "hidden" });    // Stage 3: where the robot may be, as far as it knows
   const robot = add(svg, "g", { class: "robot" });
   add(robot, "circle", { r: 0.36 });
@@ -50,6 +51,11 @@ export function createMap(box, scene) {
     /** Light up the room the robot is on its way to. */
     target(room) {
       for (const [name, e] of Object.entries(rooms)) e.classList.toggle("target", name === room);
+    },
+    /** Ring the block the robot is on its way to; null: none. */
+    ring(at) {
+      goal.setAttribute("visibility", at ? "visible" : "hidden");
+      if (at) { goal.setAttribute("cx", at[0]); goal.setAttribute("cy", flip(at[1])); }
     },
   };
 }

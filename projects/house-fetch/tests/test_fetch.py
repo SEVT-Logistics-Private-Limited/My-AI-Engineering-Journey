@@ -11,6 +11,7 @@ from house_fetch import pick as picking
 from house_fetch.command import AWAY, FULL
 from house_fetch.data.checks import put_block
 from house_fetch.failures import Stop, Touched
+from house_fetch.house import FETCH_ROOMS
 from house_fetch.kit import CLEARANCE_UNSURE_M, from_map
 from house_fetch.perception import Seen
 from house_fetch.robot import Runner, run
@@ -40,6 +41,68 @@ def test_refusals_move_nothing(seed):
 def test_missing_or_other_colour(seed):
     r = gates.missing(seed, surfaces=ONE)
     assert r.ok, r
+
+
+@pytest.mark.parametrize("room", FETCH_ROOMS)
+def test_straight_to_the_block_wherever_it_lies(room):
+    """Told only the room, the robot drives to the one surface with the block. The last of a room's places: a corner (H57)."""
+    seed = next(s for s in range(10370, 10400) if s % 15 == 14)
+    r = gates.anywhere(seed, room=room)
+    assert r.ok and r.numbers["s"] < 90, r
+
+
+def test_a_room_it_has_emptied_is_known_to_be_empty(bench):
+    """Asked again without Reset, it drove to both places of the room and came back with nothing (H57)."""
+    bench.reset(10380, slip=True)
+    c, r = bench.commander, bench.kit.robot
+    c.executor.use_stage(3)
+    assert c.say("bring the block from the kitchen").kind == "success"
+    before, at = r.time, bench.kit.world.data.qpos.copy()
+    out = c.say("bring the block from the kitchen")
+    assert (out.kind, out.message) == ("nothing", "No block found in the kitchen. There is one in bedroom 1 and one in bedroom 2")
+    assert r.time == before and np.array_equal(at, bench.kit.world.data.qpos) and not out.visited
+    bench.kit.robot.where = None
+
+
+def while_it_drives(bench, act):
+    """``act`` happens once, 3 s after the start of the command."""
+    r = bench.kit.robot
+    start = r.time
+
+    def later(robot):
+        if robot.time - start > 3 and later in r.watch:
+            r.watch.remove(later)
+            act()
+    r.watch.append(later)
+
+
+def test_a_block_moved_while_it_drives_is_fetched_from_its_new_place(bench, kit):
+    p = next(p for p in kit.world.placements if p.room == "KITCHEN")
+    bench.commander.executor.use_stage(3)
+    while_it_drives(bench, lambda: put_block(bench, p.block, 7.2, 1.7, kit.house.surfaces["counter_south"].height, 0.3))
+    out = bench.commander.say("bring the block from the kitchen")
+    assert (out.kind, out.block, out.visited) == ("recovered", p.block, ["kitchen_low_table", "counter_south"])
+    assert not gates.judge_slot(bench, p.block, out.slot)[0] and not gates.judge_home(bench)
+
+
+def test_a_block_taken_away_while_it_drives(bench, kit):
+    p = next(p for p in kit.world.placements if p.room == "KITCHEN")
+    while_it_drives(bench, lambda: put_block(bench, p.block, -1.0, 0.0, 0.0))
+    out = bench.commander.say(f"bring the {gates.block_words(p.block)} from the kitchen")
+    assert (out.kind, out.message, out.visited) == ("nothing", "No block found in the kitchen", ["kitchen_low_table"])
+    assert not gates.judge_home(bench)
+
+
+def test_a_block_only_the_camera_above_sees_is_a_safe_stop(bench, monkeypatch):
+    bench.reset(10381)
+
+    def sees_nothing(kit, surface):
+        yield
+        return []
+    monkeypatch.setattr(find, "take", sees_nothing)
+    out = bench.commander.fetch("ANY_BLOCK", "KITCHEN")
+    assert (out.kind, out.label) == ("stopped", "perception") and "not where the camera above sees it" in out.message
+    assert out.message.startswith("Stopped safely: the ")
 
 
 def test_a_row_of_commands_in_one_world():

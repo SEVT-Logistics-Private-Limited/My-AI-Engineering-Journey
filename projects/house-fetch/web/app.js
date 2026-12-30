@@ -6,7 +6,7 @@ import { createMap } from "./map.js";
 
 const $ = (id) => document.getElementById(id);
 const el = Object.fromEntries(["view", "loading", "loading-text", "loading-bar", "status", "status-text", "resume", "text", "send", "form", "examples",
-  "reset", "steps", "source", "result", "history", "tally", "views", "toast", "hint", "wrist", "map", "why", "reader", "slots", "speedo"]
+  "reset", "steps", "source", "result", "history", "tally", "views", "toast", "hint", "wrist", "wrist-name", "map", "why", "reader", "slots", "speedo"]
   .map((id) => [id.replace(/-(.)/g, (_, c) => c.toUpperCase()), $(id)]));
 const PING_MS = 20000;
 const STEP_NAMES = ["Go to the room", "Find the block", "Pick it up", "Carry it home", "Place it", "Done"];
@@ -14,7 +14,7 @@ const query = new URLSearchParams(location.search);
 const QUALITY = ["high", "low"].find((q) => q === query.get("quality")) ?? "auto";
 const token = new URLSearchParams(location.hash.slice(1)).get("token") ?? "";
 
-let ws = null, view = null, map = null, ready = false, smooth = false, retry = 0, pinging = null, waiting = false;
+let ws = null, view = null, map = null, house = null, ready = false, smooth = false, retry = 0, pinging = null, waiting = false;
 let status = { busy: "", why: "", can_drive: false, slots: [] };
 let command = null;                    // the running command: { text, room }
 const tally = { done: 0, refused: 0, stopped: 0 };
@@ -73,6 +73,7 @@ const on = {
     el.loading.hidden = false;
     el.loadingText.textContent = "Loading the house…";
     camera.setHouse(m);
+    house = m;
     map = createMap(el.map, m);
     view = new HouseView(el.view, m, {
       onFirstFrame: () => { el.loading.hidden = true; },
@@ -108,28 +109,33 @@ const on = {
     el.source.title = m.detail;                                      // why the planner was not used
     if (!m.steps.length) return;
     steps(m.steps);
-    map?.target(m.steps[0].location);
+    command.room = m.steps[0].location;
+    map?.target(command.room);
   },
   step(m) {
     const items = [...el.steps.children];
-    if (m.index === 5) for (const li of items.slice(2, 5)) if (!li.dataset.state) li.dataset.state = "skipped";     // nothing to carry
-    if (m.index < 3) for (const li of items.slice(m.index + 1)) delete li.dataset.state;                             // the next surface
+    if (m.index === 5) for (const li of items.slice(0, 5)) if (!li.dataset.state) li.dataset.state = "skipped";     // nothing to fetch
+    if (m.index < 3) for (const li of items.slice(m.index + 1)) delete li.dataset.state;                             // off to another place
     items[m.index].dataset.state = m.state;
     items[m.index].querySelector("small").textContent = m.text;
     if (m.index === 3) map?.target("HALL");
+    if (m.at) ring(m.at);
+    if (m.index > 1) ring(null);
     inset();
   },
   result(m) {
-    const tone = { success: "ok", recovered: "ok", nothing: "ok", refused: "watch", stopped: "bad" }[m.kind];
+    const tone = { success: "ok", recovered: "ok", nothing: "watch", refused: "watch", stopped: "bad" }[m.kind];
     el.result.hidden = false;
     el.result.dataset.tone = tone;
     el.result.textContent = m.message;
     if (m.seconds) el.result.append(Object.assign(document.createElement("small"), { textContent: `${Math.round(m.seconds)} s of robot time${m.label ? ` · ${m.label}` : ""}` }));
+    if (m.kind === "nothing") el.result.append(Object.assign(document.createElement("small"), { textContent: "Reset puts new blocks in new places" }));
     if (m.kind === "refused") el.source.textContent = "refused";
-    tally[tone === "ok" ? "done" : m.kind] += 1;
+    tally[m.kind in tally ? m.kind : "done"] += 1;
     el.tally.textContent = `${tally.done} done · ${tally.refused} refused · ${tally.stopped} stopped`;
     remember(m, tone);
     map?.target(null);
+    ring(null);
     command = null;
   },
   manual(m) {
@@ -156,6 +162,11 @@ let before = null;
 function shown(state) {
   camera.setRobot(state.base);
   map?.show(state);
+  for (const b of el.examples.querySelectorAll("[data-room]")) {   // the block that lies in that room now, if there is one
+    const [x0, y0, x1, y1] = house.rooms[b.dataset.room], i = state.blocks.findIndex(([x, y]) => x > x0 && x < x1 && y > y0 && y < y1);
+    if (i < 0) delete b.dataset.block;
+    else b.dataset.block = house.blocks[i].name;
+  }
   if (before && state.t > before.t) {
     const v = Math.hypot(state.base[0] - before.base[0], state.base[1] - before.base[1]) / ((state.t - before.t) / 1000);
     speed += (v - speed) * 0.25;
@@ -165,14 +176,23 @@ function shown(state) {
 }
 let speed = 0;
 
-/** The wrist camera's picture, and the view from beside the arm: while the arm is out, by hand or on a command. */
+function ring(at) {
+  view?.ring(at);
+  map?.ring(at);
+}
+
+/** The picture of the camera above the room while the robot drives there. The wrist camera's, and the view from beside the arm, while
+ *  the arm is out, by hand or on a command. */
 function inset() {
   const running = [...el.steps.children].findIndex((li) => li.dataset.state === "running");
-  const show = drive.robot.mode === "arm" || (status.busy === "command" && [1, 2, 4].includes(running));
-  el.wrist.hidden = !show;
-  camera.setArm(show);
+  const arm = drive.robot.mode === "arm" || (status.busy === "command" && [1, 2, 4].includes(running));
+  const above = status.busy === "command" && running === 0 && command?.room ? command.room : null;
+  el.wrist.hidden = !arm && !above;
+  el.wristName.textContent = above ? `Camera above ${house.places.find((p) => p.id === above).name}` : "Wrist camera";
+  camera.setArm(arm);
   if (view) {
-    view.inset = show ? el.wrist : null;
+    view.inset = arm || above ? el.wrist : null;
+    view.above = above;
     view.aiming = drive.robot.mode === "arm";
   }
 }

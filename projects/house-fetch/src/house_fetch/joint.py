@@ -92,7 +92,7 @@ def fetch(seed: int, url: str, first: int, stage: int, asked: list[Sentence]) ->
     answer = planner.last
     if not answer or answer.source != "service" or not answer.plan or answer.plan["steps"] != reference.steps(s.object, s.room):
         return Result(False, seed, "plan", f"{s.instruction!r}: answered {said(answer)}, expected {s.object} from {s.room}")
-    label, why, off = judge_fetch(b, out, named)
+    label, why, off = judge_fetch(b, out, named, next(p.surface for p in b.kit.world.placements if p.block == named))
     return Result(not label, seed, label, f"{s.instruction!r} ({block_words(named)}): {why}" if why else "",
                   {"planner ms": 1000 * answer.seconds, "slot mm": off, "s": out.seconds, **b.referee.estimate()})
 

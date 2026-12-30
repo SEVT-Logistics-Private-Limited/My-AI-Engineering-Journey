@@ -65,3 +65,6 @@ blocks: {size: 0.04, types: [RED_BLOCK, BLUE_BLOCK, GREEN_BLOCK]}
 # Stage 3. Floor markers (ArUco 4x4): side of the black square, and how far its centre lies before each surface and before each
 # robot door, on both sides of it.
 markers: {size: 0.15, before: 0.45}
+# A camera on the ceiling of each fetch room, above its middle, looking straight down: the robot knows where the block is before it
+# sets off. view_deg: from the top to the bottom of the picture. picture: its width and height in pixels.
+ceiling_cameras: {height: 2.4, view_deg: 100, picture: [1280, 960]}

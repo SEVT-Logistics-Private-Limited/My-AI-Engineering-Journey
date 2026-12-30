@@ -34,6 +34,7 @@ SPEED_UNTURNED = 0.2                    # while it drives out of a corner as it 
 VERY_LOST_M, BY_HAND_M = 0.15, 0.025
 NO_MARKER = "I lost my place and see no floor marker from here"
 LOOK_AROUND = math.radians(40)          # per second
+MARKER_SIDE_M = 0.25                    # driving up no further beside a surface's middle than this, the robot reads its marker on the way
 
 
 def steer(robot: Robot, x: float, y: float, heading: float, vx: float = 0.0, vy: float = 0.0, top: float = 1.0) -> float:
@@ -290,21 +291,23 @@ def _in_sight_of_markers(robot: Robot, house_map: Map) -> list[tuple[float, floa
     return [(x, y) for _, x, y in sorted(out)[:3]]
 
 
-def dock(robot: Robot, surface: Surface) -> Skill:
-    """The last centimetres to a surface's stop point: straight, square to it, slowly."""
-    yield from straight(robot, *surface.approach, surface.heading)
+def dock(robot: Robot, surface: Surface, slide: float = 0.0) -> Skill:
+    """The last centimetres to a surface's stop point, or this far left of it: straight, square to the surface, slowly."""
+    yield from straight(robot, *surface.stop(slide), surface.heading)
 
 
-def go_near(robot: Robot, house_map: Map, surface: Surface) -> Skill:
-    """Drive to the free point next to a surface. In Stage 3 also: go in only with a position just read from a marker."""
-    yield from go_to(robot, house_map, house_map.park(surface), surface.heading)
+def go_near(robot: Robot, house_map: Map, surface: Surface, slide: float = 0.0) -> Skill:
+    """Drive to the free point next to a surface, or to the left of there. In Stage 3 also: go in only with a position just read
+    from a marker. The marker lies before the surface's middle, so it does not drive up too far beside that."""
+    park = house_map.park(surface, min(max(slide, -MARKER_SIDE_M), MARKER_SIDE_M))
+    yield from go_to(robot, house_map, park, surface.heading)
     w = robot.where
     if w is None or w.blind <= FRESH_M:
         return
     for x, y, heading in w.reading_poses(surface.name):
         if house_map.is_free(x, y):
             yield from go_to(robot, house_map, (x, y), heading)
-            yield from go_to(robot, house_map, house_map.park(surface), surface.heading)
+            yield from go_to(robot, house_map, park, surface.heading)
             break
     if w.blind > FRESH_M:
         raise Stop("navigation", f"the floor marker of the {surface.name.replace('_', ' ')} was not seen")

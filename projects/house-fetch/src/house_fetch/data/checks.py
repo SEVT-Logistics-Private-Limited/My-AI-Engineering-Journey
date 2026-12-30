@@ -15,11 +15,10 @@ from collections.abc import Callable
 from functools import partial
 from types import SimpleNamespace
 
-import mujoco
 import numpy as np
 
 from ..executor import ROOM_NAMES, Outcome, block_words
-from ..gates import Bench, Broken, Condition, Result, bench, guarded, judge_fetch
+from ..gates import Bench, Broken, Condition, Result, bench, guarded, judge_fetch, put_block
 from ..house import DROP, FETCH_ROOMS, HALF_M
 from ..operators import Session, bring, pick_up
 from ..robot import Robot
@@ -81,14 +80,6 @@ def recorded(seed: int) -> Result:
 
 
 # -- things that go wrong --------------------------------------------------------------------------------------------------------
-
-def put_block(b: Bench, block: str, x: float, y: float, height: float, yaw: float = 0.0) -> None:
-    w = b.kit.world
-    i, v = w.block_q[block], w.block_v[block]
-    w.data.qpos[i:i + 7] = x, y, height + b.kit.house.block_size / 2 + 5e-4, math.cos(yaw / 2), 0, 0, math.sin(yaw / 2)
-    w.data.qvel[v:v + 6] = 0
-    mujoco.mj_forward(w.model, w.data)
-
 
 Fault = Callable[[Robot], None]
 

@@ -35,7 +35,7 @@
         <div class="map glass" id="map"></div>
         <span class="speedo glass" id="speedo">0.00 m/s</span>
       </div>
-      <figure class="wrist" id="wrist" hidden><figcaption>Wrist camera</figcaption></figure>
+      <figure class="wrist" id="wrist" hidden><figcaption id="wrist-name">Wrist camera</figcaption></figure>
       <p class="hint glass" id="hint">Drag to look around · scroll to zoom · double-click to follow</p>
       <p class="toast glass" id="toast" role="status" aria-live="polite"></p>
       <div class="loading" id="loading"><div><span id="loading-text">Connecting to your robot…</span><div class="bar"><i id="loading-bar"></i></div></div></div>
@@ -50,9 +50,9 @@
         </div>
         <p class="why" id="why"></p>
         <div class="chips" id="examples">
-          <button type="button" class="chip" data-say="bring the block from the kitchen" disabled>From the kitchen</button>
-          <button type="button" class="chip" data-say="bring the block from bedroom 1" disabled>From bedroom 1</button>
-          <button type="button" class="chip" data-say="bring the block from bedroom 2" disabled>From bedroom 2</button>
+          <button type="button" class="chip" data-room="KITCHEN" data-say="bring the block from the kitchen" disabled>From the kitchen</button>
+          <button type="button" class="chip" data-room="BEDROOM_1" data-say="bring the block from bedroom 1" disabled>From bedroom 1</button>
+          <button type="button" class="chip" data-room="BEDROOM_2" data-say="bring the block from bedroom 2" disabled>From bedroom 2</button>
         </div>
       </form>
 
@@ -135,8 +135,8 @@
         <ul class="history" id="history"><li class="empty">No commands yet</li></ul>
       </section>
 
-      <p class="quiet tiny">A simulation (MuJoCo) of the TidyBot in a two-bedroom house. The robot finds blocks with the camera on its wrist and keeps its
-        speed, distance and reach limits whatever anyone asks. <span id="reader"></span></p>
+      <p class="quiet tiny">A simulation (MuJoCo) of the TidyBot in a two-bedroom house. Cameras on the ceilings show the robot where a block lies, the one on its
+        wrist where exactly to grip. It keeps its speed, distance and reach limits whatever anyone asks. <span id="reader"></span></p>
     </aside>
   </main>
 </body>

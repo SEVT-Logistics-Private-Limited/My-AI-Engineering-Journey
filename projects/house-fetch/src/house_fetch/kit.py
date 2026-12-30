@@ -1,4 +1,4 @@
-"""Everything a skill needs, in one object: the robot, its map, its wrist camera and its collision check."""
+"""Everything a skill needs, in one object: the robot, its map, its cameras and its collision check."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ import mujoco
 import numpy as np
 
 from . import limits
-from .camera import Camera
+from .camera import Camera, CeilingCameras
 from .house import House
 from .nav import Map
 from .robot import Robot
@@ -44,6 +44,10 @@ class Kit:
     @cached_property
     def floor_camera(self) -> Camera:
         return Camera(self.robot, "base")
+
+    @cached_property
+    def ceiling(self) -> CeilingCameras:
+        return CeilingCameras(self.robot)
 
     def by_hand(self, on: bool) -> None:
         """A person is at the controls: the hand is never faster than 0.24 m/s nor lower than 5 cm above a surface, and the arm

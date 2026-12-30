@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 import mujoco
 import numpy as np
 
@@ -56,6 +58,8 @@ def scene(kit: Kit, period_ms: float, stage: int) -> dict:
                     for k in h.markers],
         "marker_size": h.marker_size * 8 / 6,                       # with its white rim
         "parts": [name for name, _ in moving_parts(kit.world.model)], "model": MODEL, "wrist": _wrist(kit),
+        "ceiling": [{"room": c.room, "at": (c.x, c.y, c.z), "fov_deg": round(math.degrees(c.view), 3),
+                     "aspect": round(c.size[0] / c.size[1], 4)} for c in h.ceiling.values()],
         "period_ms": period_ms, "stage": stage,
     }
 

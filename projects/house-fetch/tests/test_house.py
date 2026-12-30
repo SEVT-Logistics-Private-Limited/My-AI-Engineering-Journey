@@ -45,6 +45,13 @@ def test_more_refusals(house):
     assert "one drop slot per block" in bad(house, lambda d: d["drop_slots"].pop("SLOT_3"))
 
 
+def test_the_cameras_on_the_ceiling_must_see_every_place(house):
+    assert set(house.ceiling) == set(FETCH_ROOMS)
+    assert "cannot see all of counter_south: part of it is outside" in bad(house, lambda d: d["ceiling_cameras"].update(view_deg=60))
+    tall = bad(house, lambda d: d["furniture"].update(shelf={"box": [6.75, 2.0, 7.0, 2.1], "h": 2.0}))
+    assert "cannot see all of counter_south: shelf is in the way" in tall
+
+
 def test_an_80_cm_door_is_wide_enough_and_the_hall_opening_stays(house):
     narrow = House.load(robot_door_width=0.80)
     a, b = narrow.doors["kitchen"].span

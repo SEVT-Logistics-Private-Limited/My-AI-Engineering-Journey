@@ -1,7 +1,7 @@
-"""Finding a block at a surface: look along it, line the base up with what was seen, and look three times more.
+"""Finding a block. The camera on the ceiling of a room says on which surface it lies, and where. There the robot looks with the
+camera on its wrist, lines the base up with what it sees, and looks three times more.
 
-The robot stands at the surface's stop point. Base moves here are short and straight at 0.1 m/s without turning, with the
-arm held high in its look pose.
+Base moves here are short and straight at 0.1 m/s without turning, with the arm held high in its look pose.
 """
 
 from __future__ import annotations
@@ -17,10 +17,10 @@ import numpy as np
 from . import base, limits
 from .arm import Hand
 from .failures import CannotMove, Stop
-from .house import BLOCK_M, HALF_M, Surface, side_room, to_robot
+from .house import BLOCK_M, HALF_M, House, Surface, side_room, to_robot
 from .kit import Kit, from_map, to_map
 from .motion import free, hand_line, joint_path, line, reach
-from .perception import Seen, agree, detect
+from .perception import MIN_PIXELS_ABOVE, Seen, agree, detect
 from .robot import Skill, labelled, wait
 from .world import fold_quarter
 
@@ -68,8 +68,14 @@ def looks(kit: Kit, surface: Surface) -> list[Look]:
     half = footprint(surface)[2] - MARGIN_M
     n = max(1, math.ceil((hi - lo) / (2 * half) - 1e-9))
     middles = [lo + (hi - lo) * (2 * i + 1) / (2 * n) for i in range(n)]
-    room = side_room(kit.house, surface)
-    return [Look(s := min(max(m, room[0]), room[1]), m - s) for m in middles]
+    return [in_front_of(kit.house, surface, m) for m in middles]
+
+
+def in_front_of(house: House, surface: Surface, left: float) -> Look:
+    """Stand right in front of what is this far left of the stop point. The hand reaches over where something is in the way."""
+    room = side_room(house, surface)
+    slide = min(max(left, room[0]), room[1])
+    return Look(slide, left - slide)
 
 
 def look_hand(surface: Surface, near: float, far: float, left: float) -> Hand:
@@ -101,14 +107,23 @@ def on_surface(surface: Surface, seen: Seen, slack: float = 0.03) -> bool:
     return b[0] - slack < seen.x < b[2] + slack and b[1] - slack < seen.y < b[3] + slack
 
 
-def find(kit: Kit, surface: Surface) -> Skill:
-    """Look along the surface. Returns the block that is there (``Seen``, agreed by three looks), or None."""
+def from_above(kit: Kit, room: str, surfaces: list[Surface]) -> list[tuple[Surface, Seen]]:
+    """What the camera on the ceiling sees: the blocks on these surfaces of a room. The robot does not move for it."""
+    picture = kit.ceiling.look(room)
+    return [(s, seen) for s in surfaces for seen in detect(picture, s.height, MIN_PIXELS_ABOVE) if on_surface(s, seen)]
+
+
+def find(kit: Kit, surface: Surface, above: Seen | None = None) -> Skill:
+    """Look along the surface, first where the camera above saw a block. Returns the block that is there (``Seen``, agreed by
+    three looks), or None."""
     r = kit.robot
     ahead = [to_robot(surface, x, y)[0] for x in surface.spawn[::2] for y in surface.spawn[1::2]]
     plan = looks(kit, surface)
     now = from_map(np.array([*surface.approach, surface.heading]), r.pose[0], r.pose[1])[1]
     if abs(plan[-1].slide - now) < abs(plan[0].slide - now):
         plan = plan[::-1]
+    if above:
+        plan = [in_front_of(kit.house, surface, to_robot(surface, above.x, above.y)[1]), *plan]
     if not r.tucked() and r.hand is None:
         raise Stop("perception", "the arm is neither folded nor in a known place")
     first = None

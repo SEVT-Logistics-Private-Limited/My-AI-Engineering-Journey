@@ -159,7 +159,7 @@ class Demo:
                 self._answered(self.asking)
             return
         if self.running:
-            if self.running.step():
+            if self.running.done or self.running.step():     # an answer that needs no driving is there at once
                 self._result(self.running.result)
         elif self.manual:
             self._drive()
@@ -202,7 +202,9 @@ class Demo:
         step, state, text = event
         first = 3 if step == "GO_TO" and self.at_step >= 2 else 0
         self.at_step = STEPS.index(step, first)
-        self.emit("step", {"index": self.at_step, "state": state, "text": text})
+        g = self.executor.goal
+        at = {"at": [round(g.x, 3), round(g.y, 3), round(g.top, 3)]} if self.at_step == 0 and state == "running" and g else {}
+        self.emit("step", {"index": self.at_step, "state": state, "text": text, **at})
 
     def _result(self, out: Outcome) -> None:
         self.running = self.asking = None
@@ -265,7 +267,7 @@ def main(inbox, outbox, planner_url: str | None, stage: int) -> None:
         emit("scene", scene(demo.kit, 1000 * limits.TICK_S * STATE_EVERY, stage))
         demo.new_world()
         demo.say_status()
-        _ = demo.kit.camera                                 # made now, so the first look is not slow
+        _ = demo.kit.camera, demo.kit.ceiling               # made now, so the first look is not slow
         emit("ready", {})
         demo.loop(inbox)
     except Exception:                                       # noqa: BLE001 (the server starts a new process)
