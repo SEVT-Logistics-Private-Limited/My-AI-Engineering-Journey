@@ -95,7 +95,7 @@ class Demo:
         seed = self.random.randrange(FIRST_SEED, 2 ** 40)
         self.kit.world.reset(seed, surfaces, arm=TUCK)
         self.executor.new_world(slip=seed if self.stage == 3 else None)
-        if self.stage in (1, 2):                            # Stages 1 and 2 are told which surface; Stage 3 searches
+        if self.stage in (1, 2):                            # Stages 1 and 2 are told which surface; in Stage 3 the robot sees it
             self.executor.use_stage(self.stage, surfaces)
         self.stopped, self.rescue = "", False
         self.emit("world", {"why": why})

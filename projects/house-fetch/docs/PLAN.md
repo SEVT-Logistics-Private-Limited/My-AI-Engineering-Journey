@@ -3,6 +3,10 @@
 A wheeled robot that fetches blocks from the rooms of a 2BHK house · v1.2 · 22 December 2026
 
 > **Since 26 December 2026** one team does both sides: where this plan says Rekha, that is us now, and Rishi alone approves. Plan Spec v3 is approved, with 100 shared cases instead of 63. The rest of the plan is as delivered.
+>
+> **Since 30 December 2026**, decided by Rishi: a camera on the ceiling of the kitchen and of each bedroom. The robot sees where the block is before it sets off,
+> and drives straight there. This replaces the search from surface to surface (section 2, R30, gate S3): when the block is not in the room, the robot says so without
+> driving there. Why: [H57](failures.md#h57-a-trip-for-nothing).
 
 | Item | Summary |
 |---|---|

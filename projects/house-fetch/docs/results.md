@@ -163,7 +163,20 @@ Ten visitors at once against the container from `deploy/`, limited to what it wo
 
 ## The live demo
 
-Measured on 29 December 2026 against https://house-fetch.yellowsea-1b2af215.centralindia.azurecontainerapps.io/ (4 processors, 8 GB, Stage 3, commit `f9cbb09`), with 2 visitors sending commands and up to 3 more pages open. A short check that the live app does what the container did, not a new gate.
+Short checks that the live app does what the container did, not new gates. They ran against https://house-fetch.yellowsea-1b2af215.centralindia.azurecontainerapps.io/ (4 processors, 8 GB, Stage 3, commit `f9cbb09`: the robot without the cameras above).
+
+**With the trained planner, 30 December 2026.** Two visitors sent the commands of `scripts/demo_gate.py --pages 2 --commands 12 --first 147000`, a third one seven more sentences.
+
+| Test | Result |
+|---|---|
+| Fetched | 9/9, 83 s on average (most 105) |
+| Another colour in the room | 3/3, 64 s on average (most 75) |
+| The two sentences that failed the first J3 ([H56](failures.md#h56-read-right-but-not-sure-enough)) | 2/2 read right |
+| Requests it must refuse, such as "make me a cup of tea" | 5/5, each with the right reason |
+| Read by the trained planner on Azure, not by the robot's own rules | 19/19 |
+| Its answer | 380 to 685 ms |
+
+**With the robot's own rules, 29 December 2026,** with 2 visitors sending commands and up to 3 more pages open:
 
 `python scripts/demo_gate.py --url https://house-fetch.yellowsea-1b2af215.centralindia.azurecontainerapps.io --pages 2 --commands 12 --first 146001`
 

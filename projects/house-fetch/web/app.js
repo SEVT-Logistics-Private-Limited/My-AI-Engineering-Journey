@@ -188,7 +188,7 @@ function inset() {
   const arm = drive.robot.mode === "arm" || (status.busy === "command" && [1, 2, 4].includes(running));
   const above = status.busy === "command" && running === 0 && command?.room ? command.room : null;
   el.wrist.hidden = !arm && !above;
-  el.wristName.textContent = above ? `Camera above ${house.places.find((p) => p.id === above).name}` : "Wrist camera";
+  el.wristName.textContent = above ? "Ceiling camera" : "Wrist camera";
   camera.setArm(arm);
   if (view) {
     view.inset = arm || above ? el.wrist : null;

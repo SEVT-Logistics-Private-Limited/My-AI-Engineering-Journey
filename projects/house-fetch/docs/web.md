@@ -10,7 +10,7 @@ Then open `http://localhost:8000`.
 
 | Setting | Meaning | Default |
 |---|---|---|
-| `HOUSE_STAGE` | which surfaces blocks may be on: 1, 2 or 3 (with search and slipping wheels) | 3 |
+| `HOUSE_STAGE` | which surfaces blocks may be on: 1, 2 or 3 (any surface of the room, and slipping wheels) | 3 |
 | `PLANNER_URL` | a Plan Spec v3 planner | the robot's own rules |
 | `HOUSE_TOKEN` | pages from other computers must send it: `https://<address>/#token=<token>` | only this computer may connect |
 | `HOUSE_PUBLIC` | `1`: anyone who can reach the server may use it | off |
@@ -20,7 +20,8 @@ Then open `http://localhost:8000`.
 ## How it works
 
 - **One robot per page**, in its own process. When all are in use, a page waits in line and says its place.
-- **The server sends poses, not pictures.** The browser draws the house, the robot and the wrist view with three.js.
+- **The server sends poses, not pictures.** The browser draws the house, the robot and the views of its cameras with three.js.
+- **You see what the robot sees.** While it drives, the small picture is the camera above the room, with a ring around the block it goes for; then it is the camera on its wrist. The buttons show which block lies in which room.
 - **Driving by hand is offered only when the picture runs smoothly**, so nobody drives blind.
 - **Dead-man:** the page sends the held keys every 100 ms. Nothing for 300 ms, or the page loses focus: the robot brakes.
 
@@ -59,7 +60,7 @@ It sends typed commands the way ten visitors would, and judges the result from w
 
 ## Azure
 
-The demo is live, in public mode: **https://house-fetch.yellowsea-1b2af215.centralindia.azurecontainerapps.io/** (since 29 December 2026, image `v1`, commit `f9cbb09`; [measured](results.md#the-live-demo)).
+The demo is live, in public mode: **https://house-fetch.yellowsea-1b2af215.centralindia.azurecontainerapps.io/** (since 29 December 2026, image `v1`, commit `f9cbb09`; [measured](results.md#the-live-demo)). Since 30 December 2026 the trained planner reads the sentences there.
 
 `deploy/` builds one image with the page, the robot and the rule planner, for its own Container App `house-fetch`. The script refuses any other app name, so it cannot touch the live demos. **It costs money while someone uses it.** You run it after your own `az login`:
 

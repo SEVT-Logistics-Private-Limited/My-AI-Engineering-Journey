@@ -1,6 +1,6 @@
 # House Fetch
 
-**A wheeled robot in a two-bedroom house. Type "bring the red block from the kitchen" and it drives there, finds the block with its camera, picks it up and puts it on the table in the hall. Or take the controls and drive it yourself. Robot: Stanford TidyBot, a wheeled base with a Kinova Gen3 arm. Simulation: MuJoCo.**
+**A wheeled robot in a two-bedroom house. Type "bring the red block from the kitchen" and it drives there, picks the block up and puts it on the table in the hall. Or take the controls and drive it yourself. Robot: Stanford TidyBot, a wheeled base with a Kinova Gen3 arm. Simulation: MuJoCo.**
 
 [![CI](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/workflows/house-fetch.yml/badge.svg?branch=main)](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/workflows/house-fetch.yml)
 
@@ -12,8 +12,9 @@ It runs in a physics simulator (MuJoCo) on a normal computer, without a graphics
 
 ## What it does
 
-- **Fetches by sentence.** Three rooms, six surfaces: tables, a kitchen counter, the edge of a bed, the floor. If the block is not there, or another colour is, it says so and comes home.
-- **Searches.** In Stage 3 it looks at every surface of the room, and it no longer knows exactly where it is: its wheels slip, and it corrects itself with markers on the floor.
+- **Fetches by sentence.** Three rooms, six surfaces: tables, a kitchen counter, the edge of a bed, the floor. If the block is not there, it says so at once, and where it is instead.
+- **Goes straight to the block.** A camera on the ceiling of each room shows where it lies. The camera on the wrist then measures it for the grip.
+- **Finds its way.** Its wheels slip, so it corrects its position with markers on the floor.
 - **Can be driven by hand** with a keyboard, a phone or a gamepad. The robot brakes before walls whatever you press.
 - **Stops safely and says why.** Speed, touch and workspace limits are checked in code on every 20 ms step.
 - **Works with the planner service.** The service turns sentences into plans; the robot checks every plan before it moves. If no answer comes within 5 seconds, the robot reads the sentence with its own copy of the rules.
