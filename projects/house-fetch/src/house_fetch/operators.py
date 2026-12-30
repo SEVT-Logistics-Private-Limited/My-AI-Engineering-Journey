@@ -32,6 +32,7 @@ from .world import fold_quarter
 
 KINDS = ("careful", "wandering", "abusive")
 SILENT_S = 5.0                          # a held key must do something, or the page say why, within this time
+OPPOSITE = tuple(zip(HELD[::2], HELD[1::2], strict=True))       # these two together ask for nothing (H64)
 TRACK_M = 0.003                         # how far the real hand may be from where it was told to be
 CLOSE_M = 0.05                          # Stage 3: the robot keeps further from things when it is unsure of its place
 LOST_M = 0.10                           # Stage 3: this unsure, and the person first shows the robot a floor marker
@@ -135,7 +136,8 @@ class Session:
             if "no progress" in s.message or "did not reach" in s.message:
                 raise Broken(f"the robot got stuck by itself: {s.message}")
         works = bool(s.message or s.busy or np.abs(self.r.pose - before[0]).max() > 1e-6 or self.m.target != before[1])
-        self.silent = 0.0 if works or not held else self.silent + limits.TICK_S
+        asks = any((a in held) != (b in held) for a, b in OPPOSITE) if held else False
+        self.silent = 0.0 if works or not asks else self.silent + limits.TICK_S
         self.longest_silence = max(self.longest_silence, self.silent)
         if self.silent > SILENT_S:
             raise Broken(f"{sorted(held)} did nothing for {SILENT_S:.0f} s and the page did not say why")
@@ -316,9 +318,10 @@ def _show_a_marker(s: Session, sure: float = LOST_M) -> bool:
                    key=lambda p: math.hypot(p[0] - here[0], p[1] - here[1]))
     for x, y, heading in spots[:200]:
         way = np.linspace(here, (x, y), 8)[2:]
-        if near.gaps(np.array([[x, y, a] for a in turns])).min() < s.m.keep + w.unsure() or not all(s.m.map.is_free(*p) for p in way):
+        if near.gaps(np.array([[x, y, a] for a in turns])).min() < s.m.keep or not all(s.m.map.is_free(*p) for p in way):
             continue
         s.drive_near(x, y, heading, 0.05, seconds=20)
+        s.hold(1.2)                                                  # a moment for its camera: at a standstill it looks once a second
         if s.over or w.unsure() < sure:
             return not s.over
     s.view = float(s.at[2])                                          # no room to turn: back the way it came, off the marker (H61)

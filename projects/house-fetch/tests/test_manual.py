@@ -86,6 +86,17 @@ def test_the_controls_may_be_taken_while_the_robot_still_rolls():
     assert s.ref.peak["m/s2"] == pytest.approx(limits.ACCEL, abs=1e-3)
 
 
+def test_opposite_keys_together_ask_for_nothing():
+    """The scripted person took them for keys that the robot does not react to (H64). A key without an answer is still noticed."""
+    b = bench()
+    b.reset(4711, in_use(b))
+    s = operators.Session(b, np.random.default_rng(0))
+    s.hold(operators.SILENT_S + 0.1, "left", "right")
+    s.m.tick = lambda *_: s.m.status()
+    with pytest.raises(operators.Broken, match="did nothing"):
+        s.hold(operators.SILENT_S + 0.1, "left")
+
+
 def test_dead_man_brakes_when_nothing_arrives():
     d = Driver(start=(2.5, 3.0, 0.0))
     d.m.speeds["drive"] = 2

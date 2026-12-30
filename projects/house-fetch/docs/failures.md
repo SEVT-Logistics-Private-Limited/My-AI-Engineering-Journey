@@ -68,6 +68,7 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
 | H61 | **gate R9** of the faster robot, seeds 565265 and 565266 | navigation | the scripted person who takes over did not show the robot a floor marker and gave up; the robot had stopped safely | closed |
 | H62 | **the live demo**, the user's question after testing it | plan | asked again for what it had fetched already, the robot was right to stay, but the page did not say why, and not where one looks | closed |
 | H63 | practice of gate T, 3 of 20 sessions | limit | the test took a robot that still rolled for one that stood, and its first step by hand for a jump | closed |
+| H64 | practice of gate M, 1 of 300 sessions | limit | the test counted opposite keys, held together, as keys that the robot does not react to | closed |
 
 ## H1: "bedroom three"
 
@@ -727,7 +728,8 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
 - **Fix:** then the person drives straight back, the way the robot came, until the camera sees the marker. That takes 3 s.
 - **After:** practice with more takeovers found two more gaps of the same kind, both with a robot 8 cm unsure. At the button for a trip the page said "I lost my
   place and see no floor marker from here", and the script pressed the button again (seed 21505). Beside a bed it said "No room to turn here: drive away a little
-  first", and the script went 10 cm along the bed (seed 32224). Now it does what the page says, and leaves room for what the robot does not know.
+  first", and the script went 10 cm along the bed (seed 32224). Now it does what the page says, turns where there is also room for what the robot does not know,
+  and waits a moment at the marker, as the robot's camera looks once a second at a standstill.
 - **Test:** `test_data.py::test_takeovers_that_once_failed`.
 
 ## H62: right, but no help
@@ -749,3 +751,11 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
   from its real speed on, the step was within them.
 - **Fix:** the referee starts from the robot's real speed.
 - **Test:** `test_manual.py::test_the_controls_may_be_taken_while_the_robot_still_rolls`.
+
+## H64: keys that cancel each other out
+
+- **What:** the wandering person of gate M happened to hold three opposite pairs in a row: twist left and right, back and forward, left and right. "Did nothing for
+  5 s and the page did not say why" (seed 33280).
+- **Why:** opposite keys together ask for nothing, and nothing moved, which is right. The test counted them as keys that the robot does not react to.
+- **Fix:** only a key without its opposite asks for something.
+- **Test:** `test_manual.py::test_opposite_keys_together_ask_for_nothing`.
