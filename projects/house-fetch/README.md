@@ -14,11 +14,11 @@
 
 *The page as a visitor sees it, the trips sped up: a typed sentence becomes six steps, each is ticked off when the robot has checked it, and an impossible request is refused without moving anything.*
 
-> **Status (30 Dec 2026):** the newest version has passed its release tests, and no known problem is open; the last checks, in a real browser, are still running. It goes online next; until then the live demo runs the version before it, which drives a little slower. Every test is under [Results](#results).
+> **Status (30 Dec 2026):** the newest version has passed its release tests, and no known problem is open; the last check, driving in a real browser, is still running. It goes online next; until then the live demo runs the version before it, which drives a little slower. Every test is under [Results](#results).
 
 | 0 failures | 24,523 / 24,523 | 6,000 / 6,000 |
 |:---:|:---:|:---:|
-| in every release test of the newest version (64 problems found during development, all fixed, none open) | runs passed: typed commands, driving by hand, takeovers, a difficult visitor, ten visitors at once | new sentences read right by our own model, after five training rounds on Google Colab |
+| in every release test of the newest version (64 problems found during development, all fixed, none open) | runs passed, 100%: typed commands, driving by hand, takeovers, a difficult visitor, ten visitors at once | new sentences read right by our own model, after five training rounds on Google Colab |
 
 **[Try the live demo](https://house-fetch.yellowsea-1b2af215.centralindia.azurecontainerapps.io/)**: no sign-in, a robot of your own. After a quiet spell the first visitor waits while the server starts.
 
@@ -90,7 +90,7 @@ Every test as measured, all on one version of the robot (commit `51cbdcb`), each
 | A difficult visitor | Asks again for what was fetched, clicks twice, does not wait, presses Reset on the way | **PASS** 300/300 |
 | Joint test | The trained planner reads new sentences, the robot carries them out | **PASS** 1,444/1,444 |
 | Many visitors | 10 at once, a robot each, in the container built for Azure | **PASS** 300/300 |
-| **Together** | | **24,523/24,523, 0 failures** |
+| **Together** | | **24,523/24,523 (100%), 0 failures** |
 
 - **What "0 in 3,000" means:** each stage ends with 3,000 mixed commands in a row. With 0 failures the failure rate is below 0.1% (95% confidence), with 0 in 300 below 1%.
 - **How well:** a fetch takes about a minute, 73 s at most, and the block ends about 5 mm from the middle of its place, 18 mm at most.

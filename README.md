@@ -100,7 +100,7 @@ PyBullet · NumPy · OpenCV · FastAPI · WebSockets · three.js · JSON Schema 
 | A difficult visitor: asks again for what was fetched, clicks twice, presses Reset on the way | **300/300** |
 | 10 visitors at once, a robot each | **300/300** |
 | Our own trained model reads new sentences, the robot carries them out | **1,444/1,444** |
-| **All release tests of the newest version,** recordings and takeovers included | **24,523/24,523**, 0 failures |
+| **All release tests of the newest version,** recordings and takeovers included | **24,523/24,523 (100%)**, 0 failures |
 
 ```mermaid
 flowchart LR

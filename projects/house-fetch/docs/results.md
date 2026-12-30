@@ -17,7 +17,7 @@ Every release gate as measured, on the seeds the plan sets aside for it. A run c
   | R9, the faster robot | `3ca7652` | 564000, 565000 | 2 in 559 | the test's own mistake: [H61](failures.md#h61-a-person-who-did-not-think-of-driving-back) |
 
 - **Everything ran again on 30 December 2026,** on new seeds, after the robot learned to drive faster, 0.8 instead of 0.5 m/s and 0.5 instead of 0.3 m/s with a block, and to say clearly when there is nothing to fetch ([H62](failures.md#h62-right-but-no-help)). The tables show that pass, on commit `51cbdcb`. Only the joint test J2 and the first pass of J3 are from an earlier robot, without the cameras on the ceilings.
-- **On that commit: 24,523 runs, 0 failures.** The three stages 20,979, by hand 900, recording and takeover 600, the difficult visitor 300, the joint test with the trained planner 1,444, the web demo 300. The checks in a real browser are still running on it.
+- **On that commit: 24,523 runs, 0 failures.** The three stages 20,979, by hand 900, recording and takeover 600, the difficult visitor 300, the joint test with the trained planner 1,444, the web demo 300. The check of driving in a real browser is still running on it.
 - **Stages 1, 2 and 3 had passed before,** on each of seven earlier commits, on seeds of their own: all 19,944 runs on `694598a`, `52cee02`, `ef9bcb2`, `877e6c7` and `460df3a`, and all 20,979 on `7ad9a36`, the first with the cameras, and on `780f61e`, the first with the faster driving.
 - **Where:** on GitHub's machines, the longer gates split into shares that run side by side. `scripts/merge_gate.py` puts the shares together and refuses if one is missing, doubled or from another version.
 - **What 0 failures in 300 says:** with 95% confidence fewer than 1 run in 100 fails. 0 in 3,000: fewer than 1 in 1,000.
@@ -187,7 +187,7 @@ By hand the robot keeps 23 mm from walls and furniture. A takeover can begin whe
 | Pressed Reset while the robot was on its way | 252 |
 | Took the controls: drove around, or carried a block somewhere else | 300 |
 
-**In a real browser:** `scripts/browser_answers_check.cjs` empties the house on a laptop, a phone and a small phone, and wants every answer in sight, right under the text field. On `51cbdcb` it is still running.
+**In a real browser:** `scripts/browser_answers_check.cjs` empties the house on a laptop, a phone and a small phone: 96 of 96 checks passed (on `51cbdcb`). Every answer stood in sight, right under the text field.
 
 ## The web demo
 
