@@ -1,5 +1,17 @@
 # Working in this repository
 
+## Where we are: HANDOFF.md
+
+@HANDOFF.md
+
+[HANDOFF.md](HANDOFF.md) is one page: goal, current state, files in work, last changes, what failed, what comes next, the user's rules. The line above loads it into every new chat. If its text is not there, open it before anything else.
+
+- **At the start of a chat:** check the page with the commands at its end. If the user gave no task, say in a few lines where we are and what comes next, and wait for their go.
+- **After every finished step** (a result, a merge, a deployment, a decision of the user, a failure with its cause): update it, in the pull request of that step. Replace what is no longer true; it is not a diary. It stays one page, about 80 lines.
+- **When a project is finished:** its results go into its own README and docs, and the page names the next project.
+- **Nothing private:** this repository is public. No tokens, e-mail addresses, private links or internal details.
+- **A fresh chat** is a good idea when a task is finished, when the topic changes, or after the same mistake twice, never in the middle of a running test. Bring the page up to date and push it first.
+
 ## Quality bar: zero failures
 
 Every project here aims for 100%, with no failure left unexplained or unfixed. The full rules are in [ROADMAP.md](ROADMAP.md#quality-bar-zero-failures). When planning or changing any project:
