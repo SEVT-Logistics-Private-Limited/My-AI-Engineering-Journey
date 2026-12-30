@@ -2,7 +2,7 @@
 
 One page for whoever goes on with the work: a new chat, or a person. It says what is true **now**. Results and history are in the linked pages.
 
-**Updated:** 30 December 2026, 13:13 (India)
+**Updated:** 30 December 2026, 13:39 (India)
 
 ## 1. Goal
 
@@ -13,7 +13,7 @@ One page for whoever goes on with the work: a new chat, or a person. It says wha
 | Work | State |
 |---|---|
 | **House Fetch, the robot** | Finished in simulation, every gate at 100% ([results](projects/house-fetch/docs/results.md)). [Online](https://house-fetch.yellowsea-1b2af215.centralindia.azurecontainerapps.io/) since 29 December 2026, with the rules |
-| **House Fetch, the trained planner** | Round 5 of the training runs on Colab. No round has passed every check yet |
+| **House Fetch, the trained planner** | **Passed all eight release checks** in round 5: 6,000 of 6,000 sentences. The joint test with the robot (J3) comes next |
 | **Vision-RL and ABCD** | Finished and online, no known problem open ([Vision-RL](projects/vision-rl-pickplace/README.md), [ABCD](projects/pickplace-abcd/README.md)) |
 | **Yodha** | Online. The search in the vehicle manuals is off there until its storage is attached again ([limits](projects/telugu-voice-assistant/README.md#limits-and-next-steps)) |
 | **Physical AI** | Stage 2 is done. Stage 1 waits for the lead's answers to [six questions](projects/pickplace-abcd/docs/stage1_decision_record.md). Nothing paid starts before them |
@@ -26,7 +26,7 @@ One page for whoever goes on with the work: a new chat, or a person. It says wha
 
 ## 4. What changed last
 
-- **30 December:** training round 5 started. This page is new. Matt Pocock's skills are set up: tickets are GitHub issues, and each project gets its own glossary ([how](docs/agents/issue-tracker.md)). There are no tickets yet. Three rules of the user for writing code are new ([rules](CLAUDE.md#before-writing-code)).
+- **30 December:** the trained planner passed every release check. This page is new. Matt Pocock's skills are set up: tickets are GitHub issues, and each project gets its own glossary ([how](docs/agents/issue-tracker.md)). There are no tickets yet. Three rules of the user for writing code are new ([rules](CLAUDE.md#before-writing-code)).
 - **29 December:** House Fetch went online, 12 of 12 commands worked there ([#140](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/pull/140)). It can ask a planner that only its neighbours on Azure can reach ([#139](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/pull/139)).
 - **27 December:** the joint test with the planner that reads with rules passed, 2,888 of 2,888 ([#138](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/pull/138)).
 
@@ -40,9 +40,9 @@ Every fixed failure and its cause: [House Fetch](projects/house-fetch/docs/failu
 
 ## 6. What comes next
 
-1. **The result of round 5.** Did every check pass? Then step 2. If not: find the cause, and the user decides whether there is another round. House Fetch works with the rules until then.
-2. **The user uploads the model. Then the joint test with the robot (J3):** 100 shared cases, 1,200 fetches, 144 refusals ([how](projects/house-fetch/docs/joint_test.md)).
-3. **The user puts the planner on Azure,** after an OK for the cost. After J3 has passed, the user also connects House Fetch to it (one command).
+1. **The user uploads the model. Then the joint test with the robot (J3):** 100 shared cases, 1,200 fetches, 144 refusals ([how](projects/house-fetch/docs/joint_test.md)). A single failure stops the release: find the cause, then the user decides.
+2. **The user puts the planner on Azure,** after an OK for the cost.
+3. **After J3 has passed, the user connects House Fetch to it** (one command). Say first, again, that it reads sentences of real people less well than the rules: 677 of 717 handled right, the rules all 717 (they were improved on them).
 4. **You test it online** and update the pages of House Fetch. Merge with the user's OK.
 5. **The grocery-store robot,** when its plan is there. A good moment for a fresh chat.
 
@@ -64,7 +64,6 @@ Every fixed failure and its cause: [House Fetch](projects/house-fetch/docs/failu
 
 | What | Where | Until |
 |---|---|---|
-| Training round 5 | Colab, started by the user on 30 December, about 9:50 (India) | about 13:20. Then the user sends one ZIP with the results |
 | Live pages | Azure | always. The robot pages stop by themselves when nobody uses them |
 
 ## 9. Check this page before you trust it
