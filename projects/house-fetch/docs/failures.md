@@ -59,7 +59,7 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
 | H52 | **gate R10:** the first try with the final container, 9 of 10 visitors cut off | connection | the test's visitors never pinged the server as the page does, so it closed them as gone (the test's mistake, not the robot's) | closed |
 | H53 | trying everyday sentences on the reference planner before J1 | plan | "don’t bring the red block" with a phone's apostrophe, questions and cancellations were taken for a fetch; "the red coloured block" lost its colour | closed |
 | H54 | 717 sentences that people typed or said to home robots, before the release of the planner | plan | words the rules did not know were skipped, so "take the red block from the kitchen to Taylor" brought it to the hall | fixed in revision 3 of the spec |
-| H56 | **gate J3:** 2 failures in 1,444 runs, seeds 114002 and 114198 | plan | the trained planner refused two good sentences: it had read them right, but was less than 90% sure | fixed in the planner: the rules read what it is not sure of |
+| H56 | **gate J3:** 2 failures in 1,444 runs, seeds 114002 and 114198 | plan | the trained planner refused two good sentences: it had read them right, but was less than 90% sure | closed |
 
 ## H1: "bedroom three"
 
@@ -652,6 +652,7 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
 - **Why:** the trained model read both right, but was only 56% and 90% sure, just below the limit of 0.90. Neither has a verb, and in its training
   "whatever ... you find" only came after one. A model that has learnt from examples is always a little unsure somewhere.
 - **Fix (in the planner):** a safety net. What the model is less than 90% sure of, the rules read. This differs from the plan, which wanted a refusal there;
-  Rishi decided it on 30 December 2026. The limit of 0.90 stays. Then J3 starts again from 0 with new sentences and new seeds.
+  Rishi decided it on 30 December 2026. The limit of 0.90 stays. J3 then started again from 0 with new sentences and
+  new seeds, and passed: 1,444 of 1,444 ([results](results.md#the-joint-test-with-the-trained-planner-j3)).
 - **Test (in `Robot_Brain_project`):** `test_model_reader_v3.py::test_the_two_sentences_that_failed_the_joint_test`, and the 100 shared cases with a model
   that is never sure.

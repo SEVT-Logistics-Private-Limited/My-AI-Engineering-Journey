@@ -4,7 +4,7 @@ The full plan, with every task and number, is [docs/PLAN.md](docs/PLAN.md). This
 
 **Rule:** zero failures. One failure stops a gate until it has a cause, a fix and a test ([failures](docs/failures.md)); then the gate starts again from 0 on new seeds.
 
-## Status, 29 December 2026
+## Status, 30 December 2026
 
 Since 26 December both sides, the robot and the planner, are built by the same team.
 
@@ -20,13 +20,15 @@ Since 26 December both sides, the robot and the planner, are built by the same t
 | **J1** Plan Spec v3 | Approved on 26 December 2026: [the spec](src/house_fetch/planning/spec_v3/PLAN_SPEC_V3.md), 100 shared cases. Revision 3, approved on 27 December 2026, reads sentences more strictly ([H54](docs/failures.md#h54-words-nobody-looked-at)) |
 | **K2–K4** the planner service that reads with rules | Released on 27 December 2026 as `planner-v3.0.0` in `Robot_Brain_project` |
 | **J2** the joint test with that release | Passed in Stage 1 and in Stage 3: 100/100 shared cases, 1,200/1,200 fetches, 144/144 refusals each ([results](docs/results.md#the-joint-test-with-the-planner-j2)) |
+| **K5–K9** the trained planner: a model with 551 million parameters reads the sentences | Passed its release checks on 30 December 2026, in the fifth training round. What it is less than 90% sure of, the rules read |
+| **J3** the joint test with the trained planner | Passed in the second run: 100/100 shared cases, 1,200/1,200 fetches, 144/144 refusals ([results](docs/results.md#the-joint-test-with-the-trained-planner-j3)). The first run had 2 failures ([H56](docs/failures.md#h56-read-right-but-not-sure-enough)) |
 | **Tags** `house-stage1`, `-stage2`, `-stage3` | Added on 27 December 2026 |
 
 ## What comes next
 
 | What | Who | Needed for |
 |---|---|---|
-| **J3:** the joint test with the 551M model as the reader (K5–K9). Code and training data are ready; it is being trained on Colab, and round 1 did not reach 100% | us | the model replaces the rules |
+| **The switch:** the online demo asks the trained planner, `planner-house` on Azure. Until then its own rules read the sentences | Rishi runs the commands, then it is tested online | the model replaces the rules |
 
 ## Not in this plan
 

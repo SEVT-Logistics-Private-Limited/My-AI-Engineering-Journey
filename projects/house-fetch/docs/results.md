@@ -3,7 +3,7 @@
 Every release gate as measured, on the seeds the plan sets aside for it. A run counts only if everything about it is right: the result, every limit, every touch. The files the tables come from are in [`gates/`](gates/).
 
 - **Rule:** one failure stops a gate. It starts again from zero, on new seeds, once the cause is found and fixed.
-- **Five gate runs failed first.** The tables show the reruns on new seeds. Everything else in [failures.md](failures.md) was found on practice seeds, in studies of the worst case or by reading the code.
+- **Six gate runs failed first.** The tables show the reruns on new seeds. Everything else in [failures.md](failures.md) was found on practice seeds, in studies of the worst case or by reading the code.
 
   | Gate | Commit | Seeds from | Failures | Causes |
   |---|---|---|---|---|
@@ -12,12 +12,13 @@ Every release gate as measured, on the seeds the plan sets aside for it. A run c
   | S3 | `1d12b65` | 183000, 211000 | 1 in 4,962 | [H46](failures.md#h46-lining-up-beside-the-bed-with-the-hand-far-out) |
   | R9 | `ef9bcb2` | 142000, 143000 | 1 in 589 | [H48](failures.md#h48-wall-ahead-was-not-enough) |
   | Web demo | `9daa2e5` | 145000 | 9 of 10 visitors cut off | the test's own mistake: [H52](failures.md#h52-visitors-that-never-pinged) |
+  | J3 | `9ed4dec` | 113000 | 2 in 1,444 | the planner's: [H56](failures.md#h56-read-right-but-not-sure-enough) |
 
 - **Stages 1, 2 and 3 had passed before.** All 19,944 runs were right on each of four earlier commits, on seeds of their own: `694598a`, `52cee02`, `ef9bcb2` and `877e6c7`. Practice runs, studies and failed gates then found more to fix ([H38](failures.md) to H52), so everything was repeated on the final code with fresh seeds. The tables show that last pass.
 - **Four commits.** The stage gates ran on `460df3a`. After it only `manual.py` changed ([H51](failures.md#h51-a-twisted-hand-that-could-not-fold)), which they never load, so only the runs by hand and the takeovers were repeated, on `9daa2e5`. The web demo ran on `56194ff`, where only its own test script is different. The joint test ran on `c413284`: since `56194ff` only the reading of sentences and the link to the planner changed.
 - **Where:** on GitHub's machines, the longer gates split into shares that run side by side. `scripts/merge_gate.py` puts the shares together and refuses if one is missing, doubled or from another version.
 - **What 0 failures in 300 says:** with 95% confidence fewer than 1 run in 100 fails. 0 in 3,000: fewer than 1 in 1,000.
-- **Simulation only.** Nothing here was measured on a real robot. Only in the joint test (J2) did the planner service read the sentences; everywhere else the robot's own copy of the rules did.
+- **Simulation only.** Nothing here was measured on a real robot. Only in the joint tests (J2, J3) did a planner service read the sentences; everywhere else the robot's own copy of the rules did.
 
 ## Summary
 
@@ -29,7 +30,8 @@ Every release gate as measured, on the seeds the plan sets aside for it. A run c
 | Gate M: three scripted people at the controls, 300 sessions in each stage | **900/900** |
 | Gate R9: recordings that replay exactly, and takeovers | **600/600** |
 | Web demo: 10 visitors at once | **300/300** |
-| Joint test with the released planner, in Stage 1 and again in Stage 3 | **2,888/2,888** |
+| Joint test with the planner that reads with rules, in Stage 1 and again in Stage 3 | **2,888/2,888** |
+| Joint test with the trained planner | **1,444/1,444** |
 
 ## Stage 1: one table in each room
 
@@ -192,6 +194,25 @@ The released planner `planner-v3.0.0` of `Robot_Brain_project`, started from a f
 | One fetch, on average (most) | 71 s (92) | 82 s (107) |
 
 **Before it, on other seeds:** a rehearsal with the reference planner ([1,407/1,407](gates/j2.json)) and a night of practice with the new service ([Stage 1](gates/j2_practice_stage1.json), [Stage 3](gates/j2_practice_stage3.json): 2,888/2,888).
+
+## The joint test with the trained planner (J3)
+
+The same test against release 2 of the planner: a model with 551 million parameters, trained for this robot, reads the sentences. What it is less than 90% sure of, the rules read. The sentences are new again, made from the commit of that release (`047ffaa`).
+
+`python scripts/planner_gate.py --test J3 --url <address> --key 047ffaa… --first 155000` · commit `77cb42c` (started on `d7123f5`; only pages changed in between) · [data](gates/j3.json)
+
+| Test | Stage 1 (seeds from 155000) |
+|---|---|
+| Shared cases over HTTP | 100/100 |
+| Fetches, new sentences | 1,200/1,200 |
+| Refusals, new sentences | 144/144 |
+| Planner's answer to a fetch, on average (most) | 311 ms (1,036) |
+| Block from the middle of the slot, on average (most) | 0.6 mm (2.0) |
+| One fetch, on average (most) | 71 s (92) |
+| Sentences the rules read, because the model was not sure enough | 1 of 1,444 |
+
+- **The first run failed:** 2 of 1,444 (planner `c420a9a`, seeds from 113000). The model alone had to be sure, and refused two good sentences ([H56](failures.md#h56-read-right-but-not-sure-enough)). The rules now read such sentences.
+- **Where:** planner and simulator side by side on one computer, the planner with 2 processor cores.
 
 ## Studies
 

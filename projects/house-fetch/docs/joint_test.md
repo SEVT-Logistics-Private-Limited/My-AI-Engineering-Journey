@@ -1,6 +1,6 @@
 # Joining the planner and the robot (J1, J2, J3)
 
-The planner is released as `planner-v3.0.0`, and the joint test with it has passed ([results](results.md#the-joint-test-with-the-planner-j2)). One setting connects them: `PLANNER_URL`. Without it the robot reads sentences with its own copy of the same rules.
+Two planners have passed the joint test: `planner-v3.0.0`, which reads with rules ([J2](results.md#the-joint-test-with-the-planner-j2)), and the trained planner ([J3](results.md#the-joint-test-with-the-trained-planner-j3)). One setting connects them: `PLANNER_URL`. Without it the robot reads sentences with its own copy of the same rules.
 
 ## What the robot needs from the planner
 
@@ -28,7 +28,7 @@ The planner is released as `planner-v3.0.0`, and the joint test with it has pass
    ```
 
 5. A mismatch prints the sentence, the answer and the expected answer. The side that caused it fixes it. The gate starts again with a new release and new sentences.
-6. J3 is the same with `--test J3`, against the model reader. At the end of Stage 3, J2 runs once more: `--stage 3 --first 153000` (passed the same day).
+6. J3 is the same with `--test J3`, against the model reader (passed on 30 December 2026 in its second run, `--first 155000`). At the end of Stage 3, J2 runs once more: `--stage 3 --first 153000` (passed the same day).
 
 ## What a pass means
 
