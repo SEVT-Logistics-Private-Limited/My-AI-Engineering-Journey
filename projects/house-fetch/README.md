@@ -126,7 +126,7 @@ sequenceDiagram
     P-->>R: six steps (or an error code)
     Note over R: check the plan,<br/>look at the room from above
     alt refused, or the block is not there
-        R-->>B: why not, and where it is instead; nothing moved
+        R-->>B: why not, and where it is instead (nothing moved)
     else the block is there
         loop GO_TO, FIND, PICK, GO_TO, PLACE
             R-->>B: step running, then done (checked)
