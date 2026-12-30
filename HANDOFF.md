@@ -2,7 +2,7 @@
 
 One page for whoever goes on with the work: a new chat, or a person. It says what is true **now**. Results and history are in the linked pages.
 
-**Updated:** 30 December 2026, 19:35 (India)
+**Updated:** 30 December 2026, 20:00 (India)
 
 ## 1. Goal
 
@@ -41,10 +41,11 @@ Every fixed failure and its cause: [House Fetch](projects/house-fetch/docs/failu
 
 ## 6. What comes next
 
-1. **The robot drives faster** ([#145](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/pull/145)), as the user decided on 30 December: 0.8 instead of 0.5 m/s, and 0.5 instead of 0.3 with a block. It changes limits of the plan, so every gate runs again. Practice found two weak points, both fixed ([H58](projects/house-fetch/docs/failures.md#h58-it-gave-up-although-it-knew-its-place-again), [H59](projects/house-fetch/docs/failures.md#h59-past-a-marker-without-seeing-it)); after that 240 of 240 trips were right, 60 s instead of 68 s on average.
-2. **Its release tests** run since 19:28 (section 8). When all have passed: results into the pages, then **ask the user for the merge**.
-3. **The user puts it online,** in Azure Cloud Shell: `git pull`, then `TAG=v3 deploy/deploy_house.sh update` ([commands](projects/house-fetch/docs/web.md#azure)). You test it there (first check that nobody is connected) and update the pages. Then the user deletes the two Hugging Face tokens.
-4. **The grocery-store robot,** when its plan is there. A good moment for a fresh chat.
+1. **The robot drives faster** ([#145](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/pull/145)), as the user decided on 30 December: 0.8 instead of 0.5 m/s, and 0.5 instead of 0.3 with a block. It changes limits of the plan, so every gate runs again. Practice found two weak points, both fixed ([H58](projects/house-fetch/docs/failures.md#h58-it-gave-up-although-it-knew-its-place-again), [H59](projects/house-fetch/docs/failures.md#h59-past-a-marker-without-seeing-it)); after that 240 of 240 trips were right, 60 s instead of 68 s on average. The first release run found a third one, at the corner of a bedside table: also fixed ([H60](projects/house-fetch/docs/failures.md#h60-no-place-to-stand-at-the-corner-of-the-bedside-table)).
+2. **Clear answers for whoever tests it deeply.** The user asked on 30 December what the page says when a room or a colour was fetched already. Today the robot stays where it is and answers, but doesn't say "already fetched", and on a phone the answer is below the visible part. Suggestions are with the user; build nothing before their answer.
+3. **Its release tests** run again from 0 (section 8). When all have passed: results into the pages, then **ask the user for the merge**.
+4. **The user puts it online,** in Azure Cloud Shell: `git pull`, then `TAG=v3 deploy/deploy_house.sh update` ([commands](projects/house-fetch/docs/web.md#azure)). You test it there (first check that nobody is connected) and update the pages. Then the user deletes the two Hugging Face tokens.
+5. **The grocery-store robot,** when its plan is there. A good moment for a fresh chat.
 
 **Can wait:**
 
@@ -65,8 +66,8 @@ Every fixed failure and its cause: [House Fetch](projects/house-fetch/docs/failu
 | What | Where | Until |
 |---|---|---|
 | Live pages | Azure | always. The robot pages stop by themselves when nobody uses them |
-| 19 gates of the faster robot, seeds from 500000 | GitHub, [Actions](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/runs/52764864094) | about 20:30 on 30 December |
-| Its joint test J3 (seeds from 570000), then the web demo and the browser check | the chat's own computer | about 22:00 on 30 December |
+| 19 gates of the faster robot (commit `780f61e`), seeds from 600000 | GitHub, [Actions](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/runs/52770014169) | about 21:15 on 30 December |
+| Its joint test J3 (seeds from 670000), then the web demo and the browser check | the chat's own computer | about 22:30 on 30 December |
 | `planner-house`, the trained planner | Azure, only reachable from our own apps | always; it runs, and costs, only while House Fetch has visitors |
 
 ## 9. Check this page before you trust it
