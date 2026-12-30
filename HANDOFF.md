@@ -2,11 +2,11 @@
 
 One page for whoever goes on with the work: a new chat, or a person. It says what is true **now**. Results and history are in the linked pages.
 
-**Updated:** 31 December 2026, 01:28 (India)
+**Updated:** 31 December 2026, 02:10 (India)
 
 ## 1. Goal
 
-**House Fetch is finished and online.** A robot on wheels reads "bring the red block from the kitchen" and fetches the block. The planner that reads the sentences is our own model with 551 million parameters. **Next: the grocery-store robot,** when the user shares its plan ([quality bar](ROADMAP.md#quality-bar-zero-failures)).
+**House Fetch is finished and online.** A robot on wheels reads "bring the red block from the kitchen" and fetches the block. The planner that reads the sentences is our own model with 551 million parameters. **Next: the grocery-store robot.** The user brings its plan into a fresh chat ([quality bar](ROADMAP.md#quality-bar-zero-failures)).
 
 ## 2. Where we are
 
@@ -25,7 +25,8 @@ None. The robot is in [`projects/house-fetch`](projects/house-fetch/README.md). 
 
 ## 4. What changed last
 
-- **31 December, night:** the user put the newest version of House Fetch online, and it was tested there ([results](projects/house-fetch/docs/results.md#the-live-demo)).
+- **31 December, night:** the user put the newest version of House Fetch online, and it was tested there ([results](projects/house-fetch/docs/results.md#the-live-demo)). Then the user deleted the two Hugging Face tokens. Nothing that runs needs one.
+- **31 December, night:** as the user asked, `Robot_Brain_project` got a main page like the one here, and all six Colab notebooks of the training rounds with a guide.
 - **30 December, night** ([#145](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/pull/145)):
    - The robot drives 0.8 instead of 0.5 m/s, and 0.5 instead of 0.3 with a block. A fetch takes 60 s instead of 68 s.
    - Asked for what it has fetched already, it says so, and what is left, right under the text field, with a Reset button beside it.
@@ -38,6 +39,7 @@ None. The robot is in [`projects/house-fetch`](projects/house-fetch/README.md). 
 
 Every fixed failure and its cause: [House Fetch](projects/house-fetch/docs/failures.md), [ABCD](projects/pickplace-abcd/docs/failures.md). The latest ones:
 
+- **Release tests before the user had tried it:** House Fetch had passed them all when the user tried it online and wanted it to drive straight to the block, then faster, with clear answers. Each time everything ran again. Next time the user tries a practice version first.
 - **`cd` to the project in a new Cloud Shell session:** there are no files from the last one. Get the project first, with the first command [here](projects/house-fetch/docs/web.md#azure).
 - **The trained model without the safety net** (planner commit `c420a9a`): J3 failed on 'please whatever cube you find from the main bedroom' and one more like it. The model reads such sentences right, but is not sure enough.
 - **The joint test on a computer without a screen** hangs. It needs `apt-get install -y libegl1 libgl1-mesa-dri libegl-mesa0` and `MUJOCO_GL=egl`.
@@ -46,8 +48,11 @@ Every fixed failure and its cause: [House Fetch](projects/house-fetch/docs/failu
 
 ## 6. What comes next
 
-1. **The user deletes the two Hugging Face tokens.** Nothing that runs needs them.
-2. **The grocery-store robot,** when its plan is there. A good moment for a fresh chat, and first `/egm:egm-brainstorm` by the user ([rules](CLAUDE.md#before-writing-code)).
+**The grocery-store robot.** The user shares the plan in a fresh chat. Then, in this order:
+
+1. Read it, and check it against this repository and the lead's direction. Tell the user about gaps ([rules](CLAUDE.md#new-projects-one-plan-one-folder)).
+2. It is a large new design: before any code, suggest that the user runs `/egm:egm-brainstorm` ([rules](CLAUDE.md#before-writing-code)).
+3. After the user's go: its own folder in `projects/`, phase by phase, each with its gate.
 
 **Can wait:**
 
