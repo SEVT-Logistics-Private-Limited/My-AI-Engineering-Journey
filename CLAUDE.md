@@ -42,3 +42,17 @@ It is an overview for someone new. Each project gets one sentence on what it doe
 Something like [theseus.bot](https://theseus.bot): a two-armed robot on wheels that works in a grocery store at night (restocking shelves, picking online orders, scanning shelves, checking expiry dates).
 
 This is a note for reference. Don't start, plan or create a folder until the user shares the implementation plan. Then the rules under "New projects: one plan, one folder" apply.
+
+## Agent skills
+
+### Issue tracker
+
+Tickets are GitHub issues in this repository. It is public, so nothing private goes into them. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Multi-context: one `CONTEXT.md` per project in `projects/`, and `CONTEXT-MAP.md` at the top points to them. See `docs/agents/domain.md`.
