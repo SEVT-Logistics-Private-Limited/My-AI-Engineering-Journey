@@ -34,8 +34,8 @@ def test_a_person_takes_over_after_a_safe_stop(fault):
 @pytest.mark.parametrize("seed,fault", [(40401, "slips away"), (40453, "covered lens"), (42003, "slips away"),
                                         (42045, "pulled out"), (45094, "pulled out"), (48206, "slips away"),
                                         (49811, "pulled out"), (40060, "pulled out"), (43143, "covered lens"), (143285, "covered lens"),
-                                        (565265, "covered lens"), (21505, "covered lens")])
-def test_takeovers_that_once_failed(seed, fault):                           # H29, H30, H31, H31, H34, H35, H38, H43, H44, H48, H61, H61
+                                        (565265, "covered lens"), (21505, "covered lens"), (32224, "covered lens")])
+def test_takeovers_that_once_failed(seed, fault):               # H29, H30, H31, H31, H34, H35, H38, H43, H44, H48, H61, H61, H61
     r = checks.takeover(seed, fault=fault)
     assert r.ok, r
 

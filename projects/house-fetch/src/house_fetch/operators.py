@@ -316,7 +316,7 @@ def _show_a_marker(s: Session, sure: float = LOST_M) -> bool:
                    key=lambda p: math.hypot(p[0] - here[0], p[1] - here[1]))
     for x, y, heading in spots[:200]:
         way = np.linspace(here, (x, y), 8)[2:]
-        if near.gaps(np.array([[x, y, a] for a in turns])).min() < s.m.keep or not all(s.m.map.is_free(*p) for p in way):
+        if near.gaps(np.array([[x, y, a] for a in turns])).min() < s.m.keep + w.unsure() or not all(s.m.map.is_free(*p) for p in way):
             continue
         s.drive_near(x, y, heading, 0.05, seconds=20)
         if s.over or w.unsure() < sure:
@@ -340,7 +340,7 @@ def _turn(s: Session, x: float, y: float, heading: float) -> bool:
             if s.over or "No room to turn" not in s.last:
                 return False
             px, py = here[0] + far * math.cos(a), here[1] + far * math.sin(a)
-            if s.m.map.is_free(px, py) and s.m.near.gaps(np.array([[px, py, t] for t in turns])).min() > s.m.keep + 0.01:
+            if s.m.map.is_free(px, py) and s.m.near.gaps(np.array([[px, py, t] for t in turns])).min() > s.m.keep + s.r.unsure() + 0.01:
                 return (s.drive_near(px, py, None, 0.03, seconds=20) and s.drive_near(px, py, heading, 0.05, seconds=20)
                         and s.drive_near(x, y, heading, 0.03, seconds=20))
     return False

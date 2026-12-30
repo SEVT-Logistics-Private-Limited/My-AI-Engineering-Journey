@@ -725,8 +725,9 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
 - **Why:** this unsure, a person first shows the robot a floor marker. The script chose a spot around the marker with room to turn in. The robot stood right
   on the marker, between the bed and the wall: no such spot is free there, and the script had no other idea. A mistake in the test, not in the robot.
 - **Fix:** then the person drives straight back, the way the robot came, until the camera sees the marker. That takes 3 s.
-- **After:** practice, 600 more takeovers, found the same place once more (seed 21505). This time the robot was 8 cm unsure, and the person pressed the button for the
-  trip. "I lost my place and see no floor marker from here", said the page, and the script pressed the button again. Now it shows the robot a marker there too.
+- **After:** practice with more takeovers found two more gaps of the same kind, both with a robot 8 cm unsure. At the button for a trip the page said "I lost my
+  place and see no floor marker from here", and the script pressed the button again (seed 21505). Beside a bed it said "No room to turn here: drive away a little
+  first", and the script went 10 cm along the bed (seed 32224). Now it does what the page says, and leaves room for what the robot does not know.
 - **Test:** `test_data.py::test_takeovers_that_once_failed`.
 
 ## H62: right, but no help
