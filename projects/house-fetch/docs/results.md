@@ -206,6 +206,16 @@ Ten visitors at once against the container from `deploy/`, limited to what it wo
 
 Short checks that the live app does what the container did, not new gates. They ran against https://house-fetch.yellowsea-1b2af215.centralindia.azurecontainerapps.io/ (4 processors, 8 GB, Stage 3).
 
+**Today's version, 31 December 2026** (image `v3`, commit `296433b`; its robot and its page are those of the release tests, `51cbdcb`). Two visitors sent the commands of `scripts/demo_gate.py --pages 2 --commands 12 --first 149500`, a third one the seven sentences from below, a fourth one asked for every room twice, and `scripts/browser_answers_check.cjs` used the page like a visitor, on a laptop and two sizes of phone.
+
+| Test | Result |
+|---|---|
+| Fetched | 14/14, 59 s on average (most 71) in the 11 that the script timed |
+| The same room again, now empty | 3/3: said so after 2 to 3 s, without moving, and named the rooms that still have a block |
+| Requests it must refuse | 6/6, each with the right reason |
+| Read by the trained planner on Azure | 25/25, in 429 to 1,269 ms |
+| The answers in a real browser: where they stand, what they say, the grey buttons, Reset | 96/96 checks; 9/9 more blocks fetched on the way |
+
 **With the cameras above, 30 December 2026** (image `v2`, commit `fa51c95`). Two visitors sent the commands of `scripts/demo_gate.py --pages 2 --commands 12 --first 148500`, a third one the seven sentences from below, and a fourth one asked for every room twice.
 
 | Test | Result |

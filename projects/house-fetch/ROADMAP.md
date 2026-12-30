@@ -16,8 +16,9 @@ Since 26 December both sides, the robot and the planner, are built by the same t
 | **R20–R24, M5, gate S2** counter, bed edge, floor | Passed: 4,800/4,800 commands, 300/300 sessions by hand |
 | **R30–R35, M6, gate S3** a block anywhere in the room, wheels that slip, floor markers | Passed: 6,735/6,735 commands, 300/300 sessions by hand |
 | **R9** recorder and takeover | Passed: 600/600 |
-| **R10** online demo | Prepared and tested in its container on this machine: 300/300 commands, 10 visitors at once. [Online](https://house-fetch.yellowsea-1b2af215.centralindia.azurecontainerapps.io/) since 29 December 2026, with the trained planner since 30 December: 12/12 commands and 19/19 sentences there ([results](docs/results.md#the-live-demo)) |
+| **R10** online demo | Prepared and tested in its container on this machine: 300/300 commands, 10 visitors at once. [Online](https://house-fetch.yellowsea-1b2af215.centralindia.azurecontainerapps.io/) since 29 December 2026, with the trained planner since 30 December and in today's version since 31 December: 14/14 blocks fetched and 25/25 sentences read right there ([results](docs/results.md#the-live-demo)) |
 | **Cameras above** (new, instead of the room search in the plan) | Done on 30 December 2026: a camera on the ceiling shows where the block is, and the robot drives straight there. Every gate passed again on new seeds ([why](docs/failures.md#h57-a-trip-for-nothing)) |
+| **Faster driving, clear answers** (new, decided by Rishi on 30 December 2026) 0.8 instead of 0.5 m/s, 0.5 instead of 0.3 m/s with a block; says what was fetched already and what is left | Done and online since 31 December 2026: a fetch takes 60 s instead of 68 s. Every gate passed again on new seeds ([results](docs/results.md)) |
 | **Gate T** (new) a difficult visitor: asks twice, clicks twice, does not wait, presses Reset on the way, drives by hand in between | Passed: 300/300 sessions ([why](docs/failures.md#h62-right-but-no-help)) |
 | **J1** Plan Spec v3 | Approved on 26 December 2026: [the spec](src/house_fetch/planning/spec_v3/PLAN_SPEC_V3.md), 100 shared cases. Revision 3, approved on 27 December 2026, reads sentences more strictly ([H54](docs/failures.md#h54-words-nobody-looked-at)) |
 | **K2–K4** the planner service that reads with rules | Released on 27 December 2026 as `planner-v3.0.0` in `Robot_Brain_project` |
@@ -28,9 +29,7 @@ Since 26 December both sides, the robot and the planner, are built by the same t
 
 ## What comes next
 
-| What | Who | Needed for |
-|---|---|---|
-| **The new version online:** it drives faster, 0.8 instead of 0.5 m/s and 0.5 instead of 0.3 m/s with a block, and gives clear answers when there is nothing to fetch. Both decided by Rishi on 30 December 2026. Every gate has passed again ([results](docs/results.md)) | Rishi runs one command, then it is tested online | a fetch in about 60 s instead of 68 s; nobody stands before a robot that seems to do nothing |
+Nothing is open: every task of the plan is done, and its newest version is online.
 
 ## Not in this plan
 
