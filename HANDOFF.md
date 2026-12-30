@@ -45,7 +45,7 @@ Every fixed failure and its cause: [House Fetch](projects/house-fetch/docs/failu
 2. **The user puts the new robot online,** in Azure Cloud Shell: `git pull`, then `TAG=v2 deploy/deploy_house.sh update` ([commands](projects/house-fetch/docs/web.md#azure)). The link to the planner stays.
 3. **You test it online** (first check that nobody is connected) and update the pages.
 4. **The planner's pull request,** [Robot_Brain_project 7](https://github.com/SEVT-Logistics-Private-Limited/Robot_Brain_project/pull/7): merge it with the user's OK. The user adds the tag `planner-v3.1.0` there and deletes the two Hugging Face tokens.
-5. **Ask the user: drive faster?** 0.8 instead of 0.5 m/s, and 0.5 instead of 0.3 with a block, would save about 8 of 68 s per fetch (60 of 60 practice runs right). It changes limits of the plan, so every gate would run again.
+5. **The robot drives faster,** as the user decided on 30 December: 0.8 instead of 0.5 m/s, and 0.5 instead of 0.3 with a block (`limits.py`). A pull request of its own, once the version with the cameras is online. It changes limits of the plan, so every gate runs again. In 60 practice runs all were right, 60 s instead of 68 s on average.
 6. **The grocery-store robot,** when its plan is there. A good moment for a fresh chat.
 
 **Can wait:**
