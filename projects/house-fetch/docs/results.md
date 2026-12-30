@@ -15,7 +15,7 @@ Every release gate as measured, on the seeds the plan sets aside for it. A run c
   | J3 | `9ed4dec` | 113000 | 2 in 1,444 | the planner's: [H56](failures.md#h56-read-right-but-not-sure-enough) |
 
 - **Everything ran again on 30 December 2026,** on new seeds, after the robot got its cameras on the ceilings ([H57](failures.md#h57-a-trip-for-nothing)). The tables show that pass, all on commit `7ad9a36`. Only the joint test J2 and the first pass of J3 are from the robot without them.
-- **Not finished yet:** the joint test J3 with the new robot is running, and the web demo comes after it. Until then the numbers below for these two are from the robot without the cameras.
+- **Not finished yet:** the web demo with the new robot is running. Until then its numbers below are from the robot without the cameras.
 - **Stages 1, 2 and 3 had passed before.** All 19,944 runs were right on each of five earlier commits, on seeds of their own: `694598a`, `52cee02`, `ef9bcb2`, `877e6c7` and `460df3a`.
 - **Where:** on GitHub's machines, the longer gates split into shares that run side by side. `scripts/merge_gate.py` puts the shares together and refuses if one is missing, doubled or from another version.
 - **What 0 failures in 300 says:** with 95% confidence fewer than 1 run in 100 fails. 0 in 3,000: fewer than 1 in 1,000.
@@ -32,7 +32,7 @@ Every release gate as measured, on the seeds the plan sets aside for it. A run c
 | Gate R9: recordings that replay exactly, and takeovers | **600/600** |
 | Web demo: 10 visitors at once | **300/300** |
 | Joint test with the planner that reads with rules, in Stage 1 and again in Stage 3 | **2,888/2,888** |
-| Joint test with the trained planner | **1,444/1,444** |
+| Joint test with the trained planner, in Stage 1 and again in Stage 3 | **2,888/2,888** |
 
 ## Stage 1: one table in each room
 
@@ -228,19 +228,21 @@ The released planner `planner-v3.0.0` of `Robot_Brain_project`, started from a f
 
 ## The joint test with the trained planner (J3)
 
-The same test against release 2 of the planner: a model with 551 million parameters, trained for this robot, reads the sentences. What it is less than 90% sure of, the rules read. The sentences are new again, made from the commit of that release (`047ffaa`).
+The same test against release 2 of the planner: a model with 551 million parameters, trained for this robot, reads the sentences. What it is less than 90% sure of, the rules read. It ran in Stage 1, and once more in Stage 3 after the robot got its cameras on the ceilings. The sentences are new each time: made from the commit of the planner's release (`047ffaa`), then, as the planner was the same, from the commit of the new robot (`7ad9a36`).
 
 `python scripts/planner_gate.py --test J3 --url <address> --key 047ffaa… --first 155000` · commit `77cb42c` (started on `d7123f5`; only pages changed in between) · [data](gates/j3.json)
 
-| Test | Stage 1 (seeds from 155000) |
-|---|---|
-| Shared cases over HTTP | 100/100 |
-| Fetches, new sentences | 1,200/1,200 |
-| Refusals, new sentences | 144/144 |
-| Planner's answer to a fetch, on average (most) | 311 ms (1,036) |
-| Block from the middle of the slot, on average (most) | 0.6 mm (2.0) |
-| One fetch, on average (most) | 71 s (92) |
-| Sentences the rules read, because the model was not sure enough | 1 of 1,444 |
+`python scripts/planner_gate.py --test J3 --stage 3 --url <address> --key 7ad9a36… --first 470000` · commit `7ad9a36` · [data](gates/j3_stage3.json)
+
+| Test | Stage 1 (seeds from 155000) | Stage 3, with the cameras above (seeds from 470000) |
+|---|---|---|
+| Shared cases over HTTP | 100/100 | 100/100 |
+| Fetches, new sentences | 1,200/1,200 | 1,200/1,200 |
+| Refusals, new sentences | 144/144 | 144/144 |
+| Planner's answer to a fetch, on average (most) | 311 ms (1,036) | 337 ms (1,073) |
+| Block from the middle of the slot, on average (most) | 0.6 mm (2.0) | 4.4 mm (15.0) |
+| One fetch, on average (most) | 71 s (92) | 68 s (84) |
+| Sentences the rules read, because the model was not sure enough | 1 of 1,444 | 3 of 1,444 |
 
 - **The first run failed:** 2 of 1,444 (planner `c420a9a`, seeds from 113000). The model alone had to be sure, and refused two good sentences ([H56](failures.md#h56-read-right-but-not-sure-enough)). The rules now read such sentences.
 - **Where:** planner and simulator side by side on one computer, the planner with 2 processor cores.

@@ -2,7 +2,7 @@
 
 One page for whoever goes on with the work: a new chat, or a person. It says what is true **now**. Results and history are in the linked pages.
 
-**Updated:** 30 December 2026, 16:37 (India)
+**Updated:** 30 December 2026, 17:29 (India)
 
 ## 1. Goal
 
@@ -13,7 +13,7 @@ One page for whoever goes on with the work: a new chat, or a person. It says wha
 | Work | State |
 |---|---|
 | **House Fetch, the robot** | Finished in simulation, every gate at 100% ([results](projects/house-fetch/docs/results.md)). New on 30 December 2026, on the user's request: cameras on the ceilings, so it **drives straight to the block** and says at once when a room is empty ([why](projects/house-fetch/docs/failures.md#h57-a-trip-for-nothing)). **In work:** all its release tests run again (section 6). [Online](https://house-fetch.yellowsea-1b2af215.centralindia.azurecontainerapps.io/) is still the version before it |
-| **House Fetch, the trained planner** | Online since 30 December 2026, House Fetch asks it for every sentence. Tried there: 19 of 19 sentences right. It passed its eight release checks and the joint test with the robot (J3). What it is less than 90% sure of, the rules read |
+| **House Fetch, the trained planner** | Online since 30 December 2026, House Fetch asks it for every sentence. Tried there: 19 of 19 sentences right. It passed its eight release checks and the joint test with the robot (J3), also with the new version of the robot. What it is less than 90% sure of, the rules read |
 | **Vision-RL and ABCD** | Finished and online, no known problem open ([Vision-RL](projects/vision-rl-pickplace/README.md), [ABCD](projects/pickplace-abcd/README.md)) |
 | **Yodha** | Online. The search in the vehicle manuals is off there until its storage is attached again ([limits](projects/telugu-voice-assistant/README.md#limits-and-next-steps)) |
 | **Physical AI** | Stage 2 is done. Stage 1 waits for the lead's answers to [six questions](projects/pickplace-abcd/docs/stage1_decision_record.md). Nothing paid starts before them |
@@ -41,10 +41,10 @@ Every fixed failure and its cause: [House Fetch](projects/house-fetch/docs/failu
 
 ## 6. What comes next
 
-1. **Merge [pull request 144](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/pull/144)** when every test has passed: the user has said yes. The gates run on GitHub (run 52733677141, 19 parts), J3 with the new robot and then the web demo run in the chat's own computer. Their numbers go into `docs/results.md` first.
+1. **Merge [pull request 144](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/pull/144)** when every test has passed: the user has said yes. All gates (22,479 runs) and J3 with the new robot (1,444 runs) have passed, without a failure. The web demo with 10 visitors runs in the chat's own computer; its numbers go into `docs/results.md` first.
 2. **The user puts the new robot online,** in Azure Cloud Shell: `git pull`, then `TAG=v2 deploy/deploy_house.sh update` ([commands](projects/house-fetch/docs/web.md#azure)). The link to the planner stays.
 3. **You test it online** (first check that nobody is connected) and update the pages.
-4. **Merge the planner's pull request,** [Robot_Brain_project 7](https://github.com/SEVT-Logistics-Private-Limited/Robot_Brain_project/pull/7), with a merge commit, as soon as J3 with the new robot has passed and its checks are green: the user has said yes. Then the user adds the tag `planner-v3.1.0` there and deletes the two Hugging Face tokens.
+4. **Merge the planner's pull request,** [Robot_Brain_project 7](https://github.com/SEVT-Logistics-Private-Limited/Robot_Brain_project/pull/7), with a merge commit, as soon as its checks are green: J3 with the new robot has passed, and the user has said yes. Then the user adds the tag `planner-v3.1.0` there and deletes the two Hugging Face tokens.
 5. **The robot drives faster,** as the user decided on 30 December: 0.8 instead of 0.5 m/s, and 0.5 instead of 0.3 with a block (`limits.py`). A pull request of its own, once the version with the cameras is online. It changes limits of the plan, so every gate runs again. In 60 practice runs all were right, 60 s instead of 68 s on average.
 6. **The grocery-store robot,** when its plan is there. A good moment for a fresh chat.
 

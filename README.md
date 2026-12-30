@@ -87,7 +87,7 @@ PyBullet · NumPy · OpenCV · FastAPI · WebSockets · three.js · JSON Schema 
 
 [![CI](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/workflows/house-fetch.yml/badge.svg?branch=main)](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/workflows/house-fetch.yml)
 
-**A robot with wheels and an arm in a two-bedroom house. Type which block to bring from which room: it drives there, finds the block with its camera, and brings it to the table in the hall. Robot: Stanford TidyBot, a wheeled base with a Kinova Gen3 arm. Simulation: MuJoCo.**
+**A robot with wheels and an arm in a two-bedroom house. Type which block to bring from which room: a camera above shows it where the block is, it drives straight there and brings the block to the table in the hall. Robot: Stanford TidyBot, a wheeled base with a Kinova Gen3 arm. Simulation: MuJoCo.**
 
 <img src="projects/house-fetch/assets/house-fetch-demo.gif" width="800" alt="The House Fetch page, playing in a loop: a white robot with one arm stands in the hall of a house. Bring the blue block from the kitchen is typed; the robot drives through the door, picks the blue block up from a table, drives back and puts it on the table in the hall while six steps are ticked off. Make me a cup of tea is refused and nothing moves. Then it fetches the green block from the bed in bedroom 1">
 
@@ -95,9 +95,9 @@ PyBullet · NumPy · OpenCV · FastAPI · WebSockets · three.js · JSON Schema 
 |---|---|
 | Block on a table in any of three rooms: each step on its own, and full commands | **9,444/9,444** |
 | Also on the counter, the bed and the floor | **4,800/4,800** |
-| Searching the room, with wheels that slip | **5,700/5,700** |
+| A block anywhere in the room, with wheels that slip | **6,735/6,735** |
 | Driving by hand, then a typed command | **900/900** |
-| Joint test with the planner service that reads the sentences | **2,888/2,888** |
+| Joint test with our own trained model, 551 million parameters, that reads the sentences | **2,888/2,888** |
 
 - **One robot body for everything:** typed commands and driving by hand use the same skills and the same safety limits, checked in code 50 times a second.
 - **Knows where it is:** wheels slip, so it corrects itself with markers on the floor and keeps more distance when unsure.

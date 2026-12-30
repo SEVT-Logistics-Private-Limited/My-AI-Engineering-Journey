@@ -1,0 +1,131 @@
+{
+ "gate": "J3",
+ "commit": "7ad9a36",
+ "command": [
+  "scripts/planner_gate.py",
+  "--test",
+  "J3",
+  "--stage",
+  "3",
+  "--url",
+  "http://localhost:8124",
+  "--key",
+  "7ad9a36458444e85aa21cdd53034d70ba3c68043",
+  "--first",
+  "470000",
+  "--workers",
+  "4",
+  "--out",
+  "j3_robot2.json",
+  "--exclude",
+  "used_sentences.jsonl",
+  "--exclude",
+  "j3_sentences.jsonl",
+  "--exclude",
+  "practice_sentences.jsonl",
+  "--exclude",
+  "j3_net_sentences.jsonl"
+ ],
+ "whole": true,
+ "conditions": [
+  {
+   "name": "shared cases over HTTP",
+   "seeds": [
+    0,
+    99
+   ],
+   "of": 100,
+   "runs": 100,
+   "failures": [],
+   "numbers": {
+    "planner ms": {
+     "mean": 1187.029,
+     "min": 3.595,
+     "max": 1753.533,
+     "sum": 118702.9,
+     "n": 100
+    }
+   }
+  },
+  {
+   "name": "fetches, new sentences",
+   "seeds": [
+    470000,
+    471199
+   ],
+   "of": 1200,
+   "runs": 1200,
+   "failures": [],
+   "numbers": {
+    "planner ms": {
+     "mean": 337.274,
+     "min": 234.01,
+     "max": 1073.045,
+     "sum": 404729.2,
+     "n": 1200
+    },
+    "slot mm": {
+     "mean": 4.375,
+     "min": 0.123,
+     "max": 15.036,
+     "sum": 5249.8,
+     "n": 1200
+    },
+    "s": {
+     "mean": 67.593,
+     "min": 53.32,
+     "max": 83.54,
+     "sum": 81112.1,
+     "n": 1200
+    },
+    "estimate off mm": {
+     "mean": 49.93,
+     "min": 22.425,
+     "max": 140.978,
+     "sum": 59916.2,
+     "n": 1200
+    },
+    "off deg": {
+     "mean": 2.041,
+     "min": 1.098,
+     "max": 3.35,
+     "sum": 2449.4,
+     "n": 1200
+    },
+    "blind m": {
+     "mean": 2.105,
+     "min": 1.493,
+     "max": 2.809,
+     "sum": 2525.4,
+     "n": 1200
+    },
+    "of its claim": {
+     "mean": 0.52,
+     "min": 0.384,
+     "max": 0.965,
+     "sum": 624.0,
+     "n": 1200
+    }
+   }
+  },
+  {
+   "name": "refusals, new sentences",
+   "seeds": [
+    471200,
+    471343
+   ],
+   "of": 144,
+   "runs": 144,
+   "failures": [],
+   "numbers": {
+    "planner ms": {
+     "mean": 527.652,
+     "min": 238.53,
+     "max": 977.767,
+     "sum": 75981.9,
+     "n": 144
+    }
+   }
+  }
+ ]
+}
