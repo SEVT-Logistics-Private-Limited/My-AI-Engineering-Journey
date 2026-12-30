@@ -73,9 +73,13 @@ It sends typed commands the way ten visitors would, and judges the result from w
 
 ## Azure
 
-The demo is live, in public mode: **https://house-fetch.yellowsea-1b2af215.centralindia.azurecontainerapps.io/** (since 29 December 2026; [measured](results.md#the-live-demo)). Since 30 December 2026 the trained planner reads the sentences there, and the robot has its cameras on the ceilings (image `v2`, commit `fa51c95`).
+The demo is live, in public mode: **https://house-fetch.yellowsea-1b2af215.centralindia.azurecontainerapps.io/** (since 29 December 2026; [measured](results.md#the-live-demo)). Since 30 December 2026 the trained planner reads the sentences there. Since 31 December it runs today's version (image `v3`, commit `296433b`).
 
-`deploy/` builds one image with the page, the robot and the rule planner, for its own Container App `house-fetch`. The script refuses any other app name, so it cannot touch the live demos. **It costs money while someone uses it.** You run it after your own `az login`:
+`deploy/` builds one image with the page, the robot and the rule planner, for its own Container App `house-fetch`. The script refuses any other app name, so it cannot touch the live demos. **It costs money while someone uses it.** You run it after your own `az login`, or in Azure Cloud Shell, where you are signed in already. A new Cloud Shell session often starts without the files of the last one, so get the project first:
+
+```bash
+cd ~ && { [ -d My-AI-Engineering-Journey ] || git clone --depth 1 https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey.git; } && cd My-AI-Engineering-Journey/projects/house-fetch && git pull --ff-only
+```
 
 ```bash
 deploy/deploy_house.sh registry
@@ -93,7 +97,7 @@ BUDGET_AMOUNT=10 BUDGET_EMAIL=<your address> deploy/deploy_house.sh budget
 deploy/deploy_house.sh public
 ```
 
-The last one lets anyone in without a token. A new version goes online with `ACR_NAME=<registry> TAG=v3 deploy/deploy_house.sh update`, each time with a new tag. The app scales to zero when nobody is there. `deploy/lock.sh` regenerates the hash-locked package list.
+The last one lets anyone in without a token. A new version goes online with `ACR_NAME=<registry> TAG=v4 deploy/deploy_house.sh update`, each time with a new tag. The app scales to zero when nobody is there. `deploy/lock.sh` regenerates the hash-locked package list.
 
 **Another planner.** Without a planner address the robot's own rules read the sentences. This lets the app `planner-house` of the same Azure environment read them, and
 waits until House Fetch reaches it. The same command with an empty `PLANNER_URL` goes back to the rules:

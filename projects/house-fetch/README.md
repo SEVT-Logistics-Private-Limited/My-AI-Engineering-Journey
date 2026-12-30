@@ -14,7 +14,7 @@
 
 *The page as a visitor sees it, the trips ten times faster: a typed sentence becomes six steps, and each is ticked off when the robot has checked it. An impossible request is refused, and asked for a room that is empty already, the page says so and where the block is.*
 
-> **Status (31 Dec 2026):** the newest version has passed every release test, and no known problem is open. It goes online next; until then the live demo runs the version before it, which drives a little slower. Every test is under [Results](#results).
+> **Status (31 Dec 2026):** the newest version is online. It has passed every release test, and no known problem is open. Every test is under [Results](#results).
 
 | 0 failures | 24,523 / 24,523 | 6,000 / 6,000 |
 |:---:|:---:|:---:|
@@ -97,7 +97,7 @@ Every test as measured, all on one version of the robot (commit `51cbdcb`), each
 - **How well:** a fetch takes about a minute, 73 s at most, and the block ends about 5 mm from the middle of its place, 18 mm at most.
 - **Earlier passes:** the three stages had passed on seven versions before this one, and the joint test also with a planner that reads with rules, 2,888/2,888.
 - **Tests:** 415 unit, regression and integration tests in CI, and a small run of every release test on each change. The other two robots stay untouched ([`check_live_untouched.sh`](scripts/check_live_untouched.sh)).
-- **Online** since 29 Dec 2026, with the trained planner since 30 Dec ([checked there](docs/results.md#the-live-demo)).
+- **Online** since 29 Dec 2026, with the trained planner since 30 Dec and in this version since 31 Dec ([checked there](docs/results.md#the-live-demo)).
 
 Every number, with its command, seeds and data: [Results](docs/results.md).
 
@@ -228,7 +228,7 @@ These use practice seeds. The release tests use seeds from 100000, and never the
 - **Three colours of blocks:** other objects need a new finder and a better grip ([study](docs/results.md#other-objects-r34)).
 - **Unusual sentences:** of 717 that people had typed or said to home robots, the planner handles 697 as intended. Nearly all the others it refuses, so one has to say it again.
 
-Next ([roadmap](ROADMAP.md)): the newest version goes online. Moving obstacles, other objects, learned skills and a real robot each need their own decision.
+Everything planned is done ([roadmap](ROADMAP.md)). Moving obstacles, other objects, learned skills and a real robot each need their own decision.
 
 ## Learn more
 
