@@ -180,9 +180,19 @@ Ten visitors at once against the container from `deploy/`, limited to what it wo
 
 ## The live demo
 
-Short checks that the live app does what the container did, not new gates. They ran against https://house-fetch.yellowsea-1b2af215.centralindia.azurecontainerapps.io/ (4 processors, 8 GB, Stage 3, commit `f9cbb09`: the robot without the cameras above).
+Short checks that the live app does what the container did, not new gates. They ran against https://house-fetch.yellowsea-1b2af215.centralindia.azurecontainerapps.io/ (4 processors, 8 GB, Stage 3).
 
-**With the trained planner, 30 December 2026.** Two visitors sent the commands of `scripts/demo_gate.py --pages 2 --commands 12 --first 147000`, a third one seven more sentences.
+**With the cameras above, 30 December 2026** (image `v2`, commit `fa51c95`). Two visitors sent the commands of `scripts/demo_gate.py --pages 2 --commands 12 --first 148500`, a third one the seven sentences from below, and a fourth one asked for every room twice.
+
+| Test | Result |
+|---|---|
+| Fetched | 12/12, 65 s on average (most 81) in the 9 that the script timed |
+| The same room again, now empty | 3/3: said so at once and named the rooms that still have a block, without moving |
+| Requests it must refuse | 8/8, each with the right reason |
+| Read by the trained planner on Azure | 25/25, in 438 to 998 ms |
+| The kitchen's block fetched in a real browser, laptop and phone size, then asked again | 2/2, no error on the page |
+
+**Without them, 30 December 2026** (commit `f9cbb09`, the first test with the trained planner). Two visitors sent the commands of `scripts/demo_gate.py --pages 2 --commands 12 --first 147000`, a third one seven more sentences.
 
 | Test | Result |
 |---|---|
@@ -193,7 +203,7 @@ Short checks that the live app does what the container did, not new gates. They 
 | Read by the trained planner on Azure, not by the robot's own rules | 19/19 |
 | Its answer | 380 to 685 ms |
 
-**With the robot's own rules, 29 December 2026,** with 2 visitors sending commands and up to 3 more pages open:
+**Without them and with the robot's own rules, 29 December 2026** (commit `f9cbb09`), with 2 visitors sending commands and up to 3 more pages open:
 
 `python scripts/demo_gate.py --url https://house-fetch.yellowsea-1b2af215.centralindia.azurecontainerapps.io --pages 2 --commands 12 --first 146001`
 

@@ -60,7 +60,7 @@ It sends typed commands the way ten visitors would, and judges the result from w
 
 ## Azure
 
-The demo is live, in public mode: **https://house-fetch.yellowsea-1b2af215.centralindia.azurecontainerapps.io/** (since 29 December 2026, image `v1`, commit `f9cbb09`; [measured](results.md#the-live-demo)). Since 30 December 2026 the trained planner reads the sentences there.
+The demo is live, in public mode: **https://house-fetch.yellowsea-1b2af215.centralindia.azurecontainerapps.io/** (since 29 December 2026; [measured](results.md#the-live-demo)). Since 30 December 2026 the trained planner reads the sentences there, and the robot has its cameras on the ceilings (image `v2`, commit `fa51c95`).
 
 `deploy/` builds one image with the page, the robot and the rule planner, for its own Container App `house-fetch`. The script refuses any other app name, so it cannot touch the live demos. **It costs money while someone uses it.** You run it after your own `az login`:
 
@@ -80,7 +80,7 @@ BUDGET_AMOUNT=10 BUDGET_EMAIL=<your address> deploy/deploy_house.sh budget
 deploy/deploy_house.sh public
 ```
 
-The last one lets anyone in without a token. A new version goes online with `ACR_NAME=<registry> TAG=v2 deploy/deploy_house.sh update`. The app scales to zero when nobody is there. `deploy/lock.sh` regenerates the hash-locked package list.
+The last one lets anyone in without a token. A new version goes online with `ACR_NAME=<registry> TAG=v3 deploy/deploy_house.sh update`, each time with a new tag. The app scales to zero when nobody is there. `deploy/lock.sh` regenerates the hash-locked package list.
 
 **Another planner.** Without a planner address the robot's own rules read the sentences. This lets the app `planner-house` of the same Azure environment read them, and
 waits until House Fetch reaches it. The same command with an empty `PLANNER_URL` goes back to the rules:

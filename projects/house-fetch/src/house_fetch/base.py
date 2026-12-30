@@ -30,6 +30,9 @@ TURN_SPARE_M = 0.025                    # and what it keeps from things while it
 # Across its corners the robot is 20 cm wider than straight on: it turns where, all it is unsure of included, this much is left.
 TURN_ROOM_M, TURN_STEP_M, TURN_LAG_S, TURN_LOOKS = 0.02, 0.03, 0.25, 9
 SPEED_UNTURNED = 0.2                    # while it drives out of a corner as it stands
+# The plan's speeds, without and with a block: no faster until it faces the way it goes. Turned to the side it is wider, and its camera
+# passes the floor markers without seeing them (H59).
+TURNED, SPEED_TURNING = math.radians(30), (0.5, 0.3)
 # This unsure, it stays where a person could turn it round to find a marker: with this much more room than what it is unsure of.
 VERY_LOST_M, BY_HAND_M = 0.15, 0.025
 NO_MARKER = "I lost my place and see no floor marker from here"
@@ -140,6 +143,8 @@ def follow(robot: Robot, path: Path, heading: float, house_map: Map | None = Non
             else:
                 go = min(max(allowed, CREEP), v + dv)
                 most = SPEED_UNTURNED if later else turned_first(robot, house_map, path, s, v, heading)
+                if abs(wrap(face - robot.pose[2])) > TURNED:
+                    most = min(most, SPEED_TURNING[robot.carrying is not None])
                 v = max(min(go, most), min(go, v - dv))
             s = min(path.length, s + v * limits.TICK_S)
         else:
@@ -148,7 +153,7 @@ def follow(robot: Robot, path: Path, heading: float, house_map: Map | None = Non
         face = facing(path, s, heading, face)
         steer(robot, p[0], p[1], float(robot.pose[2]) if later else face, v * along[0], v * along[1])
         yield
-        if house_map and not why:
+        if house_map:                                              # also while it brakes: slower may do, or it reads a marker (H58)
             why = must_stop(robot, house_map, path, s, v, heading, later)
         if why and v == 0.0:
             robot.halt()

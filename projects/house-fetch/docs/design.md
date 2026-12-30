@@ -47,7 +47,7 @@ flowchart LR
 2. **GO_TO room.** Look at the picture of the camera on that room's ceiling. It shows on which surface the block lies, and where: drive there, the shortest way, and stop right in front of it.
 3. **FIND.** Look with the wrist camera, first where the camera above saw the block. Then line up with it and look three times. The looks must agree within a few millimetres. If someone took it away meanwhile, look from above again, at most three times. The robot stands where the whole pick works with 1 cm more room than needed (H27).
 4. **PICK.** Fingers 12 cm back, in, close, lift. A cube can be held four ways; the least turned one that has room is used. The grip is checked by finger gap, touch and camera.
-5. **GO_TO hall, PLACE.** Fold the arm, drive at 0.3 m/s, line up with the next free slot, lower to 2 cm, open, look at the result. At most two repairs.
+5. **GO_TO hall, PLACE.** Fold the arm, drive at up to 0.5 m/s, line up with the next free slot, lower to 2 cm, open, look at the result. At most two repairs.
 6. **END.** Drive home. Empty room or another colour: say so at once and where the block is, without moving.
 
 ## Things worth knowing
@@ -79,6 +79,7 @@ These are ours, marked `ours` in the code. Changing one means running the gates 
 | fingers at rest: less than 0.2 mm in 0.2 s, within 5 s | `motion.py` | on a block they tremble by 0.1 mm (H22); they turn one that stands askew into line in up to 4 s (H49) |
 | by hand: 15% of the finger pads must lie on the block | `manual.py` | with less it creeps out of the hand (H50) |
 | 0.2 m/s after 3 m without a marker | `limits.py` | the plan says "slow down" |
+| faster than 0.5 m/s (0.3 with a block) only while it faces its way to within 30° | `base.py` | half turned, its camera passes the floor markers without seeing them (H59) |
 | ceiling cameras: 2.4 m high, 100°, 1280 × 960 | `house_2bhk.yaml` | every place of a room in one picture; with a quarter of the pixels a block on the floor is only 8 to 12 pixels large (H57) |
 | in Stage 3, drive at most 25 cm beside the middle of a surface, the rest on the last straight move | `base.py` | further aside, the floor marker before it is read too early (H57) |
 | 1 cm extra room when choosing where to stand, start 8 cm above the block where 12 is out of reach | `find.py` | the robot stands a few millimetres off (H27) |

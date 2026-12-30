@@ -62,6 +62,8 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
 | H55 | a rehearsal of the Azure setup, two containers side by side | connection | after a command that was refused at once, the test script pressed Reset too early and gave up (its mistake, not the robot's) | closed |
 | H56 | **gate J3:** 2 failures in 1,444 runs, seeds 114002 and 114198 | plan | the trained planner refused two good sentences: it had read them right, but was less than 90% sure | closed |
 | H57 | **the live demo**, the user's own test in the kitchen | perception | the robot drove to both places of the room, one after the other, and came home with nothing | closed |
+| H58 | 240 practice runs of the faster robot (0.8 m/s), seed 45088 | navigation | unsure of its place it began to brake, read a floor marker right after, and gave up all the same | closed |
+| H59 | practice drives of the faster robot, there and back | navigation | on the way home it passed a floor marker without seeing it, and drove up to 3.8 m by its wheels alone | closed |
 
 ## H1: "bedroom three"
 
@@ -675,3 +677,26 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
 - **After:** the same 240 seeds again: 240 of 240, one place each time, 68 s on average instead of 83 s.
 - **Test:** `test_fetch.py::test_a_room_it_has_emptied_is_known_to_be_empty`, `::test_straight_to_the_block_wherever_it_lies`,
   `test_perception.py::test_the_camera_above_sees_a_block_at_every_place`, and in gate S3 15 places in each room.
+
+## H58: it gave up although it knew its place again
+
+- **What:** the first practice with the faster robot, 239 of 240. On the way to bedroom 1 it stopped safely in the hall: "sure of its place only to 27 cm
+  here: no floor marker seen for 3 m".
+- **Why, the speed:** at 0.8 m/s it needs 64 cm to brake, at 0.5 m/s it was 25 cm. The robot looks that far ahead, so it brakes sooner. The way to bedroom 1
+  leads through the middle of the hall's opening, and the markers on both sides of it lie at the edge of the picture: this time neither was read.
+- **Why, the program:** once it had begun to brake it never asked again. 0.04 s later it read the next marker and knew its place to 1 cm, and it still
+  braked to the end and gave up. The slower robot had the same gap, but never came near it.
+- **Fix:** it asks again at every step. When going slower is enough, it goes slower; when it reads a marker, it goes on. Without a marker it stops where it
+  did before. It also looks for a marker as often per metre as the slower robot did, not only as often per second.
+- **After:** the same 240 seeds again: 240 of 240, 60 s on average. The robot of before took 68 s for them.
+- **Test:** `test_where.py::test_a_marker_read_while_it_brakes_lets_it_go_on`.
+
+## H59: past a marker without seeing it
+
+- **What:** 72 practice drives of the faster robot, there and back. All arrived, but on the way home from bedroom 2 it drove up to 3.8 m without reading a
+  marker; the slower robot never more than 2.8 m. After 3 m it creeps, and after 6 m it stops.
+- **Why:** with a block it turns at most 30° a second. It leaves a table backwards and turns on the way. Now that it goes 0.5 instead of 0.3 m/s, it passed the
+  marker of the room still half turned: the marker lay beside the picture.
+- **Fix:** as long as it faces more than 30° away from where it goes, it goes no faster than before: 0.5 m/s, and 0.3 m/s with a block.
+- **After:** 96 of 96 drives, again never more than 2.8 m without a marker. A trip there and back takes 36 s instead of 43 s.
+- **Test:** `test_where.py::test_it_goes_no_faster_before_it_faces_its_way`.

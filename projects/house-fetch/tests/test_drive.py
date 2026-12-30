@@ -72,6 +72,26 @@ def test_from_every_room_to_every_room():
         b.referee.check()
 
 
+def test_stopped_at_any_moment_it_comes_near_nothing():
+    """A person can stop an automatic drive with any key. It then brakes straight on: 64 cm at 0.8 m/s."""
+    b, near = gates.bench(), []
+    r, m = b.kit.robot, b.kit.map
+
+    def brakes_now(r):
+        v, turn = r.velocity, r.velocity[2] * abs(r.velocity[2]) / (2 * limits.TURN_ACCEL)
+        if math.hypot(*v[:2]) > limits.SPEED_FINAL:
+            way = np.linspace(0, math.hypot(*v[:2]) / (2 * limits.ACCEL), 12)[:, None] * v[:2]
+            near.append(min(m.gaps(np.column_stack([r.pose[:2] + way, np.full(12, r.pose[2] + a)])).min() for a in (0.0, turn)))
+    b.reset(10104, slip=True)
+    r.watch.append(brakes_now)
+    try:
+        for stop in ("study_table", "bedside_1", "kitchen_low_table", "drop_table"):
+            run(r, base.go_to_surface(r, m, b.kit.house.surfaces[stop]))
+    finally:
+        r.watch.remove(brakes_now)
+    assert min(near) > limits.NAV_MARGIN_M
+
+
 def test_80_cm_doors():
     r = gates.drive_narrow(10102)
     assert r.ok, r
