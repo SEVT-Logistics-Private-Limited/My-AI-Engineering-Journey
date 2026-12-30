@@ -93,7 +93,8 @@ export class HouseView {
     this.fading = [];                        // {mesh(es), box, opacity}
     this.focus = [4.4, 0.7];                 // where the robot is drawn now
     this.aiming = false;                     // mark where the fingers will come down (Arm mode)
-    this.inset = null;                       // the element the wrist camera's picture fills, or null
+    this.inset = null;                       // the element the robot's camera picture fills, or null
+    this.above = null;                       // whose picture that is: the camera above this room, or the one on the wrist (null)
     this.disposed = false;
     const best = Math.min(TOUCH ? window.devicePixelRatio || 1 : Math.max(window.devicePixelRatio || 1, 2), MAX_RATIO);
     this.presets = PRESETS.filter((p, i) => p.ratio <= best || i === PRESETS.length - 1);
@@ -153,6 +154,16 @@ export class HouseView {
     this.wrist.position.fromArray(w.pos);
     this.wrist.quaternion.fromArray(w.quat);
     this.parts[this.info.parts.indexOf(w.part)].add(this.wrist);   // both programs' cameras look along -z with y up
+
+    this.ceiling = Object.fromEntries(this.info.ceiling.map((c) => {
+      const eye = new THREE.PerspectiveCamera(c.fov_deg, c.aspect, 0.05, 12);
+      eye.position.fromArray(c.at);                               // straight down, north up
+      this.world.add(eye, this.dome(c.at));
+      return [c.room, eye];
+    }));
+    this.goal = new THREE.Mesh(new THREE.RingGeometry(0.085, 0.1, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false }));
+    this.goal.visible = false;
+    this.world.add(this.goal);
 
     this.grip = new THREE.Vector3().fromArray(w.grip);
     this.aim = this.marker();
@@ -351,6 +362,25 @@ export class HouseView {
     return g;
   }
 
+  /** A camera on the ceiling. Its body is above its lens, so it never sees itself. */
+  dome([x, y, z]) {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.035, 32).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xf2f0ea, roughness: 0.5 }));
+    const lens = new THREE.Mesh(new THREE.SphereGeometry(0.045, 24, 12), new THREE.MeshStandardMaterial({ color: 0x14171b, roughness: 0.2 }));
+    body.position.z = 0.1;
+    lens.position.z = 0.08;
+    g.add(body, lens);
+    g.position.set(x, y, z);
+    return g;
+  }
+
+  /** Ring the block the robot is on its way to, where the camera above saw it; null: none. */
+  ring(at) {
+    if (!this.goal) return;                                       // the house is still loading
+    this.goal.visible = Boolean(at);
+    if (at) this.goal.position.set(at[0], at[1], at[2] - this.info.block_size + 0.004);
+  }
+
   /** A ring under the hand with a tick at each finger, and a line up to the hand. */
   marker() {
     const g = new THREE.Group(), paint = () => new THREE.MeshBasicMaterial({ color: 0x101418, transparent: true, opacity: 0.75, depthWrite: false });
@@ -473,14 +503,17 @@ export class HouseView {
     const box = this.inset.getBoundingClientRect(), all = this.container.getBoundingClientRect();
     if (box.width < 8) return;
     const y = all.bottom - box.bottom, x = box.left - all.left;
+    const eye = this.ceiling[this.above] ?? this.wrist, ring = this.goal.visible;
     r.shadowMap.autoUpdate = false;
     this.aim.visible = false;                                     // the wrist camera shows what is there
+    this.goal.visible = ring && eye !== this.wrist;
     r.setScissorTest(true);
     r.setScissor(x, y, box.width, box.height);
     r.setViewport(x, y, box.width, box.height);
-    r.render(this.three, this.wrist);
+    r.render(this.three, eye);
     r.setScissorTest(false);
     r.shadowMap.autoUpdate = true;
+    this.goal.visible = ring;
   }
 
   // ----------------------------------------------------------------------------------------------------- size and quality

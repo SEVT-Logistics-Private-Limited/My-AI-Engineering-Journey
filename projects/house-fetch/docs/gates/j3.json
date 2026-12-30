@@ -1,0 +1,99 @@
+{
+ "gate": "J3",
+ "commit": "77cb42c",
+ "command": [
+  "scripts/planner_gate.py",
+  "--test",
+  "J3",
+  "--url",
+  "http://localhost:8124",
+  "--key",
+  "047ffaaa1c7deeecf51d5adb1e14bcd31149d9ff",
+  "--out",
+  "j3_net.json",
+  "--exclude",
+  "used_sentences.jsonl",
+  "--exclude",
+  "j3_sentences.jsonl",
+  "--exclude",
+  "practice_sentences.jsonl",
+  "--first",
+  "155000",
+  "--workers",
+  "4"
+ ],
+ "whole": true,
+ "conditions": [
+  {
+   "name": "shared cases over HTTP",
+   "seeds": [
+    0,
+    99
+   ],
+   "of": 100,
+   "runs": 100,
+   "failures": [],
+   "numbers": {
+    "planner ms": {
+     "mean": 1033.755,
+     "min": 2.977,
+     "max": 1433.419,
+     "sum": 103375.5,
+     "n": 100
+    }
+   }
+  },
+  {
+   "name": "fetches, new sentences",
+   "seeds": [
+    155000,
+    156199
+   ],
+   "of": 1200,
+   "runs": 1200,
+   "failures": [],
+   "numbers": {
+    "planner ms": {
+     "mean": 311.122,
+     "min": 225.766,
+     "max": 1035.816,
+     "sum": 373346.0,
+     "n": 1200
+    },
+    "slot mm": {
+     "mean": 0.587,
+     "min": 0.063,
+     "max": 1.959,
+     "sum": 704.9,
+     "n": 1200
+    },
+    "s": {
+     "mean": 71.171,
+     "min": 53.16,
+     "max": 92.14,
+     "sum": 85404.8,
+     "n": 1200
+    }
+   }
+  },
+  {
+   "name": "refusals, new sentences",
+   "seeds": [
+    156200,
+    156343
+   ],
+   "of": 144,
+   "runs": 144,
+   "failures": [],
+   "numbers": {
+    "planner ms": {
+     "mean": 776.432,
+     "min": 245.968,
+     "max": 988.294,
+     "sum": 111806.3,
+     "n": 144
+    }
+   }
+  }
+ ]
+}

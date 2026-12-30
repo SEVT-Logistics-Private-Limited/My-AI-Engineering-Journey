@@ -321,13 +321,15 @@ def judge_home(b: Bench) -> str:
     return ""
 
 
-def judge_fetch(b: Bench, out: Any, block: str) -> tuple[str, str, float]:
-    """(label, why, slot error) for a command that should have delivered ``block``."""
+def judge_fetch(b: Bench, out: Any, block: str, surface: str = "") -> tuple[str, str, float]:
+    """(label, why, slot error) for a command that should have delivered ``block``, and driven only to ``surface`` for it."""
     if out.kind not in ("success", "recovered"):
         return out.label or "plan", out.message, 0.0
     b.referee.check()
     if out.block != block:
         return "plan", f"delivered {out.block}, not {block}", 0.0
+    if surface and out.visited != [surface]:
+        return "perception", f"drove to {' and '.join(out.visited)}, the block was on {surface}", 0.0
     why, off = judge_slot(b, block, out.slot)
     if why:
         return "place", why, off
@@ -350,14 +352,14 @@ def fetch(seed: int, surface: str, stage: int = 1) -> Result:
     rng = np.random.default_rng(seed)
     name = block_words(p.block if rng.random() < 0.75 else "ANY_BLOCK")
     out = b.commander.say(f"bring the {name} from {ROOM_NAMES[p.room]}")
-    label, why, off = judge_fetch(b, out, p.block)
+    label, why, off = judge_fetch(b, out, p.block, surface)
     return Result(not label, seed, label, why, {"slot mm": off, "s": out.seconds, "recovered": float(out.kind == "recovered"),
                                                 **b.referee.estimate()})
 
 
 @guarded
 def missing(seed: int, surfaces: tuple[str, ...], stage: int = 1, kind: str = "both") -> Result:
-    """An empty room, or another colour than asked: say so, pick nothing, go home."""
+    """An empty room, or another colour than asked: say so, and where the block is, without moving."""
     b = bench()
     ex, w = b.commander.executor, b.kit.world
     rng = np.random.default_rng(seed)
@@ -368,17 +370,17 @@ def missing(seed: int, surfaces: tuple[str, ...], stage: int = 1, kind: str = "b
     ex.use_stage(3) if stage == 3 else ex.use_stage(stage, use)
     there = next((p for p in blocks if p.room == room), None)
     asked = str(rng.choice([x for x in BLOCKS if there is None or x != there.block]))
-    before = {p.block: w.block_pose(p.block)[0] for p in blocks}
+    before = w.data.qpos.copy()
     out = b.commander.say(f"get the {block_words(asked)} from {ROOM_NAMES[room]}")
     b.referee.check()
     want = f"No block found in {ROOM_NAMES[room]}" if there is None else \
         f"{ROOM_NAMES[room].capitalize()} has the {block_words(there.block)}, not the {block_words(asked).split()[0]} one"
+    if lies := next((p.room for p in blocks if p.block == asked), None):
+        want += f". The {block_words(asked)} is in {ROOM_NAMES[lies]}"
     if out.kind != "nothing" or out.message != want:
         return Result(False, seed, out.label or "perception", f"said {out.message!r}, should be {want!r}")
-    if moved := [n for n, x in before.items() if np.linalg.norm(w.block_pose(n)[0] - x) > 0.001]:
-        return Result(False, seed, "grasp", f"moved {moved}")
-    why = judge_home(b)
-    return Result(not why, seed, "navigation" if why else "", why, {"s": out.seconds, **b.referee.estimate()})
+    moved = b.kit.robot.time > 0 or not np.array_equal(before, w.data.qpos)
+    return Result(not moved, seed, "navigation" if moved else "", "it moved, but there was nothing to fetch" if moved else "")
 
 
 REFUSALS = (*sentences.KINDS, "not or except", "no block named", "from the hall", "two colours", "blank", "too long",
@@ -471,7 +473,7 @@ def mixed(seed: int, stages: tuple[int, ...] = (1,), search: bool = False) -> Re
         s = sentences.fetches(f"{seed}/{n}", 1)[sentences.OBJECTS.index(asked) * 3 + FETCH_ROOMS.index(room)]
         out = b.commander.say(s.instruction)
         if there and asked in (there, "ANY_BLOCK"):
-            label, why, off = judge_fetch(b, out, there)
+            label, why, off = judge_fetch(b, out, there, use[room])
             if label:
                 return Result(False, seed, label, f"command {n}: {s.instruction!r}: {why}")
             numbers["slot mm"] = max(numbers["slot mm"], off)
@@ -481,7 +483,7 @@ def mixed(seed: int, stages: tuple[int, ...] = (1,), search: bool = False) -> Re
         else:
             b.referee.check()
             seen = [there] if there else []
-            if out.kind != "nothing" or out.seen != seen or (why := judge_home(b)):
+            if out.kind != "nothing" or out.seen != seen or out.visited or judge_home(b):
                 return Result(False, seed, out.label or "perception", f"command {n}: {s.instruction!r}: {out.kind} {out.message}")
             numbers["nothing"] += 1
         numbers["s"] = max(numbers["s"], out.seconds)
@@ -560,6 +562,37 @@ def arrive(seed: int) -> Result:
                   {"stop mm": 1000 * off, "stop deg": math.degrees(turn), "s": r.time, **b.referee.estimate()})
 
 
+def spots(house: House, room: str) -> list[tuple[str, float, float]]:
+    """15 places in a room: six on its smaller surface and nine on the larger one, corners, edges and middle."""
+    small, large = sorted(house.fetch_surfaces(room), key=lambda s: s.spawn[2] - s.spawn[0])
+    return [(s.name, float(x), float(y)) for s, deep in ((small, 2), (large, 3))
+            for x in np.linspace(s.spawn[0], s.spawn[2], 3) for y in np.linspace(s.spawn[1], s.spawn[3], deep)]
+
+
+def put_block(b: Bench, block: str, x: float, y: float, height: float, yaw: float = 0.0) -> None:
+    w = b.kit.world
+    i, v = w.block_q[block], w.block_v[block]
+    w.data.qpos[i:i + 7] = x, y, height + b.kit.house.block_size / 2 + 5e-4, math.cos(yaw / 2), 0, 0, math.sin(yaw / 2)
+    w.data.qvel[v:v + 6] = 0
+    mujoco.mj_forward(w.model, w.data)
+
+
+@guarded
+def anywhere(seed: int, room: str) -> Result:
+    """The block lies in one of the room's 15 places, in turn. The robot is told only the room."""
+    b, rng = bench(), np.random.default_rng(seed)
+    h, places = b.kit.house, spots(b.kit.house, room)
+    surface, x, y = places[seed % len(places)]
+    use = {r: str(rng.choice([s.name for s in h.fetch_surfaces(r)])) for r in FETCH_ROOMS} | {room: surface}
+    p = next(p for p in b.reset(seed, use, slip=True) if p.room == room)
+    put_block(b, p.block, x, y, h.surfaces[surface].height, p.yaw)
+    b.commander.executor.use_stage(3)
+    out = b.commander.say(f"bring the {block_words(str(rng.choice([p.block, 'ANY_BLOCK'])))} from {ROOM_NAMES[room]}")
+    label, why, off = judge_fetch(b, out, p.block, surface)
+    return Result(not label, seed, label, f"{p.block} at ({x:.2f}, {y:.2f}): {why}" if why else "",
+                  {"slot mm": off, "s": out.seconds, "recovered": float(out.kind == "recovered"), **b.referee.estimate()})
+
+
 def stage3(first: int = 130000, first_mixed: int = 196000, runs: int = 300, long: int = 3000) -> list[Condition]:
     h = House.load()
     names = tuple(s.name for r in FETCH_ROOMS for s in h.fetch_surfaces(r))
@@ -567,7 +600,8 @@ def stage3(first: int = 130000, first_mixed: int = 196000, runs: int = 300, long
         ("position at every surface", arrive, math.ceil(runs / TOUR)),
         *[(f"search, block on {s}", partial(fetch, surface=s, stage=3), runs) for s in names],
         ("room with no block", partial(missing, surfaces=names, stage=3, kind="empty"), runs),
-        ("room with another colour", partial(missing, surfaces=names, stage=3, kind="colour"), runs)]
+        ("room with another colour", partial(missing, surfaces=names, stage=3, kind="colour"), runs),
+        *[(f"straight to the block, 15 places in {ROOM_NAMES[r]}", partial(anywhere, room=r), round(1.15 * runs)) for r in FETCH_ROOMS]]
     out, at = [], first
     for name, test, n in todo:
         out.append(Condition(name, test, range(at, at + n), TOUR if test is arrive else 1))

@@ -59,6 +59,9 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
 | H52 | **gate R10:** the first try with the final container, 9 of 10 visitors cut off | connection | the test's visitors never pinged the server as the page does, so it closed them as gone (the test's mistake, not the robot's) | closed |
 | H53 | trying everyday sentences on the reference planner before J1 | plan | "don’t bring the red block" with a phone's apostrophe, questions and cancellations were taken for a fetch; "the red coloured block" lost its colour | closed |
 | H54 | 717 sentences that people typed or said to home robots, before the release of the planner | plan | words the rules did not know were skipped, so "take the red block from the kitchen to Taylor" brought it to the hall | fixed in revision 3 of the spec |
+| H55 | a rehearsal of the Azure setup, two containers side by side | connection | after a command that was refused at once, the test script pressed Reset too early and gave up (its mistake, not the robot's) | closed |
+| H56 | **gate J3:** 2 failures in 1,444 runs, seeds 114002 and 114198 | plan | the trained planner refused two good sentences: it had read them right, but was less than 90% sure | closed |
+| H57 | **the live demo**, the user's own test in the kitchen | perception | the robot drove to both places of the room, one after the other, and came home with nothing | closed |
 
 ## H1: "bedroom three"
 
@@ -642,3 +645,33 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
   house. Until then every failure had come late in a long command, so it never happened.
 - **Fix:** the script waits those 2 s before every Reset. The server did what it should.
 - **Test:** `test_web.py::test_the_scripted_visitor_goes_on_after_a_quick_failure`.
+
+## H56: read right, but not sure enough
+
+- **What:** the first run of gate J3 (30 December 2026, robot `9ed4dec`, planner `c420a9a`): 1,442 of 1,444. Two good sentences were refused with
+  `PLAN_NOT_POSSIBLE`: "please whatever cube you find from the main bedroom" (seed 114002) and "hey robot, whatever cube you find from the second bedroom
+  please" (seed 114198). The robot made no mistake.
+- **Why:** the trained model read both right, but was only 56% and 90% sure, just below the limit of 0.90. Neither has a verb, and in its training
+  "whatever ... you find" only came after one. A model that has learnt from examples is always a little unsure somewhere.
+- **Fix (in the planner):** a safety net. What the model is less than 90% sure of, the rules read. This differs from the plan, which wanted a refusal there;
+  Rishi decided it on 30 December 2026. The limit of 0.90 stays. J3 then started again from 0 with new sentences and
+  new seeds, and passed: 1,444 of 1,444 ([results](results.md#the-joint-test-with-the-trained-planner-j3)).
+- **Test (in `Robot_Brain_project`):** `test_model_reader_v3.py::test_the_two_sentences_that_failed_the_joint_test`, and the 100 shared cases with a model
+  that is never sure.
+
+## H57: a trip for nothing
+
+- **What:** the user's test of the live demo (30 December 2026). In the kitchen the robot went to one place, looked, went to the other, looked, and came
+  home with nothing. It also always began at the same place, even when the block lay at the other one.
+- **Why:** its only camera for blocks was on the wrist. To know what is in a room it had to drive there and look at one place after the other, the nearest
+  first. The page did not show which rooms still had a block.
+- **That run:** most likely the kitchen was already empty. Asked for the same room twice without Reset, the robot did exactly this, 24 times out of 24. With a
+  block in the room it brought it in 240 of 240 practice runs (seeds from 45000). The run itself can't be looked at any more: the page had been closed.
+- **Why the tests missed it:** they followed the plan, where "drives there, looks, drives home" is right for an empty room. None asked whether the way was
+  worth it.
+- **Fix:** a camera on the ceiling of each room. The robot looks at its picture before it sets off, drives only to the place with the block and stops right in
+  front of it. If the block is not there, it says so at once, without moving, and says where it is. This replaces the search in the plan (R30); Rishi decided
+  it on 30 December 2026. The page marks which block lies in which room.
+- **After:** the same 240 seeds again: 240 of 240, one place each time, 68 s on average instead of 83 s.
+- **Test:** `test_fetch.py::test_a_room_it_has_emptied_is_known_to_be_empty`, `::test_straight_to_the_block_wherever_it_lies`,
+  `test_perception.py::test_the_camera_above_sees_a_block_at_every_place`, and in gate S3 15 places in each room.

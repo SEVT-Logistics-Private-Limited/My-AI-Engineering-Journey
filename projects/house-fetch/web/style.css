@@ -62,6 +62,7 @@ main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); min-height
 .map .wall { fill: #a9b0b8; }
 .map .name { fill: #d5d9de; font-size: .52px; font-weight: 600; text-anchor: middle; }
 .map .block { stroke: #fff; stroke-width: .04; }
+.map .goal { fill: none; stroke: #fff; stroke-width: .07; animation: pulse 1.2s infinite; }
 .map .thinks { fill: none; stroke: var(--accent); stroke-width: 0.04; stroke-dasharray: 0.12 0.1; opacity: 0.8; }
 .map .robot circle { fill: var(--accent); }
 .map .robot path { fill: #1b1410; }
@@ -98,6 +99,11 @@ aside { display: flex; flex-direction: column; gap: 14px; padding: 16px; border-
 .wide { width: 100%; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .chip { min-height: 34px; padding: 0 12px; border-radius: 99px; background: var(--raised); border: 1px solid var(--line); font-size: 13px; font-weight: 560; }
+.chip[data-room]::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 7px; border-radius: 2.5px; border: 1.5px dashed var(--faint); }
+.chip[data-block]::before { border: 0; width: 12px; height: 12px; vertical-align: -1.5px; }
+.chip[data-block^="RED"]::before { background: var(--red); }
+.chip[data-block^="BLUE"]::before { background: var(--blue); }
+.chip[data-block^="GREEN"]::before { background: var(--green); }
 .chip:not(:disabled):hover { background: var(--hover); border-color: var(--line-strong); }
 .card { padding: 14px 16px 16px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); display: grid; gap: 12px; }
 .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
@@ -106,7 +112,7 @@ aside { display: flex; flex-direction: column; gap: 14px; padding: 16px; border-
 #drive-idle { display: grid; gap: 12px; }
 
 .steps { margin: 0; padding: 0; list-style: none; display: grid; }
-.steps li { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: baseline; padding: 5px 0 5px 26px; color: var(--faint); font-size: 14px; }
+.steps li { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: baseline; padding: 5px 0 5px 26px; color: var(--faint); font-size: 14px; }
 .steps li::before { content: ""; position: absolute; left: 3px; top: 10px; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--faint); background: var(--card); z-index: 1; }
 .steps li:not(:last-child)::after { content: ""; position: absolute; left: 9px; top: 20px; bottom: -10px; width: 2px; background: var(--line); }
 .steps b { font-weight: 600; }

@@ -7,7 +7,8 @@ import pytest
 
 from house_fetch import base, gates, limits
 from house_fetch.failures import Stop
-from house_fetch.house import House
+from house_fetch.find import in_front_of
+from house_fetch.house import House, to_robot
 from house_fetch.nav import GROW, Map, NoRoute
 from house_fetch.robot import run, wrap
 
@@ -33,6 +34,18 @@ def test_route_lengths_are_those_of_the_plan(house):
         s = house.surfaces[name]
         gap = math.hypot(m.park(s)[0] - s.approach[0], m.park(s)[1] - s.approach[1])
         assert m.route(house.home[:2], m.park(s), 0.5).length + gap == pytest.approx(plan, abs=0.45), name
+
+
+def test_the_last_way_to_every_place_along_a_surface_is_free(house_map):
+    """From where the drive ends, straight and square to the surface, to the point in front of a block at any place (H57)."""
+    h = house_map.house
+    for s in list(h.surfaces.values())[1:]:
+        side = [to_robot(s, x, y)[1] for x in s.spawn[::2] for y in s.spawn[1::2]]
+        for left in np.linspace(min(side), max(side), 9):
+            slide = in_front_of(h, s, left).slide
+            a = house_map.park(s, min(max(slide, -base.MARKER_SIDE_M), base.MARKER_SIDE_M))
+            way = np.column_stack([np.linspace(a, s.stop(slide), 40), np.full(40, s.heading)])
+            assert house_map.gaps(way).min() > limits.SLIDE_MARGIN_M - 1e-6, (s.name, left)
 
 
 def test_a_blocked_door_means_no_route(house):

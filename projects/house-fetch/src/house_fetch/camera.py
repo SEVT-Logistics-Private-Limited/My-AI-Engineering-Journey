@@ -1,4 +1,4 @@
-"""The wrist camera: colour and depth pictures, and where in the house each pixel is.
+"""The cameras: colour and depth pictures, and where in the house each pixel is.
 
 One draw gives both pictures. Rendering is slow on a CPU (about 70 ms), so skills take pictures only when looking.
 """
@@ -47,17 +47,24 @@ class Camera:
     def __init__(self, robot: Robot, name: str = "wrist", size: tuple[int, int] = (WIDTH, HEIGHT)):
         self.robot, self.size = robot, size
         m = robot.world.model
-        self.id = m.camera(name).id
         _graphics().make_current()
         self.scene = mujoco.MjvScene(m, maxgeom=300)
         self.option = mujoco.MjvOption()
-        self.context = mujoco.MjrContext(m, mujoco.mjtFontScale.mjFONTSCALE_100)
+        self.context = self._context(m)
         self.view = mujoco.MjvCamera()
-        self.view.type, self.view.fixedcamid = mujoco.mjtCamera.mjCAMERA_FIXED, self.id
+        self.view.type = mujoco.mjtCamera.mjCAMERA_FIXED
         self.rect = mujoco.MjrRect(0, 0, *size)
-        self.fovy = math.radians(float(m.cam_fovy[self.id]))
         self.near, self.far = (float(v) * m.stat.extent for v in (m.vis.map.znear, m.vis.map.zfar))
         self.count = 0
+        self._use(name)
+
+    def _context(self, m: mujoco.MjModel) -> mujoco.MjrContext:
+        return mujoco.MjrContext(m, mujoco.mjtFontScale.mjFONTSCALE_100)
+
+    def _use(self, name: str) -> None:
+        m = self.robot.world.model
+        self.id = self.view.fixedcamid = m.camera(name).id
+        self.fovy = math.radians(float(m.cam_fovy[self.id]))
 
     def take(self) -> Picture:
         world, (w, h) = self.robot.world, self.size
@@ -94,3 +101,31 @@ class Camera:
     def close(self) -> None:
         _graphics().make_current()
         self.context.free()
+
+
+class CeilingCameras(Camera):
+    """One above every fetch room. They hang still at places the robot knows, and share one large drawing buffer. Edges are not
+    smoothed: a block is 7 to 13 pixels wide, and a mixed colour at its edge is no block's colour."""
+
+    def __init__(self, robot: Robot):
+        self.ceiling = robot.world.house.ceiling
+        self.at = next(iter(self.ceiling.values()))
+        super().__init__(robot, f"ceiling_{self.at.room}", self.at.size)
+
+    def _context(self, m: mujoco.MjModel) -> mujoco.MjrContext:
+        """MuJoCo takes the size of the buffer from the model: changed for this one only."""
+        g, q = m.vis.global_, m.vis.quality
+        usual = g.offwidth, g.offheight, q.offsamples
+        g.offwidth, g.offheight, q.offsamples = *self.size, 0
+        try:
+            return super()._context(m)
+        finally:
+            g.offwidth, g.offheight, q.offsamples = usual
+
+    def look(self, room: str) -> Picture:
+        self.at = self.ceiling[room]
+        self._use(f"ceiling_{room}")
+        return self.take()
+
+    def pose(self) -> tuple[np.ndarray, np.ndarray]:
+        return np.array([self.at.x, self.at.y, self.at.z]), np.eye(3)

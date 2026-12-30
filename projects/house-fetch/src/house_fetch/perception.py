@@ -1,4 +1,4 @@
-"""Finding a block in a wrist picture: colour, position from depth, rotation from the outline of its top face.
+"""Finding a block in a picture: colour, position from depth, rotation from the outline of its top face.
 
 ``detect`` looks at one picture; the skill that moves the robot to look is in ``find.py``.
 """
@@ -22,6 +22,7 @@ MIN_SATURATION, MIN_VALUE = 0.55, 0.12
 TOP_BAND_M = 0.006                      # a point this close to the expected height belongs to the top face
 SIDE_TOL_M = 0.007                      # a whole top face has sides this close to 4 cm
 MIN_PIXELS = 60
+MIN_PIXELS_ABOVE = 20                   # from the ceiling: a block on the floor is the smallest, 44 pixels or more
 
 
 def _hue_mask(h: np.ndarray, block: str) -> np.ndarray:
@@ -56,23 +57,23 @@ class Seen:
     pixels: int
 
 
-def detect(picture: Picture, surface_height: float) -> list[Seen]:
-    """Every block that lies on a surface of this height, biggest first."""
+def detect(picture: Picture, surface_height: float, least: int = MIN_PIXELS) -> list[Seen]:
+    """Every block that lies on a surface of this height, biggest first. ``least``: fewer pixels are not a block."""
     out = []
     h, w = picture.depth.shape
     want = surface_height + BLOCK_M
     for block, mask in masks(picture.rgb).items():
         rows, cols = np.nonzero(mask)
-        if len(rows) < MIN_PIXELS:
+        if len(rows) < least:
             continue
         p = picture.points(rows, cols)
         here = (p[:, 2] > surface_height - 0.01) & (p[:, 2] < want + 0.03)
-        if here.sum() < MIN_PIXELS:
+        if here.sum() < least:
             continue
         rows, cols, p = rows[here], cols[here], p[here]
         face = np.abs(p[:, 2] - want) < TOP_BAND_M
         cut = bool(rows.min() <= 1 or rows.max() >= h - 2 or cols.min() <= 1 or cols.max() >= w - 2)
-        if face.sum() < MIN_PIXELS:                             # lying oddly, or only a side is visible
+        if face.sum() < least:                                  # lying oddly, or only a side is visible
             c = np.median(p, axis=0)
             out.append(Seen(block, float(c[0]), float(c[1]), float(p[:, 2].max()), 0.0, False, int(here.sum())))
             continue

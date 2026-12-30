@@ -178,9 +178,9 @@ class Map:
         n = max(2, math.ceil(float(np.linalg.norm(b - a)) / 0.01) + 1)
         return bool(self.gaps(np.column_stack([np.linspace(a, b, n), np.full(n, heading)])).min() >= need)
 
-    def park(self, surface: Surface) -> tuple[float, float]:
-        """Where a route to a surface ends: the free point nearest to its stop point."""
-        return self.nearest_free(*surface.approach)
+    def park(self, surface: Surface, slide: float = 0.0) -> tuple[float, float]:
+        """Where a route to a surface ends: the free point nearest to its stop point, or to the point this far left of it."""
+        return self.nearest_free(*surface.stop(slide))
 
     def route(self, start: tuple[float, float], goal: tuple[float, float], top_speed: float, roomy: bool = False) -> Path:
         """The smoothed shortest path, both ends exact. ``roomy``: rather in the middle of a passage than along its edge. Raises

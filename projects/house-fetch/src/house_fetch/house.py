@@ -60,6 +60,10 @@ class Surface:
     look_tilt: float
     look_height: float                          # grip point above the block's centre when looking
 
+    def stop(self, slide: float = 0.0) -> tuple[float, float]:
+        """The stop point, or the point this far left of it."""
+        return self.approach[0] - slide * math.sin(self.heading), self.approach[1] + slide * math.cos(self.heading)
+
 
 @dataclass(frozen=True)
 class Door:
@@ -82,6 +86,23 @@ class Marker:
 
 
 @dataclass(frozen=True)
+class CeilingCamera:
+    """Hangs above the middle of a fetch room and looks straight down. The top of its picture is north."""
+
+    room: str
+    x: float
+    y: float
+    z: float
+    view: float                                 # from the top to the bottom of the picture
+    size: tuple[int, int]                       # of the picture: width, height
+
+    def shows(self, x: float, y: float, z: float) -> bool:
+        """Is this point in the picture, not counting its outermost twentieth?"""
+        half = 0.95 * (self.z - z) * math.tan(self.view / 2)
+        return abs(y - self.y) < half and abs(x - self.x) < half * self.size[0] / self.size[1]
+
+
+@dataclass(frozen=True)
 class House:
     size: tuple[float, float]
     wall_thickness: float
@@ -95,6 +116,7 @@ class House:
     block_types: tuple[str, ...]
     markers: tuple[Marker, ...] = ()
     marker_size: float = 0.0
+    ceiling: dict[str, CeilingCamera] = field(default_factory=dict)         # by room
     source: dict[str, Any] = field(repr=False, compare=False, default_factory=dict)
 
     @classmethod
@@ -131,9 +153,12 @@ class House:
                 _facing((x, y), box), tuple(map(float, spawn)), math.radians(tilt),
                 float(d["grip_height"]["tilted" if tilt else "straight"]), math.radians(look_tilt), float(look_height))
         home = (*map(float, d["home"]), surfaces[DROP].heading)
+        c = d["ceiling_cameras"]
+        ceiling = {r: CeilingCamera(r, (rooms[r][0] + rooms[r][2]) / 2, (rooms[r][1] + rooms[r][3]) / 2, float(c["height"]),
+                                    math.radians(c["view_deg"]), tuple(c["picture"])) for r in FETCH_ROOMS}
         house = cls(tuple(map(float, d["size"])), float(d["wall_thickness"]), rooms, doors, furniture, surfaces, slots,
                     home, float(d["blocks"]["size"]), tuple(d["blocks"]["types"]),
-                    _markers(surfaces, doors, float(d["markers"]["before"])), float(d["markers"]["size"]), d)
+                    _markers(surfaces, doors, float(d["markers"]["before"])), float(d["markers"]["size"]), ceiling, d)
         problems = validate(house)
         if problems:
             raise BadHouse(problems)
@@ -278,7 +303,35 @@ def validate(house: House) -> list[str]:
         left = [to_robot(s, x, y)[1] for x in (s.spawn[0], s.spawn[2]) for y in (s.spawn[1], s.spawn[3])]
         if min(left) < lo - limits.ARM_SIDE_M - 1e-9 or max(left) > hi + limits.ARM_SIDE_M + 1e-9:
             bad.append(f"spawn area outside reach: {s.name}, the robot cannot slide far enough sideways")
+        if s.room in house.ceiling and (why := _unseen(house, s)):
+            bad.append(f"the camera on the ceiling cannot see all of {s.name}: {why}")
     return bad
+
+
+def _unseen(house: House, s: Surface) -> str:
+    """Why the camera above does not see a block everywhere on this surface, or ''."""
+    c, turned = house.ceiling[s.room], house.block_size * math.sqrt(2) / 2
+    for x, y in itertools.product((s.spawn[0] - turned, s.spawn[2] + turned), (s.spawn[1] - turned, s.spawn[3] + turned)):
+        for z in (s.height, s.height + house.block_size):
+            if not c.shows(x, y, z):
+                return "part of it is outside the picture"
+        for name, f in house.furniture.items():
+            if name != s.name and _between((c.x, c.y, c.z), (x, y, s.height + house.block_size), f["box"], f["h"]):
+                return f"{name} is in the way"
+    return ""
+
+
+def _between(eye: tuple[float, float, float], point: tuple[float, float, float], box: Box, h: float) -> bool:
+    """Does the straight line from an eye to a point pass through a box that stands on the floor?"""
+    t0, t1 = 0.0, 1.0
+    for a, b, lo, hi in zip(eye, point, (*box[:2], 0.0), (*box[2:], h), strict=True):
+        if abs(b - a) < 1e-9:
+            if not lo < a < hi:
+                return False
+            continue
+        p, q = sorted(((lo - a) / (b - a), (hi - a) / (b - a)))
+        t0, t1 = max(t0, p), min(t1, q)
+    return t0 < t1 - 1e-9
 
 
 def side_room(house: House, s: Surface) -> tuple[float, float]:

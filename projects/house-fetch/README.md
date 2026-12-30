@@ -1,6 +1,6 @@
 # House Fetch
 
-**A wheeled robot in a two-bedroom house. Type "bring the red block from the kitchen" and it drives there, finds the block with its camera, picks it up and puts it on the table in the hall. Or take the controls and drive it yourself. Robot: Stanford TidyBot, a wheeled base with a Kinova Gen3 arm. Simulation: MuJoCo.**
+**A wheeled robot in a two-bedroom house. Type "bring the red block from the kitchen" and it drives there, picks the block up and puts it on the table in the hall. Or take the controls and drive it yourself. Robot: Stanford TidyBot, a wheeled base with a Kinova Gen3 arm. Simulation: MuJoCo.**
 
 [![CI](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/workflows/house-fetch.yml/badge.svg?branch=main)](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/workflows/house-fetch.yml)
 
@@ -12,8 +12,9 @@ It runs in a physics simulator (MuJoCo) on a normal computer, without a graphics
 
 ## What it does
 
-- **Fetches by sentence.** Three rooms, six surfaces: tables, a kitchen counter, the edge of a bed, the floor. If the block is not there, or another colour is, it says so and comes home.
-- **Searches.** In Stage 3 it looks at every surface of the room, and it no longer knows exactly where it is: its wheels slip, and it corrects itself with markers on the floor.
+- **Fetches by sentence.** Three rooms, six surfaces: tables, a kitchen counter, the edge of a bed, the floor. If the block is not there, it says so at once, and where it is instead.
+- **Goes straight to the block.** A camera on the ceiling of each room shows where it lies. The camera on the wrist then measures it for the grip.
+- **Finds its way.** Its wheels slip, so it corrects its position with markers on the floor.
 - **Can be driven by hand** with a keyboard, a phone or a gamepad. The robot brakes before walls whatever you press.
 - **Stops safely and says why.** Speed, touch and workspace limits are checked in code on every 20 ms step.
 - **Works with the planner service.** The service turns sentences into plans; the robot checks every plan before it moves. If no answer comes within 5 seconds, the robot reads the sentence with its own copy of the rules.
@@ -24,10 +25,11 @@ It runs in a physics simulator (MuJoCo) on a normal computer, without a graphics
 |---|---|
 | Stage 1: one table in each room, every step on its own and full commands | **9,444/9,444** |
 | Stage 2: also the counter, the bed and the floor | **4,800/4,800** |
-| Stage 3: search the room, with wheels that slip | **5,700/5,700** |
+| Stage 3: a block anywhere in the room, with wheels that slip | **6,735/6,735** |
 | Driving by hand, then a typed command | **900/900** |
 | Web demo, 10 visitors at once, a robot each | **300/300** |
-| Joint test with the released planner service, in Stage 1 and in Stage 3 | **2,888/2,888** |
+| Joint test with the planner that reads with rules, in Stage 1 and in Stage 3 | **2,888/2,888** |
+| Joint test with the trained planner, our own model with 551 million parameters, in Stage 1 and in Stage 3 | **2,888/2,888** |
 
 Each stage ends with 3,000 mixed commands in a row. [All results](docs/results.md).
 
