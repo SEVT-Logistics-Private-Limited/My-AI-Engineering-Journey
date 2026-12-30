@@ -62,6 +62,8 @@ jobs:
         run: python scripts/manual_gate.py --stage 3 --runs 8 --first 36000
       - name: Small gate on tuning seeds, recorder and takeover
         run: python scripts/record_gate.py --runs 5 --first 37000
+      - name: Small gate on tuning seeds, a difficult visitor
+        run: python scripts/tester_gate.py --runs 4 --first 38000
       - name: Joint test, rehearsed with the reference planner
         run: python scripts/planner_gate.py --rehearse --per-pair 1 --per-kind 1
       - name: A short run of the web demo, in real time
@@ -99,7 +101,7 @@ jobs:
           GATE: ${{ matrix.gate }}
         run: |
           case "$GATE" in
-            verify_house.py*|manual_gate.py*|record_gate.py*|planner_gate.py*) ;;
+            verify_house.py*|manual_gate.py*|record_gate.py*|planner_gate.py*|tester_gate.py*) ;;
             *) echo "not a gate: $GATE"; exit 1 ;;
           esac
           read -ra words <<< "$GATE"

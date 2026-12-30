@@ -77,7 +77,7 @@ class Demo:
             out = self.commander.ready()
             why = self.stopped or (out.message if out else "")
         return {"busy": busy, "why": why, "stopped": bool(self.stopped), "slots": [self.executor.slots.get(i) for i in range(3)],
-                "can_drive": not busy and (not self.stopped or self.rescue), "stage": self.stage}
+                "fetched": self.executor.fetched(), "can_drive": not busy and (not self.stopped or self.rescue), "stage": self.stage}
 
     def say_status(self) -> None:
         self.emit("status", self.status())

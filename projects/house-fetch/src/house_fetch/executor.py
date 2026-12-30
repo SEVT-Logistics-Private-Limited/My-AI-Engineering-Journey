@@ -1,7 +1,7 @@
 """Running a plan: the six steps of Plan Spec v3, each reported as running, done, recovered or stopped with a label.
 
 Planning and checking the plan are in ``planning/client.py``. The executor keeps what the robot remembers between
-commands: which drop slots are taken. Blocks stay where they are until ``new_world``.
+commands: which drop slots are taken, and from which room each block came. Blocks stay where they are until ``new_world``.
 """
 
 from __future__ import annotations
@@ -59,6 +59,7 @@ class Executor:
         self.kit = kit
         self.report = report or (lambda event: None)
         self.slots: dict[int, str] = {}                     # drop slot -> block
+        self.came_from: dict[str, str] = {}                 # block -> the room it was fetched from
         self.surfaces: dict[str, list[Surface]] = {}
         self.retries: list[str] = []
         self.goal: Seen | None = None                       # the block it is on its way to, as the camera above saw it (for the page)
@@ -84,6 +85,7 @@ class Executor:
             self.kit.lose_position(slip)
         self.kit.by_hand(False)
         self.slots.clear()
+        self.came_from.clear()
         self.retries.clear()
 
     # -- facts for the planner -----------------------------------------------------------------------------------------
@@ -103,6 +105,17 @@ class Executor:
                 "holding": r.carrying, "free_drop_slots": len(self.free_slots()),
                 "delivered": [self.slots[i] for i in sorted(self.slots)],
                 "rooms": [{"name": n, "reachable": self.reachable(n)} for n in FETCH_ROOMS]}
+
+    def fetched(self) -> dict[str, str]:
+        """Room -> the block that was fetched from it and is on the drop table now."""
+        return {self.came_from[b]: b for b in self.slots.values() if b in self.came_from}
+
+    def left(self, but: str = "") -> list[tuple[str, str]]:
+        """(block, room) for every block the cameras on the ceilings see, except in the room ``but``."""
+        return [(b.block, room) for room in FETCH_ROOMS if room != but for _, b in from_above(self.kit, room, self.surfaces[room])]
+
+    def whats_left(self) -> str:
+        return " and ".join(f"the {block_words(b)} is in {ROOM_NAMES[room]}" for b, room in self.left()).capitalize()
 
     def reachable(self, room: str) -> bool:
         m, h = self.kit.map, self.kit.house
@@ -172,7 +185,7 @@ class Executor:
         slot = self.free_slots()[0]
         self._at("PLACE", "running", f"placing on slot {slot + 1}")
         yield from labelled("place", place(kit, slot))
-        self.slots[slot] = found.block
+        self.slots[slot], self.came_from[found.block] = found.block, room
         self._at("PLACE", "done", f"on slot {slot + 1}")
         yield from self._go_home()
         return Outcome("recovered" if self.retries else "success",
@@ -180,13 +193,22 @@ class Executor:
                        block=found.block, slot=slot, seen=[found.block], visited=visited)
 
     def _empty_handed(self, room: str, wanted: str, others: list[str], visited: list[str]) -> Skill:
-        """The block is not in that room. The robot says so, and where it is instead; it does not drive there to look."""
-        text = (f"{ROOM_NAMES[room].capitalize()} has the {block_words(others[0])}, not the "
-                f"{block_words(wanted).split()[0]} one" if others else f"No block found in {ROOM_NAMES[room]}")
+        """The block is not in that room. The robot says why, and where it is instead; it does not drive there to look."""
+        fetched = self.fetched().get(room)
+        if others:
+            text = f"{ROOM_NAMES[room].capitalize()} has the {block_words(others[0])}, not the {block_words(wanted).split()[0]} one"
+        elif fetched:
+            text = f"You already fetched the {block_words(fetched)} from {ROOM_NAMES[room]}"
+        else:
+            text = f"No block found in {ROOM_NAMES[room]}"
         self._at("FIND", "done", text)
-        if elsewhere := [ROOM_NAMES[n] for n in FETCH_ROOMS if n != room
-                         and any(wanted in ("ANY_BLOCK", b.block) for _, b in from_above(self.kit, n, self.surfaces[n]))]:
-            text += f". {'There is one' if wanted == 'ANY_BLOCK' else f'The {block_words(wanted)} is'} in {' and one in '.join(elsewhere)}"
+        if elsewhere := [ROOM_NAMES[n] for block, n in self.left(room) if wanted in ("ANY_BLOCK", block)]:
+            if wanted != "ANY_BLOCK":
+                text += f". The {block_words(wanted)} is in {elsewhere[0]}"
+            elif fetched:
+                text += f". Choose {' or '.join(elsewhere)}, or press Reset for new blocks"
+            else:
+                text += f". There is one in {' and one in '.join(elsewhere)}"
         if self.at_home():
             self._at("END", "done", "at home")
         else:

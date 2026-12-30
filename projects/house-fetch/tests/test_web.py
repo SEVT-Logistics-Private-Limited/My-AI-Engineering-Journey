@@ -81,11 +81,22 @@ def test_a_typed_command_from_start_to_end(page):
 def test_an_answer_without_driving_comes_at_once(page):
     """A room it has emptied: the page gets the answer in the same moment, and the next command can start (H57)."""
     d = page.demo
-    assert page.say("bring the block from the kitchen")["kind"] == "success"
+    block = page.say("bring the block from the kitchen")["block"]
+    assert page.last("status")["fetched"] == {"KITCHEN": block}
     out = page.say("bring the block from the kitchen")
-    assert out["kind"] == "nothing" and out["seconds"] == 0 and out["message"].startswith("No block found in the kitchen. There is one")
+    assert out["kind"] == "nothing" and out["seconds"] == 0 and out["message"].startswith("You already fetched the ")
     assert [(b["index"], b["state"]) for k, b in page.heard if k == "step"] == [(1, "done"), (5, "done")]
     assert not page.last("status")["busy"] and page.last("status")["why"] == "" and not d.running
+
+
+def test_a_fourth_block_needs_a_reset(page):
+    d = page.demo
+    d.executor.slots.update(enumerate(("RED_BLOCK", "BLUE_BLOCK", "GREEN_BLOCK")))
+    d.handle(("instruct", "bring the red block from the kitchen"))
+    assert page.last("error")["message"] == d.status()["why"] == "All 3 blocks are fetched. Press Reset for new blocks"
+    d.handle(("reset",))
+    s = page.last("status")
+    assert (s["why"], s["slots"], s["fetched"]) == ("", [None] * 3, {})
 
 
 def test_a_refusal_moves_nothing(page):

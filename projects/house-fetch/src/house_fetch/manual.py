@@ -858,7 +858,8 @@ class ManualControl:
 
 
 def blocks_fault(executor: Executor) -> str:
-    """After a hand-back: why the blocks are not as typed commands need them, or ''. Also notes which slots are taken.
+    """After a hand-back: why the blocks are not as typed commands need them, or ''. Also notes which slots are taken, and by
+    blocks from which rooms.
 
     Each block must lie flat in an allowed area, at most one per room, or on a drop slot. This is the demo's referee
     looking at the simulation, not something the robot knows."""
@@ -885,6 +886,7 @@ def blocks_fault(executor: Executor) -> str:
             return f"two blocks are in {ROOM_NAMES[where.room]}"
         rooms[where.room] = p.block
     executor.slots = slots
+    executor.came_from = {p.block: p.room for p in w.placements} | executor.came_from | {block: room for room, block in rooms.items()}
     return ""
 
 

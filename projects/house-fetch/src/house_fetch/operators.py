@@ -105,11 +105,11 @@ class ManualReferee:
 
 
 class Session:
-    """One person at the controls."""
+    """One person at the controls: new ones, or those the page has."""
 
-    def __init__(self, b: Bench, rng: np.random.Generator):
+    def __init__(self, b: Bench, rng: np.random.Generator, controls: ManualControl | None = None):
         self.b, self.rng, self.r = b, rng, b.kit.robot
-        self.m = ManualControl(b.commander.executor)
+        self.m = controls or ManualControl(b.commander.executor)
         self.view = float(rng.uniform(-math.pi, math.pi))
         self.ref = ManualReferee(b, self.m)
         self.silent = self.longest_silence = 0.0
@@ -320,6 +320,11 @@ def _show_a_marker(s: Session, sure: float = LOST_M) -> bool:
             continue
         s.drive_near(x, y, heading, 0.05, seconds=20)
         if s.over or w.unsure() < sure:
+            return not s.over
+    s.view = float(s.at[2])                                          # no room to turn: back the way it came, off the marker (H61)
+    for _ in range(round(6 / limits.TICK_S)):
+        s.tick(("back",))
+        if s.over or w.blind == 0:                                   # it has read one
             return not s.over
     return False
 
