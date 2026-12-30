@@ -2,7 +2,7 @@
 
 One page for whoever goes on with the work: a new chat, or a person. It says what is true **now**. Results and history are in the linked pages.
 
-**Updated:** 30 December 2026, 20:35 (India)
+**Updated:** 30 December 2026, 21:52 (India)
 
 ## 1. Goal
 
@@ -12,7 +12,7 @@ One page for whoever goes on with the work: a new chat, or a person. It says wha
 
 | Work | State |
 |---|---|
-| **House Fetch, the robot** | Finished in simulation, every gate at 100% ([results](projects/house-fetch/docs/results.md)). [Online](https://house-fetch.yellowsea-1b2af215.centralindia.azurecontainerapps.io/) since 30 December 2026 with cameras on the ceilings: it **drives straight to the block** and says at once when a room is empty ([why](projects/house-fetch/docs/failures.md#h57-a-trip-for-nothing)). Tested there: 12 of 12 blocks fetched. **In work: it drives faster** ([#145](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/pull/145), section 6) |
+| **House Fetch, the robot** | Finished in simulation, every gate at 100% ([results](projects/house-fetch/docs/results.md)). [Online](https://house-fetch.yellowsea-1b2af215.centralindia.azurecontainerapps.io/) since 30 December 2026 with cameras on the ceilings: it **drives straight to the block** and says at once when a room is empty ([why](projects/house-fetch/docs/failures.md#h57-a-trip-for-nothing)). Tested there: 12 of 12 blocks fetched. **In work: it drives faster and answers more clearly** ([#145](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/pull/145), section 6) |
 | **House Fetch, the trained planner** | Released as `planner-v3.1.0` and online since 30 December 2026: House Fetch asks it for every sentence. Tried there twice: 19 of 19 and 25 of 25 sentences right. It passed its eight release checks and the joint test with the robot (J3), also with the new version of the robot. What it is less than 90% sure of, the rules read |
 | **Vision-RL and ABCD** | Finished and online, no known problem open ([Vision-RL](projects/vision-rl-pickplace/README.md), [ABCD](projects/pickplace-abcd/README.md)) |
 | **Yodha** | Online. The search in the vehicle manuals is off there until its storage is attached again ([limits](projects/telugu-voice-assistant/README.md#limits-and-next-steps)) |
@@ -21,7 +21,7 @@ One page for whoever goes on with the work: a new chat, or a person. It says wha
 
 ## 3. Files in work
 
-- **Robot:** [`projects/house-fetch`](projects/house-fetch/README.md), branch `claude/charming-cray-krgd36`. The faster driving: `limits.py`, `base.py` and `where.py` in `src/house_fetch/`.
+- **Robot:** [`projects/house-fetch`](projects/house-fetch/README.md), branch `claude/charming-cray-krgd36`. The faster driving: `limits.py`, `base.py` and `where.py` in `src/house_fetch/`. The answers: `executor.py` there and `app.js` in `web/`. The difficult visitor: `tester.py`.
 - **Planner:** finished and merged in the repository `Robot_Brain_project` (internal), which has its own `HANDOFF.md`. If the repository is not there, attach it.
 
 ## 4. What changed last
@@ -41,12 +41,9 @@ Every fixed failure and its cause: [House Fetch](projects/house-fetch/docs/failu
 
 ## 6. What comes next
 
-1. **The robot drives faster** ([#145](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/pull/145)), as the user decided on 30 December: 0.8 instead of 0.5 m/s, and 0.5 instead of 0.3 with a block. It changes limits of the plan, so every gate runs again. Practice found two weak points, both fixed ([H58](projects/house-fetch/docs/failures.md#h58-it-gave-up-although-it-knew-its-place-again), [H59](projects/house-fetch/docs/failures.md#h59-past-a-marker-without-seeing-it)); after that 240 of 240 trips were right, 60 s instead of 68 s on average. The first release run found a third one, at the corner of a bedside table: also fixed ([H60](projects/house-fetch/docs/failures.md#h60-no-place-to-stand-at-the-corner-of-the-bedside-table)). It also found a mistake in a test: the scripted person did not think of driving back off a floor marker (H61, fixed).
-2. **Clear answers for whoever tests it deeply,** in the same version ([#145](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/pull/145)). The user approved this on 30 December:
-   - A room or a colour that was fetched already: "You already fetched the green block from the kitchen. Choose bedroom 1 or bedroom 2, or press Reset for new blocks". When the table is full: "All 3 blocks are fetched". The robot's side is built and tested.
-   - The answer stands right under the text field, on the laptop and the phone, with a small Reset button beside it. The button of an emptied room turns grey, with a tick and "fetched", and still answers. New blocks come only with Reset. In work.
-   - A scripted difficult visitor plays 300 sessions: `scripts/tester_gate.py`. It practises on GitHub.
-3. **Its release tests** run again from 0 (section 8). When all have passed: results into the pages, then **ask the user for the merge**.
+1. **The robot drives faster** ([#145](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/pull/145)), as the user decided on 30 December: 0.8 instead of 0.5 m/s, and 0.5 instead of 0.3 with a block. Built. Three weak points were found and fixed ([H58](projects/house-fetch/docs/failures.md#h58-it-gave-up-although-it-knew-its-place-again) to [H60](projects/house-fetch/docs/failures.md#h60-no-place-to-stand-at-the-corner-of-the-bedside-table)). A fetch takes 60 s instead of 68 s on average.
+2. **Clear answers for whoever tests it deeply,** in the same version, as the user approved on 30 December. Built, and checked in a real browser on a laptop and two phones ([what it says](projects/house-fetch/docs/failures.md#h62-right-but-no-help)). New blocks come only with Reset. A scripted difficult visitor plays 300 sessions (`scripts/tester_gate.py`).
+3. **All release tests** run again from 0 on commit `51cbdcb` (section 8). The robot passed them before on `780f61e`, 22,479 of 22,479; since then only answers, the page and the test programs changed. Practice found three mistakes in those programs ([H61](projects/house-fetch/docs/failures.md#h61-a-person-who-did-not-think-of-driving-back), [H63](projects/house-fetch/docs/failures.md#h63-a-standstill-that-was-none), [H64](projects/house-fetch/docs/failures.md#h64-keys-that-cancel-each-other-out)), all fixed. When all have passed: results into the pages, then **ask the user for the merge**.
 4. **The user puts it online,** in Azure Cloud Shell: `git pull`, then `TAG=v3 deploy/deploy_house.sh update` ([commands](projects/house-fetch/docs/web.md#azure)). You test it there (first check that nobody is connected) and update the pages. Then the user deletes the two Hugging Face tokens.
 5. **The grocery-store robot,** when its plan is there. A good moment for a fresh chat.
 
@@ -69,8 +66,9 @@ Every fixed failure and its cause: [House Fetch](projects/house-fetch/docs/failu
 | What | Where | Until |
 |---|---|---|
 | Live pages | Azure | always. The robot pages stop by themselves when nobody uses them |
-| 19 gates of the faster robot (commit `780f61e`), seeds from 600000. For information: they run again on the final commit | GitHub, [Actions](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/runs/52770014169) | about 21:15 on 30 December |
-| Practice on practice seeds: the difficult visitor, takeovers with a covered lens | GitHub, Actions | about 21:30 on 30 December |
+| Release tests of Stages 1 to 3 on `51cbdcb`, seeds from 700000 | GitHub, [Actions](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/runs/52785243634) | about 22:40 on 30 December |
+| By hand (seeds 760000 to 762000), recorder and takeovers (764000), the difficult visitor (766000), on the same commit | GitHub, [Actions](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/runs/52788712323) | about 22:50 |
+| The joint test with the trained planner (seeds from 770000), after it the web demo and the browser checks, one after the other | in the chat's own container; gone when the chat ends | about 23:50 |
 | `planner-house`, the trained planner | Azure, only reachable from our own apps | always; it runs, and costs, only while House Fetch has visitors |
 
 ## 9. Check this page before you trust it
