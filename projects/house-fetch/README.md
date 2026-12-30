@@ -18,7 +18,7 @@
 
 | 0 failures | 24,523 / 24,523 | 6,000 / 6,000 |
 |:---:|:---:|:---:|
-| in every release test of the newest version (64 problems found during development, all fixed, none open) | runs passed, 100%: typed commands, driving by hand, takeovers, a difficult visitor, ten visitors at once | new sentences read right by our own model, after five training rounds on Google Colab |
+| in every release test of the newest version (65 problems found during development, all fixed, none open) | runs passed, 100%: typed commands, driving by hand, takeovers, a difficult visitor, ten visitors at once | new sentences read right by our own model, after five training rounds on Google Colab |
 
 **[Try the live demo](https://house-fetch.yellowsea-1b2af215.centralindia.azurecontainerapps.io/)**: no sign-in, a robot of your own. After a quiet spell the first visitor waits while the server starts.
 
@@ -59,7 +59,7 @@ Problems found and fixed along the way:
 | Driving faster, it passed a floor marker without seeing it, or gave up although it had just read one (H58, H59) | Full speed only while it faces its way; a marker read while it brakes lets it go on | 60 s instead of 68 s per fetch, with 0 failures |
 | The trained model read two good sentences right, but was not sure enough to act on them (H56) | What it is less than 90% sure of, the rules read | Joint test: from 1,442 to 1,444 of 1,444 |
 
-All 64, with root causes, fixes and tests: [Failures](docs/failures.md).
+All 65, with root causes, fixes and tests: [Failures](docs/failures.md).
 
 ## The planner, trained on Colab
 
@@ -95,7 +95,7 @@ Every test as measured, all on one version of the robot (commit `51cbdcb`), each
 - **What "0 in 3,000" means:** each stage ends with 3,000 mixed commands in a row. With 0 failures the failure rate is below 0.1% (95% confidence), with 0 in 300 below 1%.
 - **How well:** a fetch takes about a minute, 73 s at most, and the block ends about 5 mm from the middle of its place, 18 mm at most.
 - **Earlier passes:** the three stages had passed on seven versions before this one, and the joint test also with a planner that reads with rules, 2,888/2,888.
-- **Tests:** 412 unit, regression and integration tests in CI, and a small run of every release test on each change. The other two robots stay untouched ([`check_live_untouched.sh`](scripts/check_live_untouched.sh)).
+- **Tests:** 415 unit, regression and integration tests in CI, and a small run of every release test on each change. The other two robots stay untouched ([`check_live_untouched.sh`](scripts/check_live_untouched.sh)).
 - **Online** since 29 Dec 2026, with the trained planner since 30 Dec ([checked there](docs/results.md#the-live-demo)).
 
 Every number, with its command, seeds and data: [Results](docs/results.md).
@@ -234,7 +234,7 @@ Next ([roadmap](ROADMAP.md)): the newest version goes online. Moving obstacles, 
 | Page | What's inside |
 |---|---|
 | [Results](docs/results.md) | Every test as measured: numbers, commands, seeds, data, and the checks of the live demo |
-| [Failures](docs/failures.md) | All 64 problems found during development: root cause, fix and regression test |
+| [Failures](docs/failures.md) | All 65 problems found during development: root cause, fix and regression test |
 | [Design](docs/design.md) | How it works, which file does what, every value the plan left open |
 | [The page](docs/web.md) | Settings, keys, checks in a real browser, the live demo on Azure |
 | [Joining the planner](docs/joint_test.md) | Plan Spec v3, what a planner must offer, and the joint test |

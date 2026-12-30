@@ -69,6 +69,7 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
 | H62 | **the live demo**, the user's question after testing it | plan | asked again for what it had fetched already, the robot was right to stay, but the page did not say why, and not where one looks | closed |
 | H63 | practice of gate T, 3 of 20 sessions | limit | the test took a robot that still rolled for one that stood, and its first step by hand for a jump | closed |
 | H64 | practice of gate M, 1 of 300 sessions | limit | the test counted opposite keys, held together, as keys that the robot does not react to | closed |
+| H65 | **the driving check in a real browser**, 1 of 270 checks | navigation | the test waited 0.35 s for the answer to a button and took the silence for the end of the drive | closed |
 
 ## H1: "bedroom three"
 
@@ -759,3 +760,15 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
 - **Why:** opposite keys together ask for nothing, and nothing moved, which is right. The test counted them as keys that the robot does not react to.
 - **Fix:** only a key without its opposite asks for something.
 - **Test:** `test_manual.py::test_opposite_keys_together_ask_for_nothing`.
+
+## H65: silence taken for the end of a drive
+
+- **What:** the check of driving in a real browser, third run, on the phone. "Go to bedroom 1" was over after half a second, and the robot had said nothing.
+- **Why:** the robot plans its whole way before it says "driving to bedroom 1". Pressed 80 more times, the button was heard and answered every time: after up to
+  0.35 s for bedroom 1, and up to 0.76 s for bedroom 2, the longest way. The check waited 0.35 s and took "not busy" for "arrived". A mistake in the test, not
+  in the robot.
+- **Fix:** the check waits for the robot's answer to the button, at most 2 s. A button without an answer is still a failure. The trip now begins with bedroom 2, the
+  way that takes longest to plan. Then all three runs started again from 0.
+- **Not changed:** a person, too, waits up to 0.8 s for this answer. The robot could speak first and plan then, but that is a new version of the robot, with every
+  test by hand again.
+- **Test:** `test_browser_check.py::test_it_waits_for_the_answer_to_a_button_and_misses_a_lost_one`.

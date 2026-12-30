@@ -3,7 +3,7 @@
 Every release gate as measured, on the seeds the plan sets aside for it. A run counts only if everything about it is right: the result, every limit, every touch. The files the tables come from are in [`gates/`](gates/).
 
 - **Rule:** one failure stops a gate. It starts again from zero, on new seeds, once the cause is found and fixed.
-- **Eight gate runs failed first.** The tables show the reruns on new seeds. Everything else in [failures.md](failures.md) was found on practice seeds, in studies of the worst case or by reading the code.
+- **Nine gate runs failed first.** The tables show the reruns on new seeds. Everything else in [failures.md](failures.md) was found on practice seeds, in studies of the worst case or by reading the code.
 
   | Gate | Commit | Seeds from | Failures | Causes |
   |---|---|---|---|---|
@@ -15,6 +15,7 @@ Every release gate as measured, on the seeds the plan sets aside for it. A run c
   | J3 | `9ed4dec` | 113000 | 2 in 1,444 | the planner's: [H56](failures.md#h56-read-right-but-not-sure-enough) |
   | S3, the faster robot | `3ca7652` | 540000, 550000 | 1 in 6,123 | [H60](failures.md#h60-no-place-to-stand-at-the-corner-of-the-bedside-table) |
   | R9, the faster robot | `3ca7652` | 564000, 565000 | 2 in 559 | the test's own mistake: [H61](failures.md#h61-a-person-who-did-not-think-of-driving-back) |
+  | Driving in a real browser | `51cbdcb` | – | 1 in 270 checks | the test's own mistake: [H65](failures.md#h65-silence-taken-for-the-end-of-a-drive) |
 
 - **Everything ran again on 30 December 2026,** on new seeds, after the robot learned to drive faster, 0.8 instead of 0.5 m/s and 0.5 instead of 0.3 m/s with a block, and to say clearly when there is nothing to fetch ([H62](failures.md#h62-right-but-no-help)). The tables show that pass, on commit `51cbdcb`. Only the joint test J2 and the first pass of J3 are from an earlier robot, without the cameras on the ceilings.
 - **On that commit: 24,523 runs, 0 failures.** The three stages 20,979, by hand 900, recording and takeover 600, the difficult visitor 300, the joint test with the trained planner 1,444, the web demo 300. The check of driving in a real browser is still running on it.

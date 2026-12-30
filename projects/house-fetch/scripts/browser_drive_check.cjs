@@ -12,6 +12,7 @@ const { chromium, devices } = require("playwright");
 const [URL_ = "http://127.0.0.1:8000/", OUT = ".", RUNS = "1"] = process.argv.slice(2);
 const FIRST_KEY_MS = 300;            // plan M2: the first key moves the robot within this time
 const SLOT_M = 0.05;                 // the block's middle this near the slot's middle counts as on it
+const ANSWER_MS = 2000;              // the robot answers a button within this time: what it does now, or why not
 const failed = [];
 const began = Date.now();
 let total = 0;
@@ -45,7 +46,7 @@ class Robot {
         const m = JSON.parse(f.payload);
         if (m.type === "scene") { this.scene = m; this.wrist = m.parts.indexOf(m.wrist.part); }
         if (m.type === "state") { this.before = this.state; this.state = m; this.at = Date.now(); }
-        if (m.type === "manual") { this.manual = m; if (m.message) this.said.push(m.message); }
+        if (m.type === "manual") { this.manual = m; if (m.message) this.said.push(m.message); this.answered ||= Boolean(!m.on || m.busy || m.message); }
         if (m.type === "result") this.result = m;
         if (m.type === "status") this.status = m;
       });
@@ -171,8 +172,9 @@ class Driver {
   async press(name, value, ms = 60000) {
     await this.in.hold(new Set());
     this.r.said.length = 0;
+    this.r.answered = false;
     await this.in.press(name, value);
-    await sleep(350);
+    await until(() => this.r.answered, ANSWER_MS);                 // before a drive it plans the whole way first: up to 0.8 s (H65)
     await until(() => !this.r.manual.on || (!this.r.manual.busy && !this.r.manual.moving), ms);
     await sleep(120);
     return this.r.said.at(-1) ?? "";
@@ -266,7 +268,7 @@ async function armControls(d) {
 async function trip(d, shot) {
   const { r, page } = d;
   const words = (id) => ({ KITCHEN: "the kitchen", BEDROOM_1: "bedroom 1", BEDROOM_2: "bedroom 2", HALL: "the hall" })[id];
-  for (const room of ["BEDROOM_1", "BEDROOM_2", "KITCHEN"]) {
+  for (const room of ["BEDROOM_2", "BEDROOM_1", "KITCHEN"]) {      // first the way that takes longest to plan
     const said = await d.press("go", room), [x0, y0, x1, y1] = r.scene.rooms[room];
     d.check(`Go to ${words(room)}`, said.startsWith(`In ${words(room)}`) && r.base[0] > x0 && r.base[0] < x1 && r.base[1] > y0 && r.base[1] < y1, said);
   }
@@ -376,7 +378,7 @@ const DEVICES = {
   gamepad: [{ viewport: { width: 1366, height: 820 } }, async (page, robot) => new Gamepad(page, robot)],
 };
 
-(async () => {
+async function main() {
   const browser = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"] });
   const only = process.env.DEVICES?.split(",") ?? Object.keys(DEVICES);
   for (let n = 1; n <= Number(RUNS); n += 1) {
@@ -386,4 +388,6 @@ const DEVICES = {
   await browser.close();
   console.log(failed.length ? `\nFAILED ${failed.length} of ${total} checks:\n${failed.join("\n")}` : `\nall ${total} checks passed`);
   process.exit(failed.length ? 1 : 0);
-})();
+}
+
+if (require.main === module) main(); else module.exports = { Driver, Robot };          // tests/test_browser_check.py

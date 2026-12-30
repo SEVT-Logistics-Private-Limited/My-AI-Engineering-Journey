@@ -181,7 +181,7 @@ My-AI-Engineering-Journey/
 └── .github/                    CI workflows, checks, Dependabot
 ```
 
-**Checked on every change:** every note's sections and examples, every internal link and image, every Mermaid diagram, all three robots' test suites (775, 701 and 412 tests), CodeQL and pip-audit. Results are reported as measured, under the [quality bar](ROADMAP.md#quality-bar-zero-failures).
+**Checked on every change:** every note's sections and examples, every internal link and image, every Mermaid diagram, all three robots' test suites (775, 701 and 415 tests), CodeQL and pip-audit. Results are reported as measured, under the [quality bar](ROADMAP.md#quality-bar-zero-failures).
 
 ## Contact
 
