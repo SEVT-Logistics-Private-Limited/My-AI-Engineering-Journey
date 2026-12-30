@@ -47,7 +47,7 @@ log = logging.getLogger("house_fetch.web")
 
 WEB = PROJECT / "web"
 DEFAULT_STAGE = 3
-COMMAND_GAP_S = 2.0                     # between typed commands or resets of one page
+COMMAND_GAP_S = 0.4                     # between typed commands or resets of one page, which waits a little longer itself
 CONTROL_RATE = 50.0                     # control messages a second from one page; it sends about 10, more when keys change
 SILENT_S = 60.0                         # a page pings every 20 s
 RECLAIM_S = 120.0                       # someone is waiting: an unused robot is handed on after this long

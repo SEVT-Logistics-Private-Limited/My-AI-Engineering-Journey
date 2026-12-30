@@ -62,6 +62,14 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
 | H55 | a rehearsal of the Azure setup, two containers side by side | connection | after a command that was refused at once, the test script pressed Reset too early and gave up (its mistake, not the robot's) | closed |
 | H56 | **gate J3:** 2 failures in 1,444 runs, seeds 114002 and 114198 | plan | the trained planner refused two good sentences: it had read them right, but was less than 90% sure | closed |
 | H57 | **the live demo**, the user's own test in the kitchen | perception | the robot drove to both places of the room, one after the other, and came home with nothing | closed |
+| H58 | 240 practice runs of the faster robot (0.8 m/s), seed 45088 | navigation | unsure of its place it began to brake, read a floor marker right after, and gave up all the same | closed |
+| H59 | practice drives of the faster robot, there and back | navigation | on the way home it passed a floor marker without seeing it, and drove up to 3.8 m by its wheels alone | closed |
+| H60 | **gate S3** of the faster robot, seed 542881 | alignment | for a block at the outermost corner of a bedside table it found no place to stand, and stopped safely | closed |
+| H61 | **gate R9** of the faster robot, seeds 565265 and 565266 | navigation | the scripted person who takes over did not show the robot a floor marker and gave up; the robot had stopped safely | closed |
+| H62 | **the live demo**, the user's question after testing it | plan | asked again for what it had fetched already, the robot was right to stay, but the page did not say why, and not where one looks | closed |
+| H63 | practice of gate T, 3 of 20 sessions | limit | the test took a robot that still rolled for one that stood, and its first step by hand for a jump | closed |
+| H64 | practice of gate M, 1 of 300 sessions | limit | the test counted opposite keys, held together, as keys that the robot does not react to | closed |
+| H65 | **the driving check in a real browser**, 1 of 270 checks | navigation | the test waited 0.35 s for the answer to a button and took the silence for the end of the drive | closed |
 
 ## H1: "bedroom three"
 
@@ -675,3 +683,92 @@ Rehearsals use tuning seeds (10000–49999) and are not gates.
 - **After:** the same 240 seeds again: 240 of 240, one place each time, 68 s on average instead of 83 s.
 - **Test:** `test_fetch.py::test_a_room_it_has_emptied_is_known_to_be_empty`, `::test_straight_to_the_block_wherever_it_lies`,
   `test_perception.py::test_the_camera_above_sees_a_block_at_every_place`, and in gate S3 15 places in each room.
+
+## H58: it gave up although it knew its place again
+
+- **What:** the first practice with the faster robot, 239 of 240. On the way to bedroom 1 it stopped safely in the hall: "sure of its place only to 27 cm
+  here: no floor marker seen for 3 m".
+- **Why, the speed:** at 0.8 m/s it needs 64 cm to brake, at 0.5 m/s it was 25 cm. The robot looks that far ahead, so it brakes sooner. The way to bedroom 1
+  leads through the middle of the hall's opening, and the markers on both sides of it lie at the edge of the picture: this time neither was read.
+- **Why, the program:** once it had begun to brake it never asked again. 0.04 s later it read the next marker and knew its place to 1 cm, and it still
+  braked to the end and gave up. The slower robot had the same gap, but never came near it.
+- **Fix:** it asks again at every step. When going slower is enough, it goes slower; when it reads a marker, it goes on. Without a marker it stops where it
+  did before. It also looks for a marker as often per metre as the slower robot did, not only as often per second.
+- **After:** the same 240 seeds again: 240 of 240, 60 s on average. The robot of before took 68 s for them.
+- **Test:** `test_where.py::test_a_marker_read_while_it_brakes_lets_it_go_on`.
+
+## H59: past a marker without seeing it
+
+- **What:** 72 practice drives of the faster robot, there and back. All arrived, but on the way home from bedroom 2 it drove up to 3.8 m without reading a
+  marker; the slower robot never more than 2.8 m. After 3 m it creeps, and after 6 m it stops.
+- **Why:** with a block it turns at most 30° a second. It leaves a table backwards and turns on the way. Now that it goes 0.5 instead of 0.3 m/s, it passed the
+  marker of the room still half turned: the marker lay beside the picture.
+- **Fix:** as long as it faces more than 30° away from where it goes, it goes no faster than before: 0.5 m/s, and 0.3 m/s with a block.
+- **After:** 96 of 96 drives, again never more than 2.8 m without a marker. A trip there and back takes 36 s instead of 43 s.
+- **Test:** `test_where.py::test_it_goes_no_faster_before_it_faces_its_way`.
+
+## H60: no place to stand at the corner of the bedside table
+
+- **What:** the block lay at the outermost corner of bedside table 1. The robot was 6 mm wrong about its own place and saw the block 1 cm further out
+  than it was. It found "no place to stand from which the block can be picked" and stopped safely.
+- **Why:** the bed lets the robot slide only 5 cm to that side. The arm does the rest, at most the 12 cm of the plan. This corner needs 11 cm, so 1 cm was
+  left for being wrong. In 32 drives there the block seemed to lie up to 9.5 mm off. Every other surface leaves 5 cm or more. Speed has nothing to do
+  with it: the version before had the same weak point and never met it.
+- **Fix:** when it chooses where to stand, the arm may go 3 cm further to the side: as far as a block may seem to lie outside its area. The distances to
+  everything, the reach and the check of the whole way are as strict as before. Where blocks may lie is still planned with 12 cm.
+- **After:** the failed run fetches its block, and so did 64 of 64 practice trips to this corner. A block may now seem to lie 12 mm outside at the corners of all
+  six surfaces. The next one to give up would be the floor beside the bed: at 12 mm it still works, at 15 mm not always.
+- **Test:** `test_fetch.py::test_a_block_that_seems_to_lie_outside_its_area_is_picked_too`.
+
+## H61: a person who did not think of driving back
+
+- **What:** the first release run of the faster robot, two takeovers. With its lens covered the robot had stopped safely in front of bedside table 1, 11 cm
+  unsure of its place. The lens was free again, but the scripted person "did not get to the bedside_1" without touching a key.
+- **Why:** this unsure, a person first shows the robot a floor marker. The script chose a spot around the marker with room to turn in. The robot stood right
+  on the marker, between the bed and the wall: no such spot is free there, and the script had no other idea. A mistake in the test, not in the robot.
+- **Fix:** then the person drives straight back, the way the robot came, until the camera sees the marker. That takes 3 s.
+- **After:** practice with more takeovers found two more gaps of the same kind, both with a robot 8 cm unsure. At the button for a trip the page said "I lost my
+  place and see no floor marker from here", and the script pressed the button again (seed 21505). Beside a bed it said "No room to turn here: drive away a little
+  first", and the script went 10 cm along the bed (seed 32224). Now it does what the page says, turns where there is also room for what the robot does not know,
+  and waits a moment at the marker, as the robot's camera looks once a second at a standstill.
+- **Test:** `test_data.py::test_takeovers_that_once_failed`.
+
+## H62: right, but no help
+
+- **What:** the user asked what the page says when a room or a colour was fetched already. The robot stayed where it was and answered at once, but with "No
+  block found in the kitchen", which sounds like a failure. On a phone the answer stood below the picture, the buttons and the plan, out of sight, and the
+  Reset button it pointed to was further down still. Pressed within 2 s after a command, Reset was turned away with "One moment, please".
+- **Why:** the robot knew what lies where now, not what it had fetched from where. The page showed the result where the plan ends.
+- **Fix:** the robot remembers from which room each block on the drop table came, also those a person carried. It says so and what is left to choose. The answer
+  stands right under the text field with a Reset button beside it, and the button of an emptied room turns grey, with a tick and "fetched". A double click
+  counts once, and the pause between two commands is 0.4 s.
+- **Test:** gate T, 300 sessions of a difficult visitor (`tester.py`), `browser_answers_check.cjs` on a laptop and two phones,
+  `test_fetch.py::test_what_it_fetched_already_it_says_and_stays` and `test_web.py::test_a_fourth_block_needs_a_reset`.
+
+## H63: a standstill that was none
+
+- **What:** the visitor of gate T took the controls right after a trip. "0.622 m/s2, more than 0.500", said the referee at the first step.
+- **Why:** a trip ends a few millimetres from home, at up to 1 cm/s. The referee of a turn by hand took that for a standstill. The robot had kept its limits:
+  from its real speed on, the step was within them.
+- **Fix:** the referee starts from the robot's real speed.
+- **Test:** `test_manual.py::test_the_controls_may_be_taken_while_the_robot_still_rolls`.
+
+## H64: keys that cancel each other out
+
+- **What:** the wandering person of gate M happened to hold three opposite pairs in a row: twist left and right, back and forward, left and right. "Did nothing for
+  5 s and the page did not say why" (seed 33280).
+- **Why:** opposite keys together ask for nothing, and nothing moved, which is right. The test counted them as keys that the robot does not react to.
+- **Fix:** only a key without its opposite asks for something.
+- **Test:** `test_manual.py::test_opposite_keys_together_ask_for_nothing`.
+
+## H65: silence taken for the end of a drive
+
+- **What:** the check of driving in a real browser, third run, on the phone. "Go to bedroom 1" was over after half a second, and the robot had said nothing.
+- **Why:** the robot plans its whole way before it says "driving to bedroom 1". Pressed 80 more times, the button was heard and answered every time: after up to
+  0.35 s for bedroom 1, and up to 0.76 s for bedroom 2, the longest way. The check waited 0.35 s and took "not busy" for "arrived". A mistake in the test, not
+  in the robot.
+- **Fix:** the check waits for the robot's answer to the button, at most 2 s. A button without an answer is still a failure. The trip now begins with bedroom 2, the
+  way that takes longest to plan. Then all three runs started again from 0.
+- **Not changed:** a person, too, waits up to 0.8 s for this answer. The robot could speak first and plan then, but that is a new version of the robot, with every
+  test by hand again.
+- **Test:** `test_browser_check.py::test_it_waits_for_the_answer_to_a_button_and_misses_a_lost_one`.

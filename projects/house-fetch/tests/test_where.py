@@ -160,7 +160,36 @@ def test_without_markers_it_slows_down_and_stops(bench, kit, house, monkeypatch)
         r.watch.pop()
     assert at_the_door.value.label == in_the_open.value.label == "navigation"
     assert max(changes) <= limits.ACCEL + 1e-6
-    assert max(v for b, v in fast if b > 3.3) <= 0.2 + 1e-9 and max(v for b, v in fast if b < 3) > 0.4
+    slow = limits.BLIND_SLOW_M + (limits.SPEED_EMPTY ** 2 - limits.SPEED_BLIND ** 2) / (2 * limits.ACCEL) + 0.1  # braking takes a while
+    assert max(v for b, v in fast if b > slow) <= limits.SPEED_BLIND + 1e-9
+    assert max(v for b, v in fast if b < limits.BLIND_SLOW_M) > 0.8 * limits.SPEED_EMPTY
+
+
+def test_a_marker_read_while_it_brakes_lets_it_go_on(bench, kit, house, monkeypatch):
+    """H58: unsure of its place it began to brake, then read the next marker, and gave up all the same."""
+    bench.reset(15002, slip=True)
+    read, must_stop, covered = where.read, base.must_stop, [True]
+
+    def watched(*a, **k):
+        why = must_stop(*a, **k)
+        covered[0] &= not why                                        # the lens is free from the moment it brakes
+        return why
+    monkeypatch.setattr(where, "read", lambda camera: [] if covered[0] else read(camera))
+    monkeypatch.setattr(base, "must_stop", watched)
+    run(kit.robot, base.go_to_surface(kit.robot, kit.map, house.surfaces["bedside_1"]))
+    assert not covered[0] and kit.robot.where.read > 0
+
+
+def test_it_goes_no_faster_before_it_faces_its_way(bench, kit, house, monkeypatch):
+    """H59: going home with a block it passed a marker still half turned, did not see it, and drove 3.8 m by its wheels alone."""
+    r, blind = kit.robot, []
+    bench.reset(16001, slip=True)
+    run(r, base.go_to_surface(r, kit.map, house.surfaces["floor_pick"]))
+    monkeypatch.setattr(type(r), "gripping", lambda self: True)     # as with a block in its hand
+    monkeypatch.setattr(r, "carrying", "RED_BLOCK")
+    monkeypatch.setattr(r, "watch", [*r.watch, lambda r: blind.append(r.where.blind)])
+    run(r, base.go_to_surface(r, kit.map, house.surfaces["drop_table"]))
+    assert max(blind) < limits.BLIND_SLOW_M
 
 
 def test_a_surface_is_entered_only_right_after_its_marker(bench, kit, house, monkeypatch):

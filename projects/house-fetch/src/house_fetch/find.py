@@ -35,6 +35,7 @@ BEST_AHEAD_M = 0.38                     # where the hand likes to be when lookin
 LIFT_M = 0.10
 BACK_M = 0.12, 0.08                     # stand back this far before moving in; less where the arm reaches no higher
 SPARE_M = 0.01                          # extra clearance when choosing where to stand
+WRONG_M = 0.03                          # a block may seem to lie this far outside its area: the robot is a little wrong about its own place
 AIM_FLOOR_M = 0.60                      # nothing stands between robot and block on the floor: roll closer than the stop point
 
 
@@ -102,9 +103,9 @@ def take(kit: Kit, surface: Surface) -> Skill:
     return detect(kit.camera.take(), surface.height)
 
 
-def on_surface(surface: Surface, seen: Seen, slack: float = 0.03) -> bool:
+def on_surface(surface: Surface, seen: Seen) -> bool:
     b = surface.box
-    return b[0] - slack < seen.x < b[2] + slack and b[1] - slack < seen.y < b[3] + slack
+    return b[0] - WRONG_M < seen.x < b[2] + WRONG_M and b[1] - WRONG_M < seen.y < b[3] + WRONG_M
 
 
 def from_above(kit: Kit, room: str, surfaces: list[Surface]) -> list[tuple[Surface, Seen]]:
@@ -223,7 +224,7 @@ def stance(kit: Kit, surface: Surface, seen: Seen) -> tuple[float, float]:
         with kit.check.keeping(kit.check.clearance + spare):
             for offset in (0.0, 0.05 * side, 0.10 * side, -0.05 * side, -0.10 * side):
                 slide = min(max(left - offset, room[0]), room[1])
-                if abs(left - slide) > limits.ARM_SIDE_M + 1e-6:
+                if abs(left - slide) > limits.ARM_SIDE_M + WRONG_M:     # H60
                     continue
                 pose = np.array(stand(surface, slide, ahead))
                 x, y = from_map(pose, seen.x, seen.y)

@@ -21,6 +21,7 @@ Then open `http://localhost:8000`.
 
 - **One robot per page**, in its own process. When all are in use, a page waits in line and says its place.
 - **The server sends poses, not pictures.** The browser draws the house, the robot and the views of its cameras with three.js.
+- **The answer stands right under the text field.** When new blocks would help, a Reset button stands beside it. A room that was emptied gets a grey button with a tick and "fetched"; it still says what was fetched and what is left. New blocks come only with Reset.
 - **You see what the robot sees.** While it drives, the small picture is the camera above the room, with a ring around the block it goes for; then it is the camera on its wrist. The buttons show which block lies in which room.
 - **Driving by hand is offered only when the picture runs smoothly**, so nobody drives blind.
 - **Dead-man:** the page sends the held keys every 100 ms. Nothing for 300 ms, or the page loses focus: the robot brakes.
@@ -53,6 +54,18 @@ node scripts/browser_drive_check.cjs http://127.0.0.1:8000/ pictures/
 It drives, grips and places a block with real key presses, touches and gamepad input in a real browser, then types a command. It needs Playwright.
 
 ```bash
+node scripts/browser_answers_check.cjs http://127.0.0.1:8000/ pictures/
+```
+
+It empties the house on a laptop, a phone and a small phone, and in between asks twice, clicks twice and presses Reset on the way. Every answer must be right and in sight without scrolling.
+
+```bash
+python scripts/tester_gate.py
+```
+
+Gate T: 300 sessions of a difficult visitor at the robot behind the page. Before every fetch there are two to four commands with nothing to fetch, clicks that come too soon, a sentence no robot can do, and once a turn by hand. What the right answer is comes from the simulation, not from the robot.
+
+```bash
 python scripts/demo_gate.py --commands 300 --pages 10
 ```
 
@@ -60,7 +73,7 @@ It sends typed commands the way ten visitors would, and judges the result from w
 
 ## Azure
 
-The demo is live, in public mode: **https://house-fetch.yellowsea-1b2af215.centralindia.azurecontainerapps.io/** (since 29 December 2026, image `v1`, commit `f9cbb09`; [measured](results.md#the-live-demo)). Since 30 December 2026 the trained planner reads the sentences there.
+The demo is live, in public mode: **https://house-fetch.yellowsea-1b2af215.centralindia.azurecontainerapps.io/** (since 29 December 2026; [measured](results.md#the-live-demo)). Since 30 December 2026 the trained planner reads the sentences there, and the robot has its cameras on the ceilings (image `v2`, commit `fa51c95`).
 
 `deploy/` builds one image with the page, the robot and the rule planner, for its own Container App `house-fetch`. The script refuses any other app name, so it cannot touch the live demos. **It costs money while someone uses it.** You run it after your own `az login`:
 
@@ -80,7 +93,7 @@ BUDGET_AMOUNT=10 BUDGET_EMAIL=<your address> deploy/deploy_house.sh budget
 deploy/deploy_house.sh public
 ```
 
-The last one lets anyone in without a token. A new version goes online with `ACR_NAME=<registry> TAG=v2 deploy/deploy_house.sh update`. The app scales to zero when nobody is there. `deploy/lock.sh` regenerates the hash-locked package list.
+The last one lets anyone in without a token. A new version goes online with `ACR_NAME=<registry> TAG=v3 deploy/deploy_house.sh update`, each time with a new tag. The app scales to zero when nobody is there. `deploy/lock.sh` regenerates the hash-locked package list.
 
 **Another planner.** Without a planner address the robot's own rules read the sentences. This lets the app `planner-house` of the same Azure environment read them, and
 waits until House Fetch reaches it. The same command with an empty `PLANNER_URL` goes back to the rules:

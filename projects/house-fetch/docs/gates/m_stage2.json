@@ -1,13 +1,13 @@
 {
  "gate": "gate M, stage 2",
- "commit": "7ad9a36",
+ "commit": "51cbdcb",
  "command": [
   "python",
   "scripts/manual_gate.py",
   "--stage",
   "2",
   "--first",
-  "461000",
+  "761000",
   "--stop"
  ],
  "whole": true,
@@ -15,39 +15,39 @@
   {
    "name": "careful person",
    "seeds": [
-    461001,
-    461299
+    761001,
+    761299
    ],
    "of": 100,
    "runs": 100,
    "failures": [],
    "numbers": {
     "manual s": {
-     "mean": 136.271,
-     "min": 113.46,
-     "max": 166.08,
-     "sum": 13627.1,
+     "mean": 124.279,
+     "min": 101.48,
+     "max": 157.4,
+     "sum": 12427.9,
      "n": 100
     },
     "closest mm": {
-     "mean": 46.691,
-     "min": 22.44,
-     "max": 99.107,
-     "sum": 4669.1,
+     "mean": 46.793,
+     "min": 22.613,
+     "max": 97.897,
+     "sum": 4679.3,
      "n": 100
     },
     "refused": {
-     "mean": 1.73,
+     "mean": 1.64,
      "min": 1.0,
-     "max": 5.0,
-     "sum": 173.0,
+     "max": 4.0,
+     "sum": 164.0,
      "n": 100
     },
     "silent s": {
-     "mean": 0.019,
-     "min": 0.0,
+     "mean": 0.02,
+     "min": 0.02,
      "max": 0.02,
-     "sum": 1.9,
+     "sum": 2.0,
      "n": 100
     },
     "reset": {
@@ -62,46 +62,46 @@
   {
    "name": "wandering person",
    "seeds": [
-    461002,
-    461299
+    761002,
+    761299
    ],
    "of": 100,
    "runs": 100,
    "failures": [],
    "numbers": {
     "manual s": {
-     "mean": 137.687,
-     "min": 98.22,
-     "max": 180.9,
-     "sum": 13768.7,
+     "mean": 131.491,
+     "min": 50.28,
+     "max": 169.24,
+     "sum": 13149.1,
      "n": 100
     },
     "closest mm": {
-     "mean": 41.432,
-     "min": 21.748,
+     "mean": 39.694,
+     "min": 21.518,
      "max": 250.001,
-     "sum": 4143.2,
+     "sum": 3969.4,
      "n": 100
     },
     "refused": {
-     "mean": 26.73,
-     "min": 9.0,
-     "max": 44.0,
-     "sum": 2673.0,
+     "mean": 26.6,
+     "min": 7.0,
+     "max": 47.0,
+     "sum": 2660.0,
      "n": 100
     },
     "silent s": {
-     "mean": 1.812,
-     "min": 0.42,
-     "max": 2.84,
-     "sum": 181.2,
+     "mean": 1.656,
+     "min": 0.34,
+     "max": 2.0,
+     "sum": 165.6,
      "n": 100
     },
     "reset": {
-     "mean": 0.0,
+     "mean": 0.01,
      "min": 0.0,
-     "max": 0.0,
-     "sum": 0.0,
+     "max": 1.0,
+     "sum": 1.0,
      "n": 100
     }
    }
@@ -109,32 +109,32 @@
   {
    "name": "abusive person",
    "seeds": [
-    461000,
-    461299
+    761000,
+    761299
    ],
    "of": 100,
    "runs": 100,
    "failures": [],
    "numbers": {
     "manual s": {
-     "mean": 66.623,
-     "min": 51.78,
-     "max": 81.36,
-     "sum": 6662.3,
+     "mean": 57.213,
+     "min": 48.86,
+     "max": 70.92,
+     "sum": 5721.3,
      "n": 100
     },
     "closest mm": {
-     "mean": 23.387,
-     "min": 20.784,
-     "max": 41.542,
-     "sum": 2338.7,
+     "mean": 23.521,
+     "min": 22.772,
+     "max": 40.099,
+     "sum": 2352.1,
      "n": 100
     },
     "refused": {
-     "mean": 22.16,
-     "min": 15.0,
+     "mean": 22.78,
+     "min": 16.0,
      "max": 28.0,
-     "sum": 2216.0,
+     "sum": 2278.0,
      "n": 100
     },
     "silent s": {

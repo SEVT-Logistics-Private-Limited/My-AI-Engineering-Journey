@@ -2,7 +2,7 @@
 
 [Home](README.md)
 
-Status as of 23 December 2026. Project limits are listed in each write-up: [Vision-RL Pick-and-Place](projects/vision-rl-pickplace/README.md#limits-and-next-steps), [Pick & Place ABCD](projects/pickplace-abcd/README.md), [House Fetch](projects/house-fetch/README.md) and [Yodha](projects/telugu-voice-assistant/README.md#limits-and-next-steps); Yodha's detailed plan is in its [implementation repository](https://github.com/SEVT-Logistics-Private-Limited/tiny-llm-jetson#roadmap).
+Status as of 30 December 2026. Project limits are listed in each write-up: [Vision-RL Pick-and-Place](projects/vision-rl-pickplace/README.md#limits-and-next-steps), [Pick & Place ABCD](projects/pickplace-abcd/README.md), [House Fetch](projects/house-fetch/README.md) and [Yodha](projects/telugu-voice-assistant/README.md#limits-and-next-steps); Yodha's detailed plan is in its [implementation repository](https://github.com/SEVT-Logistics-Private-Limited/tiny-llm-jetson#roadmap).
 
 ## Quality bar: zero failures
 
@@ -46,7 +46,7 @@ Every project from now on, in simulation and on hardware, aims for **100%: not a
 
 | Area | Work |
 |---|---|
-| **House Fetch** | A robot on wheels fetches blocks through a two-bedroom house, from typed sentences or driven by hand. Finished in simulation: Stages 1, 2 and 3, manual control, recorder, and the joint tests with the planner that reads with rules, 2,888/2,888, and with the trained one, 2,888/2,888 ([results](projects/house-fetch/docs/results.md)). [Online](https://house-fetch.yellowsea-1b2af215.centralindia.azurecontainerapps.io/) since 29 December 2026, with the trained planner since 30 December. Next: the newest version goes online, which sees from the ceiling where the block is and drives straight there ([status](projects/house-fetch/ROADMAP.md)) |
+| **House Fetch** | A robot on wheels fetches blocks through a two-bedroom house, from typed sentences or driven by hand. Finished in simulation: the newest version passed all its release tests, 24,523/24,523 with 0 failures, among them the joint test with our own planner, a 551M-parameter model trained in five rounds on Google Colab ([results](projects/house-fetch/docs/results.md)). [Online](https://house-fetch.yellowsea-1b2af215.centralindia.azurecontainerapps.io/) since 29 December 2026, with the trained planner since 30 December. Next: the newest version goes online, which drives faster and says clearly when there is nothing to fetch ([status](projects/house-fetch/ROADMAP.md)) |
 | **Physical AI, Stage 1** | The lead's direction (16 December 2026): a staged move to a learned (VLA) robot stack and a mobile-manipulation use case in Isaac Lab. The Stage 1 [decision record](projects/pickplace-abcd/docs/stage1_decision_record.md) (goal, robot, compute, budget) is proposed and waits for the lead's sign-off; nothing paid starts before it |
 | **Edge compression for Yodha** | A Telugu LoRA fine-tune of a pretrained 3B model, then ternary quantisation-aware training, so the assistant can run offline ([code](https://github.com/SEVT-Logistics-Private-Limited/tiny-llm-jetson/tree/main/compression)) |
 

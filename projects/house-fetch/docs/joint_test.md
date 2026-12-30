@@ -28,7 +28,7 @@ Two planners have passed the joint test: `planner-v3.0.0`, which reads with rule
    ```
 
 5. A mismatch prints the sentence, the answer and the expected answer. The side that caused it fixes it. The gate starts again with a new release and new sentences.
-6. J3 is the same with `--test J3`, against the model reader (passed on 30 December 2026 in its second run, `--first 155000`, and with the cameras above, `--stage 3 --first 470000`). At the end of Stage 3, J2 runs once more: `--stage 3 --first 153000` (passed the same day).
+6. J3 is the same with `--test J3`, against the model reader (passed on 30 December 2026 in its second run, `--first 155000`, with the cameras above, `--stage 3 --first 470000`, and with the faster driving, `--stage 3 --first 770000`). At the end of Stage 3, J2 runs once more: `--stage 3 --first 153000` (passed the same day).
 
 ## What a pass means
 

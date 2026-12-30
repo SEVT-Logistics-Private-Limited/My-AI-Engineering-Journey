@@ -10,9 +10,11 @@ from house_fetch import find, gates, motion, place
 from house_fetch import pick as picking
 from house_fetch.command import AWAY, FULL
 from house_fetch.data.checks import put_block
+from house_fetch.executor import block_words
 from house_fetch.failures import Stop, Touched
 from house_fetch.house import FETCH_ROOMS
 from house_fetch.kit import CLEARANCE_UNSURE_M, from_map
+from house_fetch.manual import blocks_fault
 from house_fetch.perception import Seen
 from house_fetch.robot import Runner, run
 
@@ -51,17 +53,48 @@ def test_straight_to_the_block_wherever_it_lies(room):
     assert r.ok and r.numbers["s"] < 90, r
 
 
-def test_a_room_it_has_emptied_is_known_to_be_empty(bench):
-    """Asked again without Reset, it drove to both places of the room and came back with nothing (H57)."""
-    bench.reset(10380, slip=True)
+def test_what_it_fetched_already_it_says_and_stays(bench):
+    """Asked again without Reset, it drove to both places of the room and came back with nothing (H57). Then it stayed, but only
+    said that there is no block (H62)."""
+    lies = {p.room: block_words(p.block) for p in bench.reset(10380, slip=True)}
+    mine, one, two = (lies[r] for r in ("KITCHEN", "BEDROOM_1", "BEDROOM_2"))
     c, r = bench.commander, bench.kit.robot
     c.executor.use_stage(3)
     assert c.say("bring the block from the kitchen").kind == "success"
     before, at = r.time, bench.kit.world.data.qpos.copy()
-    out = c.say("bring the block from the kitchen")
-    assert (out.kind, out.message) == ("nothing", "No block found in the kitchen. There is one in bedroom 1 and one in bedroom 2")
-    assert r.time == before and np.array_equal(at, bench.kit.world.data.qpos) and not out.visited
+    for sentence, kind, answer in (
+            ("bring the block from the kitchen", "nothing",
+             f"You already fetched the {mine} from the kitchen. Choose bedroom 1 or bedroom 2, or press Reset for new blocks"),
+            (f"bring the {one} from the kitchen", "nothing", f"You already fetched the {mine} from the kitchen. The {one} is in bedroom 1"),
+            (f"bring the {two} from bedroom 1", "nothing",
+             f"Bedroom 1 has the {one}, not the {two.split()[0]} one. The {two} is in bedroom 2"),
+            (f"bring the {mine} from the kitchen", "refused",
+             f"That block is already on the drop table. The {one} is in bedroom 1 and the {two} is in bedroom 2")):
+        out = c.say(sentence)
+        assert (out.kind, out.message, out.visited) == (kind, answer, [])
+    assert r.time == before and np.array_equal(at, bench.kit.world.data.qpos)
     bench.kit.robot.where = None
+
+
+def test_only_a_block_on_the_drop_table_counts_as_fetched(bench, kit):
+    """A person may also carry a block to another room, take one off the table, or bring one there by hand."""
+    ex, h, say = bench.commander.executor, kit.house, bench.commander.say
+    mine, other, third = (next(p for p in kit.world.placements if p.room == room) for room in ("KITCHEN", "BEDROOM_1", "BEDROOM_2"))
+    table = h.surfaces["drop_table"].height
+    put_block(bench, third.block, *h.drop_slots[0], table)
+    put_block(bench, mine.block, third.x, third.y, h.surfaces[third.surface].height)
+    assert blocks_fault(ex) == "" and ex.fetched() == {}                                           # bedroom 2 has one again
+    assert say("bring the block from the kitchen").message == (
+        "No block found in the kitchen. There is one in bedroom 1 and one in bedroom 2")
+    put_block(bench, third.block, mine.x, mine.y, h.surfaces[mine.surface].height)
+    assert blocks_fault(ex) == "" and ex.fetched() == {}
+    assert say("bring the block from the kitchen").block == third.block and ex.fetched() == {"KITCHEN": third.block}
+    put_block(bench, mine.block, *h.drop_slots[1], table)                                          # it lay in bedroom 2 before
+    assert blocks_fault(ex) == "" and ex.fetched() == {"KITCHEN": third.block, "BEDROOM_2": mine.block}
+    assert say("bring the block from bedroom 2").message == (
+        f"You already fetched the {block_words(mine.block)} from bedroom 2. Choose bedroom 1, or press Reset for new blocks")
+    assert say(f"bring the {block_words(mine.block)} from bedroom 2").message == (
+        f"That block is already on the drop table. The {block_words(other.block)} is in bedroom 1")
 
 
 def while_it_drives(bench, act):
@@ -175,6 +208,17 @@ def test_where_to_stand_leaves_room_to_spare(kit, surface):
                     ahead, left = from_map(pose, x, y)
                     q = kit.robot.arm.solve(find.look_hand(s, ahead, ahead, left))
                     assert find.grip_paths(kit, s, pose, seen, q), (x, y, yaw, dx, dy)
+
+
+def test_a_block_that_seems_to_lie_outside_its_area_is_picked_too(bench, kit):
+    """The robot is up to a centimetre wrong about its own place, and so about the block's. For a block at the corner of the
+    bedside table there was then no place to stand (H60)."""
+    bench.reset(10363, slip=True)
+    for s in (s for room in FETCH_ROOMS for s in kit.house.fetch_surfaces(room)):
+        x0, y0, x1, y1 = s.spawn
+        for x, y, out_x, out_y in ((x0, y0, -1, -1), (x0, y1, -1, 1), (x1, y0, 1, -1), (x1, y1, 1, 1)):
+            for dx, dy, yaw in ((0.012 * out_x, 0, -0.6), (0.012 * out_x, 0, 0.6), (0, 0.012 * out_y, -0.6), (0, 0.012 * out_y, 0.6)):
+                find.stance(kit, s, Seen("RED_BLOCK", x + dx, y + dy, s.height + 0.04, s.heading + yaw, True, 999))
 
 
 def test_a_block_close_to_the_bed_is_fetched():

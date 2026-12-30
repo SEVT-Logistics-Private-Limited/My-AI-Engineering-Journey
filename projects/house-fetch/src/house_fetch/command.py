@@ -11,7 +11,7 @@ from .planning.spec import Rejected, check_plan, reference, request
 from .robot import Skill, run
 
 # What the page says instead of the planner's words, where the robot knows more.
-FULL = "The drop table is full. Press Reset"
+FULL = "All 3 blocks are fetched. Press Reset for new blocks"
 AWAY = "The robot is not at home. Press Reset"
 
 
@@ -41,7 +41,9 @@ class Commander:
     def judge(self, asked: dict, answer: Answer) -> Outcome | dict:
         """A refusal as an ``Outcome``, or the plan, checked once more against what is true now."""
         if answer.plan is None:
-            return Outcome("refused", answer.message, code=answer.code, planner=answer.source)
+            # A block that is on the drop table already: the planner refuses it, the robot also knows which ones are left.
+            left = self.executor.whats_left() if answer.code == "PLAN_NOT_POSSIBLE" and self.executor.slots else ""
+            return Outcome("refused", f"{answer.message} {left}".strip(), code=answer.code, planner=answer.source)
         try:
             check_plan(answer.plan, {**asked, "scene": self.executor.scene()})
         except Rejected as e:

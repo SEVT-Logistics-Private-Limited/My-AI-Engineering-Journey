@@ -39,7 +39,7 @@ flowchart LR
 | By hand | `manual.py` | Drive mode and Arm mode with every safety rule |
 | Page | `web/`, `src/house_fetch/web/` | one robot process per page; the browser draws the house ([web.md](web.md)) |
 | Data | `data/` | recorder, exact replay, LeRobot datasets ([data.md](data.md)) |
-| Tests | `gates.py`, `operators.py`, `joint.py` | the release tests; a referee checks limits and touches on every step |
+| Tests | `gates.py`, `operators.py`, `tester.py`, `joint.py` | the release tests; a referee checks limits and touches on every step |
 
 ## A command, step by step
 
@@ -47,8 +47,10 @@ flowchart LR
 2. **GO_TO room.** Look at the picture of the camera on that room's ceiling. It shows on which surface the block lies, and where: drive there, the shortest way, and stop right in front of it.
 3. **FIND.** Look with the wrist camera, first where the camera above saw the block. Then line up with it and look three times. The looks must agree within a few millimetres. If someone took it away meanwhile, look from above again, at most three times. The robot stands where the whole pick works with 1 cm more room than needed (H27).
 4. **PICK.** Fingers 12 cm back, in, close, lift. A cube can be held four ways; the least turned one that has room is used. The grip is checked by finger gap, touch and camera.
-5. **GO_TO hall, PLACE.** Fold the arm, drive at 0.3 m/s, line up with the next free slot, lower to 2 cm, open, look at the result. At most two repairs.
-6. **END.** Drive home. Empty room or another colour: say so at once and where the block is, without moving.
+5. **GO_TO hall, PLACE.** Fold the arm, drive at up to 0.5 m/s, line up with the next free slot, lower to 2 cm, open, look at the result. At most two repairs.
+6. **END.** Drive home.
+
+Nothing to fetch: say so at once, without moving. In another room: where the block is. A room that was emptied, or a colour that is on the drop table: what was fetched, and what is left. The robot remembers from which room each block on the table came; after a turn by hand it looks where they are.
 
 ## Things worth knowing
 
@@ -58,7 +60,7 @@ flowchart LR
 - **Spare motion.** Seven joints for six directions leave one motion free. By hand it is limited to 10°/s, and the elbow always stays bent 8° (H15, H19).
 - **Unsure of its place.** In Stage 3 the robot carries a number for how far off it may be, at three standard deviations. It keeps that much more distance, slows after 3 m without a marker, and stops after 6 m or before something comes nearer than two thirds of that number and 1 cm (H14). Looking ahead, it also works out what the number will be there: a heading it hardly knows costs centimetres within a second (H41). More than 15 cm unsure, it goes only where there is room to turn round (H44). After a person has driven, it first goes and reads a marker if it is more than 6 cm unsure, or would be more than 10 cm one metre further on (H24, H41).
 - **Where a marker is.** One 45 cm before every surface and on both sides of every robot door. The camera sees the floor from 0.37 to 1.2 m ahead, so each is read on the way in. The whole pattern is laid over the picture, not just its corners: a corner is easily a pixel off, and far away that turns the marker by degrees (H40).
-- **Speed.** One fetch is 55 to 85 s of robot time and takes 5 to 15 s to simulate on one core. Most of that is drawing camera pictures.
+- **Speed.** One fetch is 45 to 75 s of robot time and takes 5 to 15 s to simulate on one core. Most of that is drawing camera pictures.
 
 ## Values the plan leaves open
 
@@ -79,9 +81,11 @@ These are ours, marked `ours` in the code. Changing one means running the gates 
 | fingers at rest: less than 0.2 mm in 0.2 s, within 5 s | `motion.py` | on a block they tremble by 0.1 mm (H22); they turn one that stands askew into line in up to 4 s (H49) |
 | by hand: 15% of the finger pads must lie on the block | `manual.py` | with less it creeps out of the hand (H50) |
 | 0.2 m/s after 3 m without a marker | `limits.py` | the plan says "slow down" |
+| faster than 0.5 m/s (0.3 with a block) only while it faces its way to within 30° | `base.py` | half turned, its camera passes the floor markers without seeing them (H59) |
 | ceiling cameras: 2.4 m high, 100°, 1280 × 960 | `house_2bhk.yaml` | every place of a room in one picture; with a quarter of the pixels a block on the floor is only 8 to 12 pixels large (H57) |
 | in Stage 3, drive at most 25 cm beside the middle of a surface, the rest on the last straight move | `base.py` | further aside, the floor marker before it is read too early (H57) |
 | 1 cm extra room when choosing where to stand, start 8 cm above the block where 12 is out of reach | `find.py` | the robot stands a few millimetres off (H27) |
+| the arm may go 3 cm further to the side than the plan's 12 cm | `find.py` | the robot is a little wrong about its own place, so a block can seem to lie outside its area (H60) |
 | at most 6 cm unsure before driving off alone, 10 cm after one more metre | `base.py` | further off it can't pass a door (H24, H41) |
 | near something, along it only while three quarters of its claim and 2 cm still fit | `where.py` | wheels that are 2% off in both ways are hardly ever further off than that (H41) |
 | Stage 3 routes: 48 cm from things where there is room | `nav.py` | the shortest way runs along the edge of the furniture (H43) |

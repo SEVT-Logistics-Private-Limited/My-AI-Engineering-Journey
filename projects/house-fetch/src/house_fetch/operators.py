@@ -32,6 +32,7 @@ from .world import fold_quarter
 
 KINDS = ("careful", "wandering", "abusive")
 SILENT_S = 5.0                          # a held key must do something, or the page say why, within this time
+OPPOSITE = tuple(zip(HELD[::2], HELD[1::2], strict=True))       # these two together ask for nothing (H64)
 TRACK_M = 0.003                         # how far the real hand may be from where it was told to be
 CLOSE_M = 0.05                          # Stage 3: the robot keeps further from things when it is unsure of its place
 LOST_M = 0.10                           # Stage 3: this unsure, and the person first shows the robot a floor marker
@@ -43,7 +44,7 @@ class ManualReferee:
     def __init__(self, b: Bench, m: ManualControl):
         self.b, self.m, self.r, self.w = b, m, b.kit.robot, b.kit.world
         self.walls = Map(b.kit.house)
-        self.last_v, self.last_q = np.zeros(3), self.r.q.copy()
+        self.last_v, self.last_q = self.r.velocity.copy(), self.r.q.copy()      # after a trip it may still roll a little (H63)
         self.last_hand = self.r.arm.fk(self.last_q)[0]
         self.held = self.r.carrying
         self.finger = self.r.finger
@@ -105,11 +106,11 @@ class ManualReferee:
 
 
 class Session:
-    """One person at the controls."""
+    """One person at the controls: new ones, or those the page has."""
 
-    def __init__(self, b: Bench, rng: np.random.Generator):
+    def __init__(self, b: Bench, rng: np.random.Generator, controls: ManualControl | None = None):
         self.b, self.rng, self.r = b, rng, b.kit.robot
-        self.m = ManualControl(b.commander.executor)
+        self.m = controls or ManualControl(b.commander.executor)
         self.view = float(rng.uniform(-math.pi, math.pi))
         self.ref = ManualReferee(b, self.m)
         self.silent = self.longest_silence = 0.0
@@ -135,7 +136,8 @@ class Session:
             if "no progress" in s.message or "did not reach" in s.message:
                 raise Broken(f"the robot got stuck by itself: {s.message}")
         works = bool(s.message or s.busy or np.abs(self.r.pose - before[0]).max() > 1e-6 or self.m.target != before[1])
-        self.silent = 0.0 if works or not held else self.silent + limits.TICK_S
+        asks = any((a in held) != (b in held) for a, b in OPPOSITE) if held else False
+        self.silent = 0.0 if works or not asks else self.silent + limits.TICK_S
         self.longest_silence = max(self.longest_silence, self.silent)
         if self.silent > SILENT_S:
             raise Broken(f"{sorted(held)} did nothing for {SILENT_S:.0f} s and the page did not say why")
@@ -319,7 +321,13 @@ def _show_a_marker(s: Session, sure: float = LOST_M) -> bool:
         if near.gaps(np.array([[x, y, a] for a in turns])).min() < s.m.keep or not all(s.m.map.is_free(*p) for p in way):
             continue
         s.drive_near(x, y, heading, 0.05, seconds=20)
+        s.hold(1.2)                                                  # a moment for its camera: at a standstill it looks once a second
         if s.over or w.unsure() < sure:
+            return not s.over
+    s.view = float(s.at[2])                                          # no room to turn: back the way it came, off the marker (H61)
+    for _ in range(round(6 / limits.TICK_S)):
+        s.tick(("back",))
+        if s.over or w.blind == 0:                                   # it has read one
             return not s.over
     return False
 
@@ -335,7 +343,7 @@ def _turn(s: Session, x: float, y: float, heading: float) -> bool:
             if s.over or "No room to turn" not in s.last:
                 return False
             px, py = here[0] + far * math.cos(a), here[1] + far * math.sin(a)
-            if s.m.map.is_free(px, py) and s.m.near.gaps(np.array([[px, py, t] for t in turns])).min() > s.m.keep + 0.01:
+            if s.m.map.is_free(px, py) and s.m.near.gaps(np.array([[px, py, t] for t in turns])).min() > s.m.keep + s.r.unsure() + 0.01:
                 return (s.drive_near(px, py, None, 0.03, seconds=20) and s.drive_near(px, py, heading, 0.05, seconds=20)
                         and s.drive_near(x, y, heading, 0.03, seconds=20))
     return False
@@ -359,6 +367,8 @@ def _travel(s: Session, surface: Surface, place: str, by_keys: bool) -> bool:
         said = s.press("go", place)
         if surface.name.replace("_", " ") in said:
             return True
+        if "floor marker" in said and not _show_a_marker(s, SAID_M):
+            return False
     return False
 
 

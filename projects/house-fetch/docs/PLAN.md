@@ -7,6 +7,14 @@ A wheeled robot that fetches blocks from the rooms of a 2BHK house · v1.2 · 22
 > **Since 30 December 2026**, decided by Rishi: a camera on the ceiling of the kitchen and of each bedroom. The robot sees where the block is before it sets off,
 > and drives straight there. This replaces the search from surface to surface (section 2, R30, gate S3): when the block is not in the room, the robot says so without
 > driving there. Why: [H57](failures.md#h57-a-trip-for-nothing).
+>
+> **The same day**, decided by Rishi: the robot drives at up to 0.8 m/s, and 0.5 m/s with a block, instead of 0.5 and 0.3 (R2). Everything else stays: acceleration,
+> turning, the last straight move at 0.1 m/s, and by hand at most 0.5 m/s, now with a block too. When the robot chooses where to stand, the arm may go up to 15 cm to
+> the side instead of 12, for a block that seems to lie just outside its area ([H60](failures.md#h60-no-place-to-stand-at-the-corner-of-the-bedside-table)).
+>
+> **The same day**, decided by Rishi: clear answers when there is nothing to fetch. A room that was emptied: "You already fetched the green block from the kitchen.
+> Choose bedroom 1 or bedroom 2, or press Reset for new blocks". A full table: "All 3 blocks are fetched. Press Reset for new blocks". They replace two answers in
+> section 2. Why: [H62](failures.md#h62-right-but-no-help).
 
 | Item | Summary |
 |---|---|

@@ -42,6 +42,7 @@ IN_VIEW = 0.6                           # so much of the marker must be in the p
 FIT_ROUNDS = 20
 NEAR_M, FAR_M, BESIDE = 0.40, 1.20, 0.75       # where a marker can be read: ahead of the robot's middle, and left or right of that
 LOOK_S, IDLE_LOOK_S = 0.1, 0.5
+LOOK_M = 0.055                          # with a marker ahead also this far apart: going faster, it must not read fewer (H58)
 LOOK_AGAIN_M, LOOK_AGAIN_TURN = 0.02, math.radians(2)
 STILL_LOOK_M, STILL_LOOK_S = 0.05, 1.0  # this unsure, it also looks while it stands still: the lens may have been covered (H44)
 DISAGREE = 30.0                         # squared Mahalanobis distance: such a reading is not believed ...
@@ -138,9 +139,9 @@ class Where:
         self.alone += far
         self.since += limits.TICK_S
         moved = self.x[:3] - self.last_look
-        if math.hypot(moved[0], moved[1]) > LOOK_AGAIN_M or abs(moved[2]) > LOOK_AGAIN_TURN or (
-                self.since > STILL_LOOK_S and self.unsure() > STILL_LOOK_M):
-            if self.since > IDLE_LOOK_S or (self.since > LOOK_S and self._expected()):
+        on = math.hypot(moved[0], moved[1])
+        if on > LOOK_AGAIN_M or abs(moved[2]) > LOOK_AGAIN_TURN or (self.since > STILL_LOOK_S and self.unsure() > STILL_LOOK_M):
+            if self.since > IDLE_LOOK_S or ((self.since > LOOK_S or on > LOOK_M) and self._expected()):
                 self.look()
         return self.x[:3].copy()
 

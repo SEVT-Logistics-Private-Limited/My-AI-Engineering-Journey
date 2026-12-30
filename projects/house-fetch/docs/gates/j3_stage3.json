@@ -1,6 +1,6 @@
 {
  "gate": "J3",
- "commit": "7ad9a36",
+ "commit": "51cbdcb",
  "command": [
   "scripts/planner_gate.py",
   "--test",
@@ -10,13 +10,13 @@
   "--url",
   "http://localhost:8124",
   "--key",
-  "7ad9a36458444e85aa21cdd53034d70ba3c68043",
+  "51cbdcbec54a889a9c6a66b4e81a36c8302e513e",
   "--first",
-  "470000",
+  "770000",
   "--workers",
   "4",
   "--out",
-  "j3_robot2.json",
+  "j3_fast3.json",
   "--exclude",
   "used_sentences.jsonl",
   "--exclude",
@@ -24,7 +24,13 @@
   "--exclude",
   "practice_sentences.jsonl",
   "--exclude",
-  "j3_net_sentences.jsonl"
+  "j3_net_sentences.jsonl",
+  "--exclude",
+  "j3_robot2_sentences.jsonl",
+  "--exclude",
+  "j3_fast1_sentences.jsonl",
+  "--exclude",
+  "j3_fast2_sentences.jsonl"
  ],
  "whole": true,
  "conditions": [
@@ -39,10 +45,10 @@
    "failures": [],
    "numbers": {
     "planner ms": {
-     "mean": 1187.029,
-     "min": 3.595,
-     "max": 1753.533,
-     "sum": 118702.9,
+     "mean": 1315.432,
+     "min": 2.683,
+     "max": 1823.373,
+     "sum": 131543.2,
      "n": 100
     }
    }
@@ -50,60 +56,60 @@
   {
    "name": "fetches, new sentences",
    "seeds": [
-    470000,
-    471199
+    770000,
+    771199
    ],
    "of": 1200,
    "runs": 1200,
    "failures": [],
    "numbers": {
     "planner ms": {
-     "mean": 337.274,
-     "min": 234.01,
-     "max": 1073.045,
-     "sum": 404729.2,
+     "mean": 372.271,
+     "min": 233.153,
+     "max": 824.437,
+     "sum": 446725.2,
      "n": 1200
     },
     "slot mm": {
      "mean": 4.375,
-     "min": 0.123,
-     "max": 15.036,
-     "sum": 5249.8,
+     "min": 0.148,
+     "max": 15.618,
+     "sum": 5249.7,
      "n": 1200
     },
     "s": {
-     "mean": 67.593,
-     "min": 53.32,
-     "max": 83.54,
-     "sum": 81112.1,
+     "mean": 60.133,
+     "min": 49.8,
+     "max": 72.74,
+     "sum": 72160.2,
      "n": 1200
     },
     "estimate off mm": {
-     "mean": 49.93,
-     "min": 22.425,
-     "max": 140.978,
-     "sum": 59916.2,
+     "mean": 50.293,
+     "min": 25.193,
+     "max": 143.022,
+     "sum": 60351.5,
      "n": 1200
     },
     "off deg": {
-     "mean": 2.041,
-     "min": 1.098,
-     "max": 3.35,
-     "sum": 2449.4,
+     "mean": 2.025,
+     "min": 1.059,
+     "max": 3.168,
+     "sum": 2429.5,
      "n": 1200
     },
     "blind m": {
-     "mean": 2.105,
-     "min": 1.493,
-     "max": 2.809,
-     "sum": 2525.4,
+     "mean": 2.164,
+     "min": 1.515,
+     "max": 3.821,
+     "sum": 2597.2,
      "n": 1200
     },
     "of its claim": {
-     "mean": 0.52,
-     "min": 0.384,
-     "max": 0.965,
-     "sum": 624.0,
+     "mean": 0.521,
+     "min": 0.38,
+     "max": 0.989,
+     "sum": 625.0,
      "n": 1200
     }
    }
@@ -111,18 +117,18 @@
   {
    "name": "refusals, new sentences",
    "seeds": [
-    471200,
-    471343
+    771200,
+    771343
    ],
    "of": 144,
    "runs": 144,
    "failures": [],
    "numbers": {
     "planner ms": {
-     "mean": 527.652,
-     "min": 238.53,
-     "max": 977.767,
-     "sum": 75981.9,
+     "mean": 585.649,
+     "min": 234.698,
+     "max": 1207.499,
+     "sum": 84333.5,
      "n": 144
     }
    }

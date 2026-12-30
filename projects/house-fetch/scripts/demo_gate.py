@@ -33,7 +33,7 @@ from house_fetch.planning import sentences
 from house_fetch.planning.sentences import OBJECTS, ROOMS
 
 SLOT_M, HOME_M, HOME_RAD = 0.05, 0.05, math.radians(5)
-GAP_S = 2.1                             # the server allows one command or reset in 2 s
+GAP_S = 0.5                             # the server allows one command or reset in 0.4 s
 PING_S = 20.0                           # as the page does (web/app.js): one not heard from for 60 s is closed (H52)
 
 
