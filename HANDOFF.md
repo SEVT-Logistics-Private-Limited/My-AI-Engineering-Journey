@@ -44,7 +44,7 @@ Every fixed failure and its cause: [House Fetch](projects/house-fetch/docs/failu
 1. **Merge [pull request 144](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/pull/144)** when every test has passed: the user has said yes. The gates run on GitHub (run 52733677141, 19 parts), J3 with the new robot and then the web demo run in the chat's own computer. Their numbers go into `docs/results.md` first.
 2. **The user puts the new robot online,** in Azure Cloud Shell: `git pull`, then `TAG=v2 deploy/deploy_house.sh update` ([commands](projects/house-fetch/docs/web.md#azure)). The link to the planner stays.
 3. **You test it online** (first check that nobody is connected) and update the pages.
-4. **The planner's pull request,** [Robot_Brain_project 7](https://github.com/SEVT-Logistics-Private-Limited/Robot_Brain_project/pull/7): merge it with the user's OK. The user adds the tag `planner-v3.1.0` there and deletes the two Hugging Face tokens.
+4. **Merge the planner's pull request,** [Robot_Brain_project 7](https://github.com/SEVT-Logistics-Private-Limited/Robot_Brain_project/pull/7), with a merge commit, as soon as J3 with the new robot has passed and its checks are green: the user has said yes. Then the user adds the tag `planner-v3.1.0` there and deletes the two Hugging Face tokens.
 5. **The robot drives faster,** as the user decided on 30 December: 0.8 instead of 0.5 m/s, and 0.5 instead of 0.3 with a block (`limits.py`). A pull request of its own, once the version with the cameras is online. It changes limits of the plan, so every gate runs again. In 60 practice runs all were right, 60 s instead of 68 s on average.
 6. **The grocery-store robot,** when its plan is there. A good moment for a fresh chat.
 
