@@ -14,7 +14,7 @@
 
 *The page as a visitor sees it, the trips ten times faster: a typed sentence becomes six steps, and each is ticked off when the robot has checked it. An impossible request is refused, and asked for a room that is empty already, the page says so and where the block is.*
 
-> **Status (31 Dec 2026):** the newest version is online. It has passed every release test, and no known problem is open. Every test is under [Results](#results).
+> **Status (31 Dec 2026): project completed.** The newest version is online. It has passed every release test, and no known problem is open. Every test is under [Results](#results).
 
 | 0 failures | 24,523 / 24,523 | 6,000 / 6,000 |
 |:---:|:---:|:---:|

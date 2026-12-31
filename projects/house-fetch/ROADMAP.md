@@ -4,7 +4,7 @@ The full plan, with every task and number, is [docs/PLAN.md](docs/PLAN.md). This
 
 **Rule:** zero failures. One failure stops a gate until it has a cause, a fix and a test ([failures](docs/failures.md)); then the gate starts again from 0 on new seeds.
 
-## Status, 31 December 2026
+## Status, 31 December 2026: project completed
 
 Since 26 December both sides, the robot and the planner, are built by the same team.
 
