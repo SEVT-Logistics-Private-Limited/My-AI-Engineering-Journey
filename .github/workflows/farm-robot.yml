@@ -67,6 +67,8 @@ jobs:
         run: python scripts/verify_field.py --rows 20 --plants 50
       - name: Small gate G1 on practice seeds, driving the lanes
         run: python scripts/verify_lanes.py --runs 3 --first 30000
+      - name: Small test of the photos on practice seeds, one drive in each kind of light
+        run: python scripts/verify_photos.py --runs 1 --first 30000
 
   gate:
     if: github.event_name == 'workflow_dispatch'
@@ -96,7 +98,7 @@ jobs:
           GATE: ${{ matrix.gate }}
         run: |
           case "$GATE" in
-            verify_lanes.py*) ;;
+            verify_lanes.py*|verify_photos.py*) ;;
             *) echo "not a gate: $GATE"; exit 1 ;;
           esac
           read -ra words <<< "$GATE"

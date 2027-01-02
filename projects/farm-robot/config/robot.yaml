@@ -38,3 +38,14 @@ photo_arm:
   right:
     low: [0.332, -0.919, 2.660, -1.843, 0.753, -2.000, 1.972]
     high: [0.326, -0.888, 2.585, -1.785, 1.240, -1.842, 2.128]
+
+look:                           # the two photos of a plant, and how they are checked
+  wait: 0.2                     # after a movement of the arm
+  tries: 3
+  aside: 0.05                   # if the plant can't be seen well, it looks again from this far beside
+  darkest: 25                   # a photo with a lower mean brightness (0 to 255) is called black
+  near_stem: 0.05               # the stem is looked for this far around its place on the map. The stake stands 9 cm beside it
+  stem_seen: 0.3                # so much of the stem must be seen, below its top
+  edge: 12                      # pixels: what reaches this close to the edge of a photo goes on outside of it
+  label_off: 0.04               # the label must be this close to its place
+  jpeg: 90

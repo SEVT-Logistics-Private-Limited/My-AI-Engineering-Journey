@@ -13,13 +13,16 @@ from functools import partial
 import numpy as np
 from house_fetch import limits
 from house_fetch.arm import TUCK
+from house_fetch.camera import Picture
 from house_fetch.failures import Stop
 from house_fetch.gates import CLAIM_MOST, Broken, Condition, Result, gap, guarded
 from house_fetch.robot import Skill, run, wait
 
+from . import labels
 from .drive import FieldRobot, move_arm, survey
 from .field import Field, Plant
 from .lanes import Leg, route
+from .look import HIGH, LOW, PlantCamera, check, joined, label_place, photograph
 from .world import PARK, FieldWorld
 
 # How far off the robot may really stand beside a plant: with every floor marker in place, and with some covered. Then it drives up to
@@ -29,6 +32,7 @@ AT_HOME_M, AT_HOME_RAD = 0.025, math.radians(2)         # the next drive may sta
 STRAIGHT = math.radians(3)                              # between plants it never turns away from the lane by more than this
 COVER = (0.55, 0.47, 0.25, 1)                           # straw on a floor marker
 ARRIVE, STOP, EITHER = "arrive", "stop", "either"
+HEIGHT_M, JPEG_BYTES = 0.02, 8_000_000                  # the plan's limits for a measured height and for a photo in Farmora
 NO_MARKER, IN_THE_WAY = "no floor marker", "something stands"
 
 
@@ -165,11 +169,7 @@ def drive(seed: int, covered: str = "", blocked: bool = False) -> Result:
     cover(world, hidden)
     wanted = [f.plants[i].code for i in rng.choice(len(f.plants), int(rng.integers(1, 6)), replace=False)] if few else None
     legs = route(f, wanted)
-    away, a = 0.05 * math.sqrt(rng.random()), rng.uniform(-math.pi, math.pi)
-    x, y, heading = f.home
-    world.reset(start=(x + away * math.cos(a), y + away * math.sin(a), heading + math.radians(rng.uniform(-4, 4))))
-    robot = FieldRobot(world)
-    robot.start(seed)
+    robot = _at_home(world, seed, rng)
     referee, visited, wrong = Referee(robot), [], [0.0, 0.0]
     must = right_ending(robot, legs, hidden)
     if blocked:
@@ -218,6 +218,16 @@ def drive(seed: int, covered: str = "", blocked: bool = False) -> Result:
     return Result(True, seed, numbers=numbers)
 
 
+def _at_home(world: FieldWorld, seed: int, rng: np.random.Generator) -> FieldRobot:
+    """The robot as a person puts it there: up to 5 cm and 4 degrees off."""
+    away, a = 0.05 * math.sqrt(rng.random()), rng.uniform(-math.pi, math.pi)
+    x, y, heading = world.field.home
+    world.reset(start=(x + away * math.cos(a), y + away * math.sin(a), heading + math.radians(rng.uniform(-4, 4))))
+    robot = FieldRobot(world)
+    robot.start(seed)
+    return robot
+
+
 def _put_something(robot: FieldRobot, legs: list[Leg], rng: np.random.Generator) -> str:
     """A cube of 4 cm in a lane on the robot's way. In half of the runs it goes while the robot waits."""
     world, f = robot.world, robot.world.field
@@ -240,3 +250,73 @@ def lanes(first: int = 200000, runs: int = 300) -> list[Condition]:
     todo = (("a all markers", drive), ("b every second covered", partial(drive, covered="every second")),
             ("c one in four covered", partial(drive, covered="one in four")), ("d something in the lane", partial(drive, blocked=True)))
     return [Condition(name, test, range(first + 1000 * i, first + 1000 * i + runs)) for i, (name, test) in enumerate(todo)]
+
+
+def _label(shot: Picture, p: Plant, f: Field) -> str | None:
+    """Only to compare the kinds of light. The robot's own reading comes with task R4."""
+    corners = label_place(shot, p, f)[1]
+    (a, b), (c, d) = (np.clip(v, 0, None).astype(int) for v in (corners.min(0) - 40, corners.max(0) + 40))
+    return labels.read(shot.rgb[b:d, a:c])
+
+
+@guarded
+def photos(seed: int, light: str) -> Result:
+    """One drive past 30 plants in this light, with both photos of each. Then, where it stands, the same photos in the other kinds of
+    light: nothing that is measured may change by more than a point."""
+    rng = np.random.default_rng(seed)
+    f = Field.load(rows=3, plants_per_row=10)
+    world = FieldWorld(f, seed, light=light)
+    robot = _at_home(world, seed, rng)
+    referee, camera, done = Referee(robot), PlantCamera(robot), []
+    kinds, lowest, step = f.settings["light"], f.settings["plant"]["height_lowest"], f.settings["plant"]["height_per_point"]
+    worst = {"height off mm": 0.0, "points between lights": 0.0, "tries": 0.0, "jpeg MB": 0.0}
+    read = dict.fromkeys(kinds, 0)
+
+    def most(what: str, value: float) -> None:
+        worst[what] = max(worst[what], float(value))
+
+    def at(p: Plant, leg: Leg) -> Skill:
+        look = yield from photograph(robot, camera, leg, p)
+        done.append(p.code)
+        most("tries", look.tries)
+        most("jpeg MB", len(joined(look, robot.settings["look"]["jpeg"])) / 1e6)
+        looks = {light: look}
+        others: dict[str, dict] = {k: {} for k in kinds if k != light}
+        poses = robot.photo_arm[leg.side]
+        for kind in (HIGH, LOW) if robot.arm_at(poses[HIGH]) else (LOW, HIGH):
+            yield from move_arm(robot, poses[kind])
+            yield from wait(robot.settings["look"]["wait"])
+            for k in others:
+                world.set_light(k)
+                others[k][kind] = camera.take()
+            world.set_light(light)
+        looks |= {k: check(robot, p, shots)[0] for k, shots in others.items()}
+        points = []
+        for k, v in looks.items():
+            if v.problems or v.too_tall:
+                raise Broken(f"{p.code}, {k}: {'; '.join(v.problems) or 'too tall'}")
+            off = abs(v.height - world.truth[p.code].height)
+            most("height off mm", 1000 * off)
+            if off > HEIGHT_M:
+                raise Broken(f"{p.code}, {k}: its height is {1000 * off:.0f} mm off")
+            points.append(round((v.height - lowest) / step))
+            read[k] += _label(v.photos[LOW], p, f) == p.code
+        most("points between lights", max(points) - min(points))
+
+    try:
+        run(robot, survey(robot, route(f), at))
+    finally:
+        robot.floor.close()
+        camera.close()
+    referee.check()
+    if done != [p.code for leg in route(f) for p in leg.plants]:
+        raise Broken(f"photographed only {len(done)} of {len(f.plants)} plants")
+    if worst["points between lights"] > 1 or worst["jpeg MB"] * 1e6 > JPEG_BYTES:
+        raise Broken(f"{worst}")
+    return Result(True, seed, numbers={"plants": len(done)} | worst | {f"labels read, {k}": n for k, n in read.items()})
+
+
+def looks(first: int = 220000, runs: int = 12) -> list[Condition]:
+    """The test of task R3: 12 drives past 30 plants in each light are 1,080 plants."""
+    return [Condition(f"{'abc'[i]} {k}", partial(photos, light=k), range(first + 1000 * i, first + 1000 * i + runs))
+            for i, k in enumerate(Field.load().settings["light"])]

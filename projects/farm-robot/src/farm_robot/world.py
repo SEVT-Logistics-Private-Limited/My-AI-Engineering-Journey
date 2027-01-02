@@ -46,9 +46,9 @@ _HARMLESS = {"contype": 0, "conaffinity": 0}
 
 class FieldWorld(World):
     """One field with one robot. ``seed`` decides what the plants are like. ``markers`` and ``packets``: how many of them exist;
-    they cost computer time, so a mission that only takes photos has none."""
+    they cost computer time, so a mission that only takes photos has none. ``light``: one of the kinds in the settings."""
 
-    def __init__(self, field: Field, seed: int, markers: int = 0, packets: int = 0):
+    def __init__(self, field: Field, seed: int, markers: int = 0, packets: int = 0, light: str = "noon"):
         self.field, self.seed, self.truth = field, seed, grow(field, seed)
         x0, y0, x1, y1 = field.ground
         s = field.settings
@@ -57,6 +57,7 @@ class FieldWorld(World):
                            marker_size=s["markers"]["size"])
         self.load = {f"{kind}_{i + 1}": kind for kind, n in (("marker", markers), ("packet", packets)) for i in range(n)}
         self._set_up(_build(self).compile())
+        self.set_light(light)
 
     def _set_up(self, model: mujoco.MjModel) -> None:
         """What House Fetch's ``World`` and ``Robot`` look for in the model."""
@@ -124,6 +125,15 @@ class FieldWorld(World):
         mujoco.mj_step(m, d, round(SETTLE_S / limits.PHYSICS_S))
         d.time = 0.0
 
+    def set_light(self, kind: str) -> None:
+        """Where the sun stands, how bright it is, and how much light comes from everywhere."""
+        m, s = self.model, self.field.settings["light"][kind]
+        sun, glow = m.light("sun"), m.vis.headlight
+        sun.dir[:] = np.array(s["sun_from"]) / -np.linalg.norm(s["sun_from"])
+        sun.diffuse[:], sun.castshadow[:] = s["sun"], s["shadows"]
+        glow.ambient[:], glow.diffuse[:] = s["around"], s["ahead"]
+        mujoco.mj_camlight(m, self.data)                        # or the next picture still has the old shadows
+
     def put(self, name: str, at: tuple[float, float, float], yaw: float = 0.0) -> None:
         """Put a marker or packet with its foot just above this point."""
         q, v, half = self.block_q[name], self.block_v[name], self.field.settings["load"][self.load[name]]["size"][2] / 2
@@ -145,10 +155,9 @@ def _build(world: FieldWorld) -> mujoco.MjSpec:
     v.global_.fovy = next(c for c in spec.cameras if c.name == "wrist").fovy
     v.quality.shadowsize, v.map.shadowclip = 4096, 1.5
     v.map.zfar = math.hypot(x1 - x0, y1 - y0) + 15
-    v.headlight.ambient, v.headlight.diffuse = [0.42] * 3, [0.12] * 3
     spec.stat.center = [(x0 + x1) / 2, (y0 + y1) / 2, 0.5]
     sun = spec.lights[0]
-    sun.name, sun.dir, sun.diffuse, sun.castshadow = "sun", [0.35, 0.25, -1], [0.62, 0.60, 0.55], True
+    sun.name, sun.castshadow = "sun", True
     spec.add_texture(name="sky", type=mujoco.mjtTexture.mjTEXTURE_SKYBOX, builtin=mujoco.mjtBuiltin.mjBUILTIN_GRADIENT, rgb1=SKY,
                      rgb2=HAZE, width=256, height=1536)
     next(g for g in spec.geoms if g.name == "floor").rgba = SOIL
