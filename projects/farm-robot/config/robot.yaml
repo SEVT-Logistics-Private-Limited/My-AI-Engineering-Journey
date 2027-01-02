@@ -9,7 +9,6 @@ lane:
   sure_to: 0.03                 # ... and be sure of its place to this
   tries: 3                      # so often it drives up to the lane, before it stops safely
   back_to: 1.2                  # for another try it goes back this far: the first marker is then 70 cm ahead
-  wheel_checks: 2               # before its first lane it does this so often. It finds out how much its wheels are off
   blind: 3.0                    # a safe stop after this far in a lane without a marker
 
 between_lanes: 0.5              # speed beside the field, arm folded

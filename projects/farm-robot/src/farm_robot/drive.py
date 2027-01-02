@@ -192,7 +192,7 @@ def glide(robot: FieldRobot, leg: Leg, x: float) -> Skill:
     f, s = robot.world.field, robot.settings["lane"]
     y, heading, start = f.lane_y(leg.row), 0.0 if leg.way > 0 else math.pi, float(robot.pose[0])
     way, length = math.copysign(1.0, x - start), abs(x - start)
-    reach = f.settings["plant"]["leaf_reach"] + limits.BASE_HALF_M      # nearer to the outer plants than this it is between leaves
+    reach = leaves_from(robot)
     gone, v, over = 0.0, 0.0, 0.0
     seen = robot.floor.last
     while True:
@@ -229,13 +229,39 @@ def make_way(robot: FieldRobot, leg: Leg) -> Skill:
 # -- the way through the field -------------------------------------------------------------------------------------------
 
 
-def check_wheels(robot: FieldRobot, leg: Leg) -> Skill:
-    """Back and forward in front of the first floor marker: with unchecked wheels the robot stood 4 cm beside its place at the third
-    plant, when the markers before it were covered (docs/failures.md, A2)."""
+def check_wheels(robot: FieldRobot) -> Skill:
+    """In front of the first lane, arm folded: up to the leaves, back, once around, and up to the leaves again. Of its first two
+    floor markers one may be covered. Afterwards the robot knows how much its wheels are off. Unchecked it stood 4 cm beside its
+    place at the third plant, and 3.6 degrees askew after its first half turn (docs/failures.md, A2 and A7)."""
     f, s = robot.world.field, robot.settings["lane"]
-    for _ in range(s["wheel_checks"]):
-        yield from glide(robot, leg, leg.end(f, s["back_to"], far=False))
-        yield from glide(robot, leg, leg.end(f, s["turn_at"], far=False))
+    _, y, heading = f.home
+    yield from ahead(robot, up_to_leaves(robot))
+    yield from ahead(robot, s["back_to"])
+    yield from turn(robot, -s["back_to"], y, math.pi, math.pi / 2)
+    yield from turn(robot, -s["back_to"], y, heading, -math.pi / 2)
+    yield from ahead(robot, up_to_leaves(robot))
+    yield from ahead(robot, s["turn_at"])
+
+
+def ahead(robot: FieldRobot, before: float) -> Skill:
+    """Straight to this far before the first plant of the first lane, arm folded."""
+    _, y, heading = robot.world.field.home
+    yield from straight(robot, -before, y, heading, "navigation", robot.settings["between_lanes"])
+
+
+def up_to_leaves(robot: FieldRobot) -> float:
+    """So far before the first plant it stops: in front of the leaves, wherever in its estimate it really stands."""
+    return max(robot.settings["lane"]["enter_at"], leaves_from(robot) + robot.where.unsure())
+
+
+def leaves_from(robot: FieldRobot) -> float:
+    """Nearer to the first or last plant than this, its front or back is between leaves."""
+    return float(robot.world.field.settings["plant"]["leaf_reach"] + limits.BASE_HALF_M)
+
+
+def knows_its_place(robot: FieldRobot) -> bool:
+    s = robot.settings["lane"]
+    return robot.where.blind <= s["marker_ago"] and robot.where.unsure() <= s["sure_to"]
 
 
 def enter(robot: FieldRobot, leg: Leg) -> Skill:
@@ -244,8 +270,8 @@ def enter(robot: FieldRobot, leg: Leg) -> Skill:
     for i in range(s["tries"]):
         if i:
             yield from glide(robot, leg, leg.end(f, s["back_to"], far=False))
-        yield from glide(robot, leg, leg.end(f, s["enter_at"], far=False))
-        if robot.where.blind <= s["marker_ago"] and robot.where.unsure() <= s["sure_to"]:
+        yield from glide(robot, leg, leg.end(f, up_to_leaves(robot), far=False))
+        if knows_its_place(robot):
             return
     raise Stop("navigation", f"no floor marker seen before lane {leg.row}")
 
@@ -275,12 +301,11 @@ def through(robot: FieldRobot, legs: list[Leg], at: Callable[[Plant, Leg], Skill
         if i:
             yield from change_lane(robot, legs[i - 1], leg)
         else:
-            yield from sideways(robot, f.home[0], leg.row, 0.0)
+            yield from check_wheels(robot)
+            yield from sideways(robot, -s["turn_at"], leg.row, 0.0)
         robot.lane = leg.row
         if leg.plants:
             yield from move_arm(robot, robot.photo_arm[leg.side]["low"])
-        if not i:
-            yield from check_wheels(robot, leg)
         yield from enter(robot, leg)
         for p in leg.plants:
             yield from glide(robot, leg, p.x)
@@ -292,6 +317,9 @@ def through(robot: FieldRobot, legs: list[Leg], at: Callable[[Plant, Leg], Skill
         x, _, heading = f.home
         yield from turn(robot, x, f.lane_y(legs[-1].row), heading, math.pi / 2)
         yield from sideways(robot, x, 1, heading)
+        if not knows_its_place(robot):                          # its marker is covered: it reads the next one, and comes back
+            yield from ahead(robot, up_to_leaves(robot))
+            yield from ahead(robot, -x)
 
 
 def survey(robot: FieldRobot, legs: list[Leg], at: Callable[[Plant, Leg], Skill]) -> Skill:

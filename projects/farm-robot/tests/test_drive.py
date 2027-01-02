@@ -153,6 +153,32 @@ def test_of_two_markers_with_the_same_number_the_near_one_counts(monkeypatch):
 # -- safe stops ------------------------------------------------------------------------------------------------------
 
 
+@pytest.mark.parametrize("seed", [10000, 10002, 10003, 10010])          # wheels that are off in all four ways
+def test_with_the_first_marker_of_every_lane_covered_it_goes_straight_in_and_finds_home(seed):
+    world = FieldWorld(Field.load(rows=3, plants_per_row=5), seed)
+    f = world.field
+    gates.cover(world, [i for i, k in enumerate(f.markers) if k.x in (-0.5, f.length + 0.5)])
+    world.reset(start=(f.home[0] - 0.03, f.home[1] + 0.03, math.radians(3)))
+    robot = FieldRobot(world)
+    robot.start(seed)
+    askew, far = [], f.length / 2 + drive.leaves_from(robot)
+    robot.watch.append(lambda r: askew.append(abs(math.sin(world.base_pose()[2])) if abs(world.base_pose()[0] - f.length / 2) < far else 0))
+    run(robot, survey(robot, route(f, ["POP12-R3-P2"]), nothing))
+    w = robot.where
+    assert abs(1 + w.x[3] - 1 / w.slip.distance) < 0.003 and abs(1 + w.x[4] - 1 / w.slip.turning) < 0.004      # of 0.02
+    assert max(askew) < math.sin(math.radians(1.5))
+    off, turned = gates.gap(world.base_pose(), f.home)
+    assert off < 0.012 and turned < math.radians(1)
+    robot.floor.close()
+
+
+def test_the_less_it_knows_its_place_the_further_from_the_leaves_it_stays(robot):
+    robot.where.p[:3, :3] = 0
+    assert drive.up_to_leaves(robot) == robot.settings["lane"]["enter_at"]
+    robot.where.p[0, 0] = 0.04 ** 2
+    assert drive.up_to_leaves(robot) - robot.where.unsure() == pytest.approx(drive.leaves_from(robot)) and robot.where.unsure() > 0.1
+
+
 def test_without_a_marker_it_does_not_go_in(robot):
     gates.cover(robot.world, lane(robot, 1)[:3])
     e = stop_of(robot)
@@ -192,7 +218,7 @@ def test_it_goes_on_when_the_thing_has_gone_and_does_not_mind_things_beside_the_
     seen = []
     run(robot, survey(robot, [Leg(1, 1, route(f)[0].plants), Leg(1, -1)], lambda p, leg: iter([seen.append(p.no)])))
     assert seen == [1, 2, 3, 4, 5, 6] and stood[0] > 100
-    assert robot.tucked() and np.allclose(world.base_pose(), f.home, atol=0.01)
+    assert robot.tucked() and max(gates.gap(world.base_pose(), f.home)) < 0.01
 
 
 # -- the judge -------------------------------------------------------------------------------------------------------

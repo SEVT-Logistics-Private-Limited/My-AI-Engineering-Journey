@@ -85,10 +85,15 @@ def cover(world: FieldWorld, markers: Iterable[int]) -> None:
         world.model.geom_matid[g], world.model.geom_rgba[g] = -1, COVER
 
 
+def around_home(f: Field) -> set[int]:
+    """The floor markers that it can read at home or on the last metre before: the first two of lane 1 and the first of lane 2."""
+    return {i for row, n in ((1, 2), (2, 1)) for i in [i for i, k in enumerate(f.markers) if k.y == f.lane_y(row)][:n]}
+
+
 def right_ending(robot: FieldRobot, legs: list[Leg], covered: set[int]) -> str:
     """How a run must end with these floor markers covered, worked out from the map and the rules of the plan alone."""
     f, s, (near, far) = robot.world.field, robot.settings["lane"], robot.settings["floor"]["reads"]
-    out = ARRIVE
+    out = EITHER if around_home(f) <= covered else ARRIVE       # then it starts without having checked its wheels
     for leg in legs:
         # along the lane, 0 at its first plant: a marker at m is read from m - far to m - near
         seen = sorted(k.x if leg.way > 0 else f.length - k.x for i, k in enumerate(f.markers)
@@ -167,7 +172,8 @@ def drive(seed: int, covered: str = "", blocked: bool = False) -> Result:
         return failed("navigation", f"went to {visited} instead of {order}")
     if wrong[0] > most or wrong[1] > AT_PLANT_RAD:
         return failed("navigation", f"{1000 * wrong[0]:.0f} mm and {math.degrees(wrong[1]):.1f} degrees off beside a plant")
-    if not why:
+    # With every floor marker covered that it can read around home, it can't be more exact than it says. The referee checks that.
+    if not why and not around_home(f) <= hidden:
         off, askew = gap(world.base_pose(), f.home)
         if off > AT_HOME_M or askew > AT_HOME_RAD or not robot.tucked():
             return failed("navigation", f"home {1000 * off:.0f} mm and {math.degrees(askew):.1f} degrees off")
