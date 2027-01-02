@@ -2,7 +2,7 @@
 
 One page for whoever goes on with the work: a new chat, or a person. It says what is true **now**. Results and history are in the linked pages.
 
-**Updated:** 2 January 2027, 09:19 (India)
+**Updated:** 2 January 2027, 09:22 (India)
 
 ## 1. Goal
 
@@ -12,7 +12,7 @@ One page for whoever goes on with the work: a new chat, or a person. It says wha
 
 | Work | State |
 |---|---|
-| **Farm robot** | The plan is read and compared with the code, and split in two: shortened [here](projects/farm-robot/docs/PLAN.md), in full in `docs/farm-robot/` of `Twin-digital-app` (internal). No code yet: the design round comes first, then R0 |
+| **Farm robot** | The plan is read and compared with the code, and split in two: shortened [here](projects/farm-robot/docs/PLAN.md), in full in `docs/farm-robot/` of `Twin-digital-app` (internal). We build the robot, Rekha builds the planner side. No code yet: the design round comes first, then R0 |
 | **House Fetch, the robot** | Finished: 24,523 of 24,523 release runs, 0 failures ([results](projects/house-fetch/docs/results.md)). [Online](https://house-fetch.yellowsea-1b2af215.centralindia.azurecontainerapps.io/) in its newest version (`v3`) since 31 December 2026: it drives straight to the block, faster than before, and gives clear answers when there is nothing to fetch. Tested there: 14 of 14 blocks fetched, and 96 of 96 checks passed in a real browser ([there](projects/house-fetch/docs/results.md#the-live-demo)). No known problem is open |
 | **House Fetch, the trained planner** | Released as `planner-v3.1.0` and online since 30 December 2026: House Fetch asks it for every sentence. Tried there three times: 19 of 19, 25 of 25 and 25 of 25 sentences right. It passed its eight release checks and the joint test with the robot (J3), also with every new version of the robot. What it is less than 90% sure of, the rules read |
 | **Vision-RL and ABCD** | Finished and online, no known problem open ([Vision-RL](projects/vision-rl-pickplace/README.md), [ABCD](projects/pickplace-abcd/README.md)) |
@@ -53,7 +53,7 @@ Every fixed failure and its cause: [House Fetch](projects/house-fetch/docs/failu
 **The farm robot**, in this order:
 
 1. The user runs `/egm:egm-brainstorm` for the design ([rules](CLAUDE.md#before-writing-code)).
-2. J1: the user approves Plan Spec v4. Two wordings are open: should "harvest row 3" and "pick from the selected plants" mean collect? Also open: who builds the planner side.
+2. J1: Rekha and the user approve Plan Spec v4 together. Two wordings are open: should "harvest row 3" and "pick from the selected plants" mean collect? The proposals P6 to P8 are only in Rekha's plan, which we don't have here.
 3. After the user's go: R0 only, the project set-up. Then stop and show the result.
 4. Before any work in Farmora, read `docs/farm-robot/README.md` in `Twin-digital-app`. Never merge there without the user's OK.
 
