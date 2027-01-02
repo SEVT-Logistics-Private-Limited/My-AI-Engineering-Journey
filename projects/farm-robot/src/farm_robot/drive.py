@@ -134,7 +134,8 @@ class FieldRobot(Robot):
         return self.velocity + change
 
     def in_the_way(self) -> float | None:
-        """How far in front of the robot something stands on its way through the lane, in the last picture of the floor camera."""
+        """How far in front of the robot something stands on its way through the lane, in the last picture of the floor camera. What
+        may as well stand beside the lane, as unsure as it is of its own place, does not count until it is nearer."""
         shot = self.floor.last
         if shot is None or self.lane is None:
             return None
@@ -142,8 +143,10 @@ class FieldRobot(Robot):
         x, y, z = shot.points(rows, cols).T
         way = math.copysign(1.0, math.cos(self.pose[2]))
         ahead = way * (x - self.pose[0]) - limits.BASE_HALF_M
+        far, p = x - self.pose[0], self.where.p
+        unsure = 3 * np.sqrt(np.maximum(p[1, 1] + 2 * far * p[1, 2] + far * far * p[2, 2], 0))      # three standard deviations
         bad = (z > self.settings["in_the_way"]["higher_than"]) & (ahead > 0) & (
-            np.abs(y - self.world.field.lane_y(self.lane)) < limits.BASE_HALF_M)
+            np.abs(y - self.world.field.lane_y(self.lane)) < limits.BASE_HALF_M - unsure)
         return float(ahead[bad].min()) if bad.any() else None
 
 
@@ -237,9 +240,10 @@ def check_wheels(robot: FieldRobot) -> Skill:
     _, y, heading = f.home
     yield from ahead(robot, up_to_leaves(robot))
     yield from ahead(robot, s["back_to"])
-    yield from turn(robot, -s["back_to"], y, math.pi, math.pi / 2)
-    yield from turn(robot, -s["back_to"], y, heading, -math.pi / 2)
-    yield from ahead(robot, up_to_leaves(robot))
+    if robot.where.read:                                        # without a marker to compare, a turn only makes it less sure
+        yield from turn(robot, -s["back_to"], y, math.pi, math.pi / 2)
+        yield from turn(robot, -s["back_to"], y, heading, -math.pi / 2)
+        yield from ahead(robot, up_to_leaves(robot))
     yield from ahead(robot, s["turn_at"])
 
 

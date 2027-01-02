@@ -179,6 +179,22 @@ def test_the_less_it_knows_its_place_the_further_from_the_leaves_it_stays(robot)
     assert drive.up_to_leaves(robot) - robot.where.unsure() == pytest.approx(drive.leaves_from(robot)) and robot.where.unsure() > 0.1
 
 
+@pytest.mark.parametrize("seed", [10002, 10010])
+@pytest.mark.parametrize("askew", [-4, 4])
+def test_lost_at_the_start_it_does_not_turn_and_takes_no_plant_for_a_thing_in_its_way(seed, askew):
+    """Seeds 37010 and 37064 of practice: it turned once around without a marker, stood 10 degrees askew and saw a stem in its lane."""
+    world = FieldWorld(Field.load(rows=3, plants_per_row=5), seed)
+    f = world.field
+    gates.cover(world, gates.around_home(f))
+    world.reset(start=(f.home[0], f.home[1] + math.copysign(0.05, askew), math.radians(askew)))
+    robot = FieldRobot(world)
+    robot.start(seed)
+    turned = []
+    robot.watch.append(lambda r: turned.append(abs(world.base_pose()[2])))
+    assert "no floor marker seen before lane 1" in stop_of(robot).reason and max(turned) < math.radians(8)
+    robot.floor.close()
+
+
 def test_without_a_marker_it_does_not_go_in(robot):
     gates.cover(robot.world, lane(robot, 1)[:3])
     e = stop_of(robot)
