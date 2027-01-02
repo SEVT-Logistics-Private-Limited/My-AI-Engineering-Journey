@@ -90,6 +90,40 @@ def around_home(f: Field) -> set[int]:
     return {i for row, n in ((1, 2), (2, 1)) for i in [i for i, k in enumerate(f.markers) if k.y == f.lane_y(row)][:n]}
 
 
+def longest_beside(f: Field, s: dict, near: float, legs: list[Leg], covered: set[int]) -> float:
+    """The longest way without a floor marker beside the field that no robot can avoid which keeps to the plan: at every lane it
+    passes it may read the first marker, and goes up to the second one if it would otherwise come too far (``blind``)."""
+    lanes = {row: [(k.x, i in covered) for i, k in enumerate(f.markers) if k.y == f.lane_y(row)] for row in range(1, f.rows + 1)}
+    up = 2 * (s["turn_at"] - s["enter_at"])
+    worst = 0.0
+
+    def past(rows: list[int], far_end: bool, blind: float, known: int | None) -> float:
+        nonlocal worst
+        for i, row in enumerate(rows):
+            blind += f.row_spacing if i else 0.0
+            first, second = (hidden for _, hidden in (lanes[row][::-1] if far_end else lanes[row])[:2])
+            if not first and row != known:
+                blind = 0.0
+            worst = max(worst, blind)
+            if row != known and i < len(rows) - 1 and blind + f.row_spacing > s["blind"]:
+                worst = max(worst, blind + up / 2)
+                blind = up / 2 if not second else blind + up
+        return blind
+
+    def rows(a: int, b: int) -> list[int]:
+        return list(range(a, b + (1 if b >= a else -1), 1 if b >= a else -1))
+
+    past(rows(1, legs[0].row), False, 0.0 if not lanes[1][0][1] else 1.5, 1)
+    for leg, then in zip(legs, [*legs[1:], None], strict=True):
+        seen = [x if leg.way > 0 else f.length - x for x, hidden in lanes[leg.row] if not hidden]
+        blind = f.length + s["turn_at"] - (max(seen) - near) if seen else f.length + 2 * s["turn_at"]
+        if then is None:
+            past(rows(leg.row, 1), False, blind, leg.row)
+        elif then.row != leg.row:
+            past(rows(leg.row + 1, then.row), leg.way > 0, blind + f.row_spacing, None)
+    return worst
+
+
 def right_ending(robot: FieldRobot, legs: list[Leg], covered: set[int]) -> str:
     """How a run must end with these floor markers covered, worked out from the map and the rules of the plan alone."""
     f, s, (near, far) = robot.world.field, robot.settings["lane"], robot.settings["floor"]["reads"]
@@ -108,6 +142,8 @@ def right_ending(robot: FieldRobot, legs: list[Leg], covered: set[int]) -> str:
             return STOP
         if blind > s["blind"] - 0.2:                            # it brakes earlier and looks only every 5 cm
             out = EITHER
+    if legs and longest_beside(f, s, near, legs, covered) > limits.BLIND_STOP_M - 0.3:
+        out = EITHER
     return out
 
 

@@ -4,6 +4,7 @@ import math
 
 import numpy as np
 import pytest
+import yaml
 from house_fetch import limits
 from house_fetch.arm import TUCK
 from house_fetch.failures import Stop
@@ -193,6 +194,40 @@ def test_lost_at_the_start_it_does_not_turn_and_takes_no_plant_for_a_thing_in_it
     robot.watch.append(lambda r: turned.append(abs(world.base_pose()[2])))
     assert "no floor marker seen before lane 1" in stop_of(robot).reason and max(turned) < math.radians(8)
     robot.floor.close()
+
+
+@pytest.mark.parametrize("rows, last", [(5, 5), (12, 11)])
+def test_past_many_lanes_with_their_first_marker_covered_it_looks_for_the_second_one(rows, last):
+    """Gate seed 211010: on its way home it passed five lanes and read nothing for 6 m. Here on both sides of the field."""
+    world = FieldWorld(Field.load(rows=rows, plants_per_row=5), 10000)
+    f = world.field
+    gates.cover(world, [i for i, k in enumerate(f.markers) if k.x in (-0.5, f.length + 0.5)])
+    world.reset(start=f.home)
+    robot = FieldRobot(world)
+    robot.start(10000)
+    blind = []
+    robot.watch.append(lambda r: blind.append(r.where.blind))
+    run(robot, survey(robot, route(f, ["POP12-R1-P2", f"POP12-R{last}-P2"]), nothing))
+    assert max(blind) < 4.5
+    off, turned = gates.gap(world.base_pose(), f.home)
+    assert off < 0.012 and turned < math.radians(1)
+    robot.floor.close()
+
+
+def test_with_every_marker_there_it_passes_the_lanes_without_looking(robot):
+    f = robot.world.field
+    robot.where.blind = 2.0
+    assert [drive.lane_to_look(robot, row) for row in (1, f.rows)] == [None, None]
+    robot.where.blind = 2.5
+    assert drive.lane_to_look(robot, 1) is None and drive.lane_to_look(robot, f.rows) == 1
+
+
+def test_the_judge_excuses_a_stop_beside_the_field_only_where_no_marker_can_be_read():
+    f = Field.load(rows=5, plants_per_row=5)
+    s, legs = yaml.safe_load(drive.CONFIG.read_text()), route(f, ["POP12-R5-P2"])
+    lane = [[i for i, k in enumerate(f.markers) if k.y == f.lane_y(row)] for row in range(1, 6)]
+    way = lambda n: gates.longest_beside(f, s["lane"], s["floor"]["reads"][0], legs, {i for ids in lane for i in ids[:n]})    # noqa: E731
+    assert way(0) < 3 and way(1) < 4 and way(2) > 6
 
 
 def test_without_a_marker_it_does_not_go_in(robot):

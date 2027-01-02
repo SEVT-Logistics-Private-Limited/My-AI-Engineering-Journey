@@ -292,10 +292,34 @@ def change_lane(robot: FieldRobot, before: Leg, leg: Leg) -> Skill:
     yield from sideways(robot, x, leg.row, heading)
 
 
-def sideways(robot: FieldRobot, x: float, row: int, heading: float) -> Skill:
-    y = robot.world.field.lane_y(row)
-    if abs(y - robot.pose[1]) > 0.01:
-        yield from straight(robot, x, y, heading, "navigation", robot.settings["between_lanes"])
+def sideways(robot: FieldRobot, x: float, row: int, heading: float, known: int | None = None) -> Skill:
+    """Past the lanes to this one. Where the first floor markers of several lanes in a row are covered, it goes up to the second one
+    of a lane, before it has driven too far without any. ``known``: the lane whose markers it has just tried to read."""
+    y, top, tried = robot.world.field.lane_y(row), robot.settings["between_lanes"], {known}
+    while abs(y - robot.pose[1]) > 0.01:
+        for _ in straight(robot, x, y, heading, "navigation", top):
+            yield
+            if (lane := lane_to_look(robot, row)) is not None and lane not in tried:
+                break
+        else:
+            return
+        yield from stand_still(robot)
+        yield from straight(robot, x, robot.world.field.lane_y(lane), heading, "navigation", top)
+        if robot.where.blind > robot.settings["lane"]["marker_ago"]:
+            nearer = robot.settings["lane"]["turn_at"] - up_to_leaves(robot)
+            yield from straight(robot, x + math.copysign(nearer, math.cos(heading)), robot.world.field.lane_y(lane), heading,
+                                "navigation", top)
+            yield from straight(robot, x, robot.world.field.lane_y(lane), heading, "navigation", top)
+        tried.add(lane)
+
+
+def lane_to_look(robot: FieldRobot, row: int) -> int | None:
+    """On the way sideways to ``row``: the lane it is just coming to, if it would be too far without a marker at the one after."""
+    f, s, y = robot.world.field, robot.settings["lane"], float(robot.pose[1])
+    brake = abs(float(robot.velocity[1])) ** 2 / (2 * ACCEL_ALONG) + 0.05
+    lane = min(range(1, f.rows + 1), key=lambda r: abs(f.lane_y(r) - y))
+    far = abs(f.lane_y(lane) - y)
+    return lane if lane != row and far <= brake and robot.where.blind + far + f.row_spacing > s["blind"] else None
 
 
 def through(robot: FieldRobot, legs: list[Leg], at: Callable[[Plant, Leg], Skill]) -> Skill:
@@ -306,7 +330,7 @@ def through(robot: FieldRobot, legs: list[Leg], at: Callable[[Plant, Leg], Skill
             yield from change_lane(robot, legs[i - 1], leg)
         else:
             yield from check_wheels(robot)
-            yield from sideways(robot, -s["turn_at"], leg.row, 0.0)
+            yield from sideways(robot, -s["turn_at"], leg.row, 0.0, known=1)
         robot.lane = leg.row
         if leg.plants:
             yield from move_arm(robot, robot.photo_arm[leg.side]["low"])
@@ -320,7 +344,7 @@ def through(robot: FieldRobot, legs: list[Leg], at: Callable[[Plant, Leg], Skill
     if legs:
         x, _, heading = f.home
         yield from turn(robot, x, f.lane_y(legs[-1].row), heading, math.pi / 2)
-        yield from sideways(robot, x, 1, heading)
+        yield from sideways(robot, x, 1, heading, known=legs[-1].row)
         if not knows_its_place(robot):                          # its marker is covered: it reads the next one, and comes back
             yield from ahead(robot, up_to_leaves(robot))
             yield from ahead(robot, -x)
