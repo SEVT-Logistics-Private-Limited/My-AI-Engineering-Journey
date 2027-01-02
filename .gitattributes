@@ -1,0 +1,2 @@
+# The agreement with the planner is checked by its checksums: no change of line ends, on Windows either.
+projects/farm-robot/src/farm_robot/planning/spec_v4/* -text

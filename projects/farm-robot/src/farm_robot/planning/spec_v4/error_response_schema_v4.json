@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "error_response_schema_v4.json",
+  "title": "Farm planner refusal, version 4",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "spec_version",
+    "error"
+  ],
+  "properties": {
+    "spec_version": {
+      "const": "4"
+    },
+    "error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "message"
+      ],
+      "properties": {
+        "code": {
+          "enum": [
+            "INVALID_REQUEST",
+            "UNSUPPORTED_TASK",
+            "UNKNOWN_TARGET",
+            "AMBIGUOUS_TARGET",
+            "PLAN_NOT_POSSIBLE"
+          ]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        }
+      }
+    }
+  }
+}

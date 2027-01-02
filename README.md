@@ -20,6 +20,7 @@ By **Rishi Sasanala** · Yodha AI, SEVT Logistics Private Limited
 | **[Vision-RL Pick-and-Place](#vision-rl-pick-and-place)** | A robot arm that sees a cube, picks it up with a policy learned by reinforcement learning, and follows typed instructions planned by a 551M-parameter Transformer | Live simulation on Azure | [Live demo](https://teleop.yellowsea-1b2af215.centralindia.azurecontainerapps.io/), no sign-in |
 | **[Pick & Place ABCD](#pick--place-abcd)** | Tell a robot arm in plain words which of four stations to move a block to, or drive it by hand: it finds, picks, swings and places it | Live simulation on Azure | [Live demo](https://abcd.yellowsea-1b2af215.centralindia.azurecontainerapps.io/), no sign-in |
 | **[House Fetch](#house-fetch)** | Type "bring the red block from the kitchen": our own trained 551M-parameter model reads the sentence, and a robot on wheels drives there, finds the block and brings it back. Or drive it by hand | Live simulation on Azure | [Live demo](https://house-fetch.yellowsea-1b2af215.centralindia.azurecontainerapps.io/), no sign-in |
+| **[Farm Robot](#farm-robot)** | Type "score rows 1 to 5 of the okra F2": a robot on wheels drives through the field, photographs and scores every plant, and sends the results to our web app for farms | In development | Not yet |
 | **[Yodha](#yodha-telugu-voice-ai-assistant)** | A Telugu voice assistant that answers vehicle questions out loud | In production on Azure | [Open](https://telugu-voice-app.gentletree-f4002f64.southindia.azurecontainerapps.io/assistant), sign-in required |
 | **[Engineering notes](#engineering-notes)** | 34 short pages from CPUs to Transformers, each with a diagram and a runnable Python example | 34 of 34 written, every example run in CI | [Start reading](docs/01-cpu.md) |
 
@@ -118,6 +119,14 @@ PyTorch · Google Colab · MuJoCo · mink · OpenCV · FastAPI · WebSockets · 
 
 *All three robots are research prototypes: simulation only, not yet run on a physical robot.*
 
+### Farm Robot
+
+[![CI](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/workflows/farm-robot.yml/badge.svg?branch=main)](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/workflows/farm-robot.yml)
+
+**House Fetch's robot in a field of okra: it will photograph and score every plant that a typed sentence asks for, so that a breeder can choose the best ones.** In development: the project is set up, the field comes next.
+
+[Plan](projects/farm-robot/docs/PLAN.md) · [Roadmap](projects/farm-robot/ROADMAP.md) · [Code](projects/farm-robot)
+
 ### Yodha: Telugu Voice AI Assistant
 
 [![Status: in production on Azure](https://img.shields.io/badge/status-in%20production%20on%20Azure-16a34a)](https://telugu-voice-app.gentletree-f4002f64.southindia.azurecontainerapps.io/assistant)
@@ -177,6 +186,7 @@ My-AI-Engineering-Journey/
 │   ├── vision-rl-pickplace/    the robot: code, tests, trained models, deployment
 │   ├── pickplace-abcd/         the robot at four stations: code, gates, web demo, deployment
 │   ├── house-fetch/            the robot that drives through a house: code, gates, page
+│   ├── farm-robot/             the robot that scores plants in a field: in development
 │   └── telugu-voice-assistant/ Yodha: write-up and docs (code in its own repository)
 └── .github/                    CI workflows, checks, Dependabot
 ```

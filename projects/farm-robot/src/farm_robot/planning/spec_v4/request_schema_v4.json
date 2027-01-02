@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "request_schema_v4.json",
+  "title": "Farm planner request, version 4",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "spec_version",
+    "instruction",
+    "scene"
+  ],
+  "properties": {
+    "spec_version": {
+      "const": "4"
+    },
+    "instruction": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "scene": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "robot",
+        "current_population",
+        "populations"
+      ],
+      "properties": {
+        "robot": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "at",
+            "busy",
+            "can"
+          ],
+          "properties": {
+            "at": {
+              "enum": [
+                "HOME",
+                "FIELD"
+              ]
+            },
+            "busy": {
+              "type": "boolean"
+            },
+            "can": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "SURVEY",
+                  "COLLECT",
+                  "TAG"
+                ]
+              }
+            }
+          }
+        },
+        "current_population": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "populations": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name",
+              "crop",
+              "generation",
+              "rows",
+              "plants_per_row",
+              "selected",
+              "unscored"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 999999999
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "crop": {
+                "enum": [
+                  "OKRA",
+                  "TOMATO",
+                  "CHILLI",
+                  "BRINJAL",
+                  "OTHER"
+                ]
+              },
+              "generation": {
+                "enum": [
+                  "F2",
+                  "F3",
+                  "F4",
+                  "F5",
+                  "F6",
+                  "F7"
+                ]
+              },
+              "rows": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5000
+              },
+              "plants_per_row": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5000
+              },
+              "selected": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 5000
+              },
+              "unscored": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 5000
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

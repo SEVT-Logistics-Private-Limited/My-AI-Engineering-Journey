@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "farm-robot"
+version = "0.1.0"
+description = "A simulated robot (TidyBot, MuJoCo) that photographs and scores every plant of a breeding field."
+requires-python = ">=3.12"          # as House Fetch
+# House Fetch is needed too, but it is not on PyPI. requirements.txt installs it from the folder beside this one.
+dependencies = ["mujoco==4.2.0", "mink==1.5.0", "daqp", "numpy", "scipy", "opencv-python-headless", "PyYAML", "jsonschema", "httpx"]
+
+[project.optional-dependencies]
+dev = ["pytest", "pytest-xdist", "pytest-timeout", "ruff"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"farm_robot.planning" = ["spec_v4/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+timeout = 300
+timeout_method = "thread"
+faulthandler_timeout = 240
+
+[tool.ruff]
+line-length = 140
+extend-exclude = ["src/farm_robot/planning/spec_v4"]   # a copy: never edited here
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
