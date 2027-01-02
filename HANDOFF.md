@@ -2,7 +2,7 @@
 
 One page for whoever goes on with the work: a new chat, or a person. It says what is true **now**. Results and history are in the linked pages.
 
-**Updated:** 2 January 2027, 09:54 (India)
+**Updated:** 2 January 2027, 10:42 (India)
 
 ## 1. Goal
 
@@ -12,7 +12,7 @@ One page for whoever goes on with the work: a new chat, or a person. It says wha
 
 | Work | State |
 |---|---|
-| **Farm robot** | R0 is done: the project is set up in [`projects/farm-robot`](projects/farm-robot/README.md), with the agreement with the planner, tests, a guard and its own workflow. Next is R1, the field ([status](projects/farm-robot/ROADMAP.md)). We build the robot, Rekha builds the planner side. The plan is shortened [here](projects/farm-robot/docs/PLAN.md) and in full in `docs/farm-robot/` of `Twin-digital-app` (internal) |
+| **Farm robot** | R0 and R1 are done: the simulated okra field stands in [`projects/farm-robot`](projects/farm-robot/README.md), with 100 or 1,000 plants, and passes every check ([results](projects/farm-robot/docs/results.md)). Next is R2, driving the lanes ([status](projects/farm-robot/ROADMAP.md)). We build the robot, Rekha builds the planner side. The plan is shortened [here](projects/farm-robot/docs/PLAN.md) and in full in `docs/farm-robot/` of `Twin-digital-app` (internal) |
 | **House Fetch, the robot** | Finished: 24,523 of 24,523 release runs, 0 failures ([results](projects/house-fetch/docs/results.md)). [Online](https://house-fetch.yellowsea-1b2af215.centralindia.azurecontainerapps.io/) in its newest version (`v3`) since 31 December 2026: it drives straight to the block, faster than before, and gives clear answers when there is nothing to fetch. Tested there: 14 of 14 blocks fetched, and 96 of 96 checks passed in a real browser ([there](projects/house-fetch/docs/results.md#the-live-demo)). No known problem is open |
 | **House Fetch, the trained planner** | Released as `planner-v3.1.0` and online since 30 December 2026: House Fetch asks it for every sentence. Tried there three times: 19 of 19, 25 of 25 and 25 of 25 sentences right. It passed its eight release checks and the joint test with the robot (J3), also with every new version of the robot. What it is less than 90% sure of, the rules read |
 | **Vision-RL and ABCD** | Finished and online, no known problem open ([Vision-RL](projects/vision-rl-pickplace/README.md), [ABCD](projects/pickplace-abcd/README.md)) |
@@ -26,16 +26,12 @@ The farm robot, in [`projects/farm-robot`](projects/farm-robot/CLAUDE.md). Where
 
 ## 4. What changed last
 
+- **2 January, R1:** the field with plants, labels, floor markers and the tray, and an own camera with shadows. Three small differences from the plan are on the [design page](projects/farm-robot/docs/design.md#found-while-building).
 - **2 January, R0:** the set-up of the farm robot. Its 15 tests pass, one of them drives House Fetch's robot one metre from there. J1: the user approved Plan Spec v4 as it is and decided not to wait for anyone else.
 - **2 January, before that:** the user shared the plan of the farm robot. The agreement with the planner (`spec_v4`) passes its checks, and Farmora's own tests pass with the plan's two files. Nine points did not fit the code; they stand at the top of the [plan](projects/farm-robot/docs/PLAN.md). Then seven reviewers checked the design. The idea holds; what changes for the robot is on its [design page](projects/farm-robot/docs/design.md), for Farmora in `docs/farm-robot/concepts_brief.md` of `Twin-digital-app`. The user decided that the order of the plan stays, and that the robot's few calls to Farmora may be visible here. Keys, real photos and everything else of Farmora never.
 - **31 December, night:** the user put the newest version of House Fetch online, and it was tested there ([results](projects/house-fetch/docs/results.md#the-live-demo)). Then the user deleted the two Hugging Face tokens. Nothing that runs needs one.
 - **31 December, night:** as the user asked, `Robot_Brain_project` got a main page like the one here, and all six Colab notebooks of the training rounds with a guide.
-- **30 December, night** ([#145](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/pull/145)):
-   - The robot drives 0.8 instead of 0.5 m/s, and 0.5 instead of 0.3 with a block. A fetch takes 60 s instead of 68 s.
-   - Asked for what it has fetched already, it says so, and what is left, right under the text field, with a Reset button beside it.
-   - On the way eight weak points came up, four of the robot or its answers and four of the tests themselves ([H58 to H65](projects/house-fetch/docs/failures.md#h58-it-gave-up-although-it-knew-its-place-again)). All are fixed, and then everything passed from 0 on new seeds.
-- **30 December, evening:** the robot got cameras on the ceilings. The user had tried it online, and once it came back from the kitchen with nothing ([why](projects/house-fetch/docs/failures.md#h57-a-trip-for-nothing)).
-- **30 December, afternoon:** the user connected House Fetch to the trained planner on Azure. Before that J3 had found 2 failures ([cause](projects/house-fetch/docs/failures.md#h56-read-right-but-not-sure-enough)); the user decided for the safety net, and J3 passed from 0.
+- **30 December:** House Fetch got cameras on the ceilings, drives faster and answers clearly, and uses the trained planner with a safety net ([#145](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/pull/145), [every failure and its cause](projects/house-fetch/docs/failures.md)).
 
 ## 5. Tried, and it failed: don't repeat it
 
@@ -52,9 +48,10 @@ Every fixed failure and its cause: [House Fetch](projects/house-fetch/docs/failu
 
 **The farm robot**, in this order:
 
-1. R1, the field, after the user's go. One task at a time, in the order of the [roadmap](projects/farm-robot/ROADMAP.md); stop after each and show the result.
+1. R2, drive the lanes, and gate G1, after the user's go. One task at a time, in the order of the [roadmap](projects/farm-robot/ROADMAP.md); stop after each and show the result.
 2. Rekha needs the same agreement files as `projects/farm-robot/src/farm_robot/planning/spec_v4` here (compare `SHA256SUMS`). Nobody changes them alone.
-3. Before any work in Farmora, read `CLAUDE.md` and `docs/farm-robot/README.md` in `Twin-digital-app`; until its pull request 11 is merged, both are only on that branch. Never merge there without the user's OK.
+3. Before any work in Farmora, read `CLAUDE.md` and `docs/farm-robot/README.md` in `Twin-digital-app`. Never merge there without the user's OK.
+4. Real okra photos are only needed for Rekha's image analysis. The user can't take any now and asked for free ones from the web. Found so far: one set of leaf photos with an open licence ([OkraDiseaseNet](https://huggingface.co/datasets/Project-AgML/OkraDiseaseNet_disease_classification), CC BY 4.0), without the yellow vein disease. No photos of whole plants yet.
 
 **Can wait:**
 

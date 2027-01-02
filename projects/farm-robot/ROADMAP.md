@@ -12,8 +12,8 @@ The tasks are done in this order, one at a time. Each ends with its "Done when" 
 |---|---|---|
 | 1 | **J1** approve Plan Spec v4 | Approved by Rishi on 2 January 2027, revision 1, unchanged |
 | 2 | **R0** set up the project | Done |
-| | **R1** build the field | Next |
-| | **R2** drive the lanes, gate G1 | Open |
+| | **R1** build the field | Done: the small and the full field pass every check ([results](docs/results.md#r1-the-field)) |
+| | **R2** drive the lanes, gate G1 | Next |
 | | **R3** photos, **R4** which plant it is, **R5** measure and score, gate G2 | Open |
 | | **F0 to F2** in Farmora, **R6** talk to Farmora, **R7** one whole survey, gate G3 | Open |
 | 3 | **R8** 1,000 plants, **F3, F4**, **M1 to M3** driving by hand, gate G6, **J2** joint test with the rule reader | Open |

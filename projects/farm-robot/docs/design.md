@@ -28,6 +28,14 @@ The points about Farmora are in `docs/farm-robot/concepts_brief.md` of the inter
 | T3 | Always answering "5" is within one point for 84% of the plants, and the limit is 95% | the score for height must be exactly right. Pods get a limit of their own, set in R5 before the gate | G2 |
 | T4 | If counting the pods fails, the robot could use the true number, and the test would compare the truth with itself | the robot never gets the truth. A score that was not measured is marked as made up and never counted as right | G2, G3 |
 
+## Found while building
+
+| # | What | What we do | Task |
+|---|---|---|---|
+| B1 | The plan calls the robot's base 49 cm high. It is 32.5 cm high and 48 cm wide | nothing changes: the labels hang at 62 cm, above it in both cases | R1 |
+| B2 | One photo of the full field takes 0.83 s. The plan's answer is to draw only the plants within 3 m, but not before R8 | done already in R1, for both field sizes: 0.19 s. The floor camera in R2 needs many pictures, and the robot now sees the same in both fields | R1, R8 |
+| B3 | The plan gives the QR code 5 cm, but says nothing about the white rim it needs | the code is 5 cm wide, the label with its rim 6.9 cm | R1 |
+
 ## Still to be measured
 
 - **Real okra may be wider than here.** With leaves of 18 cm the robot has 3 cm of room on each side. With 25 cm it doesn't fit between rows of 90 cm. The width is a setting. R8 tries wider leaves, and the first real photos show how wide they are.

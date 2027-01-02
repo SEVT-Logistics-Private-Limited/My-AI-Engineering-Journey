@@ -55,3 +55,7 @@ jobs:
         run: ruff check .
       - name: Tests
         run: pytest -q -n auto
+      - name: Check the small field
+        run: python scripts/verify_field.py
+      - name: Check the full field
+        run: python scripts/verify_field.py --rows 20 --plants 50

@@ -4,7 +4,9 @@
 
 **Type "score rows 1 to 5 of the okra F2": a robot on wheels drives through the field, photographs and scores every plant, and sends the results to Farmora, our web app for farms. Robot: Stanford TidyBot, as in [House Fetch](../house-fetch). Simulation: MuJoCo.**
 
-> **In development.** The project is set up: the agreement with the planner is in place, and House Fetch's robot can be driven from here. There is no field yet, so there is nothing to see. What is done and what comes next is in the [roadmap](ROADMAP.md).
+> **In development.** The simulated field is ready: every plant has its own height, pods and label. The robot doesn't drive through it yet; that comes next. What is done and what follows is in the [roadmap](ROADMAP.md).
+
+![The robot in the first lane of the simulated okra field, between plants with labels](docs/images/robot_in_lane.jpg)
 
 ## What it will do
 
@@ -27,6 +29,16 @@ pip install -r requirements.txt
 pytest -q -n auto
 ```
 
+Check the small field, or the full one with 1,000 plants (about 2 minutes with 4 cores):
+
+```bash
+python scripts/verify_field.py
+```
+
+```bash
+python scripts/verify_field.py --rows 20 --plants 50
+```
+
 Without a screen, for example in the cloud, install this first:
 
 ```bash
@@ -35,4 +47,4 @@ sudo apt-get install -y libegl1 libgl1-mesa-dri libegl-mesa0
 
 ## Learn more
 
-[Plan](docs/PLAN.md) · [What the review changed](docs/design.md) · [Roadmap and gates](ROADMAP.md) · [Terms](CONTEXT.md) · [Agreement with the planner](src/farm_robot/planning/spec_v4/PLAN_SPEC_V4.md) · [Failures](docs/failures.md)
+[Plan](docs/PLAN.md) · [What the review changed](docs/design.md) · [Roadmap and gates](ROADMAP.md) · [Terms](CONTEXT.md) · [Agreement with the planner](src/farm_robot/planning/spec_v4/PLAN_SPEC_V4.md) · [Results](docs/results.md) · [Failures](docs/failures.md)
