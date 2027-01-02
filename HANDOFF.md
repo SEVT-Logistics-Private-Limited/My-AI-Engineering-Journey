@@ -2,7 +2,7 @@
 
 One page for whoever goes on with the work: a new chat, or a person. It says what is true **now**. Results and history are in the linked pages.
 
-**Updated:** 2 January 2027, 09:22 (India)
+**Updated:** 2 January 2027, 09:46 (India)
 
 ## 1. Goal
 
@@ -12,7 +12,7 @@ One page for whoever goes on with the work: a new chat, or a person. It says wha
 
 | Work | State |
 |---|---|
-| **Farm robot** | The plan is read and compared with the code, and split in two: shortened [here](projects/farm-robot/docs/PLAN.md), in full in `docs/farm-robot/` of `Twin-digital-app` (internal). We build the robot, Rekha builds the planner side. No code yet: the design round comes first, then R0 |
+| **Farm robot** | The plan is read and compared with the code, and split in two: shortened [here](projects/farm-robot/docs/PLAN.md), in full in `docs/farm-robot/` of `Twin-digital-app` (internal). We build the robot, Rekha builds the planner side. No code yet: the design round is running, then comes R0 |
 | **House Fetch, the robot** | Finished: 24,523 of 24,523 release runs, 0 failures ([results](projects/house-fetch/docs/results.md)). [Online](https://house-fetch.yellowsea-1b2af215.centralindia.azurecontainerapps.io/) in its newest version (`v3`) since 31 December 2026: it drives straight to the block, faster than before, and gives clear answers when there is nothing to fetch. Tested there: 14 of 14 blocks fetched, and 96 of 96 checks passed in a real browser ([there](projects/house-fetch/docs/results.md#the-live-demo)). No known problem is open |
 | **House Fetch, the trained planner** | Released as `planner-v3.1.0` and online since 30 December 2026: House Fetch asks it for every sentence. Tried there three times: 19 of 19, 25 of 25 and 25 of 25 sentences right. It passed its eight release checks and the joint test with the robot (J3), also with every new version of the robot. What it is less than 90% sure of, the rules read |
 | **Vision-RL and ABCD** | Finished and online, no known problem open ([Vision-RL](projects/vision-rl-pickplace/README.md), [ABCD](projects/pickplace-abcd/README.md)) |
@@ -26,7 +26,7 @@ Only the plan of the farm robot, in [`projects/farm-robot/docs`](projects/farm-r
 
 ## 4. What changed last
 
-- **2 January:** the user shared the plan of the farm robot. The agreement with the planner (`spec_v4`) passes its checks, and Farmora's own tests pass with the plan's two files. Nine points did not fit the code; they stand at the top of the [plan](projects/farm-robot/docs/PLAN.md).
+- **2 January:** the user shared the plan of the farm robot. The agreement with the planner (`spec_v4`) passes its checks, and Farmora's own tests pass with the plan's two files. Nine points did not fit the code; they stand at the top of the [plan](projects/farm-robot/docs/PLAN.md). Then seven reviewers checked the design. The idea holds; what has to change is in `docs/farm-robot/concepts_brief.md` of `Twin-digital-app`. The user decided that the order of the plan stays.
 - **31 December, night:** the user put the newest version of House Fetch online, and it was tested there ([results](projects/house-fetch/docs/results.md#the-live-demo)). Then the user deleted the two Hugging Face tokens. Nothing that runs needs one.
 - **31 December, night:** as the user asked, `Robot_Brain_project` got a main page like the one here, and all six Colab notebooks of the training rounds with a guide.
 - **30 December, night** ([#145](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/pull/145)):
@@ -41,7 +41,7 @@ Only the plan of the farm robot, in [`projects/farm-robot/docs`](projects/farm-r
 
 Every fixed failure and its cause: [House Fetch](projects/house-fetch/docs/failures.md), [ABCD](projects/pickplace-abcd/docs/failures.md). The latest ones:
 
-- **Release tests before the user had tried it:** House Fetch had passed them all when the user tried it online and wanted it to drive straight to the block, then faster, with clear answers. Each time everything ran again. Next time the user tries a practice version first.
+- **Release tests before the user had tried it:** House Fetch had passed them all when the user tried it online and wanted it to drive straight to the block, then faster, with clear answers. Each time everything ran again. For the farm robot the user was offered to try a small version before the long tests, and decided for the order of the plan.
 - **`cd` to the project in a new Cloud Shell session:** there are no files from the last one. Get the project first, with the first command [here](projects/house-fetch/docs/web.md#azure).
 - **The trained model without the safety net** (planner commit `c420a9a`): J3 failed on 'please whatever cube you find from the main bedroom' and one more like it. The model reads such sentences right, but is not sure enough.
 - **The joint test on a computer without a screen** hangs. It needs `apt-get install -y libegl1 libgl1-mesa-dri libegl-mesa0` and `MUJOCO_GL=egl`.
@@ -52,7 +52,7 @@ Every fixed failure and its cause: [House Fetch](projects/house-fetch/docs/failu
 
 **The farm robot**, in this order:
 
-1. The user runs `/egm:egm-brainstorm` for the design ([rules](CLAUDE.md#before-writing-code)).
+1. Finish the design round. Open: may the robot's few calls to Farmora be visible in this public repository?
 2. J1: Rekha and the user approve Plan Spec v4 together. Two wordings are open: should "harvest row 3" and "pick from the selected plants" mean collect? The proposals P6 to P8 are only in Rekha's plan, which we don't have here.
 3. After the user's go: R0 only, the project set-up. Then stop and show the result.
 4. Before any work in Farmora, read `docs/farm-robot/README.md` in `Twin-digital-app`. Never merge there without the user's OK.
