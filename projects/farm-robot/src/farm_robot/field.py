@@ -17,7 +17,7 @@ from house_fetch.house import Marker
 
 CONFIG = Path(__file__).resolve().parents[2] / "config" / "field_okra_f2.yaml"
 NUMBERS = 50                            # so many different floor markers exist; then they repeat
-NEXT_LANE = 7                           # each lane starts this many numbers later: the same number is then never near
+NEXT_LANE = 8                           # each lane starts this many numbers later: the same number is then never near
 
 
 class BadField(ValueError):

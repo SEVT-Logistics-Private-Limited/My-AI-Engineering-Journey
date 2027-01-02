@@ -23,7 +23,7 @@ from .lanes import Leg, route
 from .world import PARK, FieldWorld
 
 # How far off the robot may really stand beside a plant: with every floor marker in place, and with some covered. Then it drives up to
-# 2.5 m after the last one, and wheels that it believes 0.5% wrong make 15 mm of that. The label is looked for 30 mm around (plan, R4).
+# 1.75 m after the last one, and wheels that it believes 0.5% wrong make 15 mm of that. The label is looked for 30 mm around (plan, R4).
 AT_PLANT_M, AT_PLANT_COVERED_M, AT_PLANT_RAD = 0.010, 0.025, math.radians(1)
 AT_HOME_M, AT_HOME_RAD = 0.025, math.radians(2)         # the next drive may start 5 cm and 4 degrees off
 STRAIGHT = math.radians(3)                              # between plants it never turns away from the lane by more than this
@@ -92,7 +92,7 @@ def around_home(f: Field) -> set[int]:
 
 def longest_beside(f: Field, s: dict, near: float, legs: list[Leg], covered: set[int]) -> float:
     """The longest way without a floor marker beside the field that no robot can avoid which keeps to the plan: at every lane it
-    passes it may read the first marker, and goes up to the second one if it would otherwise come too far (``blind``)."""
+    passes it may read the first marker, and goes up to the second one if it would otherwise come too far (``blind_beside``)."""
     lanes = {row: [(k.x, i in covered) for i, k in enumerate(f.markers) if k.y == f.lane_y(row)] for row in range(1, f.rows + 1)}
     up = 2 * (s["turn_at"] - s["enter_at"])
     worst = 0.0
@@ -105,7 +105,7 @@ def longest_beside(f: Field, s: dict, near: float, legs: list[Leg], covered: set
             if not first and row != known:
                 blind = 0.0
             worst = max(worst, blind)
-            if row != known and i < len(rows) - 1 and blind + f.row_spacing > s["blind"]:
+            if row != known and i < len(rows) - 1 and blind + f.row_spacing > s["blind_beside"]:
                 worst = max(worst, blind + up / 2)
                 blind = up / 2 if not second else blind + up
         return blind

@@ -319,7 +319,7 @@ def lane_to_look(robot: FieldRobot, row: int) -> int | None:
     brake = abs(float(robot.velocity[1])) ** 2 / (2 * ACCEL_ALONG) + 0.05
     lane = min(range(1, f.rows + 1), key=lambda r: abs(f.lane_y(r) - y))
     far = abs(f.lane_y(lane) - y)
-    return lane if lane != row and far <= brake and robot.where.blind + far + f.row_spacing > s["blind"] else None
+    return lane if lane != row and far <= brake and robot.where.blind + far + f.row_spacing > s["blind_beside"] else None
 
 
 def through(robot: FieldRobot, legs: list[Leg], at: Callable[[Plant, Leg], Skill]) -> Skill:

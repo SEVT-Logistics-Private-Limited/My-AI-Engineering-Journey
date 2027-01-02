@@ -244,13 +244,14 @@ def test_three_covered_markers_stop_it_in_the_lane():
     r.start(10000)
     gates.cover(world, [2, 3, 4])
     e = stop_of(r)
-    assert e.label == "navigation" and "no floor marker seen for 2.5 m in lane 1" in e.reason and 2.3 < r.where.blind <= 2.5
+    assert e.label == "navigation" and "no floor marker seen for 1.75 m in lane 1" in e.reason and 1.55 < r.where.blind <= 1.75
     r.floor.close()
 
 
 @pytest.mark.parametrize("per_row", [5, 6, 7, 8, 9, 10, 20, 50])
 def test_two_covered_markers_in_a_row_are_no_reason_to_stop_and_three_are(per_row):
-    """Gate seeds 242097 and 242151: after 2.8 m without a marker it was 25 mm beside the middle, and the leaves are 30 mm away."""
+    """Gate seeds 242097 and 242151: 2.8 and 2.3 m after the last marker it was 25 mm beside the middle, and the leaves are 30 mm
+    away. With markers up to 70 cm apart, two covered ones are 1.5 m."""
     f = Field.load(rows=3, plants_per_row=per_row)
     s = yaml.safe_load(drive.CONFIG.read_text())
     near, far = s["floor"]["reads"]
@@ -292,7 +293,7 @@ def test_the_test_knows_how_a_run_must_end():
     r = FieldRobot(world)
     legs = route(world.field)
     for covered, ending in (((), gates.ARRIVE), ((1, 3, 5), gates.ARRIVE), ((2, 3), gates.ARRIVE), ((2, 3, 4), gates.STOP),
-                            ((0, 1), gates.EITHER), ((9, 10, 11, 12), gates.STOP), (range(7, 14), gates.EITHER)):
+                            ((0, 1), gates.EITHER), ((12, 13, 14, 15), gates.STOP), (range(10, 20), gates.EITHER)):
         assert gates.right_ending(r, legs, set(covered)) == ending, covered
     r.floor.close()
 

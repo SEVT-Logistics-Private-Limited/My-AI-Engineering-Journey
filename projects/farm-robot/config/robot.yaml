@@ -9,7 +9,8 @@ lane:
   sure_to: 0.03                 # ... and be sure of its place to this
   tries: 3                      # so often it drives up to the lane, before it stops safely
   back_to: 1.2                  # for another try it goes back this far: the first marker is then 70 cm ahead
-  blind: 2.5                    # a safe stop after this far in a lane without a marker: two in a row may be covered (docs/design.md, B12)
+  blind: 1.75                   # a safe stop after this far in a lane without a marker: two in a row may be covered (docs/design.md, B12)
+  blind_beside: 3.0             # beside the field, where there is more room, it looks for one before it has driven so far without
 
 between_lanes: 0.5              # speed beside the field, arm folded
 
