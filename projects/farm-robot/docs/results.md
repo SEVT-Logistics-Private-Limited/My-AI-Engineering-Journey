@@ -55,3 +55,22 @@ Measured, not rounded. Each line can be repeated with its command and seed.
 **What the last fix costs:** floor markers every 70 cm instead of 1.2 m, and a stop after 1.75 m without one instead of 3 m ([B4, B12](design.md#found-while-building)). By calculation, not by this test, the robot still touches a leaf in about 1 of a million cases with two covered markers in a row, and in about 10 of a million with three in a row or the last two of a lane.
 
 **Not tested yet:** lanes of 50 plants (R8), wider leaves (R8), uneven ground. 0 failures in 300 drives means less than 1% for each condition, not never.
+
+## R3: the photos
+
+2 January 2027, commit `1ac5364`, seeds from 220000, [12 computers on GitHub at the same time](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/runs/53309303204): `python scripts/verify_photos.py --first 220000 --part 1/12` to `12/12`. 36 drives past 30 plants each, 12 in each kind of light. Beside every plant the test also takes the same photos in the other two kinds of light.
+
+**1,080 of 1,080 plants passed, 0 failures.** Every photo passed its check at the first try, in all three kinds of light.
+
+| Light of the drive | Plants | Height off, at most | Largest photo for Farmora |
+|---|---|---|---|
+| noon | 360 of 360 | 1.0 mm | 0.23 MB |
+| low sun from the side | 360 of 360 | 1.2 mm | 0.27 MB |
+| cloudy | 360 of 360 | 1.8 mm | 0.17 MB |
+
+- **Allowed:** 2 cm for the height, 8 MB for the photo.
+- **The light changes no score for height:** 0 points between the three kinds. The depth picture of the simulator is perfect and does not depend on light, so this says little about a real camera ([B9](design.md#found-while-building)). Pods, which are counted by colour, get the same test in R5.
+- **Labels, counted but not judged here:** the plain QR reader read 1,072 of 1,080 at noon, 1,073 under clouds and only 723 in low sun, where the robot's own shadow falls across them. R4 brings the robot's own way of reading ([B10](design.md#found-while-building)).
+- **Not seen by the robot:** the lowest 22 cm of a plant, which its own base hides.
+
+**Not tested yet:** floor markers covered while it takes photos, leaves over the label, and labels that are missing or exchanged. All three come in R4.
