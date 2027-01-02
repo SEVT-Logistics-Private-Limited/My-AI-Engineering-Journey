@@ -12,7 +12,7 @@ One page for whoever goes on with the work: a new chat, or a person. It says wha
 
 | Work | State |
 |---|---|
-| **Farm robot** | The plan is read and compared with the code, and split in two: shortened [here](projects/farm-robot/docs/PLAN.md), in full in `docs/farm-robot/` of `Twin-digital-app` (internal). We build the robot, Rekha builds the planner side. No code yet: the design round is running, then comes R0 |
+| **Farm robot** | The plan is read and compared with the code, and split in two: shortened [here](projects/farm-robot/docs/PLAN.md), in full in `docs/farm-robot/` of `Twin-digital-app` (internal). We build the robot, Rekha builds the planner side. No code yet: the design is decided, next come J1 and R0 |
 | **House Fetch, the robot** | Finished: 24,523 of 24,523 release runs, 0 failures ([results](projects/house-fetch/docs/results.md)). [Online](https://house-fetch.yellowsea-1b2af215.centralindia.azurecontainerapps.io/) in its newest version (`v3`) since 31 December 2026: it drives straight to the block, faster than before, and gives clear answers when there is nothing to fetch. Tested there: 14 of 14 blocks fetched, and 96 of 96 checks passed in a real browser ([there](projects/house-fetch/docs/results.md#the-live-demo)). No known problem is open |
 | **House Fetch, the trained planner** | Released as `planner-v3.1.0` and online since 30 December 2026: House Fetch asks it for every sentence. Tried there three times: 19 of 19, 25 of 25 and 25 of 25 sentences right. It passed its eight release checks and the joint test with the robot (J3), also with every new version of the robot. What it is less than 90% sure of, the rules read |
 | **Vision-RL and ABCD** | Finished and online, no known problem open ([Vision-RL](projects/vision-rl-pickplace/README.md), [ABCD](projects/pickplace-abcd/README.md)) |
@@ -52,7 +52,7 @@ Every fixed failure and its cause: [House Fetch](projects/house-fetch/docs/failu
 
 **The farm robot**, in this order:
 
-1. Finish the design round. Open: may the robot's few calls to Farmora be visible in this public repository?
+1. The design round is finished. The robot's few calls to Farmora may be visible here, as the user decided on 2 January 2027; keys, real photos and everything else of Farmora never.
 2. J1: Rekha and the user approve Plan Spec v4 together. Two wordings are open: should "harvest row 3" and "pick from the selected plants" mean collect? The proposals P6 to P8 are only in Rekha's plan, which we don't have here.
 3. After the user's go: R0 only, the project set-up. Then stop and show the result.
 4. Before any work in Farmora, read `CLAUDE.md` and `docs/farm-robot/README.md` in `Twin-digital-app`; until its pull request 11 is merged, both are only on that branch. Never merge there without the user's OK.
