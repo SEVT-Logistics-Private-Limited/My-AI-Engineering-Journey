@@ -10,19 +10,19 @@ import math
 from collections.abc import Iterable
 from functools import partial
 
+import mujoco
 import numpy as np
 from house_fetch import limits
 from house_fetch.arm import TUCK
-from house_fetch.camera import Picture
 from house_fetch.failures import Stop
 from house_fetch.gates import CLAIM_MOST, Broken, Condition, Result, gap, guarded
 from house_fetch.robot import Skill, run, wait
 
-from . import labels
 from .drive import FieldRobot, move_arm, survey
 from .field import Field, Plant
+from .identify import IDENTITY, PHOTO, read_label, visit
 from .lanes import Leg, route
-from .look import HIGH, LOW, PlantCamera, check, joined, label_place, photograph
+from .look import HIGH, LOW, PlantCamera, check, joined, photograph
 from .world import PARK, FieldWorld
 
 # How far off the robot may really stand beside a plant: with every floor marker in place, and with some covered. Then it drives up to
@@ -252,13 +252,6 @@ def lanes(first: int = 200000, runs: int = 300) -> list[Condition]:
     return [Condition(name, test, range(first + 1000 * i, first + 1000 * i + runs)) for i, (name, test) in enumerate(todo)]
 
 
-def _label(shot: Picture, p: Plant, f: Field) -> str | None:
-    """Only to compare the kinds of light. The robot's own reading comes with task R4."""
-    corners = label_place(shot, p, f)[1]
-    (a, b), (c, d) = (np.clip(v, 0, None).astype(int) for v in (corners.min(0) - 40, corners.max(0) + 40))
-    return labels.read(shot.rgb[b:d, a:c])
-
-
 @guarded
 def photos(seed: int, light: str) -> Result:
     """One drive past 30 plants in this light, with both photos of each. Then, where it stands, the same photos in the other kinds of
@@ -300,7 +293,7 @@ def photos(seed: int, light: str) -> Result:
             if off > HEIGHT_M:
                 raise Broken(f"{p.code}, {k}: its height is {1000 * off:.0f} mm off")
             points.append(round((v.height - lowest) / step))
-            read[k] += _label(v.photos[LOW], p, f) == p.code
+            read[k] += read_label(v.photos[LOW], p, robot) == p.code
         most("points between lights", max(points) - min(points))
 
     try:
@@ -320,3 +313,98 @@ def looks(first: int = 220000, runs: int = 12) -> list[Condition]:
     """The test of task R3: 12 drives past 30 plants in each light are 1,080 plants."""
     return [Condition(f"{'abc'[i]} {k}", partial(photos, light=k), range(first + 1000 * i, first + 1000 * i + runs))
             for i, k in enumerate(Field.load().settings["light"])]
+
+
+def put_leaf(world: FieldWorld, p: Plant, aside: tuple[float, float], before: float, roll: float) -> None:
+    """Hang the plant's highest leaf upright in front of its label, this far before it and this far beside its middle."""
+    m, s = world.model, world.field.settings
+    g = m.geom(f"leaf_{p.code}_{s['plant']['leaves'] - 1}").id
+    thin = int(m.geom_aabb[g, 3:].argmin())
+    flat = np.array([math.cos(roll), 0, math.sin(roll)])
+    axes = np.zeros((3, 3))
+    axes[:, thin], axes[:, (thin + 1) % 3] = (0, 1, 0), flat
+    axes[:, (thin + 2) % 3] = np.cross(axes[:, thin], flat)
+    mujoco.mju_mat2Quat(m.geom_quat[g], axes.ravel())
+    m.geom_pos[g] = p.x + aside[0], p.y - s["label"]["out"] - before, s["label"]["height"] + aside[1]
+    mujoco.mj_forward(m, world.data)
+
+
+@guarded
+def names(seed: int, fault: str = "") -> Result:
+    """Which plant is it? A drive in a random kind of light, in half of the runs with every second floor marker covered. Without a
+    fault it goes to 30 plants, and each must be known. With one it goes to a few, and the label of one of them is "missing",
+    "covered" by a leaf (in half of the runs only partly: then it may be read or not) or "exchanged" with a neighbour's."""
+    rng = np.random.default_rng(seed)
+    f = Field.load(rows=3, plants_per_row=10)
+    if fault:
+        wanted = [f.plants[i] for i in rng.choice(len(f.plants), int(rng.integers(2, 6)), replace=False)]
+        bad = wanted[0]
+    else:
+        wanted, bad = list(f.plants), None
+    hung: dict[str, str | None] = {}
+    if fault == "missing":
+        hung[bad.code] = None
+    elif fault == "exchanged":
+        beside = [p for p in f.plants if abs(p.row - bad.row) + abs(p.no - bad.no) == 1]
+        other = beside[int(rng.integers(len(beside)))]
+        hung = {bad.code: other.code, other.code: bad.code}
+    light = list(f.settings["light"])[int(rng.integers(3))]
+    world = FieldWorld(f, seed, light=light, hung=hung)
+    partly = fault == "covered" and rng.random() < 0.5
+    if fault == "covered":
+        a, far = rng.uniform(-math.pi, math.pi), rng.uniform(0.05, 0.09) if partly else rng.uniform(0, 0.01)
+        put_leaf(world, bad, (far * math.cos(a), far * math.sin(a)), rng.uniform(0.01, 0.05), rng.uniform(-math.pi, math.pi))
+    if rng.random() < 0.5:
+        for row in range(1, f.rows + 1):
+            cover(world, [i for i, k in enumerate(f.markers) if k.y == f.lane_y(row)][int(rng.integers(2))::2])
+    robot, legs = _at_home(world, seed, rng), route(f, [p.code for p in wanted])
+    referee, camera, seen = Referee(robot), PlantCamera(robot), []
+    worst = {"height off mm": 0.0, "beside the plant mm": 0.0}
+
+    def at(p: Plant, leg: Leg) -> Skill:
+        s = yield from visit(robot, camera, leg, p)
+        seen.append(s)
+        if s.skipped:
+            return
+        x, y, _ = world.base_pose()
+        worst["beside the plant mm"] = max(worst["beside the plant mm"], 1000 * abs(x - p.x))
+        worst["height off mm"] = max(worst["height off mm"], 1000 * abs(s.look.height - world.truth[p.code].height))
+        if world.hung[p.code] != p.code or abs(x - p.x) > 0.1 or abs(y - f.lane_y(p.row)) > 0.05:
+            raise Broken(f"a result for {p.code} that is another plant's")
+
+    label, why = "", ""
+    try:
+        run(robot, survey(robot, legs, at))
+    except Stop as e:
+        label, why = e.label, e.reason
+    finally:
+        robot.floor.close()
+        camera.close()
+    referee.check()
+    order = [p for leg in legs for p in leg.plants]
+    skipped = [s for s in seen if s.skipped]
+    numbers = {"plants": len(seen) - len(skipped), "skipped": len(skipped), "safe stops": float(bool(why)),
+               "could be read": float(partly), "tries": max((s.look.tries for s in seen), default=0)} | worst
+    if fault == "exchanged":                                    # it stops at the first of the two that it comes to
+        first = next(i for i, p in enumerate(order) if p.code in hung)
+        if label != IDENTITY or len(seen) != first or skipped:
+            return Result(False, seed, label or IDENTITY, f"went on past the exchanged label of {order[first].code}; {why}", numbers)
+        return Result(True, seed, numbers=numbers)
+    if why:
+        return Result(False, seed, label, why, numbers)
+    if [s.plant for s in seen] != order:
+        return Result(False, seed, "navigation", f"went to {len(seen)} of {len(order)} plants", numbers)
+    must = [bad] if fault and not partly else []
+    if [s.plant for s in skipped if s.plant != bad or not partly] != must or any(s.skipped != IDENTITY for s in skipped):
+        return Result(False, seed, IDENTITY, f"skipped {[(s.plant.code, s.skipped, s.why) for s in skipped]}, in {light}", numbers)
+    if worst["height off mm"] > 1000 * HEIGHT_M:
+        return Result(False, seed, PHOTO, f"a height is {worst['height off mm']:.0f} mm off", numbers)
+    return Result(True, seed, numbers=numbers)
+
+
+def identities(first: int = 270000, runs: int = 100) -> list[Condition]:
+    """The part of gate G2 about labels: 300 runs with a label that is missing, covered or exchanged, and 100 drives past 30 plants."""
+    todo = (("a label missing", "missing"), ("b label covered", "covered"), ("c labels exchanged", "exchanged"),
+            ("d every label right", ""))
+    return [Condition(name, partial(names, fault=fault), range(first + 1000 * i, first + 1000 * i + runs))
+            for i, (name, fault) in enumerate(todo)]
