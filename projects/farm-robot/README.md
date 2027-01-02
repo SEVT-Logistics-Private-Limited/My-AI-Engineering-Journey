@@ -45,6 +45,8 @@ Gate G1, driving the lanes, in a small version (about 2 minutes with 4 cores):
 python scripts/verify_lanes.py --runs 3 --first 30000
 ```
 
+The full gate takes 4 hours with 4 cores. On GitHub it runs in 20 parts at the same time: Actions, farm-robot, "Run workflow", with a list like `["verify_lanes.py --first 260000 --part 1/20", ...]` and fresh seeds.
+
 Without a screen, for example in the cloud, install this first:
 
 ```bash
