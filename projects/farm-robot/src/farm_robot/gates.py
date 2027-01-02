@@ -100,8 +100,10 @@ def right_ending(robot: FieldRobot, legs: list[Leg], covered: set[int]) -> str:
                       if i not in covered and k.y == f.lane_y(leg.row))
         if not seen or seen[0] - far > -s["enter_at"]:
             out = EITHER                                        # it may still have read the marker of the lane beside it
+        if not seen:
+            continue
         ends = [*(m - far for m in seen[1:]), f.length + s["enter_at"]]
-        blind = max((b - (a - near) for a, b in zip(seen, ends, strict=True)), default=math.inf)
+        blind = max((b - (a - near) for a, b in zip(seen, ends, strict=True)))
         if blind > s["blind"] + 0.05 and out == ARRIVE:
             return STOP
         if blind > s["blind"] - 0.2:                            # it brakes earlier and looks only every 5 cm

@@ -246,7 +246,7 @@ def test_the_test_knows_how_a_run_must_end():
     r = FieldRobot(world)
     legs = route(world.field)
     for covered, ending in (((), gates.ARRIVE), ((1, 3, 5), gates.ARRIVE), ((2, 3), gates.ARRIVE), ((2, 3, 4), gates.STOP),
-                            ((0, 1), gates.EITHER), ((9, 10, 11, 12), gates.STOP)):
+                            ((0, 1), gates.EITHER), ((9, 10, 11, 12), gates.STOP), (range(7, 14), gates.EITHER)):
         assert gates.right_ending(r, legs, set(covered)) == ending, covered
     r.floor.close()
 
