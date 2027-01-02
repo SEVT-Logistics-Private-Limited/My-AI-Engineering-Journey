@@ -4,7 +4,7 @@ A simulated robot that photographs and scores every plant of a breeding field, a
 
 > **Shortened.** Farmora is our web app for farms. How it works inside, and its tasks F0 to F8, are in the full plan: `docs/farm-robot/` in the internal repository `Twin-digital-app`. The numbers of sections and tasks are the same in both.
 >
-> **Found on 2 January 2027**, when the plan was compared with the code. These points count before the text below:
+> **Found on 2 January 2027**, when the plan was compared with the code. These points count before the text below, together with [what the design review changed](design.md):
 >
 > | # | Found | What we do |
 > |---|---|---|

@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "plan_schema_v4.json",
+  "title": "Farm plan, version 4",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "spec_version",
+    "confidence",
+    "steps"
+  ],
+  "properties": {
+    "spec_version": {
+      "const": "4"
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0.9,
+      "maximum": 1
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "prefixItems": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "location"
+          ],
+          "properties": {
+            "action": {
+              "const": "GO_TO"
+            },
+            "location": {
+              "const": "FIELD"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "population",
+            "which",
+            "rows",
+            "plants"
+          ],
+          "properties": {
+            "action": {
+              "enum": [
+                "SURVEY",
+                "COLLECT",
+                "TAG"
+              ]
+            },
+            "population": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 999999999
+            },
+            "which": {
+              "enum": [
+                "ALL",
+                "UNSCORED",
+                "SELECTED"
+              ]
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5000
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "plants": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5000
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "if": {
+            "properties": {
+              "action": {
+                "enum": [
+                  "COLLECT",
+                  "TAG"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "which": {
+                "const": "SELECTED"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "location"
+          ],
+          "properties": {
+            "action": {
+              "const": "GO_TO"
+            },
+            "location": {
+              "const": "HOME"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action"
+          ],
+          "properties": {
+            "action": {
+              "const": "END"
+            }
+          }
+        }
+      ],
+      "items": false
+    }
+  }
+}

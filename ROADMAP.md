@@ -2,7 +2,7 @@
 
 [Home](README.md)
 
-Status as of 31 December 2026. Project limits are listed in each write-up: [Vision-RL Pick-and-Place](projects/vision-rl-pickplace/README.md#limits-and-next-steps), [Pick & Place ABCD](projects/pickplace-abcd/README.md), [House Fetch](projects/house-fetch/README.md) and [Yodha](projects/telugu-voice-assistant/README.md#limits-and-next-steps); Yodha's detailed plan is in its [implementation repository](https://github.com/SEVT-Logistics-Private-Limited/tiny-llm-jetson#roadmap).
+Status as of 2 January 2027. Project limits are listed in each write-up: [Vision-RL Pick-and-Place](projects/vision-rl-pickplace/README.md#limits-and-next-steps), [Pick & Place ABCD](projects/pickplace-abcd/README.md), [House Fetch](projects/house-fetch/README.md) and [Yodha](projects/telugu-voice-assistant/README.md#limits-and-next-steps); Yodha's detailed plan is in its [implementation repository](https://github.com/SEVT-Logistics-Private-Limited/tiny-llm-jetson#roadmap).
 
 ## Quality bar: zero failures
 
@@ -46,6 +46,7 @@ Every project from now on, in simulation and on hardware, aims for **100%: not a
 
 | Area | Work |
 |---|---|
+| **Farm Robot** | House Fetch's robot drives through a simulated okra field, photographs and scores every plant that a typed sentence asks for, and sends the results to Farmora, our web app for farms. Set up on 2 January 2027; next comes the field ([status](projects/farm-robot/ROADMAP.md)) |
 | **House Fetch** | A robot on wheels fetches blocks through a two-bedroom house, from typed sentences or driven by hand. Finished in simulation: the newest version passed all its release tests, 24,523/24,523 with 0 failures, among them the joint test with our own planner, a 551M-parameter model trained in five rounds on Google Colab ([results](projects/house-fetch/docs/results.md)). [Online](https://house-fetch.yellowsea-1b2af215.centralindia.azurecontainerapps.io/) since 29 December 2026, with the trained planner since 30 December and in its newest version since 31 December ([status](projects/house-fetch/ROADMAP.md)) |
 | **Physical AI, Stage 1** | The lead's direction (16 December 2026): a staged move to a learned (VLA) robot stack and a mobile-manipulation use case in Isaac Lab. The Stage 1 [decision record](projects/pickplace-abcd/docs/stage1_decision_record.md) (goal, robot, compute, budget) is proposed and waits for the lead's sign-off; nothing paid starts before it |
 | **Edge compression for Yodha** | A Telugu LoRA fine-tune of a pretrained 3B model, then ternary quantisation-aware training, so the assistant can run offline ([code](https://github.com/SEVT-Logistics-Private-Limited/tiny-llm-jetson/tree/main/compression)) |

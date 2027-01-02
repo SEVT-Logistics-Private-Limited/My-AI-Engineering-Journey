@@ -1,0 +1,57 @@
+name: farm-robot
+
+# Runs when this project or the code of House Fetch that it uses changes. It never builds an image and never deploys.
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - "projects/farm-robot/**"
+      - "projects/house-fetch/src/**"
+      - "projects/house-fetch/assets/stanford_tidybot/**"
+      - "projects/house-fetch/config/**"
+      - "projects/house-fetch/pyproject.toml"
+      - "projects/house-fetch/requirements.txt"
+      - ".gitattributes"
+      - ".github/workflows/farm-robot.yml"
+  pull_request:
+    paths: *paths
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: projects/farm-robot
+    env:
+      MUJOCO_GL: egl                # camera pictures without a screen
+      OMP_NUM_THREADS: "1"          # the test processes share the cores
+      LP_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0            # the guard compares this branch with origin/main
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: projects/farm-robot/requirements.txt
+      - name: Install software rendering (EGL)
+        run: sudo apt-get update -q && sudo apt-get install -y -q libegl1 libgl1-mesa-dri libegl-mesa0
+      - name: Install
+        run: pip install -r requirements.txt
+      - name: Guard - the live projects are untouched
+        run: scripts/check_live_untouched.sh
+      - name: The agreement with the planner is an unchanged copy
+        run: cd src/farm_robot/planning/spec_v4 && sha256sum -c SHA256SUMS && python check_spec_v4.py
+      - name: Lint
+        run: ruff check .
+      - name: Tests
+        run: pytest -q -n auto
