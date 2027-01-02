@@ -4,7 +4,7 @@
 
 **Type "score rows 1 to 5 of the okra F2": a robot on wheels drives through the field, photographs and scores every plant, and sends the results to Farmora, our web app for farms. Robot: Stanford TidyBot, as in [House Fetch](../house-fetch). Simulation: MuJoCo.**
 
-> **In development.** The simulated field is ready: every plant has its own height, pods and label. The robot doesn't drive through it yet; that comes next. What is done and what follows is in the [roadmap](ROADMAP.md).
+> **In development.** The simulated field is ready: every plant has its own height, pods and label. The robot drives through the lanes, stops beside every plant and comes home. It doesn't take photos yet; that comes next. What is done and what follows is in the [roadmap](ROADMAP.md).
 
 ![The robot in the first lane of the simulated okra field, between plants with labels](docs/images/robot_in_lane.jpg)
 
@@ -38,6 +38,14 @@ python scripts/verify_field.py
 ```bash
 python scripts/verify_field.py --rows 20 --plants 50
 ```
+
+Gate G1, driving the lanes, in a small version (about 2 minutes with 4 cores):
+
+```bash
+python scripts/verify_lanes.py --runs 3 --first 30000
+```
+
+The full gate takes 4 hours with 4 cores. On GitHub it runs in 20 parts at the same time: Actions, farm-robot, "Run workflow", with a list like `["verify_lanes.py --first 260000 --part 1/20", ...]` and fresh seeds.
 
 Without a screen, for example in the cloud, install this first:
 
