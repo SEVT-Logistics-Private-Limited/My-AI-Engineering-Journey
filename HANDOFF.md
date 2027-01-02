@@ -55,7 +55,7 @@ Every fixed failure and its cause: [House Fetch](projects/house-fetch/docs/failu
 1. Finish the design round. Open: may the robot's few calls to Farmora be visible in this public repository?
 2. J1: Rekha and the user approve Plan Spec v4 together. Two wordings are open: should "harvest row 3" and "pick from the selected plants" mean collect? The proposals P6 to P8 are only in Rekha's plan, which we don't have here.
 3. After the user's go: R0 only, the project set-up. Then stop and show the result.
-4. Before any work in Farmora, read `docs/farm-robot/README.md` in `Twin-digital-app`. Never merge there without the user's OK.
+4. Before any work in Farmora, read `CLAUDE.md` and `docs/farm-robot/README.md` in `Twin-digital-app`; until its pull request 11 is merged, both are only on that branch. Never merge there without the user's OK.
 
 **Can wait:**
 
