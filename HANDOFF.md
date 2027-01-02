@@ -2,29 +2,31 @@
 
 One page for whoever goes on with the work: a new chat, or a person. It says what is true **now**. Results and history are in the linked pages.
 
-**Updated:** 31 December 2026, 02:26 (India)
+**Updated:** 2 January 2027, 09:19 (India)
 
 ## 1. Goal
 
-**House Fetch is finished and online.** A robot on wheels reads "bring the red block from the kitchen" and fetches the block. The planner that reads the sentences is our own model with 551 million parameters. **Next: the grocery-store robot.** The user brings its plan into a fresh chat ([quality bar](ROADMAP.md#quality-bar-zero-failures)).
+**Now: the farm robot.** In a simulated okra field it photographs and scores every plant that a typed sentence asks for, and sends the results to Farmora, our web app for farms ([plan](projects/farm-robot/docs/PLAN.md), [quality bar](ROADMAP.md#quality-bar-zero-failures)). House Fetch, whose robot it uses, is finished and online. The grocery-store robot comes later, as the user decided on 2 January 2027.
 
 ## 2. Where we are
 
 | Work | State |
 |---|---|
+| **Farm robot** | The plan is read and compared with the code, and split in two: shortened [here](projects/farm-robot/docs/PLAN.md), in full in `docs/farm-robot/` of `Twin-digital-app` (internal). No code yet: the design round comes first, then R0 |
 | **House Fetch, the robot** | Finished: 24,523 of 24,523 release runs, 0 failures ([results](projects/house-fetch/docs/results.md)). [Online](https://house-fetch.yellowsea-1b2af215.centralindia.azurecontainerapps.io/) in its newest version (`v3`) since 31 December 2026: it drives straight to the block, faster than before, and gives clear answers when there is nothing to fetch. Tested there: 14 of 14 blocks fetched, and 96 of 96 checks passed in a real browser ([there](projects/house-fetch/docs/results.md#the-live-demo)). No known problem is open |
 | **House Fetch, the trained planner** | Released as `planner-v3.1.0` and online since 30 December 2026: House Fetch asks it for every sentence. Tried there three times: 19 of 19, 25 of 25 and 25 of 25 sentences right. It passed its eight release checks and the joint test with the robot (J3), also with every new version of the robot. What it is less than 90% sure of, the rules read |
 | **Vision-RL and ABCD** | Finished and online, no known problem open ([Vision-RL](projects/vision-rl-pickplace/README.md), [ABCD](projects/pickplace-abcd/README.md)) |
 | **Yodha** | Online. The search in the vehicle manuals is off there until its storage is attached again ([limits](projects/telugu-voice-assistant/README.md#limits-and-next-steps)) |
 | **Physical AI** | Stage 2 is done. Stage 1 waits for the lead's answers to [six questions](projects/pickplace-abcd/docs/stage1_decision_record.md). Nothing paid starts before them |
-| **Grocery-store robot** | Not started. The user shares the plan first ([note](CLAUDE.md#next-project-after-house-fetch)) |
+| **Grocery-store robot** | Later, after the farm robot. The user shares the plan first ([note](CLAUDE.md#next-project-after-the-farm-robot)) |
 
 ## 3. Files in work
 
-None. The robot is in [`projects/house-fetch`](projects/house-fetch/README.md). The planner is in the repository `Robot_Brain_project` (internal), which has its own `HANDOFF.md`; if it is not there, attach it.
+Only the plan of the farm robot, in [`projects/farm-robot/docs`](projects/farm-robot/docs/PLAN.md). The finished robot is in [`projects/house-fetch`](projects/house-fetch/README.md). The planner is in the repository `Robot_Brain_project` (internal), which has its own `HANDOFF.md`; if it is not there, attach it.
 
 ## 4. What changed last
 
+- **2 January:** the user shared the plan of the farm robot. The agreement with the planner (`spec_v4`) passes its checks, and Farmora's own tests pass with the plan's two files. Nine points did not fit the code; they stand at the top of the [plan](projects/farm-robot/docs/PLAN.md).
 - **31 December, night:** the user put the newest version of House Fetch online, and it was tested there ([results](projects/house-fetch/docs/results.md#the-live-demo)). Then the user deleted the two Hugging Face tokens. Nothing that runs needs one.
 - **31 December, night:** as the user asked, `Robot_Brain_project` got a main page like the one here, and all six Colab notebooks of the training rounds with a guide.
 - **30 December, night** ([#145](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/pull/145)):
@@ -48,11 +50,12 @@ Every fixed failure and its cause: [House Fetch](projects/house-fetch/docs/failu
 
 ## 6. What comes next
 
-**The grocery-store robot.** The user shares the plan in a fresh chat. Then, in this order:
+**The farm robot**, in this order:
 
-1. Read it, and check it against this repository and the lead's direction. Tell the user about gaps ([rules](CLAUDE.md#new-projects-one-plan-one-folder)).
-2. It is a large new design: before any code, suggest that the user runs `/egm:egm-brainstorm` ([rules](CLAUDE.md#before-writing-code)).
-3. After the user's go: its own folder in `projects/`, phase by phase, each with its gate.
+1. The user runs `/egm:egm-brainstorm` for the design ([rules](CLAUDE.md#before-writing-code)).
+2. J1: the user approves Plan Spec v4. Two wordings are open: should "harvest row 3" and "pick from the selected plants" mean collect? Also open: who builds the planner side.
+3. After the user's go: R0 only, the project set-up. Then stop and show the result.
+4. Before any work in Farmora, read `docs/farm-robot/README.md` in `Twin-digital-app`. Never merge there without the user's OK.
 
 **Can wait:**
 
