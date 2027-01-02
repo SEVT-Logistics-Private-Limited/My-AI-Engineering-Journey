@@ -23,7 +23,7 @@ from .lanes import Leg, route
 from .world import PARK, FieldWorld
 
 # How far off the robot may really stand beside a plant: with every floor marker in place, and with some covered. Then it drives up to
-# 3 m after the last one, and wheels that it believes 0.5% wrong make 15 mm of that. The label is looked for 30 mm around (plan, R4).
+# 2.5 m after the last one, and wheels that it believes 0.5% wrong make 15 mm of that. The label is looked for 30 mm around (plan, R4).
 AT_PLANT_M, AT_PLANT_COVERED_M, AT_PLANT_RAD = 0.010, 0.025, math.radians(1)
 AT_HOME_M, AT_HOME_RAD = 0.025, math.radians(2)         # the next drive may start 5 cm and 4 degrees off
 STRAIGHT = math.radians(3)                              # between plants it never turns away from the lane by more than this

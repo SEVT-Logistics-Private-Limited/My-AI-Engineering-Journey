@@ -211,7 +211,7 @@ def glide(robot: FieldRobot, leg: Leg, x: float) -> Skill:
                 raise Stop("navigation", f"did not reach {x:.2f} in lane {leg.row}")
         brake = v * v / (2 * limits.ACCEL) + 2 * v * limits.TICK_S       # the wheels may report 2% too much
         if -reach < robot.pose[0] < f.length + reach and robot.where.blind + brake >= s["blind"]:
-            raise Stop("navigation", f"no floor marker seen for {s['blind']:.0f} m in lane {leg.row}")
+            raise Stop("navigation", f"no floor marker seen for {s['blind']:g} m in lane {leg.row}")
         if robot.floor.last is not seen:
             seen = robot.floor.last
             if robot.in_the_way() is not None:

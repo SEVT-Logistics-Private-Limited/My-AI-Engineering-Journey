@@ -244,8 +244,19 @@ def test_three_covered_markers_stop_it_in_the_lane():
     r.start(10000)
     gates.cover(world, [2, 3, 4])
     e = stop_of(r)
-    assert e.label == "navigation" and "no floor marker seen for 3 m in lane 1" in e.reason and 2.8 < r.where.blind <= 3.0
+    assert e.label == "navigation" and "no floor marker seen for 2.5 m in lane 1" in e.reason and 2.3 < r.where.blind <= 2.5
     r.floor.close()
+
+
+@pytest.mark.parametrize("per_row", [5, 6, 7, 8, 9, 10, 20, 50])
+def test_two_covered_markers_in_a_row_are_no_reason_to_stop_and_three_are(per_row):
+    """Gate seeds 242097 and 242151: after 2.8 m without a marker it was 25 mm beside the middle, and the leaves are 30 mm away."""
+    f = Field.load(rows=3, plants_per_row=per_row)
+    s = yaml.safe_load(drive.CONFIG.read_text())
+    near, far = s["floor"]["reads"]
+    x = sorted(k.x for k in f.markers if k.y == f.lane_y(1))
+    brake = 2 * s["floor"]["every"] + s["lane"]["speed"] ** 2 / 2 / limits.ACCEL
+    assert 3 * (x[1] - x[0]) - (far - near) + brake < s["lane"]["blind"] < 4 * (x[1] - x[0]) - (far - near)
 
 
 def test_something_in_the_lane_stops_it(robot):
