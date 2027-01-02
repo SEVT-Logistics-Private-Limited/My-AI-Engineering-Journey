@@ -27,7 +27,7 @@ Each gate needs 0 failures. Practise with seeds 10000 to 49999. Gates use seeds 
 
 | Gate | What | Runs |
 |---|---|---|
-| **G1** lanes | at least three rows, so both kinds of turn: (a) all markers there, (b) every second one covered, (c) one in four covered at random. None may touch a stem, stake or label | 300 each |
+| **G1** lanes | at least three rows, so both kinds of turn: (a) all markers there, (b) every second one covered, (c) one in four covered at random, (d) something lies in the lane, and goes in half of the runs. None may touch a stem, stake or label | 300 each |
 | **G2** photo and label | right plant, usable photo, the score for height exactly right, pods within the limit set in R5 | 3,000 plants |
 | | label missing, covered by a leaf, or exchanged with the neighbour's: all noticed | 300 |
 | **G3** survey with Farmora | 1 to 40 plants each: every observation once, at the right plant | 300 |

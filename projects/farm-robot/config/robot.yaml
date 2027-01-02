@@ -1,0 +1,40 @@
+# How the robot works in a field. All numbers are here; the code has none of its own. Metres and seconds, unless the name says deg.
+
+lane:
+  speed: 0.3                    # with the arm in a photo position, or folded
+  turn_deg: 5                   # per second: in a lane it only corrects its direction
+  turn_at: 1.0                  # it changes lanes this far from the first or last plant
+  enter_at: 0.50                # before this point it must know its place: its front is then 8 cm before the first leaves
+  marker_ago: 0.9               # to go in, it must have read a marker not longer ago than this ...
+  sure_to: 0.03                 # ... and be sure of its place to this
+  tries: 3                      # so often it drives up to the lane, before it stops safely
+  back_to: 1.2                  # for another try it goes back this far: the first marker is then 70 cm ahead
+  wheel_checks: 2               # before its first lane it does this so often. It finds out how much its wheels are off
+  blind: 3.0                    # a safe stop after this far in a lane without a marker
+
+between_lanes: 0.5              # speed beside the field, arm folded
+
+floor:                          # the camera that looks at the ground ahead
+  size: [640, 480]
+  shadows: 1024                 # finer shadows, or smoothed edges, change nothing at this size and take longer
+  within: 1.8                   # it sees the ground up to 1.3 ahead
+  reads: [0.44, 1.08]           # a floor marker of 12 cm is read this far ahead of the robot's middle (measured)
+  every: 0.05                   # with a marker in this range it looks again after this way
+
+in_the_way:                     # something in the lane that is not on the map
+  higher_than: 0.03
+  wait: 5.0                     # then it looks again
+
+start:                          # how exactly a person puts the robot at its start place (one standard deviation)
+  place: 0.02
+  turn_deg: 2
+
+# The joints of the arm for the two photos of a plant, when it stands on the robot's left or right. The camera is upright, 47.5 cm
+# from the stem: "low" 95 cm high and looking 30 degrees down, "high" 1.04 m high and looking straight (docs/design.md, B5).
+photo_arm:
+  left:
+    low: [-0.333, -0.947, 3.623, -1.871, -0.738, -1.996, 1.169]
+    high: [-0.321, -0.920, 3.698, -1.817, -1.226, -1.842, 1.016]
+  right:
+    low: [0.332, -0.919, 2.660, -1.843, 0.753, -2.000, 1.972]
+    high: [0.326, -0.888, 2.585, -1.785, 1.240, -1.842, 2.128]

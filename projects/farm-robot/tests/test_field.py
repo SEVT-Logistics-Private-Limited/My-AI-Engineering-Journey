@@ -75,8 +75,8 @@ def test_floor_markers(rows, per_row):
     f = Field.load(rows=rows, plants_per_row=per_row)
     for lane in range(1, rows + 1):
         xs = [k.x for k in f.markers if k.y == f.lane_y(lane)]
-        assert xs[0] == pytest.approx(-0.6) and np.allclose(np.diff(xs), 1.2)
-        assert f.length + 0.6 - 1e-9 <= xs[-1] <= f.ground[2] + 0.35
+        assert xs[0] == pytest.approx(-0.5) and xs[-1] == pytest.approx(f.length + 0.5)
+        assert np.allclose(np.diff(xs), xs[1] - xs[0]) and 0.5 < xs[1] - xs[0] <= 1.0 + 1e-9
     at, ids = np.array([[k.x, k.y] for k in f.markers]), np.array([k.id for k in f.markers])
     assert set(ids) <= set(range(50))
     apart = np.linalg.norm(at[:, None] - at[None], axis=2)

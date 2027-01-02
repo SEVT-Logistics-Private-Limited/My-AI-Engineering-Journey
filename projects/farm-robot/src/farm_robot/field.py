@@ -100,9 +100,10 @@ class Field:
 
     def _markers(self) -> tuple[Marker, ...]:
         s = self.settings["markers"]
-        count = math.ceil((self.length + 2 * s["before"]) / s["every"] - 1e-9) + 1
-        return tuple(Marker((i + NEXT_LANE * (lane - 1)) % NUMBERS, f"lane {lane}, marker {i + 1}", i * s["every"] - s["before"],
-                            self.lane_y(lane), 0.0) for lane in range(1, self.rows + 1) for i in range(count))
+        whole = self.length + 2 * s["before"]
+        parts = math.ceil(whole / s["every"] - 1e-9)
+        return tuple(Marker((i + NEXT_LANE * (lane - 1)) % NUMBERS, f"lane {lane}, marker {i + 1}", i * whole / parts - s["before"],
+                            self.lane_y(lane), 0.0) for lane in range(1, self.rows + 1) for i in range(parts + 1))
 
     # -- questions ---------------------------------------------------------------------------------------------------
 

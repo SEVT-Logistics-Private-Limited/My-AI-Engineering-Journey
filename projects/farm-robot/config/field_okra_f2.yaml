@@ -28,8 +28,8 @@ label:
 
 markers:                        # on the ground, in the middle of every lane
   size: 0.12
-  every: 1.2
-  before: 0.6                   # the first one before the first plant, the last one at least this far behind the last
+  every: 1.0                    # at most; the same distance in the whole lane (docs/design.md, B4)
+  before: 0.5                   # the first one this far before the first plant, the last one this far behind the last
 
 home_before: 1.0                # the robot starts in the first lane, this far before the first plant
 

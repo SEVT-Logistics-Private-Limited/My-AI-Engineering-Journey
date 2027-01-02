@@ -9,9 +9,11 @@ os.environ.setdefault("MUJOCO_GL", "egl")
 
 import cv2  # noqa: E402
 import numpy as np  # noqa: E402
+import yaml  # noqa: E402
 from house_fetch.robot import Robot  # noqa: E402
 
 from farm_robot.camera import FieldCamera  # noqa: E402
+from farm_robot.drive import CONFIG  # noqa: E402
 from farm_robot.field import Field  # noqa: E402
 from farm_robot.world import FieldWorld  # noqa: E402
 
@@ -33,7 +35,7 @@ def main(folder: Path) -> None:
     camera.close()
     world.model.vis.map.shadowclip, world.model.vis.quality.shadowsize = shadows
     camera = FieldCamera(Robot(world), within=math.inf)
-    world.reset(start=(plants[1, 3].x, lane, 0.0))
+    world.reset(start=(plants[1, 3].x, lane, 0.0), arm=yaml.safe_load(CONFIG.read_text())["photo_arm"]["left"]["low"])
     save("robot_in_lane.jpg", (-0.9, lane - 0.5, 1.7), (1.9, lane + 0.15, 0.45))
     world.reset()
     p = plants[2, 8]

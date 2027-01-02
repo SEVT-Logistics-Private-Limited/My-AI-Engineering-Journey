@@ -27,6 +27,7 @@ The points about Farmora are in `docs/farm-robot/concepts_brief.md` of the inter
 | T2 | Two rows test only one of the two kinds of turn | at least three rows | G1 |
 | T3 | Always answering "5" is within one point for 84% of the plants, and the limit is 95% | the score for height must be exactly right. Pods get a limit of their own, set in R5 before the gate | G2 |
 | T4 | If counting the pods fails, the robot could use the true number, and the test would compare the truth with itself | the robot never gets the truth. A score that was not measured is marked as made up and never counted as right | G2, G3 |
+| T5 | Gate G1 does not test the plan's own rule for things in the lane | a fourth condition (d): a small cube in a lane. In half of the runs it goes while the robot waits | G1 |
 
 ## Found while building
 
@@ -35,6 +36,10 @@ The points about Farmora are in `docs/farm-robot/concepts_brief.md` of the inter
 | B1 | The plan calls the robot's base 49 cm high. It is 32.5 cm high and 48 cm wide | nothing changes: the labels hang at 62 cm, above it in both cases | R1 |
 | B2 | One photo of the full field takes 0.83 s. The plan's answer is to draw only the plants within 3 m, but not before R8 | done already in R1, for both field sizes: 0.19 s. The floor camera in R2 needs many pictures, and the robot now sees the same in both fields | R1, R8 |
 | B3 | The plan gives the QR code 5 cm, but says nothing about the white rim it needs | the code is 5 cm wide, the label with its rim 6.9 cm | R1 |
+| B4 | The plan puts a floor marker every 1.2 m. At 12 cm they are read only 44 cm to 1.08 m ahead of the robot, not 40 cm to 1.2 m as House Fetch's larger ones. After a turn the robot then sees none if one is covered | the first and the last marker lie 50 cm outside the plants, and the others at most 1 m apart. That is 14 instead of 12 in a lane of 20 plants. Now two markers in a row may be missing inside a lane, and one of the first two before it | R2 |
+| B5 | The plan puts the camera 57 cm from the stem and says the arm stays over the base. Both together are not possible: the arm would stand out 33 cm to the side, into the leaves, 27 cm from the middle of the lane | the camera is 47.5 cm from the stem and turned upright. The arm stays over the base (22.4 cm), and the two photos show as much as planned, worked out: 22 to 92 cm and 80 cm to 1.28 m. Each photo is then 960 wide and 1280 high. R3 measures this | R2, R3 |
+| B6 | The floor camera takes 320 x 240 in House Fetch | 640 x 480 reads the small markers 4 times more exactly (0.2 instead of 0.9 mm) and a little further. Nearly all computing time of a drive goes into these pictures, so they have coarser shadows, and the robot looks every 5 cm instead of every 2 | R2 |
+| B7 | "Stop within 4 mm and 0.4 degrees beside the plant" can only hold for what the robot believes. Two metres after a marker, wheels that are 2% off make 40 mm | the robot first checks its wheels: it rolls 20 cm back and forward before the first marker, twice (5 s for each mission). Then it stops within 2 mm and 0.2 degrees of where it believes the place is. The test allows 10 mm and 1 degree in truth, and 25 mm with covered markers. A label is looked for 3 cm around its place (R4) | R2 |
 
 ## Still to be measured
 
