@@ -1,0 +1,47 @@
+# The small okra field. All numbers of the field are here; the code has none of its own. Metres, unless the name says cm.
+name: Okra F2
+generation: 2
+
+layout:                         # the same words as in Farmora's map
+  population: 12
+  rows: 5
+  plants_per_row: 20
+  row_spacing_cm: 90
+  plant_spacing_cm: 60
+
+ground:                         # free ground around the plants
+  ends: 1.5                     # before the first and behind the last plant of a row
+  beside: 0.9                   # beside the first and the last row
+
+plant:
+  height_lowest: 0.70           # of a plant with vigour 1
+  height_per_point: 0.0625      # for every point of vigour above 1
+  stem_radius: 0.01
+  leaves: 8
+  leaf_reach: 0.18              # no leaf reaches further from the stem
+
+label:
+  code: 0.05                    # width of the QR code itself
+  rim_modules: 4                # white around it, in modules of the code
+  height: 0.62                  # of its middle above the ground
+  out: 0.20                     # from the stem towards the lane
+
+markers:                        # on the ground, in the middle of every lane
+  size: 0.12
+  every: 1.2
+  before: 0.6                   # the first one before the first plant, the last one at least this far behind the last
+
+home_before: 1.0                # the robot starts in the first lane, this far before the first plant
+
+tray:                           # on the back half of the robot's base
+  size: [0.15, 0.34]            # along and across the robot, outside
+  behind: 0.157                 # its middle, behind the robot's middle
+  wall: 0.003
+  height: 0.04
+
+load:                           # what can lie in the tray
+  marker: {size: [0.04, 0.04, 0.04], mass: 0.03}
+  packet: {size: [0.06, 0.09, 0.01], mass: 0.02}
+
+photo: [1280, 960]
+draw_within: 3.0                # the robot's cameras draw plants up to this far away: 1,000 plants take 4 times as long
