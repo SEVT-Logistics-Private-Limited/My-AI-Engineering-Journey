@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 import cv2
 import numpy as np
 
@@ -22,12 +24,17 @@ def draw(code: str, rim: int) -> np.ndarray:
                               cv2.BORDER_CONSTANT, value=255)
 
 
-def read(picture: np.ndarray) -> str | None:
-    """The code in this part of a photo, or None. A small code is often only found when the picture is enlarged."""
+def read(picture: np.ndarray, limits: Sequence[float] = ()) -> str | None:
+    """The code in this part of a photo, or None. A small code is often only found when the picture is enlarged. Half in the shade it is
+    only found with the right limit between black and white: ``limits`` are tried one after another, as shares of the brightest part."""
     if not picture.size:                                # all of it is outside the photo
         return None
+    grey = picture if picture.ndim == 2 else cv2.cvtColor(picture, cv2.COLOR_RGB2GRAY)
+    white = float(np.percentile(grey, 99))
+    ways = [grey] + [cv2.threshold(grey, part * white, 255, cv2.THRESH_BINARY)[1] for part in limits]
     for scale in ENLARGE:
-        found = cv2.QRCodeDetector().detectAndDecode(cv2.resize(picture, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC))[0]
-        if found:
-            return found
+        for way in ways:
+            found = cv2.QRCodeDetector().detectAndDecode(cv2.resize(way, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC))[0]
+            if found:
+                return found
     return None

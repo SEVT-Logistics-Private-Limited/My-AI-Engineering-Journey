@@ -46,9 +46,12 @@ _HARMLESS = {"contype": 0, "conaffinity": 0}
 
 class FieldWorld(World):
     """One field with one robot. ``seed`` decides what the plants are like. ``markers`` and ``packets``: how many of them exist;
-    they cost computer time, so a mission that only takes photos has none. ``light``: one of the kinds in the settings."""
+    they cost computer time, so a mission that only takes photos has none. ``light``: one of the kinds in the settings. ``hung``: what
+    hangs at a plant instead of its own label: another code, or None if it has lost its label."""
 
-    def __init__(self, field: Field, seed: int, markers: int = 0, packets: int = 0, light: str = "noon"):
+    def __init__(self, field: Field, seed: int, markers: int = 0, packets: int = 0, light: str = "noon",
+                 hung: dict[str, str | None] | None = None):
+        self.hung = {p.code: p.code for p in field.plants} | (hung or {})
         self.field, self.seed, self.truth = field, seed, grow(field, seed)
         x0, y0, x1, y1 = field.ground
         s = field.settings
@@ -165,7 +168,7 @@ def _build(world: FieldWorld) -> mujoco.MjSpec:
     _floor_markers(spec, field)
     _load(spec, world)
     _plants(spec, world)
-    _labels(spec, field)
+    _labels(spec, field, world.hung)
     return spec
 
 
@@ -234,7 +237,7 @@ def _plant(spec: mujoco.MjSpec, world: FieldWorld, p: Plant, truth: Truth) -> No
         w.add_geom(name=f"{name}_{p.code}", type=_G.mjGEOM_CAPSULE, size=[STAKE_RADIUS, 0, 0], fromto=[*a, *b], rgba=STAKE)
 
 
-def _labels(spec: mujoco.MjSpec, field: Field) -> None:
+def _labels(spec: mujoco.MjSpec, field: Field, hung: dict[str, str | None]) -> None:
     """A solid white board for each plant, and the codes on shared sheets in front of them: MuJoCo has room for 1,000 materials."""
     s = field.settings["label"]
     modules = labels.MODULES + 2 * s["rim_modules"]
@@ -244,9 +247,11 @@ def _labels(spec: mujoco.MjSpec, field: Field) -> None:
         sheet = np.full((across * cell, across * cell), 255, np.uint8)
         points, uv = [], []
         for i, p in enumerate(field.plants[start:start + ON_SHEET]):
+            if (code := hung[p.code]) is None:
+                continue
             row, col = divmod(i, across)
             sheet[row * cell:(row + 1) * cell, col * cell:(col + 1) * cell] = np.kron(
-                labels.draw(p.code, s["rim_modules"]), np.ones((PIXELS, PIXELS), np.uint8))
+                labels.draw(code, s["rim_modules"]), np.ones((PIXELS, PIXELS), np.uint8))
             y, z = p.y - s["out"], s["height"]
             spec.worldbody.add_geom(name=f"label_{p.code}", type=_G.mjGEOM_BOX, pos=[p.x, y + 0.002, z], size=[half, 0.002, half],
                                     rgba=[1, 1, 1, 1])

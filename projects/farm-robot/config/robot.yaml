@@ -49,3 +49,8 @@ look:                           # the two photos of a plant, and how they are ch
   edge: 12                      # pixels: what reaches this close to the edge of a photo goes on outside of it
   label_off: 0.04               # the label must be this close to its place
   jpeg: 90
+
+identity:                       # the label of a plant: the robot gives no result without having read the right one
+  around: 0.03                  # it is read only this far around the place where it must be
+  limits: [0.2, 0.25, 0.15, 0.35]   # between black and white, as shares of the brightest part: for a label half in the shade
+  tries: 3                      # can't be read: again from "aside" (above) on both sides, then the plant is skipped
