@@ -123,7 +123,7 @@ PyTorch · Google Colab · MuJoCo · mink · OpenCV · FastAPI · WebSockets · 
 
 [![CI](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/workflows/farm-robot.yml/badge.svg?branch=main)](https://github.com/SEVT-Logistics-Private-Limited/My-AI-Engineering-Journey/actions/workflows/farm-robot.yml)
 
-**House Fetch's robot in a field of okra: it will photograph and score every plant that a typed sentence asks for, so that a breeder can choose the best ones.** In development: the field is built and the robot drives through it, next it takes the photos.
+**House Fetch's robot in a field of okra: it will photograph and score every plant that a typed sentence asks for, so that a breeder can choose the best ones.** In development: the robot drives through the field and takes the photos, next it learns to tell the plants apart.
 
 ![The robot in the simulated okra field](projects/farm-robot/docs/images/robot_in_lane.jpg)
 
